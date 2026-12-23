@@ -48,6 +48,7 @@ La app se hace con [deno desktop](https://docs.deno.com/runtime/desktop/), proba
 - **La barra transparente no vale en la primera ventana**, y la página se queda con el ratón antes que ella: la mueve la propia página, por arriba.
 - **Cerrar una ventana no se puede impedir**, y con la última termina el programa. Hay otra de un píxel, fuera de la pantalla, que lo evita.
 - **El menú es de cada ventana**, así que lo tienen las dos.
+- **`no-legacy-abort` solo vale con `deno run`.** En lo compilado, app o ejecutable, Deno también avisa de que se ha cortado una respuesta que ha acabado bien, y lo dice en el registro. Astral ya la ha dado por terminada, así que no pasa nada.
 - `window.close()` desde el código se ha visto fallar ([#36119](https://github.com/denoland/deno/issues/36119)): no se usa.
 - **Los permisos sí se respetan**, y la app no necesita ninguno que no tuviera el ejecutable, salvo escribir en Descargas.
 

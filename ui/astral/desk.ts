@@ -185,6 +185,8 @@ class Desk {
       "visibilitychange",
       () => document.visibilityState === "visible" && this.refresh(),
     );
+    // With the window of Astral next to the browser both are always visible, and what is new was made in the other.
+    addEventListener("focus", () => this.refresh());
     try {
       const { models, settings, conversations, status } = await api.state();
       const model = models.some((m) => m.id === settings.model) ? settings.model! : AUTO;
