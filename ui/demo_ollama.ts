@@ -7,11 +7,14 @@ import { family } from "../config/family.ts";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const { lfm3, gemma, muse } = family.bases;
-const bases = { [lfm3.ollama]: lfm3, [gemma.ollama]: gemma, [muse.ollama]: muse };
+/** One more that is installed, to try to change them in the settings. */
+const other = { ...gemma, ollama: "gemma4:e4b", memoryGB: 9.5, loadSeconds: 3.8 };
+const bases = Object.fromEntries([lfm3, gemma, muse, other].map((b) => [b.ollama, b]));
 const facts: Record<string, { window: number; values: unknown[]; sees: boolean; speed: number }> = {
   [lfm3.ollama]: { window: 262_144, values: [true, false], sees: false, speed: 115 },
   [gemma.ollama]: { window: 262_144, values: [false, true], sees: true, speed: 58 },
   [muse.ollama]: { window: 1_048_576, values: ["low", "medium", "high", "xhigh"], sees: true, speed: 31 },
+  [other.ollama]: { window: 131_072, values: [false, true], sees: true, speed: 102 },
 };
 
 const CODE =
@@ -215,10 +218,18 @@ export function demoOllama() {
     if (path === "/api/ps") {
       return Response.json({ models: [...loaded].map(([name, gb]) => ({ name, size: gb * 1e9 })) });
     }
+    if (path === "/api/tags") {
+      return Response.json({
+        models: Object.values(bases).map((b) => ({ name: b.ollama, size: b.memoryGB * 1e9 })),
+      });
+    }
     const body: Body = await request.json();
+    if (!facts[body.model]) {
+      return Response.json({ error: `model '${body.model}' not found` }, { status: 404 });
+    }
     if (path === "/api/show") {
       const { window, values, sees } = facts[body.model];
-      const capabilities = ["completion", "thinking", ...(sees ? ["vision"] : [])];
+      const capabilities = ["completion", "tools", "thinking", ...(sees ? ["vision"] : [])];
       return Response.json({
         capabilities,
         thinking: { values },

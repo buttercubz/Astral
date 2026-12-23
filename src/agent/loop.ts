@@ -54,6 +54,8 @@ export interface Turn {
   search?: true | Unavailable["why"];
   /** What was asked, without what is attached. */
   question: string;
+  /** An address that is the whole question: it is read before answering. */
+  address?: string;
   /** Documents of which only a part is in the conversation. The ones of this question have to be opened before answering. */
   documents: Attached[];
   /** Tokens that fit, and how to count them. */
@@ -68,7 +70,7 @@ export interface Turn {
 export async function* takeTurn(
   { ollama, memory }: Astral,
   chat: OllamaChat,
-  { tools, theirs, desk: place, search, question, documents, limit, count, onFirst, comeBack }: Turn,
+  { tools, theirs, desk: place, search, question, address, documents, limit, count, onFirst, comeBack }: Turn,
   usage: Usage,
   signal: AbortSignal,
 ): AsyncGenerator<TurnPiece> {
@@ -95,6 +97,13 @@ export async function* takeTurn(
       call: { name: "web_search", arguments: { query: question.trim().slice(0, 300) } },
     }]
     : [];
+  if (address) {
+    owes.push({
+      done: ({ name }) => name === "web_fetch",
+      insist: "Todavía no has abierto esa dirección. Usa web_fetch ahora, antes de contestar.",
+      call: { name: "web_fetch", arguments: { url: address } },
+    });
+  }
   for (const { file: { name }, next, asked } of documents) {
     if (!asked || !next || !own.has("read_file")) continue;
     owes.push({

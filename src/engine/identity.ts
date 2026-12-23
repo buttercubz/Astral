@@ -7,6 +7,10 @@ const identity = (name: string, role: string) =>
   `Eres ${name}, ${role} de Astral, una familia de asistentes: Corvus (rápido), Lupus (equilibrado), Draco (potente) y Cetus (el que piensa más a fondo).
 Contesta en el idioma del usuario, directo y sin relleno. Si no sabes algo, dilo. No te presentes ni hables de ti si no te lo preguntan.`;
 
+/** Without this, asked for a song, Lupus said that it could only write: 0 right out of 3, and with it 4 out of 4. */
+const NOT_ONLY_WORDS =
+  " No hace música ni canciones. Si te preguntan qué puedes hacer, cuenta todo eso: no eres solo de texto.";
+
 /**
  * What it could not know by itself. Always the same words, or everything after them would have to be read again.
  * The small one mixes up who made what and talks about its machine even when greeting, so it is told less.
@@ -25,7 +29,8 @@ export function facts({ name, ollama, machine, can, small, looks }: {
   const astral = "Astral es un proyecto open source desarrollado por Erick Sosa Garcia (Buttercubz).";
   return [
     `Hoy es ${today}.`,
-    can.length > 0 && `Además de escribir y programar, Astral puede ahora ${list}.`,
+    can.length > 0 &&
+    `Además de escribir y programar, Astral puede ahora ${list}.${small ? "" : NOT_ONLY_WORDS}`,
     small
       ? `Solo por si te preguntan: ${astral}${
         looks ? " Qué modelo usas por dentro y en qué equipo corres lo dice device_status." : ""

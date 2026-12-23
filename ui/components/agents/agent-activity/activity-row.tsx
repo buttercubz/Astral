@@ -11,9 +11,9 @@ import {
   SquareTerminal,
   Wrench,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { IconSwap } from "@/components/agents/icon-swap.tsx";
-import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease.ts";
+import { EASE_OUT } from "@/lib/ease.ts";
 import { cn } from "@/lib/utils.ts";
 import type { AgentActivityTranslate } from "./messages.ts";
 import type {
@@ -124,16 +124,9 @@ function SearchRow({
   t: AgentActivityTranslate;
 }) {
   const reduce = useReducedMotion() ?? false;
-  const enter = reduce ? { opacity: 1 } : { opacity: 0, y: 6 };
-  const visible = { opacity: 1, y: 0 };
-  const exit = reduce ? { opacity: 0 } : { opacity: 0, y: -3 };
-  const transition = reduce
-    ? { duration: 0 }
-    : {
-        opacity: { duration: 0.18, ease: EASE_OUT },
-        y: SPRING_LAYOUT,
-        layout: SPRING_LAYOUT,
-      };
+  const enter = { opacity: reduce ? 1 : 0 };
+  const visible = { opacity: 1 };
+  const transition = { duration: reduce ? 0 : 0.18, ease: EASE_OUT };
 
   return (
     <div className="space-y-0.5">
@@ -143,36 +136,24 @@ function SearchRow({
       </div>
       {item.results?.length ? (
         <div className="space-y-0.5 pl-4">
-          <AnimatePresence initial mode="popLayout">
-            {item.results.map((result) => (
-              <motion.div
-                layout="position"
-                key={result.id}
-                initial={enter}
-                animate={visible}
-                exit={exit}
-                transition={transition}
-              >
-                <SearchResultRow result={result} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
+          {item.results.map((result) => (
+            <motion.div key={result.id} initial={enter} animate={visible} transition={transition}>
+              <SearchResultRow result={result} />
+            </motion.div>
+          ))}
         </div>
       ) : null}
-      <AnimatePresence initial>
-        {item.moreCount ? (
-          <motion.div
-            key="more-results"
-            initial={enter}
-            animate={visible}
-            exit={exit}
-            transition={transition}
-            className="px-1.5 py-1 pl-8 text-muted-foreground/55"
-          >
-            {t("moreResults", { count: item.moreCount })}
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {item.moreCount ? (
+        <motion.div
+          key="more-results"
+          initial={enter}
+          animate={visible}
+          transition={transition}
+          className="px-1.5 py-1 pl-8 text-muted-foreground/55"
+        >
+          {t("moreResults", { count: item.moreCount })}
+        </motion.div>
+      ) : null}
     </div>
   );
 }

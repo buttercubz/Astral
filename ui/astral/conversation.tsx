@@ -73,7 +73,17 @@ export function Conversation({ talk, onSummary }: { talk: string; onSummary: (fi
           };
           const go = (by: number) => desk.goTo(talk, others[turn.index + by].id);
           return m.role === "user"
-            ? <Asked key={m.id} {...turn} go={go} first={i === 0} busy={!!running} />
+            ? (
+              <Asked
+                key={m.id}
+                {...turn}
+                go={go}
+                first={i === 0}
+                last={i === branch.length - 1}
+                skipped={branch[i + 1]?.role === "user"}
+                busy={!!running}
+              />
+            )
             : (
               <Answered
                 key={m.id}
@@ -128,7 +138,13 @@ function Versions({ count, index, go }: Pick<Turn, "count" | "index" | "go">) {
   );
 }
 
-const Asked = memo(function Asked({ talk, message, first, busy, ...turn }: Turn & { first: boolean }) {
+const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, ...turn }: Turn & {
+  first: boolean;
+  /** Its answer was lost, and the conversation went on. */
+  skipped: boolean;
+  /** Nothing answers it. If it is not being answered now, it was cut off before it began. */
+  last: boolean;
+}) {
   const say = useSay();
   const [draft, setDraft] = useState<string | null>(null);
   const { files = [], make, search } = message.extra;
@@ -213,10 +229,23 @@ const Asked = memo(function Asked({ talk, message, first, busy, ...turn }: Turn 
             )}
           </div>
         )}
+        {skipped && <p className="mt-2 text-sm text-muted-foreground">{say("unanswered")}</p>}
+        {last && !busy && draft === null && (
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-3 text-sm text-muted-foreground">
+            {say("unanswered")}
+            <Button
+              className="text-foreground"
+              onClick={() => desk.answer(talk, message.id, desk.get().choice)}
+            >
+              <RotateCcw className="mr-2 inline size-4" />
+              {say("retry")}
+            </Button>
+          </div>
+        )}
       </div>
     </Row>
   );
-}, sameTurn);
+}, (a, b) => a.last === b.last && a.skipped === b.skipped && sameTurn(a, b));
 
 /** The pages it read. If it only searched, the ones it found. */
 function sourcesOf(steps: Step[] = []): CitationItem[] {
@@ -239,6 +268,7 @@ const writtenIn = (steps: Step[] = []): StoredFile[] => [
 
 /** What went wrong, in the language of the page if it is known. */
 function wrong(say: Say, { error = "", code }: Message["extra"]): string {
+  if (code === "unreachable") return say("unreachable");
   const blind = error.match(/^(astral-\w+) cannot see images/)?.[1];
   return blind || code === "cannot_see" ? say("cannotSee", { name: nameOf(say, blind ?? AUTO) }) : error;
 }
@@ -258,6 +288,7 @@ function reason(say: Say, why?: string): string {
     document: "whyDocument",
     browse: "whyBrowse",
     internet: "whyInternet",
+    "too long for the small one": "whyRelayed",
   };
   const [, kind, level] = why.match(/^(\w+), difficulty (\d)$/) ?? [];
   if (kind === "code") return say("whyCode");
@@ -402,7 +433,15 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
               </Note>
             )}
             {extra.end === "stopped" && <Note>{say("stopped")}</Note>}
-            {extra.end === "length" && <Note>{say("cut")}</Note>}
+            {extra.end === "lost" && !live && <Note>{say("unfinished")}</Note>}
+            {extra.end === "length" && !live && (message.content ? <Note>{say("cut")}</Note> : (
+              <>
+                <Note>{say("spent", { name: nameOf(say, extra.model ?? AUTO) })}</Note>
+                {!busy && (
+                  <Button className="mt-3" onClick={() => setRepeating(true)}>{say("repeatWith")}</Button>
+                )}
+              </>
+            ))}
             {extra.end === "error" && (
               <Alert variant="destructive" className="mt-3">
                 <AlertIcon />
@@ -543,7 +582,8 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
       type: "text" as const,
       content: <div className="astral-thought">{reasoning}</div>,
     };
-    if (working) items.unshift(thoughts);
+    // And if they were reading it when it finished, it does not move from where it was.
+    if (working || open) items.unshift(thoughts);
     else items.push(thoughts);
   }
   const wait = live?.notices.findLast((n) => n.event === "loading");
@@ -551,6 +591,7 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
   const label = live && {
     choosing: say("choosing"),
     waiting: say("waiting"),
+    away: say("away"),
     compacting: say("compacting"),
     loading: say("waking", { name, seconds: Math.ceil(wait?.seconds ?? 0) }),
     reading: say("reading"),

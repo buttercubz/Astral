@@ -6,12 +6,12 @@ Una página en React que se sirve desde el propio Astral. Usa `/v1` para convers
 
 ## Qué se puede hacer
 
-- **Conversar**, con respuesta en directo que se puede parar. Editar un mensaje, repetir una respuesta o repetirla con otro modelo abre una rama; lo anterior no se pierde.
+- **Conversar**, con respuesta en directo que se puede parar. Editar un mensaje, repetir una respuesta o repetirla con otro modelo abre una rama; lo anterior no se pierde. **Si se cierra la página, se bloquea el móvil o se corta la conexión, la respuesta sigue** y se guarda: al volver se ve por donde vaya, o entera. Solo la para el botón «Parar», o borrar el chat.
 - **Elegir quién contesta y cuánto piensa**, o dejarlo en Auto. Siempre se ve quién contestó y por qué. El razonamiento está plegado, también mientras piensa, y se abre con un toque; los pasos (buscar, leer, crear) quedan a la vista.
 - **Adjuntar** imágenes, PDF, Word, Excel, texto y código, también arrastrando. Si no leyó uno entero, la respuesta dice al pie qué parte leyó.
 - **Crear y cambiar imágenes, y hacer vídeos:** desde el inicio, desde «+» o escribiéndolo. El inicio enseña solo lo que hay instalado; en «+», lo que falta sale apagado. Si se entiende por cómo empieza el mensaje, sale una marca en la caja que se quita con un toque.
 - **Buscar en internet:** desde «+», o escribiéndolo («busca en internet…»), sale la marca «Internet» y ese mensaje busca siempre. En Ajustes → Internet se elige si además busca por su cuenta.
-- **Dictar, enviar notas de voz y conversar hablando.**
+- **Dictar, enviar notas de voz y conversar hablando.** Reconoce si le hablas en español o en inglés, y contesta en lo mismo.
 - **Ver los archivos** de la conversación, ordenados por tipo, y las imágenes en grande.
 - **Títulos:** los pone Corvus a partir del primer mensaje.
 - **Buscar** en todas las conversaciones, fijarlas y ordenarlas por fecha o a mano.

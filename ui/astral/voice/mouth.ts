@@ -29,7 +29,8 @@ export class Mouth {
    * @param onError Its voice does not work, though the answer does.
    */
   constructor(
-    readonly language: string,
+    /** It may change between one answer and the next. */
+    public language: string,
     readonly onSentence: (sentence: Sentence) => void,
     readonly onEnd: () => void,
     readonly onError: (error: unknown) => void,

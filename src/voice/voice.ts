@@ -165,13 +165,23 @@ export class Voice {
    * As it is made: 16 bits, one channel, 24 kHz. It does not wait for its turn, because it has to say the first
    * sentence while the model is still writing the rest. It is so small that the other one hardly notices.
    */
-  speak(
+  async speak(
     text: string,
     language: Language,
     signal: AbortSignal,
   ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
     this.touch();
-    return this.ollama.speak(this.family.voice.speaks.ollama[language], text, signal);
+    const speaker = this.family.voice.speaks.ollama[language];
+    if (this.#talking) await this.#leaveItsPlace(speaker);
+    return await this.ollama.speak(speaker, text, signal);
+  }
+  /** They have changed language. One voice more would be four models, and Ollama would take out whichever it liked. */
+  async #leaveItsPlace(speaker: string) {
+    const others = Object.values(this.family.voice.speaks.ollama).filter((s) => s !== speaker);
+    const other = this.scheduler.held.find((h) => others.includes(h));
+    if (!other) return;
+    this.scheduler.held = this.scheduler.held.map((h) => h === other ? speaker : h);
+    await this.ollama.unload(other);
   }
 
   stop() {

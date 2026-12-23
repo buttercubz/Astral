@@ -164,7 +164,13 @@ export function Composer({ onInternet, onVoice, ready: here }: {
       setChosen(sent.chosen);
       setSearch(sent.search);
       const { code, message } = error as Failure;
-      setProblem(code === "unreadable_file" ? say("unreadable", { name: message }) : message);
+      setProblem(
+        code === "unreadable_file"
+          ? say("unreadable", { name: message })
+          : code === "unreachable"
+          ? say("unreachable")
+          : message,
+      );
     } finally {
       setSending(false);
     }

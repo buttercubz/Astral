@@ -5,7 +5,7 @@ import { desk } from "../desk.ts";
 import { Ear, join, wav } from "./ear.ts";
 import { openMicrophone } from "./microphone.ts";
 import { Mouth } from "./mouth.ts";
-import type { Say, Strings } from "../strings.ts";
+import { type Language, speaker, type Strings } from "../strings.ts";
 import { echoes, patience, Sentences } from "./words.ts";
 
 export type Phase =
@@ -42,6 +42,7 @@ interface Turn {
   /** What they said, in case they had not finished. */
   sound: Float32Array;
   text: string;
+  language: Language;
   done: Promise<unknown>;
   writing: boolean;
   /** They began to talk before it said anything, so it was told to stop writing. */
@@ -82,13 +83,16 @@ export class Talk {
   #hearing: AbortController | null = null;
   /** What has been understood of what they are saying. */
   #words: string | null = null;
+  /** And in which language, if it is clear. */
+  #tongue: Language | undefined;
   #turn: Turn | null = null;
   #ready = false;
   /** The last things it has said, if they began to talk over them. */
   #under = "";
   #told: string[] = [];
 
-  constructor(readonly language: string, readonly say: Say) {
+  /** The language of the page, until they speak another. */
+  constructor(private language: Language) {
     this.#mouth = new Mouth(
       language,
       ({ text }) => this.#says(text),
@@ -114,8 +118,8 @@ export class Talk {
   async start() {
     const { signal } = this.#over;
     // The models take longer than the permission, so they start at the same time.
-    const what = { model: desk.get().choice.model, language: this.language };
-    const models = api.voice(true, what, { signal });
+    const what = () => ({ model: desk.get().choice.model, language: this.language });
+    const models = api.voice(true, what(), { signal });
     models.catch(() => {});
     try {
       await this.#open(signal);
@@ -130,7 +134,7 @@ export class Talk {
       return this.#set({ phase: "missing", error: known(error) ? "" : messageOf(error) });
     }
     if (signal.aborted) return;
-    const still = setInterval(() => api.voice(true, what).catch(() => {}), STILL_HERE);
+    const still = setInterval(() => api.voice(true, what()).catch(() => {}), STILL_HERE);
     signal.addEventListener("abort", () => clearInterval(still));
     this.#ready = true;
     this.#listen();
@@ -194,7 +198,7 @@ export class Talk {
     this.#ear.again();
     this.#mouth.resume();
     if (!this.#mouth.idle) return;
-    const text = this.say(WAITS[this.#turn!.making!] ?? "voicePaints");
+    const text = speaker(this.#turn!.language)(WAITS[this.#turn!.making!] ?? "voicePaints");
     this.#mouth.say([{ text, from: 0, to: 0 }]);
   }
   /** They do not want it any more. */
@@ -250,14 +254,14 @@ export class Talk {
     const unfinished = this.#turn && !this.#mouth.heard ? this.#turn.sound : null;
     this.#set({ phase: "understanding", analyser: null });
     try {
-      const text = await api.hear(
+      const { text, language } = await api.hear(
         wav(unfinished ? join([unfinished, said]) : said),
-        this.language,
         hearing.signal,
       );
       if (hearing.signal.aborted) return;
       if (!/[\p{L}\p{N}]/u.test(text) || echoes(text, this.#under)) return this.#back();
       this.#words = text.trim();
+      this.#tongue = language;
       this.#set({ you: this.#words, error: "" });
     } catch (error) {
       if (hearing.signal.aborted) return;
@@ -273,11 +277,14 @@ export class Talk {
     const before = this.#turn;
     const heard = this.#interrupt();
     const again = before && !heard;
+    // A word that could be of any language does not change it.
+    this.language = this.#tongue ?? this.language;
     await this.#ask({
       question: again ? before.question : crypto.randomUUID(),
       answer: again ? before.answer : crypto.randomUUID(),
       sound: again ? join([before.sound, said]) : said,
       text,
+      language: this.language,
       writing: false,
       done: before?.done ?? Promise.resolve(),
     });
@@ -287,7 +294,7 @@ export class Talk {
     turn.halted = false;
     turn.writing = true;
     this.#set({ phase: "thinking", astral: "", analyser: null });
-    const sentences = new Sentences(this.say("voiceShown"));
+    const sentences = new Sentences(speaker(turn.language)("voiceShown"));
     const mine = () => this.#turn === turn && !this.#over.signal.aborted;
     const before = turn.done;
     const end = (message?: Message) => {
@@ -304,10 +311,11 @@ export class Talk {
     };
     turn.done = before.then(() => {
       if (!mine()) return;
+      this.#mouth.language = turn.language;
       return desk.say(turn.text, {
         question: turn.question,
         answer: turn.answer,
-        language: this.language,
+        language: turn.language,
         onNotice: (notice) => mine() && !turn.halted && this.#happens(notice, turn),
         onText: (content) => mine() && !turn.halted && this.#mouth.say(sentences.next(content)),
       });

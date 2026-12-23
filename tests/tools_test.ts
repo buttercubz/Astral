@@ -127,7 +127,7 @@ test("each request gets only the tools that make sense", async ({ ask, post, fak
     return offered(fake.chats.at(-1)).join(" ");
   };
   assertEquals(await all("astral-lupus"), "web_search web_fetch create_file device_status");
-  assertEquals(await all("astral-corvus"), "web_search device_status");
+  assertEquals(await all("astral-corvus"), "web_search web_fetch device_status");
   await ask({ model: "astral-corvus", messages: says("crea un todo list en js"), astral: { tools: "all" } });
   assertEquals(offered(fake.chats.at(-1)), [], "with them, the small one searches instead of writing it");
   await astral.shelf.add(space, "a.txt", new TextEncoder().encode("hola"), "user");

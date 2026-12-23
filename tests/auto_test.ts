@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { asksForCode, choose, mayBeToMake, type Sorted } from "../src/router/auto.ts";
+import { asksForCode, asksForFact, choose, mayBeToMake, type Sorted } from "../src/router/auto.ts";
 import { says, start } from "./helpers.ts";
 
 const user = (content: string, images?: string[]) => [{ role: "user" as const, content, images }];
@@ -140,4 +140,85 @@ Deno.test("to write code no tools are needed", () => {
   ];
   assertEquals(code.filter((t) => !asksForCode(t)), []);
   assertEquals(not.filter((t) => asksForCode(t)), []);
+});
+
+Deno.test("the small one thinks to give a fact, and not to say hello", async () => {
+  const facts = [
+    "cuanto es el 15% de 340",
+    "que significa PLA",
+    "pasa 5 pulgadas a milimetros",
+    "capital de australia?",
+    "en que año se invento la imprenta",
+    "hola, ¿cuánto es 2+2?",
+    "who painted the Mona Lisa",
+  ];
+  const chat = [
+    "hola",
+    "gracias, quedó perfecto",
+    "hola, estas ahi?",
+    "ok dale",
+    "buenas, que tal",
+    "¿quién eres?",
+  ];
+  assertEquals(facts.filter((t) => !asksForFact(t)), []);
+  assertEquals(chat.filter((t) => asksForFact(t)), []);
+  assertEquals(pick(sorted("chat", 0), user("que significa PLA")), "corvus medium: chat, difficulty 0");
+  assertEquals(pick(sorted("chat", 0), user("que significa PLA"), 10, 2), "lupus medium: same conversation");
+
+  const astral = await start();
+  astral.fake.sorted = sorted("chat", 0);
+  await routes(astral, { messages: says("que significa PLA") });
+  const chats = astral.fake.chats.filter((c) => c.model === "lfm3");
+  assertEquals([chats[0].think, chats[0].options.num_predict], [true, 4_500]);
+  await routes(astral, { messages: says("gracias") });
+  assertEquals(astral.fake.chats.at(-1).think, false);
+  await astral.close();
+});
+
+Deno.test("only the small one has a cap of its own, and what is asked for counts more", async () => {
+  const astral = await start();
+  const cap = async (body: Record<string, unknown>) => {
+    await routes(astral, { messages: says("hola"), ...body });
+    return astral.fake.chats.at(-1).options.num_predict;
+  };
+  assertEquals(await cap({ model: "astral-corvus-medium" }), 4_500);
+  assertEquals(await cap({ model: "astral-corvus-low" }), 26_000);
+  assertEquals(await cap({ model: "astral-corvus-medium", max_tokens: 9_000 }), 9_000);
+  assertEquals(await cap({ model: "astral-lupus" }), 26_000);
+  assertEquals(await cap({ model: "astral-draco" }), 26_000);
+  assertEquals(await cap({ model: "astral-lupus", astral: { voice: "es" } }), 1_000);
+  astral.astral.tuning.of = (id) => id === "astral-corvus" ? { max_tokens: 7_000 } : {};
+  assertEquals(await cap({ model: "astral-corvus-medium" }), 7_000);
+  await astral.close();
+});
+
+Deno.test("if the small one runs out of room thinking, Lupus answers and nobody notices", async () => {
+  const astral = await start();
+  const { fake, client, store } = astral;
+  fake.sorted = sorted("chat", 0);
+  const messages = says("que significa PLA");
+  const spent = { thinking: "Me pierdo.", cut: true };
+  fake.script = [spent, { thinking: "Fácil.", content: "Un plástico." }];
+  const whole = await client.chat.completions.create({ model: "astral-auto", messages });
+  assertEquals([whole.model, whole.choices[0].message.content], ["astral-lupus", "Un plástico."]);
+  assertEquals((whole.choices[0].message as { reasoning?: string }).reasoning, "Fácil.");
+  assertEquals(fake.chats.slice(-2).map((c) => [c.model, c.think]), [["lfm3", true], ["gemma4:26b", true]]);
+  const rows = store.db.prepare("select model, outcome from usage order by rowid").all();
+  assertEquals(rows.map((r) => ({ ...r })), [
+    { model: "astral-corvus", outcome: "relayed" },
+    { model: "astral-lupus", outcome: "stop" },
+  ]);
+
+  // If something has been said, or it was chosen by hand, it stays as it is.
+  fake.script = [{ content: "Un plás", cut: true }];
+  const half = await client.chat.completions.create({ model: "astral-auto", messages });
+  assertEquals([half.model, half.choices[0].finish_reason], ["astral-corvus", "length"]);
+  fake.script = [spent];
+  const own = await client.chat.completions.create({ model: "astral-corvus-medium", messages });
+  assertEquals([own.choices[0].message.content, own.choices[0].finish_reason], ["", "length"]);
+  // And Lupus does not pass it on to anybody.
+  fake.script = [spent, spent];
+  const none = await client.chat.completions.create({ model: "astral-auto", messages });
+  assertEquals([none.model, none.choices[0].finish_reason], ["astral-lupus", "length"]);
+  await astral.close();
 });

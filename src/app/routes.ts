@@ -1,12 +1,14 @@
-/** The interface and its own routes. Chatting is not here: it uses /v1 like any other app. */
+/** The interface and its own routes. Its answers are the same as those of /v1, but they are kept as they are written. */
 
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { eventStream } from "../api/answer.ts";
 import { ApiError } from "../api/errors.ts";
+import { type ChatRequest, parseChatRequest } from "../api/schema.ts";
 import { AUTO } from "../router/auto.ts";
 import { route } from "../engine/route.ts";
-import { run } from "../engine/run.ts";
+import { type Piece, run } from "../engine/run.ts";
 import { TOOL_NAMES, WEB } from "../tools/toolbox.ts";
 import type { Language } from "../voice/voice.ts";
 import { sounds } from "../voice/wav.ts";
@@ -17,6 +19,7 @@ import { sameModel } from "../ollama/client.ts";
 import { params } from "../engine/tuning.ts";
 import { MAX_FILE, pictureOf, publicFile, send, tooBig } from "../api/files.ts";
 import { kindOf } from "../files/shelf.ts";
+import { Answers } from "./answers.ts";
 import { Library, type MessageRow } from "./library.ts";
 import { Session } from "./session.ts";
 
@@ -96,7 +99,21 @@ const OLLAMA = {
   frequency_penalty: 0,
 };
 
-export function createInterface(astral: Astral, options: InterfaceOptions) {
+const answer = z.strictObject({
+  talk: uuid,
+  id: uuid,
+  parent: uuid,
+  at: z.int(),
+  request: z.unknown(),
+});
+
+/** What the page shares with /v1. */
+interface Shared {
+  maxBody: number;
+  begin: (request: ChatRequest, signal: AbortSignal) => Promise<AsyncGenerator<Piece>>;
+}
+
+export function createInterface(astral: Astral, options: InterfaceOptions, { maxBody, begin }: Shared) {
   const {
     family,
     ollama,
@@ -113,6 +130,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions) {
   } = astral;
   const session = new Session(options.port);
   const library = new Library(store.db);
+  const answers = new Answers(library);
   const app = new Hono();
 
   const read = async <T>(c: Context, shape: z.ZodType<T>): Promise<T> => {
@@ -258,11 +276,12 @@ export function createInterface(astral: Astral, options: InterfaceOptions) {
       Object.entries(family.models).map(async ([id, m]) => {
         const base = family.bases[m.base];
         const { window, limit, sees } = await catalog.about(base);
+        const effort = m.effortWithTools ?? m.defaultEffort; // the page always gives them tools
         const factory = {
           ...await sampling(base.ollama),
-          max_tokens: family.outputTokens,
+          max_tokens: m.efforts[effort].think && base.thinkingTokens || family.outputTokens,
           context: limit,
-          effort: m.defaultEffort,
+          effort,
           keep_minutes: base.resident ? -1 : 30,
           compact_after: m.compact.after,
           compact_before: m.compact.before ?? Math.floor(limit * 0.85),
@@ -275,7 +294,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions) {
           name: m.name,
           ollama: base.ollama,
           factoryOllama: lineup.factoryOf(id),
-          defaultEffort: m.defaultEffort,
+          defaultEffort: tuning.of(id).effort ?? effort,
           efforts,
           window,
           limit: most,
@@ -331,11 +350,37 @@ export function createInterface(astral: Astral, options: InterfaceOptions) {
     return c.body(null, 204);
   });
 
+  const follow = async (c: Context, id: string) => {
+    const live = answers.follow(id);
+    if (!live) throw missing();
+    const about = { id: `chatcmpl-${id}`, model: AUTO };
+    const body = await eventStream(live.pieces, about, { includeUsage: true, notices: true }, live.leave);
+    return c.body(body, 200, { "content-type": "text/event-stream; charset=utf-8" });
+  };
+  const large = () => {
+    throw new ApiError(413, "request_too_large", `The request is over ${maxBody / 1024 / 1024} MB.`);
+  };
+  /** The answer goes on if this connection is lost. */
+  app.post("/app/answers", bodyLimit({ maxSize: maxBody, onError: large }), async (c) => {
+    const { request, ...ordered } = await read(c, answer);
+    const chat = parseChatRequest(request);
+    if (!library.get(ordered.talk)) throw missing();
+    answers.begin({ ...ordered, voice: !!chat.astral?.voice }, (signal) => begin(chat, signal));
+    return await follow(c, ordered.id);
+  });
+  /** To go on with one, from another page or after losing the connection. */
+  app.get("/app/answers/:id", (c) => follow(c, idOf(c)));
+  app.delete("/app/answers/:id", async (c) => {
+    await answers.stop(idOf(c));
+    return c.body(null, 204);
+  });
+
   /** With its files, and the summaries of any of its branches. */
   app.delete("/app/conversations/:id", async (c) => {
     const id = idOf(c);
     const found = library.get(id);
     if (!found) return c.body(null, 204);
+    await answers.stopAll(id);
     await scheduler.interrupt(); // it could be writing the summary that is about to be deleted
     for (const branch of branches(found.messages)) {
       const talk = await compactor.open(branch.map(({ role, content }) => ({ role, content })), true);

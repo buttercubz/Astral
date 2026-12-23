@@ -5,6 +5,7 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Astral } from "../engine/astral.ts";
 import { header, sounds } from "../voice/wav.ts";
+import { languageOf } from "../engine/language.ts";
 import { ApiError, unsupported } from "./errors.ts";
 
 export const HEARS = "astral-oido", SPEAKS = "astral-voz";
@@ -65,7 +66,9 @@ export function audioApi({ voice }: Astral) {
     } catch (error) {
       throw new ApiError(400, "invalid_audio_format", `${(error as Error).message}.`, "file");
     }
-    return c.json({ text: anything ? await voice.hear(wav, language, c.req.raw.signal) : "" });
+    const text = anything ? await voice.hear(wav, language, c.req.raw.signal) : "";
+    // OpenAI says it too, when it is asked for more detail. Here only if what has been heard makes it clear.
+    return c.json({ text, language: languageOf(text) });
   });
 
   app.post("/speech", async (c) => {

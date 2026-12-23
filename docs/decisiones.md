@@ -39,6 +39,8 @@ Visto en su código o ejecutándolo, en la versión 0.40.25:
 
 - **Un turno que no volvía.** Si el cliente se iba justo al llegar un trozo, la respuesta quedaba a medias y Astral no contestaba a nadie más. Ahora la respuesta siempre se cierra.
 - **Diez segundos de silencio cada 16 respuestas habladas**, al llenarse la memoria de Lupus. Se recarga mientras suena su respuesta.
+- **Respuestas perdidas al cortarse la conexión.** Las escribía el servidor, pero las guardaba la página: con el móvil bloqueado o un túnel caído se perdían minutos de trabajo, y el chat podía quedar vacío. Ahora las guarda Astral y la página solo mira.
+- **Filas encima del razonamiento** mientras buscaba y pensaba a la vez. Cada fila perseguía su sitio con una animación y el texto crecía más deprisa. Ahora no se animan.
 - **Personas en vídeos que no las pedían.** Lupus escribía «cámara en mano», y el modelo ponía a alguien detrás. Ahora la cámara está quieta o se desliza, y se dice que no hay nadie.
 
 ## Lo que falta

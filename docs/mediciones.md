@@ -32,6 +32,17 @@ Hasta 5 minutos por respuesta. Muse, en `medium`; los demás, pensando. A Gemma 
 
 Ya con las reglas de Astral, elige el modelo justo en 135 de 150 y se queda corto en 6.
 
+### Corvus, pensando y sin pensar
+
+El 23 de diciembre de 2026, en el M4 Pro. Las 20 preguntas son abiertas, de datos cortos, una vez cada una, con una búsqueda inventada que no ayudaba; los mensajes son los de un chat real en el que había fallado:
+
+| | Sin pensar | Pensando |
+|---|---|---|
+| Datos sencillos | 14 de 20, 0,4 s | **19 de 20**, 2,6 s; la peor, 15 s |
+| Busca, en los dos mensajes en que había fallado | 3 de 20 | **12 de 12** |
+
+Con todo lo de ahora, en cuatro mensajes de ese chat: busca o abre el enlace 17 de 17 veces, y contesta en español las 17. El relevo a Lupus se probó una vez con los modelos reales, con un tope de 40 tokens para forzarlo: 6,9 s en total.
+
 ## Buscar en internet
 
 Sin pedirlo, solo mirando si el modelo pide la herramienta. Diez preguntas cuya respuesta cambia (cargos, precios, versiones, récords) y otras que no:
@@ -123,6 +134,21 @@ Con voces sintéticas:
 | Palabras mal oídas | del 1,5 al 4,5 %, casi todas en «Ollama» |
 | Una foto pedida hablando | 24,6 s hasta la frase final |
 
+## En un Mac de 24 GB
+
+El 23 de diciembre de 2026, en un M4 Pro con otros programas abiertos y el intercambio con el disco ya en uso. Una vez cada cosa, y los dos primeros mientras se descargaba otro modelo:
+
+| | LFM3 1.7B | Gemma 4 e4b | Gemma 4 26B |
+|---|---|---|---|
+| Carga | 0,9 s | 5,9 s | 8,2 s |
+| Escribe, tokens/s | 116 | 42 | 50 |
+| Lee unos 4.000 a 5.000 tokens, por segundo | 1.638 | 948 | 585 |
+| Memoria | 1,7 GB | 9,5 GB | 16,6 GB |
+
+- **El 26B funciona, pero aprieta:** quedó libre el 14 % de la memoria y se movieron 9 GB entre memoria y disco. Una función corta con Draco tardó 25 s, con la carga incluida.
+- **Clasificar con e4b:** de las 50 peticiones nuevas, 45 con el tipo correcto y 46 con el modelo justo, 3 cortas y ninguna difícil a Corvus, en 0,31 s.
+- **Voz:** abrirla, 4,1 s; una respuesta escrita, 2,7 s. Transcribió bien dos frases sintéticas.
+
 ## Lo que está sin medir
 
 - La voz con micrófonos y personas de verdad, el eco con altavoces, Safari y el móvil.
@@ -130,4 +156,4 @@ Con voces sintéticas:
 - Conversaciones que lleguen de verdad al tope de Lupus o Draco.
 - Resumir una conversación larga sin perder datos: solo hay una prueba corta, 10 de 10.
 - Auto y voz con un modelo distinto del que trae Lupus.
-- Cualquier equipo que no sea el de arriba.
+- Cualquier equipo que no sean esos dos.

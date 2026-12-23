@@ -59,8 +59,13 @@ export class FakeOllama {
     `# Viaje a ../Roma: "plan" ${n}\n\n## Objetivo\nIr.\n\n## Datos exactos\nHotel 217.`;
   summaryMs = 0;
   /** What the model says in each pass, in order. Without it, the usual greeting. */
-  script: { content?: string; thinking?: string; calls?: [name: string, args: Record<string, unknown>][] }[] =
-    [];
+  script: {
+    content?: string;
+    thinking?: string;
+    calls?: [name: string, args: Record<string, unknown>][];
+    /** It runs out of room. */
+    cut?: boolean;
+  }[] = [];
   sorted: unknown = null;
   heard = "Hola, Astral.";
   /** Somebody has closed the connection while it was speaking. */
@@ -196,7 +201,8 @@ export class FakeOllama {
             if (scene.content) line({ message: { content: scene.content }, done: false });
             const tool_calls = scene.calls?.map(([name, args]) => ({ function: { name, arguments: args } }));
             line({ message: { content: "", tool_calls }, done: false });
-            line({ done: true, done_reason: "stop", prompt_eval_count: read, eval_count: 7 });
+            const done_reason = scene.cut ? "length" : "stop";
+            line({ done: true, done_reason, prompt_eval_count: read, eval_count: 7 });
             closed = true;
             free();
             return controller.close();

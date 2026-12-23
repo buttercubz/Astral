@@ -46,6 +46,11 @@ const now = () => Math.floor(Date.now() / 1000);
 export async function completion(pieces: AsyncGenerator<Piece>, { id, model }: About) {
   const said = { reasoning: "", content: "" };
   for await (const piece of pieces) {
+    // The second time it says who answers, it is another one that begins again.
+    if (piece.type === "notice" && piece.notice.event === "routed") {
+      model = piece.notice.model;
+      said.reasoning = said.content = "";
+    }
     if (piece.type === "notice") continue;
     if (piece.type !== "end") {
       said[piece.type] += piece.text;
@@ -85,7 +90,11 @@ export async function eventStream(
   /** Without the notices nobody asked for: they would pass for a beginning when the model can still fail. */
   const following = async () => {
     let next = await pieces.next();
-    while (!notices && !next.done && next.value.type === "notice") next = await pieces.next();
+    while (!next.done && next.value.type === "notice") {
+      if (next.value.notice.event === "routed") model = next.value.notice.model;
+      if (notices) break;
+      next = await pieces.next();
+    }
     return next;
   };
   const first = following();

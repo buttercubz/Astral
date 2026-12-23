@@ -206,3 +206,33 @@ Deno.test("the same efforts in other words", () => {
   assertEquals(said("astral-lupus", [true]), [true, true, true, true, true]);
   assertEquals(said("astral-draco", []), [false, false, false, false, false]);
 });
+
+test("in a smaller Mac, where the big ones do not fit, they are changed one by one", async ({ put, ask, fake, astral }) => {
+  const { gpuGB, marginGB } = astral.family;
+  astral.family.gpuGB = 19.1;
+  try {
+    assertEquals(
+      (await put("lupus", "new:4b"))[0],
+      200,
+      "Draco still has no room, and that is not its fault",
+    );
+    const [status, { error }] = await put("draco", "gemma4:26b");
+    assertEquals([status, error.code], [409, "does_not_fit"]);
+    assertMatch(error.message, /^Draco would have no room: gemma4:26b takes 16\.7 GB/);
+    assertEquals(astral.family.bases.lfm3.resident, true);
+
+    astral.family.marginGB = 1; // now it fits, but only alone
+    assertEquals([(await put("draco", "gemma4:26b"))[0], (await put("cetus", "gemma4:26b"))[0]], [200, 200]);
+    assertEquals(astral.family.bases.lfm3.resident, false);
+    await ask({ model: "astral-corvus" });
+    await ask({ model: "astral-draco" });
+    assertEquals([...fake.loaded.keys()], ["gemma4:26b"], "the small one leaves its place");
+    await ask({ model: "astral-corvus" });
+    assertEquals([...fake.loaded.keys()], ["lfm3"], "and the other way round");
+
+    assertEquals([(await put("draco", "new:4b"))[0], (await put("cetus", "new:4b"))[0]], [200, 200]);
+    assertEquals(astral.family.bases.lfm3.resident, true);
+  } finally {
+    Object.assign(astral.family, { gpuGB, marginGB });
+  }
+});

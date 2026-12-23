@@ -24,6 +24,8 @@ export interface Base {
    * x key-value heads x head size x 2 bytes. Layers with a sliding window have a ceiling, and that is `fixedGB`.
    */
   cache: { bytesPerToken: number; fixedGB: number };
+  /** Cap for thinking plus answer, if it gets lost when it thinks for long. Otherwise, the one of the family. */
+  thinkingTokens?: number;
 }
 
 export interface Model {
@@ -100,6 +102,8 @@ export const family: Family = {
       loadSeconds: 1.1,
       resident: true,
       cache: { bytesPerToken: 6 * 2 * 4 * 128 * 2, fixedGB: 0 },
+      // All it got right in Spanish and in facts took under 4,000, and none of the 9 that went over 16,000 was right.
+      thinkingTokens: 4_500,
     },
     gemma: {
       ollama: "gemma4:26b",
@@ -148,9 +152,9 @@ export const family: Family = {
         extra: { think: true },
         max: { think: true },
       },
-      // Choosing among three tools, 8 of 8 against 7 of 8 without thinking, and it still takes about a second.
+      // Without thinking it says that it has looked when it has not: it searched 3 times out of 20, and 12 of 12 thinking.
       effortWithTools: "medium",
-      tools: ["web_search", "list_files", "read_file", "search_files", "device_status"],
+      tools: ["web_search", "web_fetch", "list_files", "read_file", "search_files", "device_status"],
       compact: { after: 6_000, before: 8_000, keep: 2_000 },
     },
     "astral-lupus": {

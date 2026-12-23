@@ -20,7 +20,9 @@ export type Notice =
   | { event: "loading"; model: string; seconds: number }
   /** During a `create_image`, an `edit_image` or a `create_video`. */
   | Progress
-  | ({ event: "tool"; status: "running" | "done" | "failed" } & Omit<Step, "ok">);
+  | ({ event: "tool"; status: "running" | "done" | "failed" } & Omit<Step, "ok">)
+  /** For the page, when it comes back to an answer that has already begun. */
+  | { event: "so_far"; message: { content: string; extra: Record<string, unknown> } };
 
 export type Piece =
   | { type: "notice"; notice: Notice }
@@ -76,6 +78,7 @@ export async function* run(
         theirs: route.theirs,
         search: route.search,
         question: route.question,
+        address: route.address,
         documents: route.documents,
         desk: route.desk,
         limit: route.limit,
@@ -112,6 +115,6 @@ export async function* run(
     giveBack();
     // Between two sentences there is no time to summarize. It is done when it goes on in writing.
     if (answered && route.spoken) voice.rest(route.base, (s) => compactor.read(route, talk, answer, s));
-    else if (answered && route.compact) compactor.after(route, talk, answer);
+    else if (answered && answer && route.compact) compactor.after(route, talk, answer);
   }
 }

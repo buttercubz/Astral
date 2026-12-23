@@ -5,8 +5,6 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } fr
 import { TextShimmer } from "@/components/motion/text-shimmer.tsx";
 import { cn } from "@/lib/utils.ts";
 import { api, type Note, urlOf } from "./api.ts";
-import { desk } from "./desk.ts";
-import { languageOf } from "./strings.ts";
 import { focus, IconButton, useSay } from "./ui.tsx";
 import { LONGEST_MS, type Recorded, Recorder } from "./voice/recorder.ts";
 
@@ -37,8 +35,7 @@ export function Recording(props: {
     if (!recorded) return on.current.onClose(say("nothingHeard"));
     setState("writing");
     try {
-      const language = languageOf(desk.get().settings.language);
-      const text = (await api.hear(recorded.sound, language, hearing.signal)).trim();
+      const text = (await api.hear(recorded.sound, hearing.signal)).text.trim();
       if (hearing.signal.aborted) return;
       if (!/[\p{L}\p{N}]/u.test(text)) return on.current.onClose(say("nothingHeard"));
       if (send) on.current.onSend(text, recorded);

@@ -13,7 +13,7 @@ import { audioApi } from "./audio.ts";
 import { ApiError, toApiError } from "./errors.ts";
 import { filesApi } from "./files.ts";
 import { imagesApi } from "./images.ts";
-import { parseChatRequest } from "./schema.ts";
+import { type ChatRequest, parseChatRequest } from "./schema.ts";
 
 const MAX_BODY = 40 * 1024 * 1024;
 
@@ -22,7 +22,16 @@ type Env = { Variables: { key: Key; request: string } };
 export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env> {
   const { family, catalog, ollama, scheduler, store, shelf, painter, filmer, tuning } = astral;
   const app = new Hono<Env>();
-  const page = options && createInterface(astral, options);
+  /** Chooses who answers, and leaves the answer ready to be read. */
+  const begin = async (request: ChatRequest, key: Key, id: string, signal: AbortSignal) => {
+    const chosen = await route(astral, request, signal);
+    return { chosen, pieces: measured(chosen, signal, key, id) };
+  };
+  const page = options && createInterface(astral, options, {
+    maxBody: MAX_BODY,
+    begin: async (request, signal) =>
+      (await begin(request, await store.interfaceKey(), crypto.randomUUID(), signal)).pieces,
+  });
   const born = Math.floor(Date.now() / 1000);
 
   const keyOf = (c: Context) => {
@@ -133,8 +142,7 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
     // Whatever ends the request, this is what stops the model: the client leaving or the stream being cancelled.
     const stop = new AbortController();
     const signal = AbortSignal.any([c.req.raw.signal, stop.signal]);
-    const chosen = await route(astral, request, signal);
-    const pieces = measured(chosen, signal, c.get("key"), c.get("request"));
+    const { chosen, pieces } = await begin(request, c.get("key"), c.get("request"), signal);
     const about = { id: `chatcmpl-${c.get("request")}`, model: chosen.name };
 
     c.header("x-astral-route", describe(chosen));
@@ -167,9 +175,15 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
     let turnAt: number | null = null;
     let end: Extract<Piece, { type: "end" }> | undefined;
     let outcome = "client_closed";
+    let said = false;
     try {
       for await (const piece of run(astral, chosen, signal, () => turnAt = Date.now())) {
+        if (piece.type === "content") said ||= !!piece.text.trim();
         if (piece.type === "end") [end, outcome] = [piece, piece.reason];
+        if (outcome === "length" && !said && chosen.relay) {
+          outcome = "relayed";
+          break;
+        }
         yield piece;
       }
     } catch (error) {
@@ -193,6 +207,8 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
       store.record(row);
       console.log(JSON.stringify({ ...row, key: key.name }));
     }
+    // Nobody has seen anything yet, so the one that goes on begins from the beginning.
+    if (outcome === "relayed") yield* measured(await chosen.relay!(), signal, key, `${request}-2`);
   }
 
   return app;

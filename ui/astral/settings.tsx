@@ -102,12 +102,12 @@ export function Settings({ onClose, onInternet, onAdvanced }: {
         type="button"
         onClick={onAdvanced}
         className={cn(
-          "mt-3 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
+          "mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-4 py-2 text-left transition-colors hover:bg-foreground/[0.04] max-sm:flex-col max-sm:items-start",
           focus,
         )}
       >
         {say("p_advanced")}
-        <span className="text-sm text-muted-foreground max-sm:hidden">{say("p_advancedNote")}</span>
+        <span className="text-sm text-muted-foreground">{say("p_advancedNote")}</span>
       </button>
       <h3 className="mt-7 text-sm text-muted-foreground max-sm:hidden">{say("shortcuts")}</h3>
       <ul className="mt-1 max-sm:hidden">

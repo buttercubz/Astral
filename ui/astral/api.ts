@@ -1,6 +1,7 @@
 /** Everything the page asks to Astral. Chatting uses /v1, like any other app. */
 
 import type { Name } from "./stars.ts";
+import type { Language } from "./strings.ts";
 
 export type Effort = "low" | "medium" | "high" | "extra" | "max";
 export const EFFORTS: Effort[] = ["low", "medium", "high", "extra", "max"];
@@ -127,7 +128,8 @@ export interface Extra {
   note?: Note;
   /** It was said aloud. */
   voice?: boolean;
-  end?: "stop" | "length" | "stopped" | "error";
+  /** Lost: the page was closed, or the connection cut, before it was whole. */
+  end?: "stop" | "length" | "stopped" | "lost" | "error";
   error?: string;
   /** Of the error, to say it in the language of the page. */
   code?: string;
@@ -205,7 +207,9 @@ export type Notice =
   | { event: "painting"; step: number; of: number }
   /** From 0 to 1, and the seconds that are left. */
   | { event: "filming"; progress: number; left: number }
-  | ({ event: "tool" } & Step);
+  | ({ event: "tool" } & Step)
+  /** Coming back to an answer that has already begun: everything there is until now. */
+  | { event: "so_far"; message: Pick<Message, "content" | "extra"> };
 
 export class Failure extends Error {
   constructor(message: string, readonly code: string, readonly status: number) {
@@ -264,6 +268,8 @@ export const api = {
   saveMessage: (talk: string, { id, ...rest }: Message, keepalive = false) =>
     ask("PUT", `/app/conversations/${talk}/messages/${id}`, rest, { keepalive }),
   remove: (id: string) => ask("DELETE", `/app/conversations/${id}`),
+  /** When it comes back, what there was is kept and the model has stopped. */
+  stop: (answer: string) => ask("DELETE", `/app/answers/${answer}`),
   attach: async (talk: string, file: Blob, name: string): Promise<StoredFile> =>
     await (await ask("POST", `/app/conversations/${talk}/files?name=${encodeURIComponent(name)}`, file))
       .json(),
@@ -278,12 +284,12 @@ export const api = {
   /** Gets ready to talk, and answers when whoever hears, thinks and speaks are all in memory. Or lets them go. */
   voice: (on: boolean, what: { model?: string; language?: string } = {}, init?: RequestInit) =>
     ask("POST", "/app/voice", { on, ...what }, init),
-  hear: async (sound: Blob, language: string, signal: AbortSignal): Promise<string> => {
+  /** And in which language, if it is clear. It is not told which one to expect: with the wrong one it hears nonsense. */
+  hear: async (sound: Blob, signal: AbortSignal): Promise<{ text: string; language?: Language }> => {
     const form = new FormData();
-    form.set("file", sound, "voice.wav");
+    form.set("file", sound, "sound.wav");
     form.set("model", "astral-oido");
-    form.set("language", language);
-    return (await (await ask("POST", "/v1/audio/transcriptions", form, { signal })).json()).text;
+    return await (await ask("POST", "/v1/audio/transcriptions", form, { signal })).json();
   },
   /** 24 kHz, one channel and 16 bits, while it is being made. */
   speak: async (input: string, language: string, signal: AbortSignal) => {
@@ -319,15 +325,36 @@ export interface ChatRequest {
   astral?: { tools: "all" | string[]; space: string; make?: Make; search?: boolean; voice?: string };
 }
 
-/** One streamed answer. Aborting the signal stops the model. */
+/** One streamed answer that is not kept anywhere. Aborting the signal stops the model. */
 export async function* chat(request: ChatRequest, signal: AbortSignal): AsyncGenerator<Piece> {
-  const body = {
-    ...request,
-    stream: true,
-    stream_options: { include_usage: true },
-    astral: { ...request.astral, events: true },
-  };
-  const response = await ask("POST", "/v1/chat/completions", body, { signal });
+  const body = { ...request, stream: true, stream_options: { include_usage: true } };
+  yield* pieces(await ask("POST", "/v1/chat/completions", body, { signal }));
+}
+
+/** Where an answer goes, so that Astral keeps it. */
+export interface Ordered {
+  talk: string;
+  id: string;
+  parent: string;
+  at: number;
+}
+/** An answer for a conversation. It goes on without the page: aborting the signal only stops listening to it. */
+export async function* answer(
+  ordered: Ordered,
+  request: ChatRequest,
+  signal: AbortSignal,
+): AsyncGenerator<Piece> {
+  yield* pieces(await ask("POST", "/app/answers", { ...ordered, request }, { signal }));
+}
+/** Listens again to one that has already begun, from the beginning. */
+export async function* follow(id: string, signal: AbortSignal): AsyncGenerator<Piece> {
+  yield* pieces(await ask("GET", `/app/answers/${id}`, undefined, { signal }));
+}
+/** It has not been Astral who has failed, but the way to it: the answer may be there. */
+export const isAway = (error: unknown) =>
+  !(error instanceof Failure) || !error.code || ["unreachable", "cut"].includes(error.code);
+
+async function* pieces(response: Response): AsyncGenerator<Piece> {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let rest = "";
   let end: Extract<Piece, { type: "end" }> | undefined;

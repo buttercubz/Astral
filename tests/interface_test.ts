@@ -259,7 +259,8 @@ test("conversations stay as the user has put them", async ({ send, get, astral }
 test("what is set in a model is kept, and only what makes sense", async ({ send, get }) => {
   const state = async () => await (await get("/app/state")).json();
   const { models } = await state();
-  assertEquals(models[0].factory.effort, "low");
+  assertEquals([models[0].factory.effort, models[0].factory.max_tokens], ["medium", 4_500]);
+  assertEquals([models[1].factory.effort, models[1].factory.max_tokens], ["medium", 26_000]);
   assertEquals(models[1].factory.keep_minutes, 30);
   const set = (params: unknown) => send("PUT", "/app/settings", { params });
   assertEquals((await set({ "astral-draco": { temperature: 0.35, stop: ["FIN"], seed: 42 } })).status, 204);
@@ -344,4 +345,77 @@ test("a video can be played from anywhere in it", async ({ get, page, astral }) 
   assertEquals(await part("bytes=50-5000"), [206, "bytes 50-99/100", 50, 50]);
   assertEquals(await part("bytes=200-"), [416, "bytes */100", 0, null]);
   assertEquals(await part("lines=1-2"), [200, null, 100, 0]);
+});
+
+/** A conversation with a question, and what the page sends to have it answered. */
+async function asked(send: Awaited<ReturnType<typeof open>>["send"], content: string) {
+  const [talk, question, answer] = [id(), id(), id()];
+  const row = { title: "Hola", leaf: answer, model: null, updated: 5, pinned: 0 };
+  await send("PUT", `/app/conversations/${talk}`, row);
+  await send("PUT", `/app/conversations/${talk}/messages/${question}`, user(content));
+  const request = { model: "astral-lupus", messages: [{ role: "user", content }] };
+  return { talk, answer, order: { talk, id: answer, parent: question, at: 2, request } };
+}
+
+test("an answer goes on and is kept although the page leaves", async ({ fake, send, get }) => {
+  const { talk, answer, order } = await asked(send, "slow");
+  const last = async () => (await (await get(`/app/conversations/${talk}`)).json()).messages.at(-1);
+  const response = await send("POST", "/app/answers", order);
+  assertEquals((await last()).extra.end, "lost", "it is there from the start, in case Astral is closed");
+  await response.body!.cancel();
+  while ((await last()).extra.end === "lost") await new Promise((resolve) => setTimeout(resolve, 10));
+  assertEquals(fake.stopped, 0);
+  const { id: kept, parent, content, extra } = await last();
+  assertEquals([kept, parent, content], [answer, order.parent, "¡Hola señor!"]);
+  assertEquals([extra.end, extra.model, extra.effort, extra.tokens], ["stop", "astral-lupus", "medium", 27]);
+  assertEquals(extra.reasoning, "Pienso. ");
+  assertEquals((await get(`/app/answers/${answer}`)).status, 404, "it is over");
+  const { conversation } = await (await get(`/app/conversations/${talk}`)).json();
+  assertEquals(conversation.model, "astral-lupus");
+});
+
+test("coming back to an answer gives what there was and what is to come, once", async ({ send, get }) => {
+  const { answer, order } = await asked(send, "slow");
+  await (await send("POST", "/app/answers", order)).body!.cancel();
+  const text = await (await get(`/app/answers/${answer}`)).text();
+  const chunks = text.split("\n\n").filter((e) => e.startsWith("data: {")).map((e) => JSON.parse(e.slice(6)));
+  assertEquals(chunks.filter((c) => c.astral?.event === "so_far").length, 1);
+  const { message } = chunks.find((c) => c.astral?.event === "so_far").astral;
+  const rest = chunks.map((c) => c.choices[0]?.delta.content ?? "").join("");
+  assertEquals(message.content + rest, "¡Hola señor!");
+  assertEquals(message.extra.end, undefined);
+});
+
+test("only the user stops an answer, and what there was stays", async ({ fake, astral, send, get }) => {
+  const { talk, answer, order } = await asked(send, "forever");
+  const last = async () => (await (await get(`/app/conversations/${talk}`)).json()).messages.at(-1);
+  const reader = (await send("POST", "/app/answers", order)).body!.getReader();
+  for (let read = ""; !read.includes('"content":"a"');) {
+    read += new TextDecoder().decode((await reader.read()).value);
+  }
+  await reader.cancel();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert(astral.scheduler.status().busy, "nobody is listening, and it goes on");
+  assertEquals((await send("DELETE", `/app/answers/${answer}`)).status, 204);
+  const { content, extra } = await last();
+  assertMatch(content, /^a+$/);
+  assertEquals(extra.end, "stopped");
+  await until(() => fake.stopped === 1);
+
+  // Deleting the conversation stops it too, and leaves nothing behind.
+  const other = await asked(send, "forever");
+  await (await send("POST", "/app/answers", other.order)).body!.cancel();
+  assertEquals((await send("DELETE", `/app/conversations/${other.talk}`)).status, 204);
+  assertEquals((await get(`/app/conversations/${other.talk}`)).status, 404);
+  await until(() => !astral.scheduler.status().busy);
+});
+
+test("a failure is told and kept, and a strange order is refused", async ({ send, get }) => {
+  const { talk, order } = await asked(send, "fail");
+  assertMatch(await (await send("POST", "/app/answers", order)).text(), /"code":"model_failed"/);
+  const { messages } = await (await get(`/app/conversations/${talk}`)).json();
+  assertEquals([messages.at(-1).extra.end, messages.at(-1).extra.code], ["error", "model_failed"]);
+  assertEquals((await send("POST", "/app/answers", { ...order, talk: id() })).status, 404);
+  assertEquals((await send("POST", "/app/answers", { ...order, request: { messages: [] } })).status, 400);
+  assertEquals((await send("POST", "/app/answers", order, { origin: "https://example.com" })).status, 401);
 });

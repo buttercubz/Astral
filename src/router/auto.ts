@@ -24,7 +24,7 @@ export const SORTER_TOKENS = 3_000;
  * By difficulty. For 1 the design leaves it between Corvus thinking and Lupus without thinking; it is Lupus because
  * those are mostly texts to rewrite, where Corvus gets 6 out of 10 in Spanish.
  */
-const LEVELS: { name: string; effort: Effort }[] = [
+export const LEVELS: { name: string; effort: Effort }[] = [
   { name: "astral-corvus", effort: "low" },
   { name: "astral-lupus", effort: "low" },
   { name: "astral-lupus", effort: "medium" },
@@ -53,6 +53,18 @@ export const asksForCode = (text: string) => codes.test(text);
 
 /** Whether it is worth asking if it wants a picture or a video. Only a filter: it has to let through what could be. */
 export const mayBeToMake = (text: string) => text.length < 2_000 && makes.test(text);
+
+const CHATTING =
+  "hola|buen[oa]s(?: (?:d[ií]as|tardes|noches))?|hey|gracias|muchas gracias|de nada|ok|okay|vale|dale|listo|perfecto|genial|adi[oó]s|chao|hasta (?:luego|ma[ñn]ana|pronto)|qu[eé] tal|c[oó]mo (?:est[aá]s|va|te va)|est[aá]s ah[ií]|(?:qu[eé]|qui[eé]n) eres|qu[eé] puedes hacer|c[oó]mo te llamas|hello|hi|thanks|thank you|good (?:morning|afternoon|evening|night)|bye|how are you|what'?s up|are you there|who are you|what can you do";
+const chatting = new RegExp(`(?<!\\p{L})(?:${CHATTING})(?!\\p{L})`, "giu");
+const ASKING =
+  "cu[aá]nt[oa]s?|qu[eé]|qui[eé]n(?:es)?|c[oó]mo|cu[aá]l(?:es)?|d[oó]nde|cu[aá]ndo|por qu[eé]|(?:en|a|de|con) (?:qu[eé]|qui[eé]n|cu[aá]l)|dime|capital|pasa|convierte|calcula|how|what|who|when|where|which|why|tell me|convert|calculate";
+const asking = new RegExp(`^[^\\p{L}\\p{N}]*(?:${ASKING})(?!\\p{L})`, "iu");
+/** Whether something this short asks for a fact, and is not a greeting. The small one gets more right if it thinks. */
+export function asksForFact(text: string): boolean {
+  const rest = text.replace(chatting, " ");
+  return /[\p{L}\p{N}]/u.test(rest) && (rest.includes("?") || asking.test(rest));
+}
 
 const KINDS = {
   chat: "talk, explain, translate, correct, write a text, reason, or answer about an attached picture",
@@ -229,5 +241,6 @@ export function choose(
   if (messages.some((m) => m.images)) atLeast(2, "image");
   if (tokens > LONG_TOKENS) atLeast(2, "long text");
   atLeast(before, "same conversation");
+  if (!level && asksForFact(last)) return { ...LEVELS[0], effort: "medium", level, why };
   return { ...LEVELS[level], level, why };
 }

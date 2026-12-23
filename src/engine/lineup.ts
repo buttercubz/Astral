@@ -111,11 +111,11 @@ export class Lineup {
       delete chosen[id];
       if (name !== null && !sameModel(name, this.factoryOf(id))) {
         chosen[id] = await this.#describe(name, measured);
-        this.#mustFit(chosen);
+        this.#mustFit(chosen, id);
         const { base } = chosen[id];
         if (!this.#known(name) && !(base.ollama in measured)) {
           measured[base.ollama] = base.memoryGB = await this.#measure(base, signal);
-          this.#mustFit(chosen);
+          this.#mustFit(chosen, id);
         }
       }
       this.store.saveSetting("lineup", { chosen, measured } satisfies Saved);
@@ -152,11 +152,17 @@ export class Lineup {
     return sizeGB ? Math.round(sizeGB * 1.04 * 10) / 10 : base.memoryGB; // it grows a little with the first answer
   }
 
-  #mustFit(chosen: Saved["chosen"]) {
+  /**
+   * The one that changes needs room, and nobody who has it can lose it. In a smaller Mac some have none to begin with,
+   * and they are changed one by one.
+   */
+  #mustFit(chosen: Saved["chosen"], id: string) {
     const team = { ...this.family, ...this.#team(chosen) };
-    for (const { name, base } of Object.values(team.models)) {
+    const hasRoom = (family: Family, model: string) =>
+      tokensThatFit(family, family.bases[family.models[model].base]) >= LEAST_TOKENS;
+    for (const [other, { name, base }] of Object.entries(team.models)) {
       const { ollama, memoryGB } = team.bases[base];
-      if (tokensThatFit(team, team.bases[base]) >= LEAST_TOKENS) continue;
+      if (hasRoom(team, other) || other !== id && !hasRoom(this.family, other)) continue;
       const why =
         `${name} would have no room: ${ollama} takes ${memoryGB} GB, and this machine has ${team.gpuGB}.`;
       throw new ApiError(409, "does_not_fit", why, "ollama");
@@ -182,6 +188,16 @@ export class Lineup {
     }
     const small = bases[models[this.family.scribe].base];
     for (const base of Object.values(bases)) base.resident = base === small && base.memoryGB <= SMALL_GB;
+    if (small.resident) {
+      // In a smaller Mac the biggest one may only fit alone. Then the small one comes and goes too: it loads in a second.
+      const haveRoom = () =>
+        Object.values(models).map((m) =>
+          tokensThatFit({ ...this.family, bases }, bases[m.base]) >= LEAST_TOKENS
+        );
+      const next = haveRoom();
+      small.resident = false;
+      small.resident = !haveRoom().some((yes, i) => yes && !next[i]);
+    }
     return { bases, models };
   }
 }

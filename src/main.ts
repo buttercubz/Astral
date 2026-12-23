@@ -22,6 +22,7 @@ if (Deno.args[0] === "key") Deno.exit(await keys(store, Deno.args.slice(1)));
 
 // For trying Astral on another Mac: its memory, and other names for the same models.
 family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
+family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
 for (const [key, base] of Object.entries(family.bases)) {
   base.ollama = Deno.env.get(`ASTRAL_BASE_${key.toUpperCase()}`) ?? base.ollama;
 }

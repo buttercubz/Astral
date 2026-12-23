@@ -1,17 +1,21 @@
 /** What the page knows and does. The components only show it. */
 
 import {
+  answer,
   api,
   chat,
   type ChatRequest,
   type Extra,
   Failure,
+  follow,
+  isAway,
   type Make,
   type Message,
   type ModelInfo,
   type Note,
   type Notice,
   type Params,
+  type Piece,
   type StoredFile,
 } from "./api.ts";
 import type { Settings, Status, Talk } from "./api.ts";
@@ -65,7 +69,9 @@ export interface Live {
     | "tool"
     | "painting"
     | "filming"
-    | "answering";
+    | "answering"
+    /** The connection has been lost. Astral goes on writing. */
+    | "away";
   start: number;
 }
 
@@ -100,6 +106,22 @@ export interface State {
 }
 
 const uuid = () => crypto.randomUUID();
+/** How long it waits before looking for Astral again. Coming back to the page, or to the network, does not wait. */
+const PATIENCE_MS = [500, 1_000, 2_000, 5_000];
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const waited = new AbortController();
+    const go = () => {
+      waited.abort();
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(go, ms);
+    const seen = () => document.visibilityState === "visible" && go();
+    signal.addEventListener("abort", go, { signal: waited.signal });
+    globalThis.addEventListener("online", go, { signal: waited.signal });
+    document.addEventListener("visibilitychange", seen, { signal: waited.signal });
+  });
 /** The tools that do not leave this machine. */
 const AT_HOME = [
   "list_files",
@@ -161,7 +183,6 @@ class Desk {
 
   async start() {
     addEventListener("hashchange", () => this.#follow());
-    addEventListener("pagehide", () => this.#rescue());
     document.addEventListener(
       "visibilitychange",
       () => document.visibilityState === "visible" && this.refresh(),
@@ -217,8 +238,23 @@ class Desk {
       if (!found) return this.show(null);
       const messages = Object.fromEntries(found.messages.map((m) => [m.id, m]));
       this.#set({ messages: { ...this.#state.messages, [id]: messages } });
+      // The last one may still be being written, if it was asked for from another page or before closing this one.
+      const last = found.messages.findLast((m) => m.role === "assistant");
+      if (last?.extra.end === "lost") this.#comeBack(id, last);
     }
     this.#set({ open: id });
+  }
+  async #comeBack(talk: string, message: Message) {
+    const stop = new AbortController();
+    const listening = follow(message.id, stop.signal);
+    // The first thing it says is how far it has got. If there is nothing, it was really lost.
+    const first = await listening.next().catch(() => null);
+    if (!first || first.done || this.#state.live[talk]) return stop.abort();
+    const whole = async function* () {
+      yield first.value;
+      yield* listening;
+    };
+    await this.#settle(talk, await this.#receive(talk, message, whole(), stop), null);
   }
   show(id: string | null) {
     const hash = id ? `#/c/${id}` : "";
@@ -459,7 +495,6 @@ class Desk {
     spoken?: Spoken,
   ): Promise<Message | undefined> {
     if (this.#state.live[talk]) return;
-    const fresh = this.talk(talk)!.model === null;
     const stop = new AbortController();
     let message: Message = {
       id: spoken?.answer ?? uuid(),
@@ -481,6 +516,59 @@ class Desk {
     this.#put(talk, message);
     this.#saveTalk({ ...this.talk(talk)!, leaf: message.id, updated: Date.now() });
 
+    const { make, search } = this.#state.messages[talk][parent].extra;
+    if (make && !this.#state.status?.makes?.[make]) {
+      const { [talk]: _, ...others } = this.#state.live;
+      this.#set({ live: others });
+      message = { ...message, extra: { ...message.extra, end: "stop", cannot: make } };
+      this.#put(talk, message);
+      await api.saveMessage(talk, message).catch(() => {});
+      return message;
+    }
+    const request: ChatRequest = {
+      model: choice.model,
+      reasoning_effort: choice.effort === "auto" ? undefined : choice.effort,
+      messages: this.#history(talk, parent),
+      astral: {
+        // Asking for it counts more than what is usual.
+        tools: this.#state.settings.web === false && !search ? AT_HOME : "all",
+        space: talk,
+        make,
+        search,
+        voice: spoken?.language,
+      },
+    };
+    const ordered = { talk, id: message.id, parent, at: message.at };
+    message = await this.#receive(talk, message, answer(ordered, request, stop.signal), stop, spoken);
+    if (!this.talk(talk)) return; // deleted meanwhile
+    await this.#settle(talk, message, choice.model, !!spoken);
+    return message;
+  }
+  /** Who has answered goes in the list, and the first answer gives the conversation its name. */
+  async #settle(id: string, { parent, extra }: Message, model: string | null, spoken = false) {
+    const talk = this.talk(id);
+    if (!talk) return;
+    await this.#saveTalk({ ...talk, model: extra.model ?? model, updated: Date.now() });
+    this.refresh();
+    if (talk.model !== null || !parent) return;
+    if (spoken) this.#unnamed.set(id, parent);
+    else if (extra.end === "stop") this.#name(id, parent);
+  }
+
+  /**
+   * Shows an answer while it arrives. It is Astral who writes and keeps it, so if the connection is lost it looks for it
+   * again and goes on from there.
+   */
+  async #receive(
+    talk: string,
+    message: Message,
+    pieces: AsyncGenerator<Piece>,
+    stop: AbortController,
+    spoken?: Spoken,
+  ): Promise<Message> {
+    if (!this.#state.live[talk]) {
+      this.#live(talk, { message: message.id, stop, notices: [], start: Date.now(), phase: "reading" });
+    }
     // Words arrive faster than the screen is painted.
     let painting = 0;
     let thinkingAt = 0;
@@ -491,85 +579,94 @@ class Desk {
         this.#put(talk, message);
       });
     };
-    try {
-      const { make, search } = this.#state.messages[talk][parent].extra;
-      if (make && !this.#state.status?.makes?.[make]) throw new Failure(make, "cannot_make", 501);
-      const request: ChatRequest = {
-        model: choice.model,
-        reasoning_effort: choice.effort === "auto" ? undefined : choice.effort,
-        messages: this.#history(talk, parent),
-        astral: {
-          // Asking for it counts more than what is usual.
-          tools: this.#state.settings.web === false && !search ? AT_HOME : "all",
-          space: talk,
-          make,
-          search,
-          voice: spoken?.language,
-        },
-      };
-      for await (const piece of chat(request, stop.signal)) {
-        if (piece.type === "notice") {
-          const { notice } = piece;
-          spoken?.onNotice(notice);
-          if (notice.event === "routed") {
-            update({ model: notice.model, effort: notice.effort, why: notice.why });
-          }
-          if (notice.event === "tool") {
-            const { event: _, ...step } = notice;
-            update({ steps: [...(message.extra.steps ?? []).filter((s) => s.id !== step.id), step] });
-          }
-          // It has just come into memory, and somebody else has probably left.
-          if (["painting", "filming"].includes(notice.event) && this.#phase(talk) !== notice.event) {
-            this.refresh();
-          }
-          const phase = notice.event === "routed" ? "reading" : notice.event;
-          this.#live(talk, { phase, notices: [...this.#state.live[talk].notices, notice] });
-          if (notice.event === "loading") setTimeout(() => this.refresh(), notice.seconds * 1000 + 400);
-        } else if (piece.type === "reasoning") {
-          if (this.#phase(talk) !== "thinking") this.#live(talk, { phase: "thinking" });
-          thinkingAt ||= Date.now();
-          update({ reasoning: (message.extra.reasoning ?? "") + piece.text });
-        } else if (piece.type === "content") {
-          if (this.#phase(talk) !== "answering") this.#live(talk, { phase: "answering" });
-          if (thinkingAt && !message.content) update({ thought: Date.now() - thinkingAt });
-          update({}, message.content + piece.text);
-          spoken?.onText(message.content);
-        } else {update({
-            end: piece.reason,
-            tokens: piece.tokens,
-            compacted: piece.compacted,
-            limit: piece.limit,
-            read: piece.read,
-          });}
-      }
-    } catch (error) {
-      if (stop.signal.aborted) update({ end: "stopped" });
-      else if (error instanceof Failure && error.code === "cannot_make") {
-        update({ end: "stop", cannot: error.message as Make });
+    const take = (piece: Piece) => {
+      if (piece.type === "notice") {
+        const { notice } = piece;
+        if (notice.event === "so_far") {
+          const { content, extra } = notice.message;
+          message = { ...message, extra: {} };
+          update(extra, content);
+          thinkingAt = extra.reasoning && !extra.thought ? Date.now() : 0;
+          this.#live(talk, {
+            phase: content ? "answering" : extra.reasoning ? "thinking" : this.#before(talk),
+          });
+          if (content) spoken?.onText(content);
+          return;
+        }
+        spoken?.onNotice(notice);
+        if (notice.event === "routed") {
+          // If it is not the first, another one begins again.
+          thinkingAt = 0;
+          const { model, effort, why } = notice;
+          update({ model, effort, why, reasoning: undefined, thought: undefined, steps: undefined }, "");
+        }
+        if (notice.event === "tool") {
+          const { event: _, ...step } = notice;
+          update({ steps: [...(message.extra.steps ?? []).filter((s) => s.id !== step.id), step] });
+        }
+        // It has just come into memory, and somebody else has probably left.
+        if (["painting", "filming"].includes(notice.event) && this.#phase(talk) !== notice.event) {
+          this.refresh();
+        }
+        const phase = notice.event === "routed" ? "reading" : notice.event;
+        this.#live(talk, { phase, notices: [...this.#state.live[talk].notices, notice] });
+        if (notice.event === "loading") setTimeout(() => this.refresh(), notice.seconds * 1000 + 400);
+      } else if (piece.type === "reasoning") {
+        if (this.#phase(talk) !== "thinking") this.#live(talk, { phase: "thinking" });
+        thinkingAt ||= Date.now();
+        update({ reasoning: (message.extra.reasoning ?? "") + piece.text });
+      } else if (piece.type === "content") {
+        if (this.#phase(talk) !== "answering") this.#live(talk, { phase: "answering" });
+        if (thinkingAt && !message.content) update({ thought: Date.now() - thinkingAt });
+        update({}, message.content + piece.text);
+        spoken?.onText(message.content);
       } else {
-        const { message, code } = error instanceof Failure
-          ? error
-          : { message: String(error), code: undefined };
-        update({ end: "error", error: message, code });
+        const { reason: end, tokens, compacted, limit, read } = piece;
+        update({ end, tokens, compacted, limit, read });
+      }
+    };
+    let failures = 0;
+    while (true) {
+      try {
+        for await (const piece of pieces) {
+          failures = 0;
+          take(piece);
+        }
+        break;
+      } catch (error) {
+        if (stop.signal.aborted) {
+          await api.stop(message.id).catch(() => {});
+          update({ end: "stopped" });
+          break;
+        }
+        let away = isAway(error);
+        if (!away) {
+          const { message: said, code } = error as Failure;
+          // It ended while nobody was listening, or the question never got there.
+          const found = code === "not_found" &&
+            await api.open(talk).catch((e) => isAway(e) ? "away" as const : undefined);
+          const kept = found && found !== "away" && found.messages.find((m) => m.id === message.id);
+          away = found === "away";
+          if (kept) message = kept;
+          else if (!away) update({ end: "error", error: said, code: failures ? "unreachable" : code });
+        }
+        if (!away) break;
+        this.#live(talk, { phase: "away" });
+        await pause(PATIENCE_MS[Math.min(failures++, PATIENCE_MS.length - 1)], stop.signal);
+        pieces = follow(message.id, stop.signal);
       }
     }
     if (thinkingAt && !message.extra.thought) update({ thought: Date.now() - thinkingAt });
     cancelAnimationFrame(painting);
-    if (!this.talk(talk)) return; // deleted meanwhile
-    this.#put(talk, message);
     const { [talk]: _, ...others } = this.#state.live;
     this.#set({ live: others });
-    await api.saveMessage(talk, message).catch(() => {});
-    await this.#saveTalk({
-      ...this.talk(talk)!,
-      model: message.extra.model ?? choice.model,
-      updated: Date.now(),
-    });
-    this.refresh();
-    if (spoken) {
-      if (fresh) this.#unnamed.set(talk, parent);
-    } else if (fresh && message.extra.end === "stop") this.#name(talk, parent);
+    if (this.talk(talk)) this.#put(talk, message);
     return message;
+  }
+  /** Before it says anything, what it was doing. If it was lost, it is back. */
+  #before(talk: string): Live["phase"] {
+    const phase = this.#phase(talk);
+    return !phase || phase === "away" ? "reading" : phase;
   }
   #live(talk: string, change: Partial<Live>) {
     this.#set({ live: { ...this.#state.live, [talk]: { ...this.#state.live[talk], ...change } as Live } });
@@ -607,15 +704,6 @@ class Desk {
       return; // it keeps the first words
     }
     if (title && title.length <= 80 && this.talk(talk)?.title === before) this.rename(talk, title);
-  }
-
-  /** The page is closing with answers half way: what there is gets saved. */
-  #rescue() {
-    for (const [talk, { message }] of Object.entries(this.#state.live)) {
-      const half = this.#state.messages[talk][message];
-      api.saveMessage(talk, { ...half, extra: { ...half.extra, end: "stopped" } }, true).catch(() => {});
-      api.saveTalk(this.talk(talk)!, true).catch(() => {});
-    }
   }
 }
 

@@ -22,7 +22,7 @@ flowchart LR
 | `config/family.ts` | la familia: qué modelo hay detrás de cada nombre, cuánto ocupa y qué hace cada nivel |
 | `src/main.ts`, `src/keys.ts` | el arranque y las claves |
 | `src/api/` | las rutas de OpenAI: qué se acepta (`schema.ts`), cómo se contesta (`answer.ts`) y los errores |
-| `src/app/` | la interfaz: sus rutas, lo que guarda (`library.ts`) y cómo entra sin clave (`session.ts`) |
+| `src/app/` | la interfaz: sus rutas, lo que guarda (`library.ts`), las respuestas que se están escribiendo (`answers.ts`) y cómo entra sin clave (`session.ts`) |
 | `src/engine/` | el centro: de la petición a lo que se envía (`route.ts`), hacerla (`run.ts`), solo imagen o vídeo (`draw.ts`), qué es cada modelo (`catalog.ts`), quién hace de quién (`lineup.ts`), los parámetros (`tuning.ts`) |
 | `src/router/` | el modo auto |
 | `src/scheduler/` | la cola y la memoria |
@@ -76,7 +76,11 @@ Todo en `~/Astral/`, o donde diga `ASTRAL_HOME`:
 | `conversaciones/<id>/` | los archivos de cada una |
 | `resumenes/*.md` | los resúmenes, para leer y corregir |
 
-**La API no guarda conversaciones; la interfaz, sí.** De cada petición se anota modelo, nivel, duración y tokens, nunca lo que se dijo. El registro por pantalla tampoco lo lleva. Cada mensaje sabe a cuál sigue, así que editar uno o repetir una respuesta abre una rama y no borra nada.
+**La API no guarda conversaciones; la interfaz, sí.** De cada petición se anota modelo, nivel, duración y tokens, nunca lo que se dijo. El registro por pantalla tampoco lo lleva. Cada mensaje sabe a cuál sigue, así que editar uno o repetir una respuesta abre una rama y no borra nada. 
+
+**Una respuesta no depende de la página que la pidió** ([answers.ts](../src/app/answers.ts)). La escribe y la guarda Astral, cada cinco segundos y al terminar, y la página solo la sigue: si pierde la conexión, la busca otra vez y recibe primero todo lo que haya hasta ese momento. Solo se para si lo pide el usuario. Por `/v1` es al revés: si el cliente se va, el modelo para. Si es Astral lo que se cierra a mitad, queda lo guardado, marcado como cortado.
+
+En los chats de antes puede faltar algún mensaje que nunca llegó a guardarse: lo que venía detrás se enlaza con el anterior, para que no quede escondido.
 
 ## Seguridad
 
@@ -84,7 +88,7 @@ Todo en `~/Astral/`, o donde diga `ASTRAL_HOME`:
 
 **La clave de Exa está en el Llavero de macOS y en ningún otro sitio** ([keychain.ts](../src/web/keychain.ts)): ni en la base de datos, ni en archivos, ni en el registro, ni en los errores. Se le pasa a `/usr/bin/security` por la entrada estándar, porque los argumentos de un programa los ve cualquier otro. La página puede cambiarla o quitarla, pero nunca leerla: solo recibe sus cuatro últimos caracteres. Otro programa del mismo usuario sí podría pedírsela al Llavero.
 
-**Cualquier web que se visite puede intentar llamar a `127.0.0.1`.** Para la interfaz hacen falta tres cosas a la vez: una cookie que solo recibe la página servida desde aquí (`HttpOnly`, `SameSite=Strict`), una dirección que sea de verdad este equipo, y que lo que cambie algo venga de la propia página.
+**Cualquier web que se visite puede intentar llamar a `127.0.0.1`.** Para la interfaz hacen falta tres cosas a la vez: una cookie que solo recibe la página servida desde aquí (`HttpOnly`, `SameSite=Strict`), una dirección que sea de verdad este equipo, y que lo que cambie algo venga de la propia página. **Un túnel público se salta la segunda:** hace que cada visita parezca venir de este equipo.
 
 **La página no carga nada de fuera** (CSP con `default-src 'none'`). Lo que escriben los modelos se enseña como texto y nunca como HTML; las imágenes de fuera se enlazan sin cargarlas.
 

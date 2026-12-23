@@ -6,13 +6,15 @@ import type { ChatRequest } from "../api/schema.ts";
 import { type Conversation, estimateTools } from "../compact/conversation.ts";
 import { kindOf, type Shelf } from "../files/shelf.ts";
 import { type OllamaChat, type OllamaMessage, sameModel, type ToolSpec } from "../ollama/client.ts";
-import { asksForCode, AUTO, choose, mayBeToMake, sort, SORTER_TOKENS } from "../router/auto.ts";
+import { asksForCode, AUTO, choose, LEVELS, mayBeToMake, sort, SORTER_TOKENS } from "../router/auto.ts";
 import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts";
 import { FILMING, guide, PAINTING, READING, TOOL_NAMES, type ToolName, WEB } from "../tools/toolbox.ts";
 import type { Make } from "../painter/studio.ts";
+import type { Language } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { attach, type Attached, ROOM } from "./attached.ts";
 import { facts, introduce } from "./identity.ts";
+import { speaking } from "./language.ts";
 import type { Params } from "./tuning.ts";
 
 export interface Route {
@@ -48,6 +50,12 @@ export interface Route {
   guide: string;
   /** What the user has changed in it. */
   own: Params;
+  /** What the user writes in, for the small one, who forgets it. */
+  language?: Language;
+  /** An address that is all there is in the question. Then what they want is to have it read. */
+  address?: string;
+  /** Who goes on if this one runs out of room before saying anything. */
+  relay?: () => Promise<Route>;
   desk: Pick<Desk, "space" | "files">;
   compact: boolean;
   request: ChatRequest;
@@ -188,11 +196,27 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     ? true
     : await web.offline();
 
+  const { think } = model.efforts[effort];
+  const small = !!model.tools;
+  const passesOn = asked === AUTO && small && !!think && !make && !request.tools?.length;
+  const { name: next, effort: usually } = LEVELS[2];
+  const its = wanted || inName ? effort : usually;
   return {
     name,
     model,
     effort,
-    think: model.efforts[effort].think,
+    think,
+    language: small && request.astral
+      ? speaking(messages.filter((m) => m.role === "user").map((m) => m.content))
+      : undefined,
+    address: picked.some((t) => t.name === "web_fetch") ? onlyAddress(question) : undefined,
+    relay: passesOn
+      ? async () => ({
+        ...await route(astral, { ...request, model: next, reasoning_effort: its }, signal),
+        why: "too long for the small one",
+        level: 2,
+      })
+      : undefined,
     why: make ? make === "video" ? "films" : "paints" : spoken && asked === AUTO ? "voice" : auto?.why,
     level: chosen || spoken ? known?.level : auto?.level,
     make,
@@ -213,7 +237,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
         ollama: base.ollama,
         machine: device.about(),
         can: names.size && !codes ? await abilities(astral) : [],
-        small: !!model.tools,
+        small,
         looks: picked.some((t) => t.name === "device_status"),
       }),
       guide(picked, theirs.size > 0),
@@ -296,14 +320,25 @@ async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
 }
 
 /** At the end and not in the instructions, or a long conversation would have to be read again. */
-function noted(messages: OllamaMessage[], search: Route["search"]): OllamaMessage[] {
-  if (!search) return messages;
+function noted(messages: OllamaMessage[], { search, language }: Route): OllamaMessage[] {
+  const notes = [
+    search === true && "[Busca en internet con web_search antes de contestar: lo ha pedido el usuario.]",
+    search && search !== true &&
+    "[El usuario ha pedido buscar en internet, pero ahora no se puede. Contesta con lo que sabes y di que no lo has comprobado.]",
+    language && WRITES[language],
+  ].filter(Boolean);
+  if (!notes.length) return messages;
   const at = messages.findLastIndex((m) => m.role === "user");
-  const note = search === true
-    ? "[Busca en internet con web_search antes de contestar: lo ha pedido el usuario.]"
-    : "[El usuario ha pedido buscar en internet, pero ahora no se puede. Contesta con lo que sabes y di que no lo has comprobado.]";
-  return messages.with(at, { ...messages[at], content: `${messages[at].content}\n\n${note}` });
+  return messages.with(at, { ...messages[at], content: [messages[at].content, ...notes].join("\n\n") });
 }
+const WRITES = { es: "[Contesta en español.]", en: "[Answer in English.]" };
+
+/** Nothing but an address, perhaps with a word or two around it. */
+const onlyAddress = (question: string): string | undefined => {
+  const [address, ...more] = question.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? [];
+  const around = question.replace(address ?? "", " ").match(/[\p{L}\p{N}]+/gu) ?? [];
+  return address && !more.length && around.length <= 2 ? address.replace(/[.,;:!?]+$/, "") : undefined;
+};
 
 const OFFLINE = {
   no_key: "The internet needs a key for Exa. It is set in the settings of the interface.",
@@ -336,7 +371,7 @@ const FILMS = {
 /** The final request, with the conversation as it is after compacting. `tokens` is what room has to be made for. */
 export async function compose(astral: Astral, route: Route, talk: Conversation) {
   const { base, limit, request, name, own } = route;
-  const messages = introduce(route, noted(astral.memory.complete(talk.current), route.search));
+  const messages = introduce(route, noted(astral.memory.complete(talk.current), route));
   const size = talk.tokens(messages) + estimateTools(route.specs);
   if (size >= limit) {
     const { window, limit: fits } = await astral.catalog.about(base);
@@ -351,7 +386,9 @@ export async function compose(astral: Astral, route: Route, talk: Conversation) 
 
   const { response_format: format, stop } = request;
   const asked = request.max_completion_tokens ?? request.max_tokens ??
-    (route.spoken ? astral.family.voice.outputTokens : own.max_tokens ?? astral.family.outputTokens);
+    (route.spoken
+      ? astral.family.voice.outputTokens
+      : own.max_tokens ?? (route.think && base.thinkingTokens || astral.family.outputTokens));
   const output = Math.min(asked, limit - size);
   const chat: OllamaChat = {
     model: base.ollama,

@@ -25,7 +25,9 @@ Cinco niveles, relativos a cada modelo: `low`, `medium`, `high`, `extra` y `max`
 | Draco | `low` | `medium` | `high` | `xhigh` | `medium` |
 | Cetus | `high` | `xhigh` | igual que `medium` | igual | `medium` |
 
-Corvus sube a `medium` cuando tiene herramientas: elige mejor entre ellas (8 de 8 frente a 7 de 8).
+Corvus sube a `medium` cuando tiene herramientas, y en la interfaz siempre las tiene. Sin pensar dice que ha mirado algo sin haberlo hecho: buscó en 3 de 20 intentos, y pensando en 12 de 12.
+
+**Corvus tiene un tope de 4.500 tokens cuando piensa** (`thinkingTokens`, en [config/family.ts](../config/family.ts)); los demás, 26.000. Todo lo que acierta en español y en datos cabe en 4.000, y de las 9 respuestas que pasaron de 16.000 no acertó ninguna. El tope es de LFM3 y no del papel: si pones otro modelo de Corvus, no se le aplica. Lo que pidas en `max_tokens` o en los ajustes manda siempre.
 
 Los niveles que hoy son iguales al anterior esperan técnicas que no están hechas: cortar el razonamiento, revisar la respuesta o hacer varios intentos. `/v1/models` lo dice enseñando el mismo `think`, y la interfaz también.
 
@@ -36,6 +38,7 @@ Lupus clasifica la petición en unos 0,7 segundos y de ahí sale quién contesta
 | Dificultad | Ejemplo | Contesta |
 |---|---|---|
 | 0 | «gracias» | Corvus `low` |
+| 0, y pregunta un dato | «¿cuántos huesos tiene un adulto?» | Corvus `medium` |
 | 1 | reescribir un correo | Lupus `low` |
 | 2 | explicar, comparar, resumir | Lupus `medium` |
 | 3 | programar, planificar | Draco `medium` |
@@ -43,6 +46,7 @@ Lupus clasifica la petición en unos 0,7 segundos y de ahí sale quién contesta
 
 - **Lo que se ve a simple vista solo puede subir el nivel:** el código va a Draco; una imagen, un documento o más de 6.000 tokens, nunca a Corvus. «Piénsalo a fondo» va a Cetus.
 - **Una conversación nunca baja de nivel**, para que un «sí, hazlo» no acabe en Corvus.
+- **Si Corvus llega a su tope sin haber dicho nada**, contesta Lupus `medium` desde el principio. Solo en auto; si elegiste Corvus tú, se avisa y se ofrece otro.
 - **Si Draco está en memoria, contesta él** sin clasificar, salvo textos largos. Eso está sin medir.
 
 Con 150 peticiones de prueba en español elige el modelo correcto en 135, se queda corto en 6 y nunca manda a Corvus algo difícil. Clasifica el modelo que use Lupus; se cambia en `sorter`, en [config/family.ts](../config/family.ts).
@@ -56,9 +60,9 @@ La dificultad se recuerda en memoria por conversación. Perderla al reiniciar cu
 Vienen decididos en [config/family.ts](../config/family.ts), y desde los ajustes se puede poner otro que esté instalado en Ollama y sirva para conversar. La elección se guarda en la base de datos y no cambia ese archivo.
 
 - **Un modelo nuevo se carga una vez al elegirlo**, para medir lo que ocupa y saber que funciona. Lo que gasta la conversación no lo declara Ollama: se estima por lo alto, así que el tope puede quedarse corto.
-- **Si no cabe, no se cambia**, y el error dice qué constelación se quedaría sin sitio.
+- **Si no cabe, no se cambia**, y el error dice qué constelación se quedaría sin sitio. Las que ya no tenían no cuentan: en un equipo pequeño se cambian una a una.
 - **Los niveles se traducen** a lo que admita el modelo. En uno que solo piensa o no piensa, `low` es sin pensar y los demás, pensando. Sin herramientas o sin visión, no se le ofrecen.
-- **Corvus está siempre en memoria solo si ocupa hasta 4 GB.** Con uno mayor entra y sale como los demás, y los títulos y los dibujos tardan más en empezar.
+- **Corvus está siempre en memoria solo si ocupa hasta 4 GB** y no le quita el sitio al grande. Si no, entra y sale como los demás, y los títulos y los dibujos tardan más en empezar.
 - **El modo auto y la voz siguen a Lupus.** Lo medido en este documento vale para los modelos que vienen, no para otros.
 - **Si se desinstala el elegido**, al arrancar vuelve el que venía y se avisa en `/health`.
 

@@ -2,7 +2,7 @@
 // beui.dev/components/agents/agent-activity
 
 import { ChevronDown } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { AgentDisclosure } from "@/components/agents/agent-disclosure.tsx";
 import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer.tsx";
@@ -253,29 +253,18 @@ export function AgentActivity({
             transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
             className={cn("space-y-0.5 py-2", contentClassName)}
           >
-            <AnimatePresence mode="popLayout">
-              {items.map((item) => (
-                <motion.div
-                  layout="position"
-                  key={item.id}
-                  role="listitem"
-                  initial={reduce ? { opacity: 1 } : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -3 }}
-                  transition={
-                    reduce
-                      ? { duration: 0 }
-                      : {
-                          opacity: { duration: 0.18, ease: EASE_OUT },
-                          y: SPRING_LAYOUT,
-                          layout: SPRING_LAYOUT,
-                        }
-                  }
-                >
-                  <ActivityRow item={item} t={t} />
-                </motion.div>
-              ))}
-            </AnimatePresence>
+            {/* No layout animations here: text that grows above would leave the rows below behind, on top of it. */}
+            {items.map((item) => (
+              <motion.div
+                key={item.id}
+                role="listitem"
+                initial={reduce ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: reduce ? 0 : 0.18, ease: EASE_OUT }}
+              >
+                <ActivityRow item={item} t={t} />
+              </motion.div>
+            ))}
           </motion.div>
         </div>
       </AgentDisclosure>

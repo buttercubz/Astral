@@ -40,7 +40,7 @@ const CALM: Partial<Record<Phase, number>> = { understanding: .3, thinking: .4, 
 export function Voice({ model, onClose }: { model: string; onClose: () => void }) {
   const say = useSay();
   const reduce = useReducedMotion();
-  const [talk] = useState(() => new Talk(languageOf(desk.get().settings.language), say));
+  const [talk] = useState(() => new Talk(languageOf(desk.get().settings.language)));
   const { phase, you, astral, error, muted, painting, filming, picture, analyser } = useSyncExternalStore(
     talk.subscribe,
     talk.get,

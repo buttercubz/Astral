@@ -119,10 +119,11 @@ astral.audio.speech.create(model="astral-voz", voice="es", input="Hola.")    # W
 
 - **Lo que entra es WAV** de 16 bits y un canal. Un silencio devuelve un texto vacío: el modelo, si se lo dan, oye «Gracias».
 - **Lo que sale es WAV o PCM** de 24 kHz, según se genera. No hay MP3. Una petición admite 4.096 caracteres, y `language` es `es` si no se dice otro.
+- **Es mejor no decir el idioma al transcribir.** Con el equivocado, «Who are you?» se convierte en «¿Quién eres?» o en algo sin sentido; sin decirlo acertó las diez frases de prueba. La respuesta trae `language` si por el texto está claro que es español o inglés.
 - **Hablar no espera turno**, para que la primera frase suene mientras el modelo escribe el resto. Oír sí.
 - **Lo que se dice en una conversación hablada no se guarda** ni aparece en el registro. Las notas de voz sí: son un archivo más de la conversación y se borran con ella. Los modelos no las ven, solo su transcripción.
 
-**La conversación continua** la abre la interfaz con `POST /app/voice`. Ollama no mantiene más de tres modelos a la vez (`OLLAMA_MAX_LOADED_MODELS`; aquí, `mostLoaded`), así que mientras dura se quedan solo esos tres y Corvus sale. Al cerrarla, o a los 3 minutos sin noticias, todo vuelve a como estaba.
+**La conversación continua** la abre la interfaz con `POST /app/voice`. Ollama no mantiene más de tres modelos a la vez (`OLLAMA_MAX_LOADED_MODELS`; aquí, `mostLoaded`), así que mientras dura se quedan solo esos tres y Corvus sale. Al cerrarla, o a los 3 minutos sin noticias, todo vuelve a como estaba. Empieza en el idioma de la página y cambia al que se hable; la voz del otro sale antes de que entre la nueva.
 
 Con `"astral": {"voice": true}` el modelo contesta como se habla, en una a tres frases y sin razonar. En auto contesta Lupus, sin clasificar. Las conversaciones largas se resumen al volver a escribir.
 

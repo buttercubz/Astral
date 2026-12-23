@@ -31,7 +31,7 @@ Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Aut
 - **Formato fijo** con `response_format`: `json_object` o `json_schema`.
 - **También se respetan** `temperature`, `top_p`, `presence_penalty`, `frequency_penalty`, `seed`, `stop`, `max_tokens` y `max_completion_tokens`.
 - **No se puede:** `n` mayor que 1, `logprobs`, `logit_bias`, forzar una herramienta con `tool_choice`, ni enviar audio dentro del mensaje.
-- **La cabecera `x-astral-route`** dice quién contestó, con qué razonamiento y, en auto, por qué.
+- **La cabecera `x-astral-route`** dice quién iba a contestar, con qué razonamiento y, en auto, por qué. Si Corvus se queda sin espacio y sigue Lupus, el que contestó es el de `model`.
 
 ### Lo propio de Astral
 
@@ -97,6 +97,8 @@ Bajo `/app`. No llevan clave: solo las puede usar la página servida por este mi
 | `PUT`, `DELETE /app/web/key` | poner (`{"key": "..."}`) o quitar la clave de Exa. Responde con `key`, `credit`, `hint`, sus cuatro últimos caracteres, y `usage`: `searches`, `pages` y `dollars` del mes, desde `since`. Si no vale, 400 `bad_key`; si Exa no contesta, 502 `unreachable`, y sigue la de antes |
 | `GET`, `PUT`, `DELETE /app/conversations/<id>` | una conversación |
 | `PUT /app/conversations/<id>/messages/<id>` | un mensaje |
+| `POST /app/answers` | pedir una respuesta que se guarda y sigue sola: `{"talk", "id", "parent", "at", "request"}`, con lo mismo que `/v1/chat/completions` en `request`. Llega en directo |
+| `GET`, `DELETE /app/answers/<id>` | seguir una que ya ha empezado, desde el principio, o pararla. 404 si ya acabó |
 | `GET`, `POST /app/conversations/<id>/files` | sus archivos |
 | `GET /app/files/<id>` | un archivo. Admite `Range`, que Safari exige para los vídeos |
 | `PUT /app/order` | el orden a mano |

@@ -145,6 +145,34 @@ test("a spoken conversation: the three are ready, nobody else gets in, and then 
   assertEquals(fake.events.filter((e) => e.startsWith("evict")), [], "Ollama never has to choose");
 });
 
+test("it hears which language they speak, and changes of voice without being four", async ({ post, audio, fake, astral }) => {
+  const { voice, family, scheduler } = astral;
+  await voice.open(family.bases.gemma, "es", never);
+  const hear = async (text: string) => {
+    fake.heard = text;
+    const form = new FormData();
+    form.set("file", new File([tone(3_000)], "a.wav"));
+    return await (await audio("transcriptions", form)).json();
+  };
+  assertEquals(await hear("¿Quién eres?"), { text: "¿Quién eres?", language: "es" });
+  assertEquals(await hear("Who are you?"), { text: "Who are you?", language: "en" });
+  assertEquals(await hear("Ok."), { text: "Ok." }, "that could be any");
+  assertEquals(
+    fake.events.filter((e) => e.startsWith("hear")).slice(-1),
+    ["hear null"],
+    "nobody tells it which one",
+  );
+
+  await (await post({ messages: says("Who are you?"), astral: { voice: "en" } })).text();
+  await (await audio("speech", JSON.stringify({ input: "I am Lupus.", language: "en" }))).bytes();
+  assertEquals([...fake.loaded.keys()].sort(), [LUPUS, EARS, "phonon:en"].sort());
+  assertEquals(scheduler.held, [LUPUS, EARS, "phonon:en"]);
+  const before = fake.events.length;
+  await voice.open(family.bases.gemma, "en", never);
+  assertEquals(fake.events.length, before, "and it is as if it had begun like that");
+  assertEquals(fake.events.filter((e) => e.startsWith("evict")), []);
+});
+
 test("while they talk, who grows is loaded afresh instead of leaving it deaf", async ({ post, fake, astral }) => {
   await astral.voice.open(astral.family.bases.gemma, "es", never);
   fake.loaded.set(LUPUS, 23);
