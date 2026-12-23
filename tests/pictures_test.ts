@@ -1,5 +1,6 @@
 import { assertEquals, assertMatch, assertRejects } from "@std/assert";
 import { toFile } from "openai";
+import { Painter } from "../src/painter/client.ts";
 import { png } from "./fake_painter.ts";
 import { says, start, until } from "./helpers.ts";
 
@@ -46,18 +47,19 @@ test("a picture: the small one writes the order, the rest leave, and each step i
   const told = chunks.flatMap((c) => ["tool", "painting"].includes(c.astral?.event) ? [c.astral] : []);
   assertEquals(told.map((t) => t.status ?? `${t.step}/${t.of}`), [
     "running",
-    ...["0/4", "1/4", "2/4", "3/4", "4/4"],
+    ...Array.from({ length: 9 }, (_, i) => `${i}/8`),
     "done",
   ]);
   assertEquals(told[0].id, told.at(-1).id);
   assertEquals(chunks.map((c) => c.choices[0]?.delta.content ?? "").join(""), "Aquí está.");
 
   const [order] = painter.orders;
-  assertEquals([order.prompt, order.width, order.height, order.steps, order.images], [
+  assertEquals([order.prompt, order.model, order.width, order.height, order.steps, order.images], [
     "dibújame un zorro",
+    "flux3",
     1216,
     832,
-    4,
+    8,
     [],
   ]);
   assertEquals(painter.company, [[CORVUS]], "nobody else in memory while it paints");
@@ -137,6 +139,7 @@ test("auto only paints for whoever can show it, and never loses the level", asyn
 test("a model paints in the middle of its answer, and comes back to memory", async (a) => {
   const { ask, fake, painter } = a;
   const space = crypto.randomUUID();
+  await ask({ model: "astral-corvus", messages: says("hola") }); // the three do not fit together
   await a.astral.shelf.add(space, "Puerto.png", png(320, 200), "user");
   fake.script = [
     { calls: [["create_image", { prompt: "A boat", name: "Barco", shape: "portrait" }]] },
@@ -162,12 +165,11 @@ test("a model paints in the middle of its answer, and comes back to memory", asy
     /There are: Puerto\.png, Barco\.png, Puerto de noche\.png/,
   );
   const order = fake.events.filter((e) => /paint|pictor|gemma/.test(e));
-  assertEquals(order.slice(0, 6), [
+  assertEquals(order.slice(0, 5), [
     `load ${LUPUS}`,
     `chat ${LUPUS}`,
     `unload ${LUPUS}`,
     "paint",
-    "unload pictor",
     `load ${LUPUS}`,
   ]);
   assertEquals(painter.company.flat().includes(LUPUS), false);
@@ -212,28 +214,37 @@ test("leaving stops the painter, and nobody is loaded on top of it", async ({ po
   assertEquals(fake.events.indexOf("unload pictor") < fake.events.indexOf(`load ${LUPUS}`), true);
 });
 
-test("after a while without pictures, the place goes back to who had it", async ({ astral, ask, fake, painter }) => {
+test("after a while without pictures, the place goes back to who had it", async (a) => {
+  const { astral, ask, fake, painter, store } = a;
+  await ask({ model: "astral-corvus", messages: says("hola") });
   await ask({ model: "astral-lupus", messages: says("hola") });
   Object.assign(astral.studio, { staysMs: 40 });
   await ask({ messages: says("x"), astral: { make: "image" } });
-  assertEquals([painter.sizeGB, fake.loaded.has(LUPUS)], [8.6, false]);
+  assertEquals(fake.loaded.has(LUPUS), false);
   const { makes, painter: own } = await astral.studio.about();
+  const levels = ["fast", "normal", "high"];
   assertEquals([makes, own], [
     { image: true, edit: true, video: false, audio: false },
-    { name: "astral-pictor", sizeGB: 8.6, memoryGB: 10.1 },
+    { name: "astral-pictor", sizeGB: 0, memoryGB: 6.4, model: "flux3", levels },
   ]);
   await until(() => fake.loaded.has(LUPUS));
-  assertEquals(painter.sizeGB, 0);
 
   // If somebody is busy just then, it tries again.
   await ask({ messages: says("x"), astral: { make: "image" } });
   const giveBack = await astral.scheduler.turn(new AbortController().signal);
   await new Promise((resolve) => setTimeout(resolve, 100));
-  assertEquals(painter.sizeGB, 8.6);
+  assertEquals(fake.loaded.has(LUPUS), false);
   giveBack();
-  await until(() => painter.sizeGB === 0);
+  await until(() => fake.loaded.has(LUPUS));
   painter.ready = false;
-  assertEquals((await astral.studio.about()).painter, undefined);
+  const { makes: none, painter: empty } = await astral.studio.about();
+  assertEquals([none.image, empty?.model, empty?.levels], [false, undefined, []]);
+
+  // FLUX.2 takes less, and nobody has to leave.
+  painter.ready = true;
+  store.saveSetting("painter", "flux2");
+  await ask({ messages: says("x"), astral: { make: "image" } });
+  assertEquals(painter.company.at(-1)?.sort(), [LUPUS, CORVUS].sort());
 });
 
 test("the images of OpenAI's own library", async ({ client, painter, astral }) => {
@@ -253,6 +264,7 @@ test("the images of OpenAI's own library", async ({ client, painter, astral }) =
   assertEquals(await code({ response_format: "url" }), "unsupported_parameter");
   assertEquals(await code({ model: "dall-e-3" }), "model_not_found");
   assertEquals(await code({ background: "transparent" }), "invalid_value");
+  assertEquals(await code({ quality: "stunning" }), "invalid_value");
   const text = await toFile(new Uint8Array(40), "a.png", { type: "image/png" });
   const wrong = await assertRejects(() => client.images.edit({ image: text, prompt: "x" })) as Any;
   assertEquals(wrong.code, "invalid_image_format");
@@ -279,4 +291,62 @@ test("whoever cannot paint passes the order on, and answers the rest itself", as
     [1, 1],
     "without tools, or with who paints, as always",
   );
+});
+
+test("who paints and how: the settings decide, and the API can ask for another level", async (a) => {
+  const { ask, client, painter, store, astral } = a;
+  const last = () => {
+    const { model, width, height, side, steps } = painter.orders.at(-1);
+    return [model, width, height, side, steps];
+  };
+  const made = async () => {
+    await ask({ messages: says("x"), astral: { make: "image" } });
+    return last();
+  };
+  store.saveSetting("quality", "fast");
+  assertEquals(await made(), ["flux3", 912, 624, 768, 8]);
+  store.saveSetting("quality", "high");
+  assertEquals(await made(), ["flux3", 1216, 832, 1024, 16]);
+  const image = await toFile(png(64, 64), "a.png", { type: "image/png" });
+  await client.images.edit({ image, prompt: "red" });
+  assertEquals([last(), astral.painter.peakGB], [["flux3", undefined, undefined, 1024, 16], 8]);
+  await client.images.edit({ image: [image, image, image], prompt: "red" });
+  assertEquals(last(), ["flux3", undefined, undefined, 768, 8], "several at once would take too long");
+  assertEquals(astral.painter.peakGB, 10);
+
+  await client.images.generate({ prompt: "x", quality: "low" });
+  assertEquals(last(), ["flux3", 768, 768, 768, 8]);
+  await client.images.generate({ prompt: "x", quality: "low", size: "1024x1536" });
+  assertEquals(last(), ["flux3", 1024, 1536, 768, 8], "the size that is asked for");
+  await client.images.generate({ prompt: "x", quality: "auto" });
+  assertEquals(last()[4], 16);
+
+  // The other one has a single level.
+  store.saveSetting("painter", "flux2");
+  assertEquals(await made(), ["flux2", 1216, 832, 1024, 4]);
+  assertEquals(astral.painter.peakGB, 5.6);
+  painter.models = ["flux3"];
+  assertEquals((await made())[0], "flux3", "the one that is there");
+  painter.models = ["flux2"];
+  store.saveSetting("painter", "flux3");
+  assertEquals((await made())[0], "flux2");
+  painter.models = [];
+  const { status, message } = await assertRejects(() => client.images.generate({ prompt: "x" })) as Any;
+  assertEquals(status, 503);
+  assertMatch(message, /no model to paint with/);
+});
+
+Deno.test("without Pictor, or with an old one, there is nothing to manage", async () => {
+  assertEquals(await new Painter("pictor").models(), null);
+  const old = Deno.serve(
+    { port: 0, hostname: "127.0.0.1", onListen() {} },
+    (request) =>
+      request.url.endsWith("/status")
+        ? Response.json({ ready: true, loaded: false, size: 0, busy: false })
+        : new Response("{}", { status: 404 }),
+  );
+  const painter = new Painter("pictor", `http://127.0.0.1:${old.addr.port}`);
+  assertEquals([await painter.models(), (await painter.status())?.models], [null, ["flux2"]]);
+  await old.shutdown();
+  assertEquals([await painter.models(), await painter.status()], [null, null]);
 });

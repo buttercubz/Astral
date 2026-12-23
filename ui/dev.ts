@@ -1,6 +1,7 @@
 /**
  * Astral with a pretended Ollama, and a pretended Exa, at http://127.0.0.1:8788. The page builds and reloads itself on
- * saving. Here a good key for the internet is `good-key-1234`, and it is only kept while this runs.
+ * saving. Here a good key for the internet is `good-key-1234`, and it is only kept while this runs. For the images, start
+ * `python3 painter/pictor.py --pretend` next to it.
  */
 
 import { family } from "../config/family.ts";
@@ -26,7 +27,10 @@ const store = new Store(`${home}/astral.sqlite`);
 const astral = assemble(family, ollama, store, {
   summaries: `${home}/resumenes`,
   files: `${home}/conversaciones`,
-}, { web: new Web(new Exa(new FakeExa().url), new FakeVault(), store) });
+}, {
+  painter: Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790",
+  web: new Web(new Exa(new FakeExa().url), new FakeVault(), store),
+});
 const app = createApp(astral, {
   port: PORT,
   page,

@@ -23,7 +23,16 @@ import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shi
 import { StreamingResponse } from "@/components/agents/streaming-response.tsx";
 import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@/components/motion/alert.tsx";
 import { cn } from "@/lib/utils.ts";
-import { figureOf, isFilm, isPicture, type Message, type Step, type StoredFile, toneOf } from "./api.ts";
+import {
+  figureOf,
+  isFilm,
+  isPicture,
+  type Make,
+  type Message,
+  type Step,
+  type StoredFile,
+  toneOf,
+} from "./api.ts";
 import { FileCard } from "./files.tsx";
 import { Gallery, Thumbnail } from "./gallery.tsx";
 import { AUTO, type Choice, desk, type Live, path, versions } from "./desk.ts";
@@ -38,7 +47,11 @@ import { Painting, Picture } from "./pictures.tsx";
 import type { Say, Strings } from "./strings.ts";
 import { Button, Dialog, focus, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
 
-export function Conversation({ talk, onSummary }: { talk: string; onSummary: (file: string) => void }) {
+export function Conversation({ talk, onSummary, onPainter }: {
+  talk: string;
+  onSummary: (file: string) => void;
+  onPainter: () => void;
+}) {
   const { messages, talks, live } = useDesk();
   const all = messages[talk];
   const leaf = talks.find((t) => t.id === talk)?.leaf ?? null;
@@ -92,6 +105,7 @@ export function Conversation({ talk, onSummary }: { talk: string; onSummary: (fi
                 busy={!!running}
                 live={running?.message === m.id ? running : undefined}
                 onSummary={onSummary}
+                onPainter={onPainter}
               />
             );
         })}
@@ -301,9 +315,10 @@ const seconds = (ms: number) => {
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 };
 
-const Answered = memo(function Answered({ talk, message, live, busy, onSummary, ...turn }: Turn & {
+const Answered = memo(function Answered({ talk, message, live, busy, onSummary, onPainter, ...turn }: Turn & {
   live?: Live;
   onSummary: (file: string) => void;
+  onPainter: () => void;
 }) {
   const say = useSay();
   const [repeating, setRepeating] = useState(false);
@@ -394,23 +409,20 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
               <Filming progress={painting.progress} left={painting.left} className="mt-1" />
             )}
             {films.map((f) => <Film key={f.id} file={f} fresh={painted.current} />)}
-            {pictures.map((f) => <Picture key={f.id} file={f} before={before(f)} fresh={painted.current} />)}
+            {pictures.map((f) => (
+              <Picture
+                key={f.id}
+                file={f}
+                before={before(f)}
+                fresh={painted.current}
+              />
+            ))}
             {!live && written.length > 0 && (
               <div className="mt-4 flex max-w-md flex-col gap-2">
                 {written.map((f) => <FileCard key={f.id} file={f} />)}
               </div>
             )}
-            {extra.cannot && (
-              <Alert className="mt-1 border border-border bg-card">
-                <AlertIcon />
-                <AlertContent>
-                  <AlertTitle>{say(MAKES[extra.cannot].cannot)}</AlertTitle>
-                  <AlertDescription className="text-muted-foreground">
-                    {say(MAKES[extra.cannot].why)}
-                  </AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
+            {extra.cannot && <Cannot make={extra.cannot} onPainter={onPainter} />}
             {extra.limit && <Note>{say("limited")}</Note>}
             {extra.read?.map(({ name, part, searched }) => (
               <Note key={name}>
@@ -422,19 +434,18 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
             ))}
             {!live && extra.steps?.some((s) =>
               s.why
-            ) && (
-              <Note>
-                {say(
-                  extra.steps.some((s) => s.why === "no_credit")
-                    ? "noCredit"
-                    : extra.steps.some((s) =>
-                        s.why === "bad_key"
-                      )
-                    ? "badKey"
-                    : "noKey",
-                )}
-              </Note>
-            )}
+            ) &&
+              (
+                <Note>
+                  {say(
+                    extra.steps.some((s) => s.why === "no_credit")
+                      ? "noCredit"
+                      : extra.steps.some((s) => s.why === "bad_key")
+                      ? "badKey"
+                      : "noKey",
+                  )}
+                </Note>
+              )}
             {extra.end === "stopped" && <Note>{say("stopped")}</Note>}
             {extra.end === "lost" && !live && <Note>{say("unfinished")}</Note>}
             {extra.end === "length" && !live && (message.content ? <Note>{say("cut")}</Note> : (
@@ -497,6 +508,26 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
     </Row>
   );
 }, (a, b) => sameTurn(a, b) && a.live === b.live);
+
+function Cannot({ make, onPainter }: { make: Make; onPainter: () => void }) {
+  const say = useSay();
+  const { painter } = useDesk().status ?? {};
+  const { cannot, why } = MAKES[make];
+  // There is who paints, but nothing to paint with.
+  const empty = why === "cannotPaint" && painter && !painter.model;
+  return (
+    <Alert className="mt-1 border border-border bg-card">
+      <AlertIcon />
+      <AlertContent>
+        <AlertTitle>{say(cannot)}</AlertTitle>
+        <AlertDescription className="text-muted-foreground">
+          {say(empty ? "noPainterYet" : why)}
+        </AlertDescription>
+        {empty && <Button className="mt-3 text-foreground" onClick={onPainter}>{say("chooseOne")}</Button>}
+      </AlertContent>
+    </Alert>
+  );
+}
 
 /** Of what is written. The one of a picture would only be that of the words that go with it. */
 function Speed({ of: { content, extra }, className }: { of: Message; className: string }) {

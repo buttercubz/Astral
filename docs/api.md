@@ -65,6 +65,13 @@ El último trozo trae además `speed` en `astral`: los tokens por segundo a los 
 
 En auto, si hay algo por delante, el primer aviso no llega hasta que le toca el turno.
 
+## Imágenes
+
+- **`quality`** elige el [nivel de FLUX 3](imagen-video-voz.md#quién-pinta): `low` es rápida; `medium` o `standard`, normal; `high` o `hd`, alta. `auto`, o nada, es lo que diga la interfaz. FLUX.2 solo tiene uno.
+- **`size`** manda sobre el nivel: el tamaño es ese, y el nivel solo cambia los pasos. Cada lado, un múltiplo de 16 entre 256 y 1536.
+- **Quién pinta** se elige en la interfaz, no en la petición.
+- **Con varias imágenes de partida** siempre es rápida.
+
 ## Errores
 
 Con la forma de OpenAI: `{"error": {"message", "type", "param", "code"}}`.
@@ -94,6 +101,9 @@ Bajo `/app`. No llevan clave: solo las puede usar la página servida por este mi
 | `GET /app/status` | memoria, cola, internet, qué se puede crear (`makes`), los dos servicios y los problemas |
 | `PUT /app/settings` | guardar ajustes |
 | `PUT /app/memory/<base>` | cargar o descargar un modelo: `{"loaded": true}` |
+| `GET /app/painter` | los modelos que pintan: de cada uno, `installed`, `size`, `license`, `terms`, `accept`, `downloading`, `got` y `problem` (`no_internet`, `no_space` o `damaged`). `null` si Pictor no contesta |
+| `POST`, `DELETE /app/painter/<modelo>/download` | descargar `flux2` o `flux3`, o seguir donde iba, y cancelar. Con `accept` en la lista hay que enviar `{"accept": true}`; si no, 400 `license`. Si no cabe, 507 `no_space`; si ya baja otro, 409 `busy` |
+| `DELETE /app/painter/<modelo>` | borrarlo, o lo que haya a medias. Espera a lo que se esté pintando |
 | `GET /app/bases`, `PUT /app/models/<id>/base` | qué modelos se pueden elegir, y elegir uno: `{"ollama": "gemma4:e4b"}`, o `null` para el de fábrica |
 | `POST /app/voice` | abrir (`{"on": true, "model", "language"}`), mantener o cerrar una conversación hablada |
 | `PUT`, `DELETE /app/web/key` | poner (`{"key": "..."}`) o quitar la clave de Exa. Responde con `key`, `credit`, `hint`, sus cuatro últimos caracteres, y `usage`: `searches`, `pages` y `dollars` del mes, desde `since`. Si no vale, 400 `bad_key`; si Exa no contesta, 502 `unreachable`, y sigue la de antes |

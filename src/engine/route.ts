@@ -111,7 +111,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (chosen && !paints && !films) {
     throw chosen === "video"
       ? new ApiError(503, "filmer_unavailable", "Horologium, who makes the videos, is not running.")
-      : new ApiError(503, "painter_unavailable", "Pictor, who paints, is not running.");
+      : new ApiError(503, "painter_unavailable", await studio.why());
   }
   if (chosen === "video" && talk.current.findLast((m) => m.role === "user")?.images) {
     throw unsupported("astral.make", "A video cannot begin with a picture yet: say what has to be in it.");

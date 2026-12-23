@@ -17,6 +17,9 @@
 | **La clave, en el Llavero** | es el sitio que el sistema tiene para eso, y no acaba en copias ni en registros |
 | **Nada de navegador ni de comprar** | con solo buscar y leer, el modelo no puede hacer nada en una web |
 | **Imagen y vídeo, en programas aparte** | Ollama no ejecuta esos modelos, y así son opcionales |
+| **FLUX 3 pinta, y FLUX.2 queda** | FLUX 3 acierta más con los textos y las manos, pero tarda el doble y su licencia limita el uso comercial. Quien prefiera otra cosa, elige |
+| **Los modelos que pintan se bajan desde Ajustes** | eran una orden larga de terminal. Lo hace Pictor, que está junto a los modelos, y solo con los dos que se han probado |
+| **Una app con clave no puede borrarlos** | esas rutas son solo de la interfaz |
 | **Cada vídeo, un proceso** | se corta al momento y no puede dejar memoria ocupada |
 | **Al hablar, solo tres modelos** | es lo que Ollama mantiene. Con cuatro se echaban unos a otros y cada frase pagaba una recarga |
 | **Los de fábrica no se tocan** | elegir otro modelo se guarda aparte, y siempre se puede volver |
@@ -41,6 +44,8 @@ Visto en su código o ejecutándolo, en la versión 0.40.25:
 - **Diez segundos de silencio cada 16 respuestas habladas**, al llenarse la memoria de Lupus. Se recarga mientras suena su respuesta.
 - **Respuestas perdidas al cortarse la conexión.** Las escribía el servidor, pero las guardaba la página: con el móvil bloqueado o un túnel caído se perdían minutos de trabajo, y el chat podía quedar vacío. Ahora las guarda Astral y la página solo mira.
 - **Filas encima del razonamiento** mientras buscaba y pensaba a la vez. Cada fila perseguía su sitio con una animación y el texto crecía más deprisa. Ahora no se animan.
+- **Pictor ocupaba casi el doble de lo que decía.** MLX se guardaba la memoria que iba soltando: 16 GB al crear y 18 al editar, con 10,1 reservados. Ahora tiene un tope, y al acabar no se queda con nada.
+- **Al elegir varios archivos a la vez entraba solo el primero.** La lista del navegador se vaciaba mientras se leía. Arrastrándolos, sí entraban todos.
 - **Personas en vídeos que no las pedían.** Lupus escribía «cámara en mano», y el modelo ponía a alguien detrás. Ahora la cámara está quieta o se desliza, y se dice que no hay nadie.
 
 ## Lo que falta
@@ -66,5 +71,6 @@ La de Astral es MIT y vale solo para su código. Los modelos no van incluidos: c
 |---|---|
 | Gemma 4, FLUX.2 klein 4B, FastMetal-5B-QAD, Phonon en inglés | Apache 2.0 |
 | Muse Glimmer 1.5 | Apache 2.0, con una política de uso propia |
+| FLUX 3 Image Klein | FLUX Kommunity License: uso comercial solo por debajo de 5 millones de dólares al año. Astral la enseña antes de descargarlo |
 | LFM3 y LFM3-Audio | LFM Open License: uso comercial solo por debajo de 10 millones de dólares al año |
 | **Phonon en español** | CC BY-NC 4.0: **sin uso comercial** |

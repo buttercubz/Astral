@@ -1,13 +1,12 @@
 /** Painting and filming in the middle of an answer. When it is all that is wanted, see `engine/draw.ts`. */
 
 import { kindOf, type Shelf } from "../files/shelf.ts";
-import type { Canvas } from "../painter/client.ts";
-import { frames, SHAPES, type Studio } from "../painter/studio.ts";
+import { frames, type Shape, SHAPES, type Studio, type Wish } from "../painter/studio.ts";
 import { findFile } from "./files.ts";
 import type { Desk, Outcome, Tool } from "./tool.ts";
 
-/** Loading the painter, and as many steps as it takes. */
-const PATIENCE_MS = 5 * 60_000;
+/** Loading the painter, and as many steps as it takes. Changing one with the most care takes over 5 minutes. */
+const PATIENCE_MS = 10 * 60_000;
 const FILMING_MS = 9 * 60_000;
 
 export function pictureTools(studio: Studio, shelf: Shelf): Tool[] {
@@ -17,8 +16,8 @@ export function pictureTools(studio: Studio, shelf: Shelf): Tool[] {
     file,
     words,
   });
-  const paint = async (desk: Desk, name: string, words: string | undefined, order: Canvas) =>
-    done(await studio.paint(desk.space, name, order, desk.tell, desk.signal), words);
+  const paint = async (desk: Desk, name: string, words: string | undefined, wish: Wish) =>
+    done(await studio.paint(desk.space, name, wish, desk.tell, desk.signal), words);
   return [
     {
       name: "create_image",
@@ -34,11 +33,11 @@ export function pictureTools(studio: Studio, shelf: Shelf): Tool[] {
       required: ["prompt", "name"],
       timeout: PATIENCE_MS,
       displaces: true,
-      run: ({ prompt, name, shape, words }, desk) => {
-        const [width, height] = new Map<string, readonly number[]>(Object.entries(SHAPES)).get(shape) ??
-          SHAPES.square;
-        return paint(desk, name, words, { prompt, width, height });
-      },
+      run: ({ prompt, name, shape, words }, desk) =>
+        paint(desk, name, words, {
+          prompt,
+          shape: Object.hasOwn(SHAPES, shape ?? "") ? shape as Shape : undefined,
+        }),
     },
     {
       name: "edit_image",

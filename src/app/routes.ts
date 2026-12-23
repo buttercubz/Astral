@@ -6,6 +6,7 @@ import { z } from "zod";
 import { eventStream } from "../api/answer.ts";
 import { ApiError } from "../api/errors.ts";
 import { type ChatRequest, parseChatRequest } from "../api/schema.ts";
+import { PAINTERS, QUALITIES } from "../../config/family.ts";
 import { AUTO } from "../router/auto.ts";
 import { route } from "../engine/route.ts";
 import { type Piece, run } from "../engine/run.ts";
@@ -85,6 +86,9 @@ const settings = z.strictObject({
   /** Of the conversations: the last ones first, or as the user has put them. */
   order: z.enum(["date", "manual"]).optional(),
   params: z.record(z.string().max(100), params).optional(),
+  /** Who paints, and how carefully. */
+  painter: z.enum(PAINTERS).optional(),
+  quality: z.enum(QUALITIES).optional(),
 });
 
 /** Ollama's own values, from `DefaultOptions` in its code (0.40.25). */
@@ -122,6 +126,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     store,
     compactor,
     shelf,
+    painter,
     studio,
     tuning,
     voice,
@@ -262,6 +267,23 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     });
     return c.json(await web.status());
   });
+
+  /**
+   * The models that paint: whether they are there, bringing them and throwing them away. Pictor does it by itself, also
+   * with the page closed. Only for the interface: an app with a key has no business deleting models.
+   */
+  const brush = (c: Context) => {
+    const name = PAINTERS.find((p) => p === c.req.param("model"));
+    if (!name) throw missing();
+    return name;
+  };
+  app.get("/app/painter", async (c) => c.json(await painter.models()));
+  app.post("/app/painter/:model/download", async (c) => {
+    const { accept } = await read(c, z.strictObject({ accept: z.boolean().default(false) }));
+    return c.json(await painter.manage("download", brush(c), accept));
+  });
+  app.delete("/app/painter/:model/download", async (c) => c.json(await painter.manage("cancel", brush(c))));
+  app.delete("/app/painter/:model", async (c) => c.json(await painter.manage("delete", brush(c))));
 
   /** How each model comes: what Ollama uses when nobody says anything, and what its author has changed. */
   const sampling = async (model: string) => {

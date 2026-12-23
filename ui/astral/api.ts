@@ -31,6 +31,25 @@ export interface Params {
   instructions?: string;
 }
 
+/** The ones that paint, and how carefully. */
+export type PainterName = "flux2" | "flux3";
+export type Quality = "fast" | "normal" | "high";
+/** One of those that paint: whether it is there, and how its download goes. In bytes. */
+export interface Weights {
+  installed: boolean;
+  size: number;
+  license: string;
+  /** Where to read it. */
+  terms: string;
+  /** It has to be accepted before downloading. */
+  accept: boolean;
+  downloading: boolean;
+  /** What is already here of a download, also of one that was left half way. */
+  got: number;
+  problem: "no_internet" | "no_space" | "damaged" | null;
+}
+export type Painters = Record<PainterName, Weights>;
+
 export interface ModelInfo {
   id: string;
   name: string;
@@ -175,7 +194,15 @@ export interface Status {
   /** What can be made right now. */
   makes?: Partial<Record<Make | "voice", boolean>>;
   /** The one that paints is not in Ollama, but takes the same memory. It comes and goes with each image. */
-  painter?: { name: string; sizeGB: number; memoryGB: number };
+  painter?: {
+    name: string;
+    sizeGB: number;
+    memoryGB: number;
+    /** Who would paint now. Nobody, if there is none downloaded. */
+    model?: PainterName;
+    /** What can be chosen in it. */
+    levels: Quality[];
+  };
   /** And the one that films. */
   filmer?: { name: string; sizeGB: number; memoryGB: number };
   bases: Base[];
@@ -199,6 +226,8 @@ export interface Settings {
   order?: "date" | "manual";
   /** By model. */
   params?: Record<string, Params>;
+  painter?: PainterName;
+  quality?: Quality;
 }
 
 export type Notice =
@@ -279,6 +308,16 @@ export const api = {
   /** Without one, it takes away the one there is. */
   webKey: async (key?: string): Promise<Status["web"]> =>
     await (await ask(key ? "PUT" : "DELETE", "/app/web/key", key ? { key } : undefined)).json(),
+  /** Null if there is nobody to keep them. */
+  painters: () => read<Painters | null>("/app/painter"),
+  /** It goes on by itself, also with the page closed. */
+  bringPainter: async (name: PainterName, accept: boolean): Promise<Painters> =>
+    await (await ask("POST", `/app/painter/${name}/download`, { accept })).json(),
+  /** What there is stays, to go on from there. */
+  pausePainter: async (name: PainterName): Promise<Painters> =>
+    await (await ask("DELETE", `/app/painter/${name}/download`)).json(),
+  removePainter: async (name: PainterName): Promise<Painters> =>
+    await (await ask("DELETE", `/app/painter/${name}`)).json(),
   settings: (settings: Settings) => ask("PUT", "/app/settings", settings),
   memory: async (base: string, loaded: boolean): Promise<Status> =>
     await (await ask("PUT", `/app/memory/${encodeURIComponent(base)}`, { loaded })).json(),

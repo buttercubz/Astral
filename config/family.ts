@@ -7,6 +7,27 @@
 export const EFFORTS = ["low", "medium", "high", "extra", "max"] as const;
 export type Effort = typeof EFFORTS[number];
 
+/** The models that can paint, and how carefully. */
+export const PAINTERS = ["flux2", "flux3"] as const;
+export type PainterName = typeof PAINTERS[number];
+export const QUALITIES = ["fast", "normal", "high"] as const;
+export type Quality = typeof QUALITIES[number];
+
+/** One of those that paint. The most it takes, in GB, which is while it paints. */
+export interface PaintingModel {
+  /** To start from nothing, and from a picture. */
+  memoryGB: number;
+  changeGB: number;
+  /** For each picture after the first one. */
+  moreGB: number;
+  /** `side` is the size: as many pixels as a square of that side. The one with a single level has nothing to choose. */
+  levels: { normal: Level } & Partial<Record<Quality, Level>>;
+}
+interface Level {
+  side: number;
+  steps: number;
+}
+
 /** What Ollama understands: off, on, or one of the model's own levels. */
 export type Think = boolean | "low" | "medium" | "high" | "xhigh";
 
@@ -69,9 +90,9 @@ export interface Family {
   /** Who paints. It is not in Ollama, but it uses the same memory. */
   painter: {
     name: string;
-    /** The most it takes, which is while it paints. */
-    memoryGB: number;
-    steps: number;
+    /** Which one, while the user does not choose another. If it is not installed, the one there is. */
+    usual: PainterName;
+    models: Record<PainterName, PaintingModel>;
   };
   /** Who makes videos. The same as who paints. */
   filmer: { name: string; memoryGB: number };
@@ -119,9 +140,31 @@ export const family: Family = {
     },
   },
 
-  // Pictor is the constellation of the painter's easel. FLUX.2 klein 4B in 8 bits, measured with mflux 0.25.0: 9 GB
-  // and 22 seconds to paint 1024x1024, 10.1 GB and 50 to 70 seconds to change a picture.
-  painter: { name: "astral-pictor", memoryGB: 10.1, steps: 4 },
+  // Pictor is the constellation of the painter's easel. FLUX.2 klein 4B and FLUX 3 Image Klein in 8 bits, measured with
+  // mflux 0.25.0. With 8 steps FLUX.2 makes the same mistakes in twice the time, and with 4 FLUX 3 leaves letters half
+  // done. The memory is the same in every Mac; how long it takes is in `docs/mediciones.md`.
+  painter: {
+    name: "astral-pictor",
+    usual: "flux3",
+    models: {
+      flux2: {
+        memoryGB: 5.6,
+        changeGB: 6.4,
+        moreGB: 1.5,
+        levels: { normal: { side: 1024, steps: 4 } },
+      },
+      flux3: {
+        memoryGB: 6.4,
+        changeGB: 8,
+        moreGB: 1,
+        levels: {
+          fast: { side: 768, steps: 8 },
+          normal: { side: 1024, steps: 8 },
+          high: { side: 1024, steps: 16 },
+        },
+      },
+    },
+  },
   // Horologium is the constellation of the clock. FastMetal-5B-QAD: a clip of 5 seconds takes one minute at
   // 832x448, and over two at 1280x704, which is when it takes this much.
   filmer: { name: "astral-horologium", memoryGB: 10.2 },

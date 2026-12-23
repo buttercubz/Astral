@@ -74,11 +74,11 @@ export function assemble(
   const shelf = new Shelf(folders.files, store.db);
   const tuning = new Tuning(family, store);
   const catalog = new Catalog(family, ollama);
-  const painter = new Painter(family.painter.name, paints, family.painter.memoryGB);
+  const painter = new Painter(family.painter.name, paints);
   const filmer = new Filmer(family.filmer.name, films, family.filmer.memoryGB);
   const scheduler = new Scheduler(family, ollama, [painter, filmer], tuning.keep);
   const lineup = new Lineup(family, ollama, catalog, scheduler, store);
-  const studio = new Studio(family, ollama, catalog, painter, filmer, scheduler, shelf);
+  const studio = new Studio(family, ollama, catalog, painter, filmer, scheduler, shelf, store);
   const device = new Device(family, ollama, studio, machine);
   return {
     family,

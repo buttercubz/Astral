@@ -4,22 +4,57 @@ Todo esto es opcional. Astral mira en cada petición si está disponible, y si n
 
 | | Con qué | Dónde corre |
 |---|---|---|
-| Crear y cambiar imágenes | FLUX.2 klein 4B, con mflux | Pictor, `painter/pictor.py`, puerto 8790 |
+| Crear y cambiar imágenes | FLUX 3 Image Klein o FLUX.2 klein 4B, con mflux | Pictor, `painter/pictor.py`, puerto 8790 |
 | Hacer vídeos | FastMetal-5B-QAD, con FastVideo | Horologium, `filmer/horologium.py`, puerto 8791 |
 | Oír | `lfm3-audio` | Ollama |
 | Hablar | `phonon:es`, `phonon:en` | Ollama |
 
 ## Imágenes
 
-Las pinta **Pictor**, un servicio aparte, porque Ollama no ejecuta este modelo: FLUX.2 klein 4B en 8 bits, con [mflux](https://github.com/mflux-community/mflux). Es opcional; sin él, Astral funciona igual y no ofrece dibujar.
+Las pinta **Pictor**, un servicio aparte, porque Ollama no ejecuta estos modelos: FLUX 3 Image Klein y FLUX.2 klein 4B, los dos en 8 bits, con [mflux](https://github.com/mflux-community/mflux). Es opcional; sin él, Astral funciona igual y no ofrece dibujar.
 
 ```bash
 uv tool install mflux==0.25.0
-~/.local/share/uv/tools/mflux/bin/hf download mflux-community/flux2-klein-4b-mflux-q8 --local-dir ~/modelos/flux2-klein    # 8,6 GB
-~/.local/share/uv/tools/mflux/bin/python painter/pictor.py --model ~/modelos/flux2-klein
+```
+```bash
+~/.local/share/uv/tools/mflux/bin/python painter/pictor.py
 ```
 
-Solo escucha en este equipo, no guarda nada y nunca descarga nada. Astral lo busca en `http://127.0.0.1:8790`; `ASTRAL_PAINTER` cambia la dirección. Para probar el resto sin el modelo, `--pretend`.
+**Los modelos se descargan desde Astral**, en Ajustes → Quién pinta las imágenes. Quedan en `~/modelos/flux3-klein` y `~/modelos/flux2-klein`; `--flux3 CARPETA` y `--flux2 CARPETA` cambian el sitio, por ejemplo si ya estaban en la caché de Hugging Face. Arranca aunque no haya ninguno.
+
+Solo escucha en este equipo, no guarda lo que se le pide y solo sale a internet para descargar, cuando se lo piden. Astral lo busca en `http://127.0.0.1:8790`; `ASTRAL_PAINTER` cambia la dirección. Para probar el resto sin modelos ni red, `--pretend`.
+
+### Quién pinta
+
+| | FLUX 3 | FLUX.2 |
+|---|---|---|
+| Descarga | 9,9 GB | 8,6 GB |
+| Licencia | FLUX Kommunity License: uso comercial solo por debajo de 5 millones de dólares al año | Apache 2.0 |
+| Niveles | rápida, normal y alta | uno |
+| Lo mejor | acierta más con los textos y las manos | tarda la mitad |
+
+**Pinta FLUX 3 mientras no se elija otro.** Si el elegido no está instalado, pinta el que haya. Si no hay ninguno, pedir una imagen lleva a Ajustes.
+
+| Nivel de FLUX 3 | Tamaño | Pasos | |
+|---|---|---|---|
+| Rápida | como un cuadrado de 768 | 8 | casi la mitad de tiempo |
+| **Normal** | de 1024 | 8 | la de siempre |
+| Alta | de 1024 | 16 | el doble de tiempo; mejor si lleva texto |
+
+- **El nivel se elige en la caja**, donde va el esfuerzo cuando se piden palabras. Se queda elegido, también para lo que pinte un modelo a mitad de una respuesta.
+- **No hay menos de 8 pasos:** con 4 salen letras medio borradas. FLUX.2 no tiene niveles porque con 8 tarda casi el doble y repite los mismos fallos.
+- **Con varias fotos a la vez siempre es rápida.** Cada foto de más alarga mucho el primer paso, y en las otras podría pasar de 8 minutos.
+- **Cambiar de nivel no mejora la misma imagen:** pinta otra parecida. Para conservarla, se edita.
+
+### Descargar y borrar
+
+- **Sin cuenta ni clave.** Solo esos dos, y siempre la versión que se ha probado.
+- **La descarga sigue sola**, aunque se cierre la página. Si se corta, insiste; si se cancela, se puede seguir desde donde iba. Va de una en una, y deja siempre 5 GB libres en el disco.
+- **Un modelo a medias nunca parece instalado:** llega a otra carpeta y se mueve cuando está entero y comprobado.
+- **Borrar solo quita los archivos del modelo**, no va a la papelera y espera a que acabe lo que se esté pintando.
+- **FLUX 3 enseña antes su licencia** y hay que aceptarla.
+
+### Pedirlas
 
 Hay tres maneras de pedir una imagen:
 
@@ -33,12 +68,9 @@ Cómo se decide qué pintar:
 - **Lo que depende de lo hablado** («ahora de noche») lo redacta Lupus. Corvus se equivocaba: a «ahora un lobo» respondía con un zorro.
 - **Editar** cambia la imagen adjunta o, si no hay, la última de la conversación. La original se conserva.
 
-| En el M1 Max, a 1024×1024 | Tiempo | Memoria |
-|---|---|---|
-| Crear | 22 s | 9 GB |
-| Editar | 50 a 70 s | 10,1 GB |
+**La memoria.** Una imagen necesita tres piezas, una detrás de otra: quien lee el texto, quien pinta y quien lo convierte en píxeles. Cada una sale antes de que entre la siguiente, y al acabar no queda nada. Entre 5,6 y 8 GB, según el modelo y si se crea o se cambia; [las medidas](mediciones.md#imágenes) están aparte. Draco sale siempre antes de pintar. Lupus también, salvo para crear con FLUX.2, que caben juntos si su conversación es corta. A los 3 segundos de acabar vuelve el que estaba.
 
-No cabe junto a Lupus ni a Draco: salen antes de pintar, y a los 3 segundos de acabar vuelve el que estaba.
+**Las fotos grandes se reducen** al tamaño del resultado antes de cambiarlas: FLUX 3 las miraría a 4 megapíxeles, y tardaría varias veces más.
 
 ## Vídeos
 
@@ -96,13 +128,16 @@ Los dos se piden igual y solo escuchan en `127.0.0.1`. Rechazan lo que traiga un
 
 | | Pictor | Horologium |
 |---|---|---|
-| `GET /status` | `ready`, `loaded`, `size` en bytes, `busy` | lo mismo |
+| `GET /status` | `ready`, `loaded`, `size` en bytes, `busy` y `models`, los instalados | lo mismo, sin `models` |
 | `GET /machine` | cómo es y cómo está el equipo, para [los modelos](herramientas.md#lo-que-saben-sin-preguntar) | no |
-| Pedir | `POST /paint` con `prompt`, `width`, `height`, `seed`, `steps`, `images` | `POST /film` con `prompt`, `width`, `height`, `seed` |
+| Pedir | `POST /paint` con `prompt`, `model`, `width`, `height`, `side`, `seed`, `steps`, `images` | `POST /film` con `prompt`, `width`, `height`, `seed` |
 | Avance, una línea JSON cada vez | `{"step": 1, "total": 4}` | `{"progress": 0.31, "left": 38}`, cada 2 s |
 | Final | `{"image": "<png en base64>", "seconds": 21.3}` | `{"video": "<mp4 en base64>", "seconds": 55.2}` |
 | Si falla | `{"error": "..."}` | `{"error": "..."}` |
 | `POST /unload` | responde cuando la memoria está libre | lo mismo |
+| Los modelos | `GET /models`; `POST /download`, `/cancel` y `/delete` con `model` | no |
+
+`side` es el tamaño cuando no se dicen `width` y `height`: tantos píxeles como un cuadrado de ese lado. Al cambiar una foto, las proporciones son las suyas.
 
 **Para cancelar se cierra la conexión.** Pictor para entre dos pasos; Horologium, al momento, porque cada clip es un proceso aparte.
 

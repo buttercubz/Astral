@@ -266,7 +266,7 @@ test("pictures are made by voice too: only who answers leaves, and it is back be
     chunks.flatMap((c) =>
       c.astral?.event && c.astral.event !== "routed" ? [c.astral.status ?? c.astral.step] : []
     ),
-    ["running", 0, 1, 2, 3, 4, "done"],
+    ["running", 0, 1, 2, 3, 4, 5, 6, 7, 8, "done"],
   );
   assertEquals(painter.company.map((c) => c.sort()), [[EARS, MOUTH].sort()]);
   assertEquals(fake.events.slice(before).some((e) => e.startsWith("hear") || e.startsWith("evict")), false);

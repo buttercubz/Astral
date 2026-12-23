@@ -12,8 +12,17 @@ export function png(width: number, height: number): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+const BOTH = ["flux2", "flux3"];
 export class FakePainter {
-  ready = false;
+  /** The ones it has installed. */
+  models: string[] = [];
+  set ready(yes: boolean) {
+    this.models = yes ? BOTH : [];
+  }
+  /** The one that is coming, and what there is of it. */
+  coming?: { model: string; got: number };
+  /** How long it takes to stop, when they leave. The real one finishes the step it is in. */
+  stopsMs = 20;
   sizeGB = 0;
   busy = false;
   stopped = 0;
@@ -32,7 +41,8 @@ export class FakePainter {
     const path = new URL(request.url).pathname;
     if (path === "/status") {
       return Response.json({
-        ready: this.ready,
+        ready: this.models.length > 0,
+        models: this.models,
         loaded: !!this.sizeGB,
         size: this.sizeGB * 1e9,
         busy: this.busy,
@@ -44,7 +54,9 @@ export class FakePainter {
       this.events.push("unload pictor");
       return Response.json({ loaded: false });
     }
+    if (path === "/models") return Response.json(this.#about());
     const order = await request.json();
+    if (path !== "/paint") return this.#manage(path, order);
     this.orders.push(order);
     this.events.push("paint");
     this.company.push(this.beside());
@@ -62,6 +74,8 @@ export class FakePainter {
             line({});
             line({ step: Math.min(step, order.steps), total: order.steps });
           }
+          if (closed) await sleep(this.stopsMs);
+          this.sizeGB = 0; // it keeps nothing
           this.busy = false;
           if (order.prompt === "break") line({ error: "RuntimeError: out of memory" });
           else line({ image: png(order.width ?? 640, order.height ?? 480).toBase64(), seconds: 1 });
@@ -73,6 +87,29 @@ export class FakePainter {
         },
       }),
     );
+  }
+
+  #about() {
+    return Object.fromEntries(BOTH.map((model) => [model, {
+      installed: this.models.includes(model),
+      size: 100,
+      license: "one",
+      terms: "https://example.com",
+      accept: model === "flux3",
+      downloading: this.coming?.model === model,
+      got: this.coming?.model === model ? this.coming.got : 0,
+      problem: null,
+    }]));
+  }
+  #manage(path: string, { model, accept }: { model: string; accept?: boolean }): Response {
+    const no = (status: number, code: string) => Response.json({ error: code, code }, { status });
+    if (path === "/download") {
+      if (model === "flux3" && !accept) return no(400, "license");
+      if (this.coming && this.coming.model !== model) return no(409, "busy");
+      this.coming ??= { model, got: 10 };
+    } else this.coming = undefined;
+    if (path === "/delete") this.models = this.models.filter((m) => m !== model);
+    return Response.json(this.#about());
   }
 }
 

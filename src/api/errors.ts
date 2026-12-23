@@ -33,7 +33,7 @@ export function toApiError(error: unknown): ApiError {
   if (error instanceof DOMException && error.name === "AbortError") {
     return new ApiError(499, "client_closed", "The client has left.");
   }
-  if (error instanceof MakerError) return new ApiError(502, error.code, `${error.message}.`);
+  if (error instanceof MakerError) return new ApiError(error.status, error.code, `${error.message}.`);
   if (error instanceof OllamaError) {
     switch (error.kind) {
       case "unreachable":

@@ -92,15 +92,42 @@ Entre dos Macs, por un túnel: un saludo con Corvus, 2,7 s; reescribir con Lupus
 
 ## Imágenes
 
-FLUX.2 klein 4B en 8 bits, 4 pasos, a 1024×1024:
+Los dos modelos en 8 bits, con mflux 0.25.0. **El tiempo de FLUX 3 en el M1 Max está sin medir**: es una estimación, a partir de lo que tarda FLUX.2 en los dos equipos.
 
-| | Tiempo | Pico |
+| | M4 Pro, 24 GB | M1 Max |
 |---|---|---|
-| Crear, en 16 bits | 21,8 s | 8,9 GB |
-| Crear, sin eso | 28,6 s | |
-| Editar | de 51 a 68 s, tres medidas | 10,1 GB |
+| FLUX.2, crear | 35 s | 21,8 s, con el Pictor anterior |
+| FLUX.2, editar | | de 51 a 68 s, con el Pictor anterior |
+| FLUX 3 rápida, crear | 40 s | unos 25 s, estimado |
+| FLUX 3 normal, crear | 72 s | unos 50 s, estimado |
+| FLUX 3 alta, crear | 140 s | unos 90 s, estimado |
+| FLUX 3 rápida, editar | 84 s | |
+| FLUX 3 normal, editar | unos 165 s, calculado a 20 s por paso | |
+| FLUX 3 alta, editar | unos 325 s, calculado igual | |
 
-Desde el chat, de principio a fin: crear, 30 s; cambiar la anterior, 55 s. En español entiende igual que en inglés. Fallo visto: se pide un lobo y salen dos.
+**La memoria**, a 1024×1024, medida en el M4 Pro. El pico de MLX es el que Astral cuenta; el del proceso, lo que ocupa de verdad:
+
+| | Pico de MLX | Pico del proceso |
+|---|---|---|
+| FLUX.2, crear | 5,6 GB; antes, 8,9 | 6,2 GB; antes, 16,1 |
+| FLUX.2, editar | 6,4 GB; antes, 9,7 | 6,9 GB; antes, 18,4 |
+| FLUX 3, crear | 6,4 GB | 7,3 GB |
+| FLUX 3, editar | 8,0 GB | 8,8 GB |
+| FLUX.2 y FLUX 3, con cuatro fotos | 10,8 y 10,9 GB | 9,5 y 10,3 GB |
+
+El Pictor anterior ocupaba bastante más de lo que Astral le reservaba, porque MLX se guardaba sin límite lo que iba soltando. Ahora tiene un tope de 250 MB y cada pieza sale antes de que entre la siguiente. Con la misma semilla, FLUX.2 pinta exactamente lo mismo que antes: 0 píxeles distintos.
+
+**Qué calidad esperar.** Las mismas descripciones en los dos. Son muy pocas imágenes: orienta, no demuestra.
+
+| | FLUX.2 | FLUX 3, 8 pasos |
+|---|---|---|
+| Texto a mano en una pizarra | escribió «COFFE» las tres veces | bien |
+| Manos de un relojero | una mano de más en 2 de 3 | dos, bien colocadas |
+| Rótulo de una panadería | bien | mal en 2 de 2; con 16 pasos, bien en 3 de 3 |
+
+En total, los textos de FLUX 3 salieron bien 4 de 6 veces con 8 pasos y 5 de 6 con 16. En lo demás los dos niveles se parecen mucho. En 16 bits, FLUX.2 tarda en el M1 Max una cuarta parte menos (21,8 s y no 28,6). Compilar los bloques o dar más caché no acelera FLUX 3.
+
+En español entienden igual que en inglés, probado con FLUX.2. Fallo visto en él: se pide un lobo y salen dos.
 
 **Quién escribe el pedido.** Para lo primero que se pide valen las palabras del usuario. Si depende de lo hablado, Corvus se equivocaba («ahora un lobo» daba un zorro, y «mejor verde», un tejado rojo) y Lupus acertó los seis casos.
 

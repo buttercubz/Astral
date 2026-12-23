@@ -182,6 +182,8 @@ export class Scheduler {
     const [held, free] = [true, false].map((h) => passing.filter((p) => this.held.includes(p.name) === h));
     const grown = excess > 0 && present.find((p) => p.resident && p.sizeGB > p.memoryGB + WORTH_GB);
     const itself = own && own.sizeGB > need + WORTH_GB && !tried.has(name) ? name : undefined;
-    return (enough(free) || grown || undefined)?.name ?? itself ?? enough(held)?.name;
+    // Of the three of a spoken conversation, the one that answers goes first: it is the only one that is brought back.
+    const answers = held.filter((p) => this.#base(p.name));
+    return (enough(free) || grown || undefined)?.name ?? itself ?? (enough(answers) ?? enough(held))?.name;
   }
 }

@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { TextMorph } from "@/components/motion/text-morph.tsx";
 import { cn } from "@/lib/utils.ts";
-import { type Effort as Level, EFFORTS, figureOf, type ModelInfo, toneOf } from "./api.ts";
-import { AUTO, type Choice } from "./desk.ts";
+import { type Effort as Level, EFFORTS, figureOf, type ModelInfo, type Quality, toneOf } from "./api.ts";
+import { AUTO, type Choice, desk } from "./desk.ts";
 import { Constellation, Effort } from "./figure.tsx";
 import type { Say, Strings } from "./strings.ts";
 import { Option, Picker, useDesk, useMedia, useSay } from "./ui.tsx";
@@ -63,6 +63,57 @@ export function ModelPicker({ choice, onChoose }: { choice: Choice; onChoose: (m
             close();
           }}
         />
+      )}
+    </Picker>
+  );
+}
+
+const QUALITIES: Record<Quality, [name: keyof Strings, about: keyof Strings]> = {
+  fast: ["fast", "fastAbout"],
+  normal: ["normal", "normalAbout"],
+  high: ["careful", "carefulAbout"],
+};
+/** How carefully it paints. It stays chosen, also for what a model paints by itself. */
+export function QualityPicker({ several }: {
+  /** Starting from several pictures it is always the fast one: the others would take over 8 minutes. */
+  several: boolean;
+}) {
+  const say = useSay();
+  const { settings, status } = useDesk();
+  const levels = status?.painter?.levels ?? [];
+  if (levels.length < 2) return null;
+  const chosen = several ? "fast" : settings.quality ?? "normal";
+  const name = say(QUALITIES[chosen][0]);
+  return (
+    <Picker
+      label={`${say("quality")}: ${name}`}
+      trigger={<TextMorph>{name}</TextMorph>}
+      triggerClass="max-sm:px-1.5"
+      panelClass="w-[min(19rem,calc(100%-1rem))] sm:w-76"
+    >
+      {(close) => (
+        <>
+          {levels.map((level) => (
+            <Option
+              key={level}
+              chosen={level === chosen}
+              disabled={several && level !== "fast"}
+              onClick={() => {
+                if (!several) desk.configure({ quality: level });
+                close();
+              }}
+              className="gap-0.5 py-2 disabled:opacity-45"
+            >
+              <span className="text-[15px] font-medium">{say(QUALITIES[level][0])}</span>
+              <span className="text-sm leading-snug text-muted-foreground">{say(QUALITIES[level][1])}</span>
+            </Option>
+          ))}
+          {several && (
+            <p className="px-3 pt-1.5 pb-2 text-sm leading-snug text-muted-foreground">
+              {say("severalAreFast")}
+            </p>
+          )}
+        </>
       )}
     </Picker>
   );

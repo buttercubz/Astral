@@ -2,7 +2,7 @@
 
 | Tarea | Qué hace |
 |---|---|
-| `deno task dev` | la interfaz en `http://127.0.0.1:8788`, con un Ollama simulado. Se recarga sola |
+| `deno task dev` | la interfaz en `http://127.0.0.1:8788`, con un Ollama simulado. Se recarga sola. Con `python3 painter/pictor.py --pretend` al lado, también pinta y descarga de mentira |
 | `deno task start` | Astral de verdad, sin compilar |
 | `deno task build` | solo la página, en `dist/` |
 | `deno task compile` | el ejecutable |

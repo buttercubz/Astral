@@ -41,7 +41,13 @@ export function Memory() {
     talks.toSorted((a, b) => b.updated - a.updated).find((t) => ids.includes(t.model!))?.model ?? ids[0];
   /** They are not in Ollama. They come and go with each thing they make. */
   const makers = [
-    { ...status.painter, icon: ImagePlus, is: "painter", busy: "painterBusy", free: "painterFree" } as const,
+    {
+      ...(status.painter?.model && status.painter),
+      icon: ImagePlus,
+      is: "painter",
+      busy: "painterBusy",
+      free: "painterFree",
+    } as const,
     { ...status.filmer, icon: Clapperboard, is: "filmer", busy: "filmerBusy", free: "filmerFree" } as const,
   ].flatMap(({ name, sizeGB = 0, memoryGB = 0, ...rest }) =>
     name ? [{ name, sizeGB, memoryGB, ...rest }] : []

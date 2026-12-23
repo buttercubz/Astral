@@ -13,6 +13,16 @@ const tooBig = () => {
   throw new ApiError(413, "request_too_large", `The images are over ${MOST / 1024 / 1024} MB.`);
 };
 
+/** The names of OpenAI, with those of its older models. `auto`, or nothing, is what the user has in the settings. */
+const LEVELS = {
+  auto: undefined,
+  low: "fast",
+  medium: "normal",
+  standard: "normal",
+  high: "high",
+  hd: "high",
+} as const;
+
 const fields = z.strictObject({
   prompt: z.string().trim().min(1).max(4_000),
   model: z.string().optional(),
@@ -22,8 +32,8 @@ const fields = z.strictObject({
   response_format: z.literal("b64_json").optional(),
   output_format: z.literal("png").optional(),
   background: z.enum(["auto", "opaque"]).optional(),
+  quality: z.enum(Object.keys(LEVELS) as (keyof typeof LEVELS)[]).default("auto"),
   // They do not change anything here, and most clients send them.
-  quality: z.string().optional(),
   user: z.string().optional(),
   moderation: z.string().optional(),
 });
@@ -46,9 +56,9 @@ export function imagesApi(astral: Astral) {
       const why = `There is no image model '${data.model}'. Available: ${family.painter.name}.`;
       throw new ApiError(404, "model_not_found", why, "model");
     }
-    const [width, height] = sizeOf(data.size, images);
+    const [width, height] = sizeOf(data.size), quality = LEVELS[data.quality];
     if (!await studio.open()) {
-      throw new ApiError(503, "painter_unavailable", "Pictor, who paints, is not running.");
+      throw new ApiError(503, "painter_unavailable", await studio.why());
     }
     const giveBack = await scheduler.turn(signal);
     try {
@@ -56,7 +66,11 @@ export function imagesApi(astral: Astral) {
       for (let i = 0; i < data.n; i++) {
         const seed = data.seed === undefined ? undefined : data.seed + i;
         done.push(
-          await studio.render({ prompt: data.prompt, width, height, images, seed }, () => {}, signal),
+          await studio.render(
+            { prompt: data.prompt, quality, images, seed, ...(width && { width, height }) },
+            () => {},
+            signal,
+          ),
         );
       }
       const header = new DataView(done[0].buffer, done[0].byteOffset);
@@ -99,9 +113,9 @@ export function imagesApi(astral: Astral) {
   return app;
 }
 
-/** Nothing if it has to be like the image it starts from. */
-function sizeOf(size: string, images: string[]): number[] {
-  if (size === "auto") return images.length ? [] : [1024, 1024];
+/** Nothing if it does not matter: a square, or like the image it starts from. */
+function sizeOf(size: string): number[] {
+  if (size === "auto") return [];
   const [width, height] = size.split("x").map(Number);
   if ([width, height].some((n) => n % 16 || n < 256 || n > 1536)) {
     throw new ApiError(

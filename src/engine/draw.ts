@@ -4,7 +4,7 @@
  */
 
 import type { Step } from "../agent/loop.ts";
-import { frames, SHAPES } from "../painter/studio.ts";
+import { frames } from "../painter/studio.ts";
 import type { Progress } from "../tools/tool.ts";
 import type { Astral } from "./astral.ts";
 import { following } from "./following.ts";
@@ -46,8 +46,7 @@ export async function* draw(
       if (kind === "video") {
         return studio.film(space, name, { prompt, ...frames(shape, order.hd) }, tell, signal);
       }
-      const [width, height] = kind === "edit" ? [] : SHAPES[shape];
-      return studio.paint(space, name, { prompt, width, height, images }, tell, signal);
+      return studio.paint(space, name, { prompt, shape, images }, tell, signal);
     });
     done = { ...own, target: file!.name, ok: true, file, prompt: order.prompt };
   } catch (error) {

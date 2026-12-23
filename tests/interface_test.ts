@@ -6,6 +6,7 @@ import { Ollama } from "../src/ollama/client.ts";
 import { header } from "../src/voice/wav.ts";
 import { Store } from "../src/store/store.ts";
 import { FakeOllama } from "./fake_ollama.ts";
+import { FakePainter } from "./fake_painter.ts";
 import { until } from "./helpers.ts";
 
 const HERE = "http://127.0.0.1:8787";
@@ -24,13 +25,14 @@ function test(name: string, run: (a: Awaited<ReturnType<typeof open>>) => Promis
 /** Astral with its interface, and a browser that has already loaded the page. */
 async function open() {
   const fake = new FakeOllama();
+  const painter = new FakePainter(fake.events, () => [...fake.loaded.keys()]);
   const folder = await Deno.makeTempDir({ prefix: "astral-" });
   await Deno.writeTextFile(`${folder}/index.html`, "<h1>Astral</h1>");
   const store = new Store(":memory:");
   const astral = assemble(family, new Ollama(fake.url), store, {
     summaries: folder,
     files: `${folder}/files`,
-  });
+  }, { painter: painter.url });
   const app = createApp(astral, { port: 8787, page: folder });
   const call = (path: string, init: RequestInit = {}, headers: Record<string, string> = {}) =>
     app.request(HERE + path, { ...init, headers: { host: "127.0.0.1:8787", ...headers } });
@@ -47,10 +49,11 @@ async function open() {
   const close = async () => {
     await until(() => !astral.scheduler.status().busy);
     await fake.close();
+    await painter.close();
     store.close();
     await Deno.remove(folder, { recursive: true });
   };
-  return { astral, folder, fake, page, cookie, call, send, get, close };
+  return { astral, folder, fake, painter, page, cookie, call, send, get, close };
 }
 
 const chat = { model: "astral-lupus", messages: [{ role: "user", content: "hola" }] };
@@ -419,4 +422,34 @@ test("a failure is told and kept, and a strange order is refused", async ({ send
   assertEquals((await send("POST", "/app/answers", { ...order, talk: id() })).status, 404);
   assertEquals((await send("POST", "/app/answers", { ...order, request: { messages: [] } })).status, 400);
   assertEquals((await send("POST", "/app/answers", order, { origin: "https://example.com" })).status, 401);
+});
+
+test("the models that paint are brought and thrown away from the settings, and only from there", async (a) => {
+  const { call, send, get, painter, astral } = a;
+  const about = async () => (await (await get("/app/status")).json()).painter;
+  const error = async (method: string, path: string, body?: object) => {
+    const response = await send(method, `/app/painter/${path}`, body);
+    return [response.status, (await response.json()).error.code];
+  };
+  assertEquals((await about()).model, undefined);
+  assertEquals(await error("POST", "flux3/download", {}), [400, "license"]);
+  const coming = await (await send("POST", "/app/painter/flux3/download", { accept: true })).json();
+  assertEquals([coming.flux3.downloading, coming.flux3.installed], [true, false]);
+  assertEquals(await error("POST", "flux2/download", {}), [409, "busy"]);
+  assertEquals((await (await get("/app/painter")).json()).flux3.got, 10);
+  const cancelled = await (await send("DELETE", "/app/painter/flux3/download")).json();
+  assertEquals(cancelled.flux3.downloading, false);
+
+  painter.ready = true;
+  assertEquals((await about()).model, "flux3");
+  assertEquals((await send("PUT", "/app/settings", { painter: "flux2", quality: "high" })).status, 204);
+  assertEquals([(await about()).model, (await about()).levels], ["flux2", ["normal"]]);
+  await send("DELETE", "/app/painter/flux2");
+  assertEquals([painter.models, (await about()).model], [["flux3"], "flux3"]);
+
+  assertEquals((await send("PUT", "/app/settings", { painter: "flux1" })).status, 400);
+  assertEquals(await error("DELETE", "flux1"), [404, "not_found"]);
+  const key = await astral.store.createKey("an app");
+  const outside = await call("/app/painter/flux3", { method: "DELETE" }, { authorization: `Bearer ${key}` });
+  assertEquals([outside.status, painter.models], [401, ["flux3"]]);
 });

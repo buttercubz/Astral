@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils.ts";
 import { api, type Failure, type Settings as All, type Usage } from "./api.ts";
 import { desk } from "./desk.ts";
 import { Markdown } from "./markdown.tsx";
+import { PAINTERS } from "./painters.tsx";
 import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
 
 const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -40,9 +41,10 @@ function Choice<T extends string>({ label, value, options, onChoose }: {
   );
 }
 
-export function Settings({ onClose, onInternet, onAdvanced }: {
+export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
   onClose: () => void;
   onInternet: () => void;
+  onPainter: () => void;
   onAdvanced: () => void;
 }) {
   const say = useSay();
@@ -98,6 +100,21 @@ export function Settings({ onClose, onInternet, onAdvanced }: {
             : say("connected")}
         </span>
       </button>
+      {status?.painter && (
+        <button
+          type="button"
+          onClick={onPainter}
+          className={cn(
+            "mt-3 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
+            focus,
+          )}
+        >
+          {say("whoPaints")}
+          <span className="text-sm text-muted-foreground">
+            {status.painter.model ? PAINTERS[status.painter.model].name : say("notDownloaded")}
+          </span>
+        </button>
+      )}
       <button
         type="button"
         onClick={onAdvanced}
@@ -332,13 +349,17 @@ export function SummaryOf({ file, onClose }: { file: string; onClose: () => void
   );
 }
 
-export function Remove(
-  { name, onClose, onConfirm }: { name: string; onClose: () => void; onConfirm: () => void },
-) {
+export function Remove({ name, text, onClose, onConfirm }: {
+  name: string;
+  /** What is lost, if it is not a conversation. */
+  text?: string;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
   const say = useSay();
   return (
     <Dialog title={say("removeTitle", { name })} onClose={onClose}>
-      <p className="text-muted-foreground">{say("removeText")}</p>
+      <p className="text-muted-foreground">{text ?? say("removeText")}</p>
       <div className="mt-6 flex justify-end gap-2">
         <Button onClick={onClose} data-first>{say("cancel")}</Button>
         <Button

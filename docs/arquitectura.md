@@ -60,7 +60,7 @@ Si solo se pide una imagen o un vídeo, los pasos 5 y 6 cambian: un modelo escri
 
 1. sale un modelo que no sea fijo: el menor que baste o, si ninguno basta, el mayor;
 2. si no es suficiente, se recarga el que haya crecido;
-3. en una conversación hablada, los tres que hacen falta son los últimos en salir.
+3. en una conversación hablada, los tres que hacen falta son los últimos en salir. De ellos va primero el que contesta, porque es el único que Astral devuelve después a su sitio.
 
 Pictor y Horologium no están en Ollama, pero usan la misma memoria: cuentan y salen como uno más. Los modelos ajenos a Astral cuentan y no se tocan. Además, **Ollama no mantiene más de tres modelos a la vez**; Astral lo sabe (`mostLoaded`) y saca uno antes de que Ollama elija por su cuenta.
 

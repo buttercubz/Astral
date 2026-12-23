@@ -19,6 +19,7 @@ import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
 import { nameOf } from "./picks.tsx";
 import { Files } from "./files.tsx";
+import { Painters } from "./painters.tsx";
 import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Sounds } from "./sounds.tsx";
@@ -155,11 +156,13 @@ function Page() {
   const [settings, setSettings] = useState(false);
   const [palette, setPalette] = useState(false);
   const [internet, setInternet] = useState(false);
+  const [painters, setPainters] = useState(false);
   const [files, setFiles] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Talk | null>(null);
   const talk = talks.find((t) => t.id === open);
-  const quiet = voice || advanced || settings || palette || internet || files || !!summary || !!removing;
+  const quiet = voice || advanced || settings || palette || internet || painters || files || !!summary ||
+    !!removing;
 
   useEffect(() => void (document.title = talk ? `${talk.title} · Astral` : "Astral"), [talk?.title]);
   useEffect(() => {
@@ -341,7 +344,7 @@ function Page() {
           {open
             ? (
               <div className="pointer-events-auto flex min-h-0 flex-1 flex-col">
-                <Conversation talk={open} onSummary={setSummary} />
+                <Conversation talk={open} onSummary={setSummary} onPainter={() => setPainters(true)} />
               </div>
             )
             : (
@@ -368,6 +371,7 @@ function Page() {
           </div>
           <Composer
             onInternet={() => setInternet(true)}
+            onPainter={() => setPainters(true)}
             onVoice={() => setVoice(true)}
             ready={!arriving}
           />
@@ -395,6 +399,10 @@ function Page() {
             setSettings(false);
             setInternet(true);
           }}
+          onPainter={() => {
+            setSettings(false);
+            setPainters(true);
+          }}
           onAdvanced={() => {
             setSettings(false);
             setAdvanced(true);
@@ -403,6 +411,7 @@ function Page() {
       )}
       {advanced && <Advanced onClose={() => setAdvanced(false)} />}
       {internet && <Internet onClose={() => setInternet(false)} />}
+      {painters && <Painters onClose={() => setPainters(false)} />}
       {open && <Files talk={open} open={files} onOpenChange={setFiles} />}
       {summary && <SummaryOf file={summary} onClose={() => setSummary(null)} />}
       {removing && (

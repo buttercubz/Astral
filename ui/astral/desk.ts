@@ -287,10 +287,15 @@ class Desk {
     const set = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined && v !== ""));
     this.configure({ params: { ...all, [model]: set } });
   }
-  configure(settings: Settings) {
+  async configure(settings: Settings) {
     this.#set({ settings: { ...this.#state.settings, ...settings } });
     keepHere(this.#state.settings);
-    api.settings(settings).catch(() => {});
+    await api.settings(settings).catch(() => {});
+  }
+  /** What can be chosen in it, and the memory it takes, are its own. */
+  async paintWith(painter: Settings["painter"]) {
+    await this.configure({ painter });
+    await this.refresh();
   }
 
   pick(picked: StoredFile | null) {

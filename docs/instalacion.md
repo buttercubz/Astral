@@ -96,7 +96,7 @@ Y Astral se arranca con `ASTRAL_OLLAMA=http://127.0.0.1:11435` y permiso para es
 
 ## Entrar desde fuera
 
-La interfaz no pide contraseña: se fía de que quien la abre está en el mismo equipo. **Con un túnel como los de VS Code, tiene que ser privado.** Si es público, cualquiera con la dirección puede leer y borrar los chats y usar los modelos. En VS Code se cambia en Puertos → clic derecho en 8787 → Visibilidad del puerto → Privado; así pide la cuenta antes de dejar pasar.
+La interfaz no pide contraseña: se fía de que quien la abre está en el mismo equipo. **Con un túnel como los de VS Code, tiene que ser privado.** Si es público, cualquiera con la dirección puede leer y borrar los chats, usar los modelos y borrar los que pintan. En VS Code se cambia en Puertos → clic derecho en 8787 → Visibilidad del puerto → Privado; así pide la cuenta antes de dejar pasar.
 
 ## Si algo falla
 
@@ -104,7 +104,7 @@ La interfaz no pide contraseña: se fía de que quien la abre está en el mismo 
 |---|---|
 | «Ollama is not running» | que Ollama esté abierto, o el túnel |
 | Un modelo «is not installed» | `ollama pull` con ese nombre |
-| No se ofrecen imágenes o vídeos | `curl http://127.0.0.1:8790/status`, o 8791: `ready` tiene que ser `true` |
+| No se ofrecen imágenes o vídeos | `curl http://127.0.0.1:8790/status`, o 8791: `ready` tiene que ser `true`. Si Pictor contesta `false`, falta descargar un modelo en Ajustes |
 | El primer mensaje tarda | está cargando el modelo: de 1 a 6 segundos |
 | Todo va lento de repente | otro programa usa la gráfica a la vez, o la memoria está llena |
 | La voz no se oye o no escucha | el permiso del micrófono, y abrir la página por `127.0.0.1` o `localhost` |

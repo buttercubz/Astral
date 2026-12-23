@@ -4,16 +4,26 @@
  */
 
 import { z } from "zod";
-import type { Base, Family } from "../../config/family.ts";
+import type { Base, Family, PainterName, Quality } from "../../config/family.ts";
 import type { Progress } from "../tools/tool.ts";
 import type { Catalog } from "../engine/catalog.ts";
 import { addUsage, type Usage, usageOf } from "../engine/usage.ts";
 import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
 import { type Ollama, type OllamaMessage, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
-import { type Canvas, type Filmer, type Maker, type Painter, type Shot } from "./client.ts";
+import type { Store } from "../store/store.ts";
+import { type Canvas, type Filmer, type Maker, MakerError, type Painter, type Shot } from "./client.ts";
 
+/** As they are when a square has 1024 on each side. */
 export const SHAPES = { square: [1024, 1024], landscape: [1216, 832], portrait: [832, 1216] } as const;
+export type Shape = keyof typeof SHAPES;
+
+/** What is wanted. Which model, how big and with how many steps is decided here, from what the user has chosen. */
+export interface Wish extends Omit<Canvas, "model" | "side" | "steps"> {
+  shape?: Shape;
+  /** Only for this one. */
+  quality?: Quality;
+}
 
 /** What can be asked for. */
 export type Make = "image" | "edit" | "video";
@@ -25,6 +35,7 @@ export function frames(shape: string, hd: boolean): { width: number; height: num
     : { width: long, height: short, seconds };
 }
 type Tell = (progress: Progress) => void;
+const NO_MODEL = "There is no model to paint with. One can be downloaded in the settings of the interface";
 const MOST_SOURCES = 4;
 /** What describing a picture reads and writes. */
 const ROOM_TOKENS = 4_000;
@@ -102,8 +113,8 @@ Example: "hazme un video de un barco en una tormenta" -> {"prompt":"An old saili
 const RULES = { image: NEW, edit: CHANGE, video: FILM };
 
 /**
- * Loading the painter again takes 2 to 4 seconds of the 20 to 50 that a picture takes, so the place goes back to who
- * had it almost at once: only an app that asks for several in a row finds it still there.
+ * The painter keeps nothing in memory, so the place goes back to who had it almost at once. An app that asks for several
+ * in a row has this long to ask for the next one, without a big model coming in between.
  */
 const STAYS_MS = 3_000;
 
@@ -120,6 +131,7 @@ export class Studio {
     readonly filmer: Filmer,
     readonly scheduler: Scheduler,
     readonly shelf: Shelf,
+    readonly store: Store,
     readonly staysMs = STAYS_MS,
   ) {}
 
@@ -127,13 +139,28 @@ export class Studio {
   async open(kind: Make = "image"): Promise<boolean> {
     return !!(await (kind === "video" ? this.filmer : this.painter).status())?.ready;
   }
+  /** Why there is nobody to paint. */
+  async why(): Promise<string> {
+    return await this.painter.status() ? `${NO_MODEL}.` : "Pictor, who paints, is not running.";
+  }
   /** For the interface: what can be made here, and the memory it takes, which is 0 while nobody works. */
   async about() {
-    const [painter, filmer] = await Promise.all([this.painter, this.filmer].map(async (maker) => {
-      const status = await maker.status();
-      return status?.ready ? { name: maker.name, sizeGB: status.sizeGB, memoryGB: maker.peakGB } : undefined;
-    }));
-    return { makes: { image: !!painter, edit: !!painter, video: !!filmer, audio: false }, painter, filmer };
+    const [paints, films] = await Promise.all([this.painter.status(), this.filmer.status()]);
+    const model = this.#who(paints?.models);
+    const { memoryGB = 0, levels = {} } = model ? this.family.painter.models[model] : {};
+    const painter = paints
+      // Without a model, it is there to have one downloaded.
+      ? { name: this.painter.name, sizeGB: paints.sizeGB, memoryGB, model, levels: Object.keys(levels) }
+      : undefined;
+    const filmer = films?.ready
+      ? { name: this.filmer.name, sizeGB: films.sizeGB, memoryGB: this.filmer.peakGB }
+      : undefined;
+    return { makes: { image: !!model, edit: !!model, video: !!filmer, audio: false }, painter, filmer };
+  }
+  /** Of those installed: the one the user has chosen, the usual one, or the one there is. */
+  #who(installed: PainterName[] = []): PainterName | undefined {
+    const among = (wanted: unknown) => installed.find((name) => name === wanted);
+    return among(this.store.setting("painter")) ?? among(this.family.painter.usual) ?? installed[0];
   }
 
   /**
@@ -205,8 +232,8 @@ export class Studio {
   }
 
   /** Paints and keeps it in the conversation. */
-  async paint(space: string, name: string, canvas: Canvas, tell: Tell, signal: AbortSignal) {
-    return await this.#keep(space, `${name}.png`, await this.render(canvas, tell, signal));
+  async paint(space: string, name: string, wish: Wish, tell: Tell, signal: AbortSignal) {
+    return await this.#keep(space, `${name}.png`, await this.render(wish, tell, signal));
   }
   async film(
     space: string,
@@ -225,15 +252,26 @@ export class Studio {
   }
 
   /** Call it during a turn: whoever was in memory may have to leave. */
-  async render(canvas: Canvas, tell: Tell, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-    const { steps } = this.family.painter;
-    tell({ event: "painting", step: 0, of: canvas.steps ?? steps }); // it begins here: making room takes a while too
-    return await this.#work(
-      this.painter,
-      () => this.painter.paint({ steps, ...canvas }, signal),
-      tell,
-      signal,
-    );
+  async render(
+    { shape = "square", quality, ...wish }: Wish,
+    tell: Tell,
+    signal: AbortSignal,
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const there = await this.painter.status();
+    const { usual, models } = this.family.painter;
+    const model = this.#who(there?.models);
+    if (there && !model) throw new MakerError("painter_unavailable", NO_MODEL, 503);
+    const { memoryGB, changeGB, moreGB, levels } = models[model ?? usual];
+    const pictures = wish.images?.length ?? 0;
+    // Each one more makes the first step much longer: with four, changing them carefully could take over 8 minutes.
+    const wanted = pictures > 1 ? "fast" : quality ?? this.store.setting("quality") as Quality;
+    const { side, steps } = levels[wanted] ?? levels.normal;
+    const [width, height] = pictures ? [] : SHAPES[shape].map((n) => n * side / SHAPES.square[0]);
+    this.painter.peakGB = pictures ? changeGB + moreGB * (pictures - 1) : memoryGB;
+    tell({ event: "painting", step: 0, of: steps }); // it begins here: making room takes a while too
+    // What is asked for with a size of its own has it.
+    const canvas = { width, height, ...wish, model, side, steps };
+    return await this.#work(this.painter, () => this.painter.paint(canvas, signal), tell, signal);
   }
 
   async #work(

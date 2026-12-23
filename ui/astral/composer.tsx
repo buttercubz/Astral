@@ -19,7 +19,7 @@ import { asksToSearch, guess } from "./guess.ts";
 import { shrink } from "./image.ts";
 import { MAKES } from "./make.ts";
 import { Recording } from "./note.tsx";
-import { EffortPicker, ModelPicker, nameOf } from "./picks.tsx";
+import { EffortPicker, ModelPicker, nameOf, QualityPicker } from "./picks.tsx";
 import { focus, IconButton, useDesk, useSay } from "./ui.tsx";
 import type { Recorded } from "./voice/recorder.ts";
 
@@ -29,8 +29,9 @@ interface Added {
   url?: string;
 }
 
-export function Composer({ onInternet, onVoice, ready: here }: {
+export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
   onInternet: () => void;
+  onPainter: () => void;
   onVoice: () => void;
   /** The page is there to be written in. */
   ready: boolean;
@@ -288,7 +289,7 @@ export function Composer({ onInternet, onVoice, ready: here }: {
             }}
           />
         )}
-        <div className={cn("flex items-center gap-1 px-2.5 pt-1 pb-2.5", recording && "hidden")}>
+        <div className={cn("flex items-center gap-1 px-2.5 pt-1 pb-2.5 max-sm:gap-0", recording && "hidden")}>
           <DropdownMenu sound>
             <DropdownMenuTrigger>
               <IconButton
@@ -313,6 +314,10 @@ export function Composer({ onInternet, onVoice, ready: here }: {
                   <DropdownMenuItem
                     key={kind}
                     onSelect={() => {
+                      // There is who paints, but nothing to paint with.
+                      if (
+                        !there && status?.painter && (kind === "image" || kind === "edit")
+                      ) return onPainter();
                       setChosen(kind);
                       setSearch(false);
                       // There is nothing to change without one.
@@ -351,7 +356,7 @@ export function Composer({ onInternet, onVoice, ready: here }: {
             multiple
             hidden
             onChange={(e) => {
-              add(e.target.files!);
+              add([...e.target.files!]); // the list empties with the line below, before the second one is read
               e.target.value = "";
             }}
           />
@@ -361,6 +366,7 @@ export function Composer({ onInternet, onVoice, ready: here }: {
                 key={make}
                 icon={Icon}
                 words={say(MAKES[make].chip)}
+                short={make === "edit" ? say("editShort") : undefined}
                 understood={!chosen}
                 onRemove={() => {
                   setRefused(guessed);
@@ -380,6 +386,9 @@ export function Composer({ onInternet, onVoice, ready: here }: {
           </AnimatePresence>
           <span className="flex-1" />
           {/* They are for the models that write. */}
+          {(make === "image" || make === "edit") && (
+            <QualityPicker several={added.filter((a) => a.url).length > 1} />
+          )}
           {!make && <EffortPicker choice={choice} onChoose={(effort) => desk.choose({ effort })} />}
           {!make && open && <ModelPicker choice={choice} onChoose={(model) => desk.choose({ model })} />}
           <IconButton
@@ -451,9 +460,11 @@ export function Composer({ onInternet, onVoice, ready: here }: {
 }
 
 /** What has been chosen or understood besides words. It goes away by pressing it. */
-function Chip({ icon: Icon, words, understood, onRemove }: {
+function Chip({ icon: Icon, words, short = words, understood, onRemove }: {
   icon: LucideIcon;
   words: string;
+  /** For a phone. */
+  short?: string;
   /** It was understood, not chosen. */
   understood: boolean;
   onRemove: () => void;
@@ -471,14 +482,15 @@ function Chip({ icon: Icon, words, understood, onRemove }: {
       exit={{ opacity: 0, transition: { duration: .1 } }}
       transition={SPRING_SWAP}
       className={cn(
-        "flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-foreground/[0.07] pr-2 pl-2.5 text-sm transition-colors hover:bg-foreground/[0.11]",
+        "flex h-8 min-w-0 items-center gap-1.5 rounded-full border bg-foreground/[0.07] pr-2 pl-2.5 text-sm transition-colors hover:bg-foreground/[0.11]",
         understood ? "border-dashed border-foreground/35" : "border-transparent",
         focus,
       )}
     >
-      <Icon strokeWidth={1.75} className="size-4" />
-      {words}
-      <X className="size-3.5 text-muted-foreground" />
+      <Icon strokeWidth={1.75} className="size-4 shrink-0" />
+      <span className="truncate max-sm:hidden">{words}</span>
+      <span className="truncate sm:hidden">{short}</span>
+      <X className="size-3.5 shrink-0 text-muted-foreground" />
     </motion.button>
   );
 }
