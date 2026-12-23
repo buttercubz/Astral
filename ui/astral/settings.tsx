@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils.ts";
-import { api, type Failure, type Settings as All, type Usage } from "./api.ts";
+import { api, type Failure, figureOf, type Settings as All, toneOf, type Usage } from "./api.ts";
 import { desk } from "./desk.ts";
+import { Constellation } from "./figure.tsx";
 import { Markdown } from "./markdown.tsx";
 import { PAINTERS } from "./painters.tsx";
 import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
@@ -41,6 +42,40 @@ function Choice<T extends string>({ label, value, options, onChoose }: {
   );
 }
 
+/** Which models are in the page. Any of them, or none: Auto is always there. */
+function Shown() {
+  const say = useSay();
+  const { models, settings: { hidden = [] } } = useDesk();
+  return (
+    <fieldset className="mt-5">
+      <legend className="mb-2 text-sm text-muted-foreground">{say("shownModels")}</legend>
+      <div className="flex gap-1.5">
+        {models.map(({ id, name }) => (
+          <label
+            key={id}
+            style={{ "--tone": toneOf(id) } as React.CSSProperties}
+            className="group flex h-19 flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-transparent text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.04] has-checked:border-border has-checked:bg-foreground/[0.05] has-checked:text-tone has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <input
+              type="checkbox"
+              checked={!hidden.includes(id)}
+              onChange={(e) => desk.reveal(id, e.target.checked)}
+              className="sr-only"
+            />
+            <Constellation
+              name={figureOf(id)}
+              size={26}
+              className="opacity-30 transition-opacity group-has-checked:opacity-100"
+            />
+            {name}
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">{say("shownNote")}</p>
+    </fieldset>
+  );
+}
+
 export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
   onClose: () => void;
   onInternet: () => void;
@@ -69,6 +104,7 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
         options={[["system", say("system")], ["es", say("spanish")], ["en", say("english")]]}
         onChoose={(language) => desk.configure({ language })}
       />
+      <Shown />
       <Choice<"on" | "off">
         label={say("sound")}
         value={settings.sound === false ? "off" : "on"}

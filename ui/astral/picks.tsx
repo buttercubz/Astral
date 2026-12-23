@@ -6,12 +6,21 @@ import { cn } from "@/lib/utils.ts";
 import { type Effort as Level, EFFORTS, figureOf, type ModelInfo, type Quality, toneOf } from "./api.ts";
 import { AUTO, type Choice, desk } from "./desk.ts";
 import { Constellation, Effort } from "./figure.tsx";
+import { figures } from "./stars.ts";
 import type { Say, Strings } from "./strings.ts";
 import { Option, Picker, useDesk, useMedia, useSay } from "./ui.tsx";
 
 const tone = (model: string) => ({ "--tone": toneOf(model) }) as React.CSSProperties;
 export const nameOf = (say: Say, model: string) =>
   figureOf(model) ? figureOf(model)![0].toUpperCase() + figureOf(model)!.slice(1) : say("auto");
+
+/** The ones that the user wants to see, after Auto, which is always there. */
+export function useShown(): string[] {
+  const { models, settings: { hidden = [] } } = useDesk();
+  // The four of them are there from the first moment, before the server says so.
+  const all = models.length ? models.map((m) => m.id) : Object.keys(figures).map((name) => `astral-${name}`);
+  return [AUTO, ...all.filter((id) => !hidden.includes(id))];
+}
 
 export function ModelOptions({ chosen, pictures, onChoose }: {
   chosen?: string;
@@ -21,8 +30,9 @@ export function ModelOptions({ chosen, pictures, onChoose }: {
 }) {
   const say = useSay();
   const { models } = useDesk();
+  const shown = useShown();
   const blind = (id: string) => pictures && models.find((m) => m.id === id)?.sees === false;
-  return [AUTO, ...models.map((m) => m.id)].map((id) => (
+  return shown.map((id) => (
     <Option
       key={id}
       disabled={blind(id)}

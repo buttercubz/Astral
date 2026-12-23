@@ -86,6 +86,8 @@ const settings = z.strictObject({
   /** Of the conversations: the last ones first, or as the user has put them. */
   order: z.enum(["date", "manual"]).optional(),
   params: z.record(z.string().max(100), params).optional(),
+  /** The models that the page does not show. For the API they are still there, and Auto goes on with them. */
+  hidden: z.array(z.string().max(100)).max(20).optional(),
   /** Who paints, and how carefully. */
   painter: z.enum(PAINTERS).optional(),
   quality: z.enum(QUALITIES).optional(),

@@ -274,6 +274,12 @@ class Desk {
     this.#set({ choice });
     this.configure(choice);
   }
+  /** Who is not shown cannot be chosen. Auto goes on with all of them: it is who knows what each one is for. */
+  reveal(model: string, yes: boolean) {
+    const others = (this.#state.settings.hidden ?? []).filter((id) => id !== model);
+    if (!yes && this.#state.choice.model === model) this.choose({ model: AUTO });
+    this.configure({ hidden: yes ? others : [...others, model] });
+  }
   /** Which real model is behind one of the family. Null is the one that comes with Astral. */
   async assign(model: string, ollama: string | null) {
     const { models, status, settings } = await api.assign(model, ollama);

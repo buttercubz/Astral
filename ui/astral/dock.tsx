@@ -1,28 +1,26 @@
-/** Who to talk to: the four of them and Auto, on beUI's dock. A light says who is awake. */
+/** Who to talk to: the ones that are shown and Auto, on beUI's dock. A light says who is awake. */
 
 import { Dock, DockItem } from "@/components/motion/dock.tsx";
 import { cn } from "@/lib/utils.ts";
 import { figureOf, toneOf } from "./api.ts";
-import { AUTO, desk } from "./desk.ts";
+import { desk } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
-import { nameOf } from "./picks.tsx";
-import { figures } from "./stars.ts";
+import { nameOf, useShown } from "./picks.tsx";
 import { useDesk, useMedia, useSay } from "./ui.tsx";
-
-const NAMES = Object.keys(figures);
 
 export function ModelDock() {
   const say = useSay();
-  const { models, choice, status } = useDesk();
+  const { choice, status } = useDesk();
+  const shown = useShown();
   const wide = useMedia("(min-width: 26rem)");
   const awake = new Set(status?.loaded.flatMap((l) => l.models));
+  if (shown.length < 2) return null; // there is nothing to choose
   return (
     <Dock
       size={wide ? 74 : 62}
       className="astral-dock items-center gap-1 border-0 bg-transparent p-0 shadow-none backdrop-blur-none"
     >
-      {/* The four of them are there from the first moment, before the server says so. */}
-      {[AUTO, ...(models.length ? models.map((m) => m.id) : NAMES.map((n) => `astral-${n}`))].map((id) => {
+      {shown.map((id) => {
         const name = nameOf(say, id), up = awake.has(id);
         return (
           <DockItem

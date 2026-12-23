@@ -40,6 +40,8 @@ export interface View {
   inside: number;
   flying: boolean;
   journey: number | null;
+  /** The figures that the user does not want to see. Their stars are still in the sky. */
+  hidden: readonly Name[];
   /** The sphere on the page. */
   center: { x: number; y: number; radius: number };
   spot(star: number): Spot;
@@ -173,6 +175,7 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
   let inside = 0, side = 0, yaw = 3.98, pitch = .06, flight = 1, milk = 0;
   let from: Pose, pose: Pose | undefined;
   const drag = { x: 0, y: 0 };
+  let hidden: readonly Name[] = [];
   let room: Room = { x: 0, y: 0, width: 1, height: 1 }, shown: Room | null = null;
   /** When the free part changed. If it does again right away it is sliding, as with the menu, and it is not left behind. */
   let changed = -Infinity, sliding = false;
@@ -268,6 +271,7 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
     lens.addAtIndex(9, y);
     camera.freezeProjectionMatrix(lens);
 
+    const seen = NAMES.map((name) => hidden.includes(name) && name !== at ? 0 : 1);
     const focus = at ? NAMES.indexOf(at) : -1, screen = new Vector2(width * density, height * density);
     for (const p of pieces) {
       p.mesh.setEnabled(arrived > 0);
@@ -277,6 +281,7 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
       p.paint.setFloat("now", clock);
       p.paint.setFloat("power", arrived * (p === milky ? milk * (1 - .74 * inside) : 1));
       p.paint.setFloat("focus", focus);
+      p.paint.setFloats("seen", seen);
       p.paint.setFloat("density", density);
       p.paint.setFloat("zoom", Math.min(1.5, height / 760) * (at ? 1.25 : 1));
       p.paint.setFloat("least", p === figures ? 1 : 0);
@@ -295,6 +300,7 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
       inside,
       flying: flight < 1,
       journey: seconds,
+      hidden,
       center: { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2, radius: fit },
       spot(star) {
         const p = toward(star), place = p.scale(RADIUS + (distance[star] - RADIUS) * inside);
@@ -382,6 +388,10 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
       if (sliding && !trip && !document.hidden) draw(now);
     },
     night,
+    hide(names: readonly Name[]) {
+      hidden = names;
+      wake();
+    },
     colors(tones: Record<Name, string>) {
       const rgb = NAMES.map((n) => [1, 3, 5].map((i) => parseInt(tones[n].slice(i, i + 2), 16) / 255));
       links.paint.setArray3("tones", rgb.flat());

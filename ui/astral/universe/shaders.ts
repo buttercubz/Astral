@@ -12,7 +12,7 @@ export const stars = {
   vertex: `
   attribute vec3 position; attribute float far; attribute float mag; attribute vec3 tint; attribute float who;
   uniform mat4 viewProjection; uniform vec3 eye;
-  uniform float inside, density, zoom, now, least, focus;
+  uniform float inside, density, zoom, now, least, focus; uniform float seen[4];
   varying vec4 c; varying float big; varying float mine;
   void main() {
     float D = mix(${RADIUS}., far, inside);
@@ -25,14 +25,16 @@ export const stars = {
     big = clamp(b * 1.25 - .55, 0., 1.);
     float s = clamp(b * 5.2 * zoom * twinkle, mix(1.5, 2.1, inside), 46.);
     mine = least;
+    float there = 1.;
     if (least > .5) {
       float on = focus < -.5 ? .75 : abs(focus - who) < .5 ? 1. : .2;
       big = 1.;
       s = clamp(b * 9. * zoom * twinkle, 8., 28.) * mix(.6, 1., on) * mix(.62, 1., inside);
       b = on;
+      there = seen[int(who + .5)];
     }
     gl_PointSize = s * density * (1. + big * 1.9);
-    c = vec4(tint, clamp(b * 2.2 + .22, 0., 1.) * front);
+    c = vec4(tint, clamp(b * 2.2 + .22, 0., 1.) * front * there);
     gl_Position = viewProjection * vec4(p, 1.);
   }`,
   fragment: `
@@ -48,7 +50,7 @@ export const stars = {
     gl_FragColor = vec4(col, a * c.a * power);
   }`,
   attributes: ["position", "far", "mag", "tint", "who"],
-  uniforms: ["inside", "density", "zoom", "least", "focus"],
+  uniforms: ["inside", "density", "zoom", "least", "focus", "seen"],
 };
 
 /** The Milky Way around everything. Seen from outside it is wrapped on the sphere. */
@@ -115,17 +117,18 @@ export const lines = {
   ...ribbon,
   fragment: `
   varying float front, across, along, owner;
-  uniform float ink, power, now, focus, inside; uniform vec3 tones[4];
+  uniform float ink, power, now, focus, inside; uniform vec3 tones[4]; uniform float seen[4];
   void main() {
     int w = int(owner + .5);
     vec3 tone = w == 0 ? tones[0] : w == 1 ? tones[1] : w == 2 ? tones[2] : tones[3];
-    float on = focus < -.5 ? .8 : abs(focus - owner) < .5 ? 1. : .16 * (1. - inside);
+    float there = w == 0 ? seen[0] : w == 1 ? seen[1] : w == 2 ? seen[2] : seen[3];
+    float on = (focus < -.5 ? .8 : abs(focus - owner) < .5 ? 1. : .16 * (1. - inside)) * there;
     float spark = smoothstep(.16, 0., abs(fract(now * .22 + owner * .37) - along)) * on;
     float e = 1. - abs(across);
     gl_FragColor = vec4(mix(tone, vec3(1.), spark * .5 * (1. - ink)),
       (smoothstep(0., .55, e) * (.5 + .5 * spark) + e * .12) * on * front * power);
   }`,
-  uniforms: ["inside", "wide", "screen", "focus", "tones"],
+  uniforms: ["inside", "wide", "screen", "focus", "tones", "seen"],
 };
 
 /** Many loose stars: the galaxy, the cluster and the background of the journey. */

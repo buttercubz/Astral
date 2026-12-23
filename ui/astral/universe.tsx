@@ -73,7 +73,7 @@ function labels(root: HTMLElement, language: string, unit: string) {
       const w = element.offsetWidth, y = low ? bottom + 6 : top - 42;
       const inside = Math.sqrt(Math.max(0, (center.radius * .97) ** 2 - (y + 15 - center.y) ** 2)) - w / 2;
       const left = Math.max(center.x - inside, Math.min(center.x + inside, x)) - w / 2;
-      const on = sphere && seen > spots.length * .6;
+      const on = sphere && seen > spots.length * .6 && !view.hidden.includes(name);
       show(element, left, y, on);
       if (on) taken.push([left - 6, y - 2, left + w + 6, y + 32]);
 
@@ -124,12 +124,14 @@ export class Place {
   }
 }
 
-export function UniverseView({ model, room, night, busy, arriving, onArrived }: {
+export function UniverseView({ model, room, night, busy, hidden, arriving, onArrived }: {
   model: Name | null;
   room: Place;
   night: boolean;
   /** Something is being answered, and the graphics card is not for this. */
   busy: boolean;
+  /** The ones that are not shown. */
+  hidden: Name[];
   /** Show how it got here first. */
   arriving: boolean;
   onArrived: () => void;
@@ -180,6 +182,7 @@ export function UniverseView({ model, room, night, busy, arriving, onArrived }: 
     if (!arriving) universe.current?.go(model);
   }, [model, arriving]);
   useEffect(() => universe.current?.still(busy), [busy]);
+  useEffect(() => universe.current?.hide(hidden), [hidden.join()]);
 
   return (
     <div className="absolute inset-0 overflow-hidden" aria-hidden="true">

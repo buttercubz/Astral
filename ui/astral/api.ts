@@ -226,6 +226,8 @@ export interface Settings {
   order?: "date" | "manual";
   /** By model. */
   params?: Record<string, Params>;
+  /** The models that are not shown. */
+  hidden?: string[];
   painter?: PainterName;
   quality?: Quality;
 }

@@ -13,17 +13,18 @@ import { figureOf, type Talk, toneOf } from "./api.ts";
 import { Advanced } from "./advanced.tsx";
 import { Composer } from "./composer.tsx";
 import { Conversation } from "./conversation.tsx";
-import { AUTO, desk, path } from "./desk.ts";
+import { desk, path } from "./desk.ts";
 import { ModelDock } from "./dock.tsx";
 import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
-import { nameOf } from "./picks.tsx";
+import { nameOf, useShown } from "./picks.tsx";
 import { Files } from "./files.tsx";
 import { Painters } from "./painters.tsx";
 import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Sounds } from "./sounds.tsx";
 import { Place, UniverseView } from "./universe.tsx";
+import { NAMES } from "./universe/scene.ts";
 import { Kept } from "./window.tsx";
 import { Voice } from "./voice.tsx";
 import { languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
@@ -142,6 +143,8 @@ function Page() {
   const [advanced, setAdvanced] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem("astral-side") === "hidden");
   const [stage, room] = useRoom();
+  const shown = useShown();
+  const unseen = NAMES.filter((name) => !shown.includes(`astral-${name}`));
   const arrived = useCallback(() => {
     localStorage.setItem(SEEN, `${desk.get().settings.arrival ?? "daily"}|${today()}`);
     setArriving(false);
@@ -184,7 +187,7 @@ function Page() {
 
   const commands: CommandItem[] = [
     { id: "new", label: say("newChat"), group: say("commands"), icon: Plus, onSelect: () => desk.show(null) },
-    ...[AUTO, ...models.map((m) => m.id)].map((id) => ({
+    ...shown.map((id) => ({
       id,
       label: say("talkTo", { name: nameOf(say, id) }),
       group: say("commands"),
@@ -253,6 +256,7 @@ function Page() {
             room={room}
             night={night}
             busy={answering}
+            hidden={unseen}
             arriving={arriving}
             onArrived={arrived}
           />

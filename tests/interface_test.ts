@@ -188,6 +188,13 @@ test("settings are kept, and only the ones that exist", async ({ send, get }) =>
   await send("PUT", "/app/settings", { model: "astral-draco" });
   assertEquals((await (await get("/app/state")).json()).settings, { theme: "dark", model: "astral-draco" });
   assertEquals((await send("PUT", "/app/settings", { otro: 1 })).status, 400);
+  await send("PUT", "/app/settings", { hidden: ["astral-draco", "astral-cetus"] });
+  const { settings, models } = await (await get("/app/state")).json();
+  assertEquals(
+    [settings.hidden, models.length],
+    [["astral-draco", "astral-cetus"], 4],
+    "they are still there",
+  );
 });
 
 test("the stream says who answers and what is being loaded, if it is asked to", async ({ send, astral }) => {

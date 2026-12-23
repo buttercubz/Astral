@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils.ts";
 import { type Base, figureOf } from "./api.ts";
 import { desk } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
+import { useShown } from "./picks.tsx";
 import { focus, number, useClock, useDesk, useSay } from "./ui.tsx";
 
 export function Memory() {
   const say = useSay();
   const { status, models, talks, moving } = useDesk();
+  const shown = useShown();
   const [problem, setProblem] = useState("");
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
@@ -68,7 +70,8 @@ export function Memory() {
             className="astral-menu absolute inset-x-0 bottom-full z-20 mb-2 max-h-[60dvh] overflow-y-auto rounded-2xl border border-border px-3.5 py-2.5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.4)]"
           >
             <ul>
-              {status.bases.map((b) => (
+              {/* A hidden one only while it takes its place. */}
+              {status.bases.filter((b) => b.sizeGB || b.models.some((id) => shown.includes(id))).map((b) => (
                 <Row
                   key={b.base}
                   base={b}
