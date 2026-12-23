@@ -11,7 +11,7 @@ Quién contesta, cuánto piensa, cuánto cabe y cómo se cambia. Todo parte de u
 | `astral-draco` | `muse-glimmer-1.5` | 19,7 GB | código, varios pasos, razonamiento |
 | `astral-cetus` | `muse-glimmer-1.5` | el mismo que Draco | lo más difícil, sin prisa |
 
-Alrededor trabajan otros que no son de la familia: quien oye (`lfm3-audio`), quien habla (`phonon:es` y `phonon:en`), quien pinta (Pictor) y quien hace vídeos (Horologium). Se explican en [imagen, vídeo y voz](imagen-video-voz.md).
+Alrededor trabajan otros que no son de la familia: quien oye (`lfm3-audio`), quien habla (`phonon:es` y `phonon:en`) y quien pinta (Pictor). Se explican en [imagen y voz](imagen-voz.md).
 
 Los cuatro se presentan con su nombre de Astral. Las instrucciones comunes están en [src/engine/identity.ts](../src/engine/identity.ts) y son cortas a propósito: se leen en cada conversación. Si les preguntan, dicen que funcionan sobre modelos abiertos en un Mac del usuario.
 

@@ -18,7 +18,7 @@ export type Notice =
   | { event: "waiting" }
   | { event: "compacting"; model: string }
   | { event: "loading"; model: string; seconds: number }
-  /** During a `create_image`, an `edit_image` or a `create_video`. */
+  /** During a `create_image` or an `edit_image`. */
   | Progress
   | ({ event: "tool"; status: "running" | "done" | "failed" } & Omit<Step, "ok">)
   /** For the page, when it comes back to an answer that has already begun. */

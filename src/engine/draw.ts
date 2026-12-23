@@ -1,10 +1,9 @@
 /**
- * When all that is wanted is a picture or a video. Nobody has to answer: a model writes the order and the words that go
- * with it, and then the GPU is for whoever paints or films.
+ * When all that is wanted is a picture. Nobody has to answer: a model writes the order and the words that go with it,
+ * and then the GPU is for whoever paints.
  */
 
 import type { Step } from "../agent/loop.ts";
-import { frames } from "../painter/studio.ts";
 import type { Progress } from "../tools/tool.ts";
 import type { Astral } from "./astral.ts";
 import { following } from "./following.ts";
@@ -12,7 +11,7 @@ import type { Route } from "./route.ts";
 import type { Piece } from "./run.ts";
 import type { Usage } from "./usage.ts";
 
-const TOOLS = { image: "create_image", edit: "edit_image", video: "create_video" };
+const TOOLS = { image: "create_image", edit: "edit_image" };
 
 /** Call it during a turn. */
 export async function* draw(
@@ -40,12 +39,9 @@ export async function* draw(
     target = order.name;
     words = order.words;
     const { prompt, name, shape } = order;
-    const images = kind === "video" ? [] : await studio.sources(talk.current, space, kind === "edit");
+    const images = await studio.sources(talk.current, space, kind === "edit");
     const file = yield* following<Piece, Step["file"]>((say) => {
       const tell = (notice: Progress) => say({ type: "notice", notice });
-      if (kind === "video") {
-        return studio.film(space, name, { prompt, ...frames(shape, order.hd) }, tell, signal);
-      }
       return studio.paint(space, name, { prompt, shape, images }, tell, signal);
     });
     done = { ...own, target: file!.name, ok: true, file, prompt: order.prompt };
@@ -54,7 +50,7 @@ export async function* draw(
     yield say({ status: "failed", target });
     throw error;
   }
-  memory.remember(talk, { density: talk.density, level: route.level, painted: kind !== "video" });
+  memory.remember(talk, { density: talk.density, level: route.level, painted: true });
   const { ok: _, ...told } = done;
   yield say({ ...told, status: "done" });
   yield { type: "content", text: words };

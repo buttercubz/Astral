@@ -11,7 +11,6 @@ flowchart LR
   end
   run --> ollama["Ollama<br>conversar, oír, hablar"]
   run --> pictor["Pictor<br>imágenes"]
-  run --> horologium["Horologium<br>vídeos"]
   astral --> disk[("~/Astral")]
 ```
 
@@ -23,21 +22,21 @@ flowchart LR
 | `src/main.ts`, `src/keys.ts` | el arranque y las claves |
 | `src/api/` | las rutas de OpenAI: qué se acepta (`schema.ts`), cómo se contesta (`answer.ts`) y los errores |
 | `src/app/` | la interfaz: sus rutas, lo que guarda (`library.ts`), las respuestas que se están escribiendo (`answers.ts`) y cómo entra sin clave (`session.ts`) |
-| `src/engine/` | el centro: de la petición a lo que se envía (`route.ts`), hacerla (`run.ts`), solo imagen o vídeo (`draw.ts`), qué es cada modelo (`catalog.ts`), quién hace de quién (`lineup.ts`), los parámetros (`tuning.ts`) |
+| `src/engine/` | el centro: de la petición a lo que se envía (`route.ts`), hacerla (`run.ts`), solo una imagen (`draw.ts`), qué es cada modelo (`catalog.ts`), quién hace de quién (`lineup.ts`), los parámetros (`tuning.ts`) |
 | `src/router/` | el modo auto |
 | `src/scheduler/` | la cola y la memoria |
 | `src/agent/` | el bucle de un modelo con herramientas |
 | `src/tools/` | las herramientas |
 | `src/files/` | los archivos de cada conversación, leer PDF, Word y Excel, y llevar la cuenta de qué parte ha visto el modelo (`coverage.ts`) |
 | `src/compact/` | los resúmenes |
-| `src/painter/` | hablar con Pictor y Horologium, y decidir qué hay que pintar o grabar |
+| `src/painter/` | hablar con Pictor, y decidir qué hay que pintar, con qué modelo y nivel |
 | `src/voice/` | la conversación hablada |
 | `src/web/` | Exa, que busca y lee páginas, y su clave |
 | `src/device/` | cómo es y cómo está el equipo de los modelos |
 | `src/ollama/` | lo único que habla con Ollama |
 | `src/store/` | SQLite: claves, uso, ajustes e índice de resúmenes |
 | `ui/` | la página. Ver [interfaz](interfaz.md) |
-| `painter/`, `filmer/` | los dos servicios, en Python |
+| `painter/` | Pictor, en Python |
 | `tests/`, `eval/` | las pruebas y la medida de los niveles |
 
 ## Lo que pasa con un mensaje
@@ -50,7 +49,7 @@ flowchart LR
 6. **Contesta** (`loop.ts`): pide herramientas, se ejecutan, recibe los resultados y sigue, hasta acabar o topar con un freno.
 7. **Se devuelve el turno**, pase lo que pase. Mientras se lee la respuesta, en segundo plano, se resume si hace falta.
 
-Si solo se pide una imagen o un vídeo, los pasos 5 y 6 cambian: un modelo escribe el pedido y la frase final, sale de la memoria y trabaja el otro servicio (`draw.ts`).
+Si solo se pide una imagen, los pasos 5 y 6 cambian: un modelo escribe el pedido y la frase final, sale de la memoria si no caben los dos, y pinta Pictor (`draw.ts`).
 
 ## La cola y la memoria
 
@@ -62,7 +61,7 @@ Si solo se pide una imagen o un vídeo, los pasos 5 y 6 cambian: un modelo escri
 2. si no es suficiente, se recarga el que haya crecido;
 3. en una conversación hablada, los tres que hacen falta son los últimos en salir. De ellos va primero el que contesta, porque es el único que Astral devuelve después a su sitio.
 
-Pictor y Horologium no están en Ollama, pero usan la misma memoria: cuentan y salen como uno más. Los modelos ajenos a Astral cuentan y no se tocan. Además, **Ollama no mantiene más de tres modelos a la vez**; Astral lo sabe (`mostLoaded`) y saca uno antes de que Ollama elija por su cuenta.
+Pictor no está en Ollama, pero usa la misma memoria: cuenta y sale como uno más. Los modelos ajenos a Astral cuentan y no se tocan. Además, **Ollama no mantiene más de tres modelos a la vez**; Astral lo sabe (`mostLoaded`) y saca uno antes de que Ollama elija por su cuenta.
 
 Las sumas están en [memory.ts](../src/scheduler/memory.ts), siempre en GB y no en GiB: `gpuGB` (26,3 en un M1 Max de 32) menos `marginGB` (2).
 
@@ -84,7 +83,7 @@ En los chats de antes puede faltar algún mensaje que nunca llegó a guardarse: 
 
 ## Seguridad
 
-**El programa solo puede lo que se decidió al compilarlo:** hablar con Ollama y los dos servicios en este equipo, salir a `api.exa.ai`, leer y escribir en `~/Astral`, abrir el navegador, usar el Llavero y leer cómo está el equipo (`sysctl`, `ioreg` y `pmset`). Aunque alguien engañe a un modelo, Astral no puede conectarse a ningún otro sitio de internet ni a la red de casa.
+**El programa solo puede lo que se decidió al compilarlo:** hablar con Ollama y Pictor en este equipo, salir a `api.exa.ai`, leer y escribir en `~/Astral`, abrir el navegador, usar el Llavero y leer cómo está el equipo (`sysctl`, `ioreg` y `pmset`). Aunque alguien engañe a un modelo, Astral no puede conectarse a ningún otro sitio de internet ni a la red de casa.
 
 **La clave de Exa está en el Llavero de macOS y en ningún otro sitio** ([keychain.ts](../src/web/keychain.ts)): ni en la base de datos, ni en archivos, ni en el registro, ni en los errores. Se le pasa a `/usr/bin/security` por la entrada estándar, porque los argumentos de un programa los ve cualquier otro. La página puede cambiarla o quitarla, pero nunca leerla: solo recibe sus cuatro últimos caracteres. Otro programa del mismo usuario sí podría pedírsela al Llavero.
 

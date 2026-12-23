@@ -1,6 +1,6 @@
 /** A conversation without hands: it hears, answers aloud and hears again. Talking over it makes it stop. */
 
-import { api, Failure, isFilm, isPicture, type Message, type Notice, type StoredFile } from "../api.ts";
+import { api, Failure, isPicture, type Message, type Notice, type StoredFile } from "../api.ts";
 import { desk } from "../desk.ts";
 import { Ear, join, wav } from "./ear.ts";
 import { openMicrophone } from "./microphone.ts";
@@ -18,7 +18,6 @@ export type Phase =
   | "understanding"
   | "thinking"
   | "painting"
-  | "filming"
   | "speaking";
 
 export interface Now {
@@ -29,7 +28,6 @@ export interface Now {
   error: string;
   muted: boolean;
   painting: { step: number; of: number } | null;
-  filming: { progress: number; left: number } | null;
   /** What it has just made. */
   picture: StoredFile | null;
   /** Of whoever is talking. */
@@ -58,7 +56,6 @@ interface Turn {
 const WAITS: Record<string, keyof Strings> = {
   create_image: "voicePaints",
   edit_image: "voiceChanges",
-  create_video: "voiceFilms",
 };
 /** While the page is there, so that nothing stays in memory if it closes without a word. */
 const STILL_HERE = 60_000;
@@ -71,7 +68,6 @@ export class Talk {
     error: "",
     muted: false,
     painting: null,
-    filming: null,
     picture: null,
     analyser: null,
   };
@@ -172,23 +168,21 @@ export class Talk {
     this.#set({ phase: "speaking", astral: text, picture, analyser: this.#mouth.analyser });
   }
   #happens(notice: Notice, turn: Turn) {
-    if (notice.event === "painting" || notice.event === "filming") {
+    if (notice.event === "painting") {
       if (!turn.painting) {
         turn.painting = true;
         this.#deaf();
       }
-      const { event, ...how } = notice;
-      this.#set({ phase: event, [event]: how, analyser: null });
+      const { event: phase, ...painting } = notice;
+      this.#set({ phase, painting, analyser: null });
     }
     if (notice.event !== "tool" || !WAITS[notice.name]) return;
     if (notice.status === "running") turn.making = notice.name;
     else {
       turn.painting = undefined;
-      if (notice.file && (isPicture(notice.file.name) || isFilm(notice.file.name))) {
-        turn.picture = notice.file;
-      }
+      if (notice.file && isPicture(notice.file.name)) turn.picture = notice.file;
       this.#ear.again();
-      this.#set({ phase: "thinking", painting: null, filming: null, picture: turn.picture ?? null });
+      this.#set({ phase: "thinking", painting: null, picture: turn.picture ?? null });
     }
   }
   /** From here until it finishes. It says so, because half a minute of silence seems a fault. */
@@ -301,7 +295,7 @@ export class Talk {
       turn.writing = false;
       if (turn.painting) {
         turn.painting = undefined;
-        if (mine()) this.#set({ phase: "thinking", painting: null, filming: null });
+        if (mine()) this.#set({ phase: "thinking", painting: null });
       }
       // Whoever stopped it knows what comes next.
       if (!mine() || turn.halted) return;

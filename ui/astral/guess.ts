@@ -43,7 +43,7 @@ const speaks = new RegExp(
  */
 export function guess(text: string, withPicture: boolean): Make | null {
   if (withPicture) return changes.test(text) ? "edit" : null;
-  if (films.test(text)) return "video";
+  if (films.test(text)) return null; // Astral makes none, and a model has to say it: painting it would be wrong
   if (speaks.test(text)) return "audio";
   return draws.test(text) || pictures.test(text) ? "image" : null;
 }

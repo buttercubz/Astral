@@ -6,9 +6,18 @@ import type { ChatRequest } from "../api/schema.ts";
 import { type Conversation, estimateTools } from "../compact/conversation.ts";
 import { kindOf, type Shelf } from "../files/shelf.ts";
 import { type OllamaChat, type OllamaMessage, sameModel, type ToolSpec } from "../ollama/client.ts";
-import { asksForCode, AUTO, choose, LEVELS, mayBeToMake, sort, SORTER_TOKENS } from "../router/auto.ts";
+import {
+  asksForCode,
+  asksForVideo,
+  AUTO,
+  choose,
+  LEVELS,
+  mayBeToMake,
+  sort,
+  SORTER_TOKENS,
+} from "../router/auto.ts";
 import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts";
-import { FILMING, guide, PAINTING, READING, TOOL_NAMES, type ToolName, WEB } from "../tools/toolbox.ts";
+import { guide, PAINTING, READING, TOOL_NAMES, WEB } from "../tools/toolbox.ts";
 import type { Make } from "../painter/studio.ts";
 import type { Language } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
@@ -26,12 +35,14 @@ export interface Route {
   /** Only with auto: why it chose this, and how hard it found it. */
   why?: string;
   level?: number;
-  /** It is only a picture or a video. Then the model is the small one, which writes the order and says that it is ready. */
+  /** It is only a picture. Then the model is the small one, which writes the order and says that it is ready. */
   make?: Make;
   /** It is going to be said out loud. */
   spoken: boolean;
   /** The user has asked to look at the internet: it is done before answering, or it is said why not. */
   search?: true | Unavailable["why"];
+  /** It asks for a video, or it may: Astral does not make them, and this is whether it can offer a picture instead. */
+  video?: "picture" | "nothing";
   /** The words of the last question, without what is attached. */
   question: string;
   /** The documents that are not whole in the conversation. */
@@ -102,33 +113,22 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
   const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);
-  const offered = async (kind: Make, tool: ToolName) =>
-    (chosen ? chosen === kind : (asked === AUTO || passes) && names.has(tool)) && await studio.open(kind);
-  const [paints, films] = await Promise.all([
-    offered(chosen === "edit" ? "edit" : "image", "create_image"),
-    offered("video", "create_video"),
-  ]);
-  if (chosen && !paints && !films) {
-    throw chosen === "video"
-      ? new ApiError(503, "filmer_unavailable", "Horologium, who makes the videos, is not running.")
-      : new ApiError(503, "painter_unavailable", await studio.why());
-  }
-  if (chosen === "video" && talk.current.findLast((m) => m.role === "user")?.images) {
-    throw unsupported("astral.make", "A video cannot begin with a picture yet: say what has to be in it.");
-  }
+  const asksVideo = !chosen && asksForVideo(question);
+  const paints = (chosen || (asked === AUTO || passes) && names.has("create_image") && !asksVideo) &&
+    await studio.open();
+  if (chosen && !paints) throw new ApiError(503, "painter_unavailable", await studio.why());
   if (chosen === "edit" && !(await studio.sources(talk.current, space, true)).length) {
     throw new ApiError(400, "no_image", "There is no image to change in this conversation.", "astral.make");
   }
 
   // After a picture, what comes next is probably about it, and whoever sorts only sees the last message.
   const painted = known?.painted ? studio.latest(space)?.name : undefined;
-  const sorted = !chosen && !spoken && (asked === AUTO || passes && (paints || films))
+  const sorted = !chosen && !spoken && (asked === AUTO || passes && paints)
     ? await decide(astral, talk, {
       before: known?.level,
       attached: attached.map((a) => a.file.name),
       painted,
-      paints,
-      films,
+      paints: !!paints,
       searches,
       passes,
     }, signal)
@@ -182,6 +182,9 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   // The small one is only told what it needs to write it: with more, it searches or lists what Astral can do.
   const codes = !!model.tools && !searches && asksForCode(question);
   if (codes) [...WEB, "device_status"].forEach((n) => names.delete(n));
+  // Talking, they are always the same: if they change, everything has to be read again.
+  if (asksVideo && !spoken) PAINTING.forEach((n) => names.delete(n));
+  const video = asksVideo || sorted?.video ? await studio.open() ? "picture" : "nothing" : undefined;
   const picked = make || !able || request.tool_choice === "none"
     ? []
     : await toolbox.pick(model, sees, [...names].filter((n) => !theirs.has(n)), {
@@ -217,11 +220,12 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
         level: 2,
       })
       : undefined,
-    why: make ? make === "video" ? "films" : "paints" : spoken && asked === AUTO ? "voice" : auto?.why,
+    why: make ? "paints" : spoken && asked === AUTO ? "voice" : auto?.why,
     level: chosen || spoken ? known?.level : auto?.level,
     make,
     spoken: !!spoken,
     search,
+    video,
     question,
     documents: attached.filter((a) => a.seen.length),
     base,
@@ -244,7 +248,6 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       own.instructions,
       spoken && SPOKEN[spoken],
       spoken && picked.some((t) => PAINTING.includes(t.name)) && PAINTS[spoken],
-      spoken && picked.some((t) => FILMING.includes(t.name)) && FILMS[spoken],
     ].filter(Boolean).join(
       "\n\n",
     ),
@@ -258,15 +261,14 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 async function decide(
   astral: Astral,
   talk: Conversation,
-  { before, attached, painted, paints, films, searches, passes }: {
+  { before, attached, painted, paints, searches, passes }: {
     before?: number;
     attached: string[];
     /** The picture it has just made. */
     painted?: string;
     paints: boolean;
-    films: boolean;
     searches: boolean;
-    /** Only to know if it is a picture or a video, so without sorting there is nothing to do. */
+    /** Only to know if it is a picture, so without sorting there is nothing to do. */
     passes: boolean;
   },
   signal: AbortSignal,
@@ -280,7 +282,6 @@ async function decide(
     before,
     files: attached.length > 0,
     paints,
-    films,
     picture,
     searches,
   };
@@ -313,24 +314,29 @@ async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
   const [{ makes }, speaks, offline] = await Promise.all([studio.about(), voice.ready(), web.offline()]);
   return [
     makes.image && "crear y cambiar imágenes",
-    makes.video && "hacer vídeos",
     speaks && "hablar en voz alta",
     !offline && "buscar en internet",
   ].filter((a) => a !== false);
 }
 
 /** At the end and not in the instructions, or a long conversation would have to be read again. */
-function noted(messages: OllamaMessage[], { search, language }: Route): OllamaMessage[] {
+function noted(messages: OllamaMessage[], { search, video, language }: Route): OllamaMessage[] {
   const notes = [
     search === true && "[Busca en internet con web_search antes de contestar: lo ha pedido el usuario.]",
     search && search !== true &&
     "[El usuario ha pedido buscar en internet, pero ahora no se puede. Contesta con lo que sabes y di que no lo has comprobado.]",
+    video && NO_VIDEOS[video],
     language && WRITES[language],
   ].filter(Boolean);
   if (!notes.length) return messages;
   const at = messages.findLastIndex((m) => m.role === "user");
   return messages.with(at, { ...messages[at], content: [messages[at].content, ...notes].join("\n\n") });
 }
+const NO_VIDEOS = {
+  picture:
+    "[Astral no hace vídeos ni animaciones. Si es lo que te piden, dilo en una frase y ofrece una imagen en su lugar, sin crearla todavía.]",
+  nothing: "[Astral no hace vídeos ni animaciones. Si es lo que te piden, dilo en una frase.]",
+};
 const WRITES = { es: "[Contesta en español.]", en: "[Answer in English.]" };
 
 /** Nothing but an address, perhaps with a word or two around it. */
@@ -359,13 +365,6 @@ const PAINTS = {
     "Sí puedes crear imágenes, fotos y dibujos: si te piden uno, usa create_image enseguida, sin preguntar nada y sin decir nada antes. Para cambiar el último, edit_image.",
   en:
     "You can make pictures, photos and drawings: if asked for one, use create_image at once, without asking anything and without saying anything first. To change the last one, edit_image.",
-};
-
-const FILMS = {
-  es:
-    "También puedes hacer vídeos de cinco segundos con create_video: si te piden uno, úsala enseguida y sin decir nada antes.",
-  en:
-    "You can also make videos of five seconds with create_video: if asked for one, use it at once and without saying anything first.",
 };
 
 /** The final request, with the conversation as it is after compacting. `tokens` is what room has to be made for. */

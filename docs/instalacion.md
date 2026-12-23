@@ -5,7 +5,7 @@
 - **Un Mac con Apple Silicon.** Está medido en un M1 Max de 32 GB. En otros sistemas no se ha probado.
 - **[Ollama](https://ollama.com)** 0.40.25, que es la versión con la que se ha hecho.
 - **[Deno](https://deno.com)** 2.9.8, solo para compilar o trabajar en el código.
-- **Python 3.11 o posterior**, solo para imágenes y vídeos.
+- **Python 3.11 o posterior**, solo para las imágenes.
 
 ## Los modelos
 
@@ -56,9 +56,9 @@ Para llevarlo a otro Mac con otro usuario hay que compilarlo con la carpeta de a
 
 La enseña una sola vez. También hay `key list` y `key revoke <nombre>`. La interfaz no necesita ninguna.
 
-## Imágenes y vídeos
+## Imágenes
 
-Son dos programas aparte, opcionales. Cómo instalarlos y arrancarlos está en [imagen, vídeo y voz](imagen-video-voz.md). No arrancan solos: Astral los busca en cada petición, así que se pueden abrir después.
+Las hace Pictor, un programa aparte y opcional. Cómo instalarlo y arrancarlo está en [imagen y voz](imagen-voz.md). No arranca solo: Astral lo busca en cada petición, así que se puede abrir después.
 
 ## Buscar en internet
 
@@ -78,16 +78,16 @@ Lo que se busca y las direcciones que se leen llegan a Exa. Sin clave, o sin sal
 | `ASTRAL_MARGIN_GB` | cuánta se deja libre para trabajar. 2 si no se dice |
 | `ASTRAL_BASE_LFM3`, `_GEMMA`, `_MUSE` | otro nombre para cada modelo |
 | `ASTRAL_OLLAMA` | la dirección de Ollama |
-| `ASTRAL_PAINTER`, `ASTRAL_FILMER` | las de Pictor y Horologium |
+| `ASTRAL_PAINTER` | la de Pictor |
 
-El ejecutable solo tiene permiso para los puertos de siempre (11434, 8790 y 8791) y para `api.exa.ai`. Con otra dirección hay que compilarlo de nuevo, cambiando `--allow-net` en [deno.json](../deno.json).
+El ejecutable solo tiene permiso para los puertos de siempre (11434 y 8790) y para `api.exa.ai`. Con otra dirección hay que compilarlo de nuevo, cambiando `--allow-net` en [deno.json](../deno.json).
 
 ## Los modelos en otro equipo
 
-Ollama, Pictor y Horologium solo escuchan en su propio equipo, y conviene que siga así. Para tener Astral en un Mac y los modelos en otro se lleva cada puerto por un túnel de SSH:
+Ollama y Pictor solo escuchan en su propio equipo, y conviene que siga así. Para tener Astral en un Mac y los modelos en otro se lleva cada puerto por un túnel de SSH:
 
 ```bash
-ssh -N -L 11435:127.0.0.1:11434 -L 8790:127.0.0.1:8790 -L 8791:127.0.0.1:8791 usuario@otro-mac
+ssh -N -L 11435:127.0.0.1:11434 -L 8790:127.0.0.1:8790 usuario@otro-mac
 ```
 
 Y Astral se arranca con `ASTRAL_OLLAMA=http://127.0.0.1:11435` y permiso para ese puerto. Si el túnel se corta, Astral sigue abierto y dice que Ollama no contesta; al volver, funciona sin reiniciarlo.
@@ -104,7 +104,7 @@ La interfaz no pide contraseña: se fía de que quien la abre está en el mismo 
 |---|---|
 | «Ollama is not running» | que Ollama esté abierto, o el túnel |
 | Un modelo «is not installed» | `ollama pull` con ese nombre |
-| No se ofrecen imágenes o vídeos | `curl http://127.0.0.1:8790/status`, o 8791: `ready` tiene que ser `true`. Si Pictor contesta `false`, falta descargar un modelo en Ajustes |
+| No se ofrecen imágenes | `curl http://127.0.0.1:8790/status`: `ready` tiene que ser `true`. Si Pictor contesta `false`, falta descargar un modelo en Ajustes |
 | El primer mensaje tarda | está cargando el modelo: de 1 a 6 segundos |
 | Todo va lento de repente | otro programa usa la gráfica a la vez, o la memoria está llena |
 | La voz no se oye o no escucha | el permiso del micrófono, y abrir la página por `127.0.0.1` o `localhost` |

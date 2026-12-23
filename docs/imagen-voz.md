@@ -1,11 +1,10 @@
-# Imagen, vídeo y voz
+# Imagen y voz
 
 Todo esto es opcional. Astral mira en cada petición si está disponible, y si no lo está no lo ofrece.
 
 | | Con qué | Dónde corre |
 |---|---|---|
 | Crear y cambiar imágenes | FLUX 3 Image Klein o FLUX.2 klein 4B, con mflux | Pictor, `painter/pictor.py`, puerto 8790 |
-| Hacer vídeos | FastMetal-5B-QAD, con FastVideo | Horologium, `filmer/horologium.py`, puerto 8791 |
 | Oír | `lfm3-audio` | Ollama |
 | Hablar | `phonon:es`, `phonon:en` | Ollama |
 
@@ -72,76 +71,32 @@ Cómo se decide qué pintar:
 
 **Las fotos grandes se reducen** al tamaño del resultado antes de cambiarlas: FLUX 3 las miraría a 4 megapíxeles, y tardaría varias veces más.
 
-## Vídeos
+### Vídeos, no
 
-Los hace **Horologium**, otro servicio aparte y opcional: FastMetal-5B-QAD con [FastVideo](https://github.com/hao-ai-lab/FastVideo), los dos Apache 2.0. Son clips de 5 segundos, tumbados o de pie, sin sonido.
+Astral los hizo durante un tiempo y se quitaron: piden mucho equipo y los modelos abiertos todavía no son buenos. **Los que ya hizo se siguen viendo** en su conversación y en Archivos.
 
-### Instalarlo
+**Si alguien pide uno**, el modelo dice que no los hace y ofrece una imagen, sin pintarla. Hay que decírselo en ese mensaje y, si no se está hablando, quitarle las herramientas de pintar: quien clasifica toma los vídeos por imágenes, y saldría un cuadro.
 
-Ocupa unos 22 GB. Con [uv](https://docs.astral.sh/uv/), en una carpeta nueva:
+## Cómo hablan Astral y Pictor
 
-```bash
-uvx --from huggingface_hub hf download FastVideo/FastMetal-5B-QAD --local-dir FastMetal-5B-QAD
-```
-```bash
-git clone --filter=blob:limit=2m https://github.com/hao-ai-lab/FastVideo.git
-```
-```bash
-git -C FastVideo checkout 4c41c999980f4597d768342d5be3dd7dcd5d25b9
-```
-```bash
-uv venv --python 3.12 entorno
-```
-```bash
-cd FastVideo && uv pip install --python ../entorno/bin/python -e ".[mlx]"
-```
+Pictor solo escucha en `127.0.0.1`. Rechaza lo que traiga un `Origin` o un `Host` ajeno, para que ninguna web pueda usarlo, y no escribe en ningún sitio lo que se le pide.
 
-FastVideo descarga dos piezas la primera vez, `taew2_2.pth` y RIFE 4.25, y el servicio trabaja sin red. Por eso hay que hacer antes un clip a mano, desde la carpeta `FastVideo`:
-
-```bash
-PYTHONPATH=. ../entorno/bin/python examples/inference/basic/mlx_wan22_generate.py \
-  --mlx-checkpoint ../FastMetal-5B-QAD --text-encoder-root ../FastMetal-5B-QAD \
-  --vae-root ../FastMetal-5B-QAD/vae --width 832 --height 448 --fast \
-  --text-encoder-device mps --no-prompt-cache --output-path ../prueba.mp4 \
-  --prompt "A red fox trots through fresh snow"
-```
-
-Y se arranca, desde la carpeta de arriba, con la ruta de Astral que corresponda:
-
-```bash
-entorno/bin/python RUTA/filmer/horologium.py --python entorno/bin/python --program FastVideo --model FastMetal-5B-QAD
-```
-
-Escucha en `http://127.0.0.1:8791`; `ASTRAL_FILMER` cambia la dirección, y `--pretend clip.mp4` lo prueba sin el modelo. Funciona con Python 3.12.16, mlx 0.32.5, torch 2.12.0 y transformers 5.15.1. Estos pasos son los que se siguieron, con otros nombres de carpeta; no se han repetido desde cero. La ficha del modelo enlaza a una dirección del programa que no existe: la buena es la de aquí.
-
-### Cómo funciona
-
-- **Se piden como las imágenes:** en el chat, con `"astral": {"make": "video"}`, a mitad de una respuesta o hablando. No pueden empezar en una foto.
-- **El pedido lo escribe siempre Lupus**, en inglés: hay que decir qué se mueve y qué hace la cámara.
-- **A 832×448 tarda cerca de un minuto en el M1 Max.** Si se pide alta calidad, HD o grande, va a 1280×704, tarda más de dos y ocupa 10,2 GB. Mientras tanto salen Lupus y Draco, y lo demás que se pida espera.
-- **Se puede parar al momento.** Cada clip es un programa que empieza y acaba, así que no queda nada en memoria.
-- **El avance es una estimación** por tiempo, que se corrige con lo que tardó el clip anterior: el modelo solo da tres pasos.
-
-## Cómo hablan Astral y los dos servicios
-
-Los dos se piden igual y solo escuchan en `127.0.0.1`. Rechazan lo que traiga un `Origin` o un `Host` ajeno, para que ninguna web pueda usarlos, y no escriben en ningún sitio lo que se les pide.
-
-| | Pictor | Horologium |
-|---|---|---|
-| `GET /status` | `ready`, `loaded`, `size` en bytes, `busy` y `models`, los instalados | lo mismo, sin `models` |
-| `GET /machine` | cómo es y cómo está el equipo, para [los modelos](herramientas.md#lo-que-saben-sin-preguntar) | no |
-| Pedir | `POST /paint` con `prompt`, `model`, `width`, `height`, `side`, `seed`, `steps`, `images` | `POST /film` con `prompt`, `width`, `height`, `seed` |
-| Avance, una línea JSON cada vez | `{"step": 1, "total": 4}` | `{"progress": 0.31, "left": 38}`, cada 2 s |
-| Final | `{"image": "<png en base64>", "seconds": 21.3}` | `{"video": "<mp4 en base64>", "seconds": 55.2}` |
-| Si falla | `{"error": "..."}` | `{"error": "..."}` |
-| `POST /unload` | responde cuando la memoria está libre | lo mismo |
-| Los modelos | `GET /models`; `POST /download`, `/cancel` y `/delete` con `model` | no |
+| | |
+|---|---|
+| `GET /status` | `ready`, `loaded`, `size` en bytes, `busy` y `models`, los instalados |
+| `GET /machine` | cómo es y cómo está el equipo, para [los modelos](herramientas.md#lo-que-saben-sin-preguntar) |
+| `POST /paint` | pintar, con `prompt`, `model`, `width`, `height`, `side`, `seed`, `steps`, `images` |
+| Avance, una línea JSON cada vez | `{"step": 1, "total": 8}` |
+| Final | `{"image": "<png en base64>", "seconds": 21.3}` |
+| Si falla | `{"error": "..."}` |
+| `POST /unload` | responde cuando la memoria está libre |
+| Los modelos | `GET /models`; `POST /download`, `/cancel` y `/delete` con `model` |
 
 `side` es el tamaño cuando no se dicen `width` y `height`: tantos píxeles como un cuadrado de ese lado. Al cambiar una foto, las proporciones son las suyas.
 
-**Para cancelar se cierra la conexión.** Pictor para entre dos pasos; Horologium, al momento, porque cada clip es un proceso aparte.
+**Para cancelar se cierra la conexión.** Para entre dos pasos.
 
-Son archivos sueltos de Python sin dependencias propias: se copian donde estén los modelos y se arrancan. `--pretend` los prueba sin modelo.
+Es un archivo suelto de Python sin dependencias propias: se copia donde estén los modelos y se arranca. `--pretend` lo prueba sin modelo.
 
 ## Voz
 
@@ -162,7 +117,7 @@ astral.audio.speech.create(model="astral-voz", voice="es", input="Hola.")    # W
 
 Con `"astral": {"voice": true}` el modelo contesta como se habla, en una a tres frases y sin razonar. En auto contesta Lupus, sin clasificar. Las conversaciones largas se resumen al volver a escribir.
 
-También puede crear y cambiar imágenes, y hacer vídeos. El modelo sale de la memoria mientras tanto, así que deja escrita antes la frase que se dirá al terminar, y vuelve mientras suena. Los que oyen y hablan se quedan.
+También puede crear y cambiar imágenes. El modelo sale de la memoria mientras tanto, así que deja escrita antes la frase que se dirá al terminar, y vuelve mientras suena. Los que oyen y hablan se quedan.
 
 En el M1 Max, desde otro Mac y con voces sintéticas, la respuesta empieza a sonar unos 0,7 segundos después de recibir la frase. Contando lo que tarda la página en notar que has terminado, de 1,3 a 1,6. Lupus crece unos 0,4 GB con cada respuesta y hay que recargarlo cada 15 más o menos: se hace mientras suena la anterior, para que no se note.
 
@@ -176,6 +131,6 @@ Está en [ui/astral/voice](../ui/astral/voice). El micrófono da trozos de 20 ms
 - **Si se sigue hablando**, se descarta y se junta con lo nuevo.
 - **La respuesta se dice frase a frase**, según se escribe.
 - **Hablar encima la interrumpe**, y en la conversación queda solo lo que llegó a sonar. Se compara con lo que Astral está diciendo, para que no se conteste a sí mismo.
-- **Mientras pinta o graba no escucha**, para que un ruido no tire el trabajo.
+- **Mientras pinta no escucha**, para que un ruido no tire el trabajo.
 
 El dictado y las notas de voz usan el mismo micrófono y `/v1/audio/transcriptions`, sin abrir una conversación hablada. El dictado deja el texto en la caja; la nota se envía, con su transcripción como mensaje.

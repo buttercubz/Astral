@@ -133,18 +133,7 @@ En español entienden igual que en inglés, probado con FLUX.2. Fallo visto en �
 
 **Pedirlas hablando.** De 16 frases, Lupus acertó las 16: 9 pedían una imagen o un cambio y 7 no.
 
-## Vídeos
-
-FastMetal-5B-QAD, clips de 5 segundos con `--fast`:
-
-| | Leer | Grabar | Terminar | De principio a fin, desde Astral |
-|---|---|---|---|---|
-| 832×448 | 22 s | 28 s | 6 s | 62 a 64 s, tres clips |
-| 1280×704 | 22 s | 85 a 104 s | 18 a 39 s | 127 s, un clip |
-
-La cuenta atrás se equivocó en 1 a 4 segundos en los pequeños, y en 18 en el grande. Un mensaje pedido a mitad esperó y salió bien. Al cortar uno, el programa desapareció en menos de medio segundo.
-
-Unas olas en vertical, sin pedir personas: apareció una en la única toma hecha con las primeras instrucciones, y en ninguna de las tres hechas con las de ahora.
+**Pedir un vídeo.** Con los modelos de verdad y Pictor simulado: Lupus (`gemma4-lite:e4b`) dijo que no los hace y ofreció una imagen en 7 de 7, una de ellas hablando, sin pintar ninguna. Al contestar «sí, vale», la pintó. Corvus dijo que no en 2 de 2, y una vez recomendó buscar otro programa.
 
 ## Voz
 

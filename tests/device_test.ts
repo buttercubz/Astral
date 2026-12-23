@@ -50,7 +50,7 @@ test("each one knows the date, its real model, where it runs and what Astral can
   );
   assertMatch(
     after,
-    /Astral puede ahora crear y cambiar imágenes, .*y buscar en internet\. No hace música ni canciones\..* no eres solo de texto\. Solo por si te preguntan/,
+    /Astral puede ahora crear y cambiar imágenes, .*y buscar en internet\. No hace vídeos, música ni canciones\..* no eres solo de texto\. Solo por si te preguntan/,
   );
   assert(!/6\.1|212|80/.test(after), "nothing that changes, or everything would have to be read again");
   machine.now = { ...MACHINE, available: 1e9, battery: 12 };

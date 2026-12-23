@@ -4,7 +4,7 @@ Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Aut
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /health` | si está vivo. Con clave, además: Ollama, modelos cargados, los dos servicios, la cola y los problemas |
+| `GET /health` | si está vivo. Con clave, además: Ollama, modelos cargados, Pictor, la cola y los problemas |
 | `GET /v1/models`, `/v1/models/<id>` | la familia, con su ventana, su tope aquí y sus niveles |
 | `POST /v1/chat/completions` | conversar, entero o en directo |
 | `GET`, `POST /v1/files` · `GET`, `DELETE /v1/files/<id>` · `GET /v1/files/<id>/content` | archivos |
@@ -40,7 +40,7 @@ Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Aut
 | `tools` | `"all"` o una lista de nombres. Sin él no hay herramientas. Ver [herramientas](herramientas.md) |
 | `space` | de qué conversación son los archivos. El mismo uuid en todas sus peticiones |
 | `compact` | `false` para que la conversación vaya entera, sin resumir |
-| `make` | `"image"`, `"edit"` o `"video"`, si ya se sabe que no se piden palabras. `"audio"` responde 400: todavía no se puede |
+| `make` | `"image"` o `"edit"`, si ya se sabe que no se piden palabras. `"audio"` responde 400: todavía no se puede |
 | `search` | `true` para que mire en internet antes de contestar, aunque `tools` no lo incluya. Si no se puede, contesta igual, y el paso `web_search` llega con `ok: false` y su `why` |
 | `voice` | `true`, `"es"` o `"en"`: la respuesta se va a decir en voz alta |
 | `events` | en directo, cuenta también lo que pasa |
@@ -59,7 +59,6 @@ Con `events`, entre los trozos de la respuesta llegan otros con `choices` vacío
 | `compacting` | `model` |
 | `tool` | `id`, `name`, `target`, `status` (`running`, `done`, `failed`) y, al acabar, `file` o `pages` |
 | `painting` | `step` y `of`. El paso 0 es hacer sitio y cargar |
-| `filming` | `progress` de 0 a 1 y `left`, los segundos que faltan |
 
 El último trozo trae además `speed` en `astral`: los tokens por segundo a los que escribió, contando lo que pensó.
 
@@ -67,7 +66,7 @@ En auto, si hay algo por delante, el primer aviso no llega hasta que le toca el 
 
 ## Imágenes
 
-- **`quality`** elige el [nivel de FLUX 3](imagen-video-voz.md#quién-pinta): `low` es rápida; `medium` o `standard`, normal; `high` o `hd`, alta. `auto`, o nada, es lo que diga la interfaz. FLUX.2 solo tiene uno.
+- **`quality`** elige el [nivel de FLUX 3](imagen-voz.md#quién-pinta): `low` es rápida; `medium` o `standard`, normal; `high` o `hd`, alta. `auto`, o nada, es lo que diga la interfaz. FLUX.2 solo tiene uno.
 - **`size`** manda sobre el nivel: el tamaño es ese, y el nivel solo cambia los pasos. Cada lado, un múltiplo de 16 entre 256 y 1536.
 - **Quién pinta** se elige en la interfaz, no en la petición.
 - **Con varias imágenes de partida** siempre es rápida.
@@ -86,8 +85,8 @@ Con la forma de OpenAI: `{"error": {"message", "type", "param", "code"}}`.
 | 413 | `request_too_large`: 40 MB por mensaje, 100 por archivo, 50 en imágenes y 25 en sonido |
 | 499 | `client_closed`: quien preguntaba se ha ido. Solo se ve en el registro |
 | 500 | `internal_error`: el registro dice dónde. Al cambiar la clave de Exa, `not_kept` y `not_removed`, si el Llavero no deja |
-| 502 | `model_failed`, `painter_failed`, `filmer_failed` |
-| 503 | `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, `filmer_unavailable` |
+| 502 | `model_failed`, `painter_failed` |
+| 503 | `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, si Pictor no está en marcha o no tiene ningún modelo |
 
 En una respuesta en directo que ya ha empezado, el error llega como un trozo más.
 
@@ -98,7 +97,7 @@ Bajo `/app`. No llevan clave: solo las puede usar la página servida por este mi
 | Ruta | Qué hace |
 |---|---|
 | `GET /app/state` | modelos, ajustes, conversaciones y estado, para arrancar |
-| `GET /app/status` | memoria, cola, internet, qué se puede crear (`makes`), los dos servicios y los problemas |
+| `GET /app/status` | memoria, cola, internet, qué se puede crear (`makes`), quién pinta y con qué niveles, y los problemas |
 | `PUT /app/settings` | guardar ajustes |
 | `PUT /app/memory/<base>` | cargar o descargar un modelo: `{"loaded": true}` |
 | `GET /app/painter` | los modelos que pintan: de cada uno, `installed`, `size`, `license`, `terms`, `accept`, `downloading`, `got` y `problem` (`no_internet`, `no_space` o `damaged`). `null` si Pictor no contesta |
@@ -112,7 +111,7 @@ Bajo `/app`. No llevan clave: solo las puede usar la página servida por este mi
 | `POST /app/answers` | pedir una respuesta que se guarda y sigue sola: `{"talk", "id", "parent", "at", "request"}`, con lo mismo que `/v1/chat/completions` en `request`. Llega en directo |
 | `GET`, `DELETE /app/answers/<id>` | seguir una que ya ha empezado, desde el principio, o pararla. 404 si ya acabó |
 | `GET`, `POST /app/conversations/<id>/files` | sus archivos |
-| `GET /app/files/<id>` | un archivo. Admite `Range`, que Safari exige para los vídeos |
+| `GET /app/files/<id>` | un archivo. Admite `Range`, que Safari exige para reproducir un vídeo |
 | `PUT /app/order` | el orden a mano |
 | `GET /app/search?q=` | buscar en todas |
 | `GET /app/summaries/<archivo>` | un resumen |

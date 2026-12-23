@@ -185,7 +185,6 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
       turns,
       web: await web.status(),
       painter: about.painter,
-      filmer: about.filmer,
       makes: { ...about.makes, voice: await voice.ready() },
       problems: loaded ? await catalog.problems() : ["Ollama is not running"],
     };

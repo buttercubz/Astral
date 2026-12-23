@@ -27,7 +27,7 @@ import {
   figureOf,
   isFilm,
   isPicture,
-  type Make,
+  type Made,
   type Message,
   type Step,
   type StoredFile,
@@ -38,9 +38,9 @@ import { Gallery, Thumbnail } from "./gallery.tsx";
 import { AUTO, type Choice, desk, type Live, path, versions } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
-import { MAKES } from "./make.ts";
+import { lookOf } from "./make.ts";
 import { NotePlayer } from "./note.tsx";
-import { Film, Filming } from "./video.tsx";
+import { Film } from "./video.tsx";
 import { Markdown } from "./markdown.tsx";
 import { ModelOptions, nameOf } from "./picks.tsx";
 import { Painting, Picture } from "./pictures.tsx";
@@ -162,7 +162,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
   const say = useSay();
   const [draft, setDraft] = useState<string | null>(null);
   const { files = [], make, search } = message.extra;
-  const Asks = make ? MAKES[make].icon : search ? Globe : undefined;
+  const Asks = make ? lookOf(make).icon : search ? Globe : undefined;
   const save = () => {
     if (!draft?.trim()) return;
     desk.edit(talk, message, draft.trim());
@@ -194,7 +194,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
         {Asks && (
           <p className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Asks strokeWidth={1.75} className="size-4" />
-            {say(make ? MAKES[make].chip : "webTitle")}
+            {say(make ? lookOf(make).chip : "webTitle")}
           </p>
         )}
         {draft === null
@@ -333,7 +333,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
       others.filter((f) => !isFilm(f.name)),
     ];
   }, [extra.steps]);
-  const painting = live?.phase === "painting" || live?.phase === "filming" ? live.notices.at(-1) : undefined;
+  const painting = live?.phase === "painting" ? live.notices.at(-1) : undefined;
   const painted = useRef(false);
   if (painting) painted.current = true;
   const asked = desk.get().messages[talk]?.[message.parent!]?.extra.files?.find((f) => isPicture(f.name));
@@ -405,10 +405,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
             {painting?.event === "painting" && (
               <Painting step={painting.step} of={painting.of} like={asked} />
             )}
-            {painting?.event === "filming" && (
-              <Filming progress={painting.progress} left={painting.left} className="mt-1" />
-            )}
-            {films.map((f) => <Film key={f.id} file={f} fresh={painted.current} />)}
+            {films.map((f) => <Film key={f.id} file={f} />)}
             {pictures.map((f) => (
               <Picture
                 key={f.id}
@@ -509,10 +506,10 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
   );
 }, (a, b) => sameTurn(a, b) && a.live === b.live);
 
-function Cannot({ make, onPainter }: { make: Make; onPainter: () => void }) {
+function Cannot({ make, onPainter }: { make: Made; onPainter: () => void }) {
   const say = useSay();
   const { painter } = useDesk().status ?? {};
-  const { cannot, why } = MAKES[make];
+  const { cannot, why } = lookOf(make);
   // There is who paints, but nothing to paint with.
   const empty = why === "cannotPaint" && painter && !painter.model;
   return (
@@ -647,7 +644,6 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
     thinking: say("thinking"),
     tool: current ? tell(say, current) : say("thinking"),
     painting: say("creatingPicture"),
-    filming: say("creatingVideo"),
     answering: "",
   }[live.phase];
   const summary = [

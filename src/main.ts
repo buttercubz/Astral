@@ -29,11 +29,10 @@ for (const [key, base] of Object.entries(family.bases)) {
 
 const elsewhere = Deno.env.get("ASTRAL_OLLAMA"); // in this same machine if it does not say
 const ollama = new Ollama(elsewhere);
-// They may not be there.
+// It may not be there.
 const painter = Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790";
 const around = {
   painter,
-  filmer: Deno.env.get("ASTRAL_FILMER") ?? "http://127.0.0.1:8791",
   web: new Web(new Exa(), new Keychain(), store),
   // If the models are in another one, only whoever paints there can tell what it is like.
   machine: () => elsewhere ? askMachine(painter) : thisMachine(home),

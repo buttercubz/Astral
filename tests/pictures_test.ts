@@ -224,7 +224,7 @@ test("after a while without pictures, the place goes back to who had it", async 
   const { makes, painter: own } = await astral.studio.about();
   const levels = ["fast", "normal", "high"];
   assertEquals([makes, own], [
-    { image: true, edit: true, video: false, audio: false },
+    { image: true, edit: true, audio: false },
     { name: "astral-pictor", sizeGB: 0, memoryGB: 6.4, model: "flux3", levels },
   ]);
   await until(() => fake.loaded.has(LUPUS));
@@ -349,4 +349,46 @@ Deno.test("without Pictor, or with an old one, there is nothing to manage", asyn
   assertEquals([await painter.models(), (await painter.status())?.models], [null, ["flux2"]]);
   await old.shutdown();
   assertEquals([await painter.models(), await painter.status()], [null, null]);
+});
+
+test("a video is not made, nor painted instead: somebody says it, and offers a picture", async (a) => {
+  const { ask, post, fake, painter } = a;
+  const astral = { tools: "all" };
+  const last = () => fake.chats.at(-1);
+  const tools = () => (last().tools ?? []).map((t: Any) => t.function.name);
+  const said = () => last().messages.at(-1).content;
+  fake.sorted = sorted("image"); // whoever sorts takes them for pictures
+  const auto = await ask({ messages: says("hazme un vídeo de un barco"), astral });
+  assertEquals([auto.model, auto.astral?.tools, painter.orders], ["astral-lupus", undefined, []]);
+  assertMatch(
+    said(),
+    /^hazme un vídeo de un barco\n\n\[Astral no hace vídeos.*ofrece una imagen.*sin crearla/s,
+  );
+  assertEquals(tools().includes("create_image"), false);
+  // Said in some other way, it may also be a picture: whoever answers decides, and can paint.
+  await ask({ messages: says("un barco, como en el vídeo de ayer"), astral });
+  assertMatch(said(), /no hace vídeos/);
+  assertEquals([tools().includes("create_image"), painter.orders], [true, []]);
+
+  for (const model of ["astral-corvus", "astral-draco"]) {
+    const own = await ask({ model, messages: says("hazme un vídeo de un barco"), astral });
+    assertEquals([own.model, painter.orders], [model, []]);
+    assertMatch(said(), /no hace vídeos/);
+    assertEquals(tools().includes("create_image"), false);
+  }
+  painter.ready = false;
+  await ask({ messages: says("hazme un vídeo de un barco"), astral });
+  assertMatch(said(), /dilo en una frase\.\]$/, "there is nobody to paint it either");
+  painter.ready = true;
+
+  const code = await ask({ messages: says("crea una animación en CSS de un botón"), astral });
+  assertEquals(
+    [code.model, painter.orders],
+    ["astral-draco", []],
+    "it is a picture for whoever sorts, but it is code",
+  );
+
+  await ask({ model: "astral-lupus", messages: says("dibuja un barco"), astral });
+  assertEquals([said(), tools().includes("create_image")], ["dibuja un barco", true]);
+  assertEquals((await post({ messages: says("x"), astral: { make: "video" } })).status, 400);
 });

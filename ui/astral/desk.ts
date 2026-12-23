@@ -68,7 +68,6 @@ export interface Live {
     | "thinking"
     | "tool"
     | "painting"
-    | "filming"
     | "answering"
     /** The connection has been lost. Astral goes on writing. */
     | "away";
@@ -132,7 +131,6 @@ const AT_HOME = [
   "edit_file",
   "create_image",
   "edit_image",
-  "create_video",
 ];
 
 /** The conversation that the address says. */
@@ -511,7 +509,7 @@ class Desk {
     };
     const live = { message: message.id, stop, notices: [], start: Date.now() };
     this.#live(talk, { ...live, phase: choice.model === AUTO ? "choosing" : "reading" });
-    // In auto the server says nothing until its turn comes, and behind a video that is a whole minute.
+    // In auto the server says nothing until its turn comes, and behind a picture that is a whole minute.
     api.status().then(({ turns }) => {
       const before = ["choosing", "reading"].includes(this.#phase(talk) ?? "");
       if (turns.busy && !turns.background && before && !this.#state.live[talk].notices.length) {
@@ -521,7 +519,8 @@ class Desk {
     this.#put(talk, message);
     this.#saveTalk({ ...this.talk(talk)!, leaf: message.id, updated: Date.now() });
 
-    const { make, search } = this.#state.messages[talk][parent].extra;
+    const { make: made, search } = this.#state.messages[talk][parent].extra;
+    const make = made === "video" ? undefined : made; // it was asked for when there were: now a model answers
     if (make && !this.#state.status?.makes?.[make]) {
       const { [talk]: _, ...others } = this.#state.live;
       this.#set({ live: others });
@@ -610,9 +609,7 @@ class Desk {
           update({ steps: [...(message.extra.steps ?? []).filter((s) => s.id !== step.id), step] });
         }
         // It has just come into memory, and somebody else has probably left.
-        if (["painting", "filming"].includes(notice.event) && this.#phase(talk) !== notice.event) {
-          this.refresh();
-        }
+        if (notice.event === "painting" && this.#phase(talk) !== "painting") this.refresh();
         const phase = notice.event === "routed" ? "reading" : notice.event;
         this.#live(talk, { phase, notices: [...this.#state.live[talk].notices, notice] });
         if (notice.event === "loading") setTimeout(() => this.refresh(), notice.seconds * 1000 + 400);

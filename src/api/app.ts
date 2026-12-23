@@ -20,7 +20,7 @@ const MAX_BODY = 40 * 1024 * 1024;
 type Env = { Variables: { key: Key; request: string } };
 
 export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env> {
-  const { family, catalog, ollama, scheduler, store, shelf, painter, filmer, tuning } = astral;
+  const { family, catalog, ollama, scheduler, store, shelf, painter, tuning } = astral;
   const app = new Hono<Env>();
   /** Chooses who answers, and leaves the answer ready to be read. */
   const begin = async (request: ChatRequest, key: Key, id: string, signal: AbortSignal) => {
@@ -58,11 +58,10 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
   // Without a key it only says that it is alive.
   app.get("/health", async (c) => {
     if (!await keyOf(c)) return c.json({ status: "ok" });
-    const [version, loaded, paints, films, problems] = await Promise.all([
+    const [version, loaded, paints, problems] = await Promise.all([
       ollama.version().catch(() => null),
       ollama.loaded().catch(() => []),
       painter.status(),
-      filmer.status(),
       catalog.problems(),
     ]);
     const status = version && !problems.length ? "ok" : "degraded";
@@ -70,7 +69,6 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
       status,
       ollama: { version, loaded },
       painter: paints,
-      filmer: films,
       turns: scheduler.status(),
       problems,
     });

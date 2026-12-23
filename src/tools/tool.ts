@@ -4,10 +4,8 @@ import type { Seen } from "../files/coverage.ts";
 import type { StoredFile } from "../files/shelf.ts";
 import type { ToolSpec } from "../ollama/client.ts";
 
-/** Painting goes in a few steps, and 0 is getting ready. Filming tells what part is done, and the seconds left. */
-export type Progress =
-  | { event: "painting"; step: number; of: number }
-  | { event: "filming"; progress: number; left: number };
+/** Painting goes in a few steps, and 0 is getting ready. */
+export type Progress = { event: "painting"; step: number; of: number };
 
 /** What the tools may need from the request they serve. */
 export interface Desk {

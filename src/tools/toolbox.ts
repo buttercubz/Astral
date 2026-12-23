@@ -13,7 +13,6 @@ import { webTools } from "./web.ts";
 
 export const READING = ["list_files", "read_file", "search_files", "view_image"];
 export const PAINTING = ["create_image", "edit_image"];
-export const FILMING = ["create_video"];
 export const WEB = ["web_search", "web_fetch"];
 export const TOOL_NAMES = [
   ...WEB,
@@ -22,7 +21,6 @@ export const TOOL_NAMES = [
   "edit_file",
   "create_image",
   "edit_image",
-  "create_video",
   "device_status",
 ] as const;
 export type ToolName = typeof TOOL_NAMES[number];
@@ -56,16 +54,14 @@ export class Toolbox {
   ): Promise<Tool[]> {
     const online = wanted.some((n) => WEB.includes(n)) && !await this.web.offline();
     const paints = wanted.some((n) => PAINTING.includes(n)) && await this.studio.open();
-    const films = wanted.some((n) => FILMING.includes(n)) && await this.studio.open("video");
     return this.#all.filter(({ name, shows }) =>
       wanted.includes(name) &&
       (!model.tools || model.tools.includes(name)) &&
       (!shows || sees) &&
       (!WEB.includes(name) || online) &&
       (!PAINTING.includes(name) || paints) &&
-      (!FILMING.includes(name) || films) &&
       (files || spoken || !READING.includes(name) && name !== "edit_file" && name !== "edit_image")
-    ).map((tool) => spoken && [...PAINTING, ...FILMING].includes(tool.name) ? withWords(tool) : tool);
+    ).map((tool) => spoken && PAINTING.includes(tool.name) ? withWords(tool) : tool);
   }
 }
 

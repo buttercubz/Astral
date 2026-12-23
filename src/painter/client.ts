@@ -1,15 +1,12 @@
-/**
- * Pictor paints and Horologium films. Ollama does not run their models, so each one is another program next to it. The
- * two are asked in the same way: an order, and news line by line until the result.
- */
+/** Pictor, who paints. Ollama does not run its models, so it is another program next to it. */
 
 import type { PainterName } from "../../config/family.ts";
 import type { Progress } from "../tools/tool.ts";
 
-export class MakerError extends Error {
-  override name = "MakerError";
+export class PainterError extends Error {
+  override name = "PainterError";
   /** `status` is what to answer to whoever asked. */
-  constructor(readonly code: string, message: string, readonly status = 502) {
+  constructor(message: string, readonly code = "painter_failed", readonly status = 502) {
     super(message);
   }
 }
@@ -29,13 +26,24 @@ export interface Weights {
   problem: "no_internet" | "no_space" | "damaged" | null;
 }
 
-type News = AsyncGenerator<Progress | Uint8Array<ArrayBuffer>>;
+export interface Canvas {
+  prompt: string;
+  model?: PainterName;
+  /** Without them, about the same as the first of the images, with as many pixels as a square of `side`. */
+  width?: number;
+  height?: number;
+  side?: number;
+  steps?: number;
+  seed?: number;
+  /** In base64. With any, they are changed instead of starting from nothing. */
+  images?: string[];
+}
 
-abstract class Maker {
-  protected abstract readonly code: string;
+export class Painter {
+  /** What it takes while it paints. It depends on the order, so whoever asks for it says it before. */
+  peakGB = 0;
 
-  /** `peakGB` is what it takes while it works. If it depends on the order, whoever asks for it says it before. */
-  constructor(readonly name: string, readonly url?: string, public peakGB = 0) {}
+  constructor(readonly name: string, readonly url?: string) {}
 
   /** Null if there is none, or it is not running. `models` are the ones it has installed. */
   async status(): Promise<{ ready: boolean; sizeGB: number; models: PainterName[] } | null> {
@@ -51,26 +59,24 @@ abstract class Maker {
     }
   }
 
-  /** In its own words, or in these. */
-  failed = (message = `${this.name} stopped before finishing`) => new MakerError(this.code, message);
-
   /** Returns when the memory is free. If it does not answer it has nothing in memory either. */
   async unload(): Promise<void> {
     await fetch(`${this.url}/unload`, { method: "POST" }).then((r) => r.body?.cancel(), () => {});
   }
 
-  /** Closing the connection is what stops it. */
-  // deno-lint-ignore no-explicit-any
-  protected async *ask(path: string, order: object, signal: AbortSignal): AsyncGenerator<any> {
+  /** News line by line until the picture. Closing the connection is what stops it. */
+  async *paint(canvas: Canvas, signal: AbortSignal): AsyncGenerator<Progress | Uint8Array<ArrayBuffer>> {
     let response: Response;
     try {
-      response = await fetch(this.url + path, { method: "POST", body: JSON.stringify(order), signal });
+      response = await fetch(`${this.url}/paint`, { method: "POST", body: JSON.stringify(canvas), signal });
     } catch {
       signal.throwIfAborted();
-      throw this.failed(`${this.name} does not answer`);
+      throw new PainterError(`${this.name} does not answer`);
     }
     if (!response.ok) {
-      throw this.failed((await response.json().catch(() => null))?.error ?? `${this.name} refuses it`);
+      throw new PainterError(
+        (await response.json().catch(() => null))?.error ?? `${this.name} refuses it`,
+      );
     }
     let rest = "";
     for await (const text of response.body!.pipeThrough(new TextDecoderStream())) {
@@ -78,35 +84,12 @@ abstract class Maker {
       rest = lines.pop()!;
       for (const line of lines) {
         const news = JSON.parse(line || "{}");
-        if (news.error) throw this.failed(news.error);
-        yield news;
+        if (news.error) throw new PainterError(news.error);
+        if (news.image) return void (yield Uint8Array.fromBase64(news.image));
+        if (news.step) yield { event: "painting", step: news.step, of: news.total };
       }
     }
-  }
-}
-
-export interface Canvas {
-  prompt: string;
-  model?: PainterName;
-  /** Without them, about the same as the first of the images, with as many pixels as a square of `side`. */
-  width?: number;
-  height?: number;
-  side?: number;
-  steps?: number;
-  seed?: number;
-  /** In base64. With any, they are changed instead of starting from nothing. */
-  images?: string[];
-}
-
-export class Painter extends Maker {
-  protected readonly code = "painter_failed";
-
-  async *paint(canvas: Canvas, signal: AbortSignal): News {
-    for await (const news of this.ask("/paint", canvas, signal)) {
-      if (news.image) return void (yield Uint8Array.fromBase64(news.image));
-      if (news.step) yield { event: "painting", step: news.step, of: news.total };
-    }
-    throw this.failed();
+    throw new PainterError(`${this.name} stopped before finishing`);
   }
 
   /** The models it can have. Null if it is not running, or is too old to say it. */
@@ -124,36 +107,12 @@ export class Painter extends Maker {
   async manage(what: "download" | "cancel" | "delete", model: PainterName, accept = false) {
     const body = JSON.stringify({ model, accept });
     const response = await fetch(`${this.url}/${what}`, { method: "POST", body }).catch(() => {
-      throw this.failed(`${this.name} does not answer`);
+      throw new PainterError(`${this.name} does not answer`);
     });
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new MakerError(
-        answer.code ?? this.code,
-        answer.error ?? `${this.name} refuses it`,
-        response.status,
-      );
+      throw new PainterError(answer.error ?? `${this.name} refuses it`, answer.code, response.status);
     }
     return answer as Record<PainterName, Weights>;
   }
 }
-
-export interface Shot {
-  prompt: string;
-  width?: number;
-  height?: number;
-  seed?: number;
-}
-
-export class Filmer extends Maker {
-  protected readonly code = "filmer_failed";
-
-  async *film(shot: Shot, signal: AbortSignal): News {
-    for await (const news of this.ask("/film", shot, signal)) {
-      if (news.video) return void (yield Uint8Array.fromBase64(news.video));
-      if (news.progress !== undefined) yield { event: "filming", progress: news.progress, left: news.left };
-    }
-    throw this.failed();
-  }
-}
-export type { Maker };

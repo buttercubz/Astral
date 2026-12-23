@@ -5,14 +5,13 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ImageGeneration } from "@/components/agents/image-generation.tsx";
 import { VoiceOrb } from "@/components/agents/voice-orb.tsx";
-import { figureOf, isFilm, urlOf } from "./api.ts";
+import { figureOf, urlOf } from "./api.ts";
 import { cn } from "@/lib/utils.ts";
 import { desk } from "./desk.ts";
 import { Inscription } from "./inscription.tsx";
 import { IconButton, useSay } from "./ui.tsx";
 import { languageOf, type Strings } from "./strings.ts";
 import type { Name } from "./stars.ts";
-import { Clip, clock, Filming } from "./video.tsx";
 import { type Phase, Talk } from "./voice/talk.ts";
 
 /** Pigment, light and shadow of each one. Astral is made of all of them. */
@@ -24,7 +23,7 @@ const ORB: Record<Name | "auto", readonly [string, string, string]> = {
   cetus: ["#2f9da3", "#d0fbf4", "#07363f"],
 };
 /** What it says it is doing. While it speaks, what it says is enough. */
-const DOING: Record<Exclude<Phase, "speaking" | "painting" | "filming">, keyof Strings> = {
+const DOING: Record<Exclude<Phase, "speaking" | "painting">, keyof Strings> = {
   opening: "openingMicrophone",
   denied: "noMicrophone",
   preparing: "voicePreparing",
@@ -41,7 +40,7 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
   const say = useSay();
   const reduce = useReducedMotion();
   const [talk] = useState(() => new Talk(languageOf(desk.get().settings.language)));
-  const { phase, you, astral, error, muted, painting, filming, picture, analyser } = useSyncExternalStore(
+  const { phase, you, astral, error, muted, painting, picture, analyser } = useSyncExternalStore(
     talk.subscribe,
     talk.get,
   );
@@ -68,19 +67,16 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
     };
   }, []);
 
-  const making = painting ?? filming;
   const off = phase === "denied" || phase === "missing";
   const silent = muted && phase === "listening";
   const doing = phase === "speaking"
     ? null
     : painting
     ? say(painting.step ? "painting" : "preparingPicture", painting)
-    : filming
-    ? say(filming.left < 1 ? "filmingEnds" : "filming", { left: clock(filming.left) })
-    : say(silent ? "voiceMuted" : DOING[phase === "painting" || phase === "filming" ? "thinking" : phase]);
+    : say(silent ? "voiceMuted" : DOING[phase === "painting" ? "thinking" : phase]);
   const note = phase === "denied"
     ? say("noMicrophoneText")
-    : error || (making
+    : error || (painting
       ? say("voiceDeaf")
       : phase === "missing"
       ? say("voiceMissingText")
@@ -112,19 +108,14 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
           )
           : picture && (
             <figure key={picture.id} className="astral-reveal">
-              {isFilm(picture.name)
-                ? <Clip file={picture} fresh className="max-h-[46dvh] max-w-[min(86vw,36rem)]" />
-                : (
-                  <img
-                    src={urlOf(picture)}
-                    alt={picture.name.replace(/\.\w+$/, "")}
-                    className="max-h-[46dvh] max-w-[min(86vw,36rem)] rounded-2xl"
-                  />
-                )}
+              <img
+                src={urlOf(picture)}
+                alt={picture.name.replace(/\.\w+$/, "")}
+                className="max-h-[46dvh] max-w-[min(86vw,36rem)] rounded-2xl"
+              />
             </figure>
           )}
-        {filming && <Filming {...filming} bare className="w-[min(86vw,36rem)] max-w-none" />}
-        {!making && (
+        {!painting && (
           <motion.div
             initial={reduce ? false : { scale: .5 }}
             animate={{ scale: 1 }}
@@ -149,17 +140,12 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
             role={doing ? "status" : undefined}
             className="font-display text-balance text-3xl max-sm:text-2xl"
           >
-            {/* What changes every second has to be read, not deciphered. */}
-            {filming
-              ? <span className="tabular-nums">{doing}</span>
-              : doing
-              ? <Inscription key={doing}>{doing}</Inscription>
-              : astral}
+            {doing ? <Inscription key={doing}>{doing}</Inscription> : astral}
           </p>
           {note && <p className="mx-auto mt-3 max-w-md text-balance text-muted-foreground">{note}</p>}
         </div>
         <div className="flex gap-4">
-          {making && (
+          {painting && (
             <IconButton
               label={say("stop")}
               onClick={() => talk.stopPainting()}
@@ -168,7 +154,7 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
               <Square />
             </IconButton>
           )}
-          {!off && !making && (
+          {!off && !painting && (
             <IconButton
               label={say(muted ? "unmuteMicrophone" : "muteMicrophone")}
               aria-pressed={muted}

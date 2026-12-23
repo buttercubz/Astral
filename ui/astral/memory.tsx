@@ -1,6 +1,6 @@
 /** Who is awake, how much of the machine they take, and putting them in or taking them out. */
 
-import { ChevronUp, Clapperboard, ImagePlus } from "lucide-react";
+import { ChevronUp, ImagePlus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatedNumber } from "@/components/motion/animated-number.tsx";
@@ -39,21 +39,10 @@ export function Memory() {
   // Draco and Cetus are the same model in memory. Naming both would seem two, so it is the one that was used last.
   const last = (ids: string[]) =>
     talks.toSorted((a, b) => b.updated - a.updated).find((t) => ids.includes(t.model!))?.model ?? ids[0];
-  /** They are not in Ollama. They come and go with each thing they make. */
-  const makers = [
-    {
-      ...(status.painter?.model && status.painter),
-      icon: ImagePlus,
-      is: "painter",
-      busy: "painterBusy",
-      free: "painterFree",
-    } as const,
-    { ...status.filmer, icon: Clapperboard, is: "filmer", busy: "filmerBusy", free: "filmerFree" } as const,
-  ].flatMap(({ name, sizeGB = 0, memoryGB = 0, ...rest }) =>
-    name ? [{ name, sizeGB, memoryGB, ...rest }] : []
-  );
-  const making = makers.filter((m) => m.sizeGB);
-  const used = [...awake, ...making].reduce((sum, l) => sum + l.sizeGB, status.othersGB);
+  /** It is not in Ollama. It comes and goes with each image. */
+  const painter = status.painter?.model && status.painter;
+  const paints = painter ? painter.sizeGB : 0;
+  const used = awake.reduce((sum, l) => sum + l.sizeGB, status.othersGB + paints);
 
   const keep = (bases: Base[], loaded: boolean) => {
     setProblem("");
@@ -61,9 +50,9 @@ export function Memory() {
       desk.keep(base, loaded).catch((e) => setProblem(say("memoryFailed", { why: (e as Error).message })));
     }
   };
-  /** Who would have to go, if it does not fit. Astral takes out the biggest. With an image or a video half way, it waits. */
+  /** Who would have to go, if it does not fit. Astral takes out the biggest. With an image half way, it waits. */
   const goes = ({ base, memoryGB }: Base) =>
-    !making.length && used + memoryGB > status.gpuGB - status.marginGB
+    !paints && used + memoryGB > status.gpuGB - status.marginGB
       ? awake.find((l) => l.base !== base)
       : undefined;
 
@@ -89,24 +78,32 @@ export function Memory() {
                   onKeep={(loaded) => keep([b], loaded)}
                 />
               ))}
-              {makers.map(({ name, sizeGB, memoryGB, icon: Icon, is, busy, free }) => (
-                <li key={name} className="flex min-h-12 items-center gap-2.5 py-1">
-                  <Icon strokeWidth={1.5} className={cn("size-[22px] shrink-0", !sizeGB && "opacity-35")} />
+              {painter && (
+                <li className="flex min-h-12 items-center gap-2.5 py-1">
+                  <ImagePlus
+                    strokeWidth={1.5}
+                    className={cn("size-[22px] shrink-0", !paints && "opacity-35")}
+                  />
                   <span className="min-w-0 flex-1">
                     <span
                       className={cn(
                         "block truncate text-[15px] leading-tight",
-                        !sizeGB && "text-muted-foreground",
+                        !paints && "text-muted-foreground",
                       )}
                     >
-                      {say(is)}
+                      {say("painter")}
                     </span>
-                    <span className="block text-[13px] text-muted-foreground tabular-nums" title={name}>
-                      {say(sizeGB ? busy : free, { size: number(sizeGB || memoryGB, 1) })}
+                    <span
+                      className="block text-[13px] text-muted-foreground tabular-nums"
+                      title={painter.name}
+                    >
+                      {say(paints ? "painterBusy" : "painterFree", {
+                        size: number(paints || painter.memoryGB, 1),
+                      })}
                     </span>
                   </span>
                 </li>
-              ))}
+              )}
             </ul>
             {problem && <p role="alert" className="mt-1 text-[13px] text-destructive">{problem}</p>}
             <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{say("memoryNote")}</p>
@@ -146,7 +143,7 @@ export function Memory() {
           </span>
         </span>
         <span className="mt-1.5 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
-          {!status.running ? say("ollamaDown") : awake.length || making.length
+          {!status.running ? say("ollamaDown") : awake.length || paints
             ? (
               <>
                 {awake.map((l) => (
@@ -155,12 +152,12 @@ export function Memory() {
                     {nameOf(last(l.models))}
                   </span>
                 ))}
-                {making.map(({ name, icon: Icon, is }) => (
-                  <span key={name} className="flex items-center gap-1.5">
-                    <Icon strokeWidth={1.75} className="size-[18px]" />
-                    {say(is)}
+                {paints > 0 && (
+                  <span className="flex items-center gap-1.5">
+                    <ImagePlus strokeWidth={1.75} className="size-[18px]" />
+                    {say("painter")}
                   </span>
-                ))}
+                )}
               </>
             )
             : say("nobody")}
@@ -176,13 +173,12 @@ export function Memory() {
               className="transition-[width] duration-500 ease-out"
             />
           ))}
-          {making.map(({ name, sizeGB }) => (
+          {paints > 0 && (
             <span
-              key={name}
-              style={{ width: `${sizeGB / status.gpuGB * 100}%` }}
+              style={{ width: `${paints / status.gpuGB * 100}%` }}
               className="astral-all transition-[width] duration-500 ease-out"
             />
-          ))}
+          )}
           {status.othersGB > 0 && (
             <span
               style={{ width: `${status.othersGB / status.gpuGB * 100}%` }}

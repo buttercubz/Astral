@@ -7,12 +7,12 @@
  * not fit, a model that is not resident leaves: one that is enough by itself, or else the biggest. If that does not
  * do, the ones that have grown are loaded afresh. Models that are not in the family count, but are never touched.
  *
- * Who paints and who films are not in Ollama, but they live in the same memory, so they count and leave like any other.
+ * Who paints is not in Ollama, but it lives in the same memory, so it counts and leaves like any other.
  */
 
 import type { Base, Family } from "../../config/family.ts";
 import { type LoadedModel, type Ollama, sameModel } from "../ollama/client.ts";
-import type { Maker } from "../painter/client.ts";
+import type { Painter } from "../painter/client.ts";
 import { needGB } from "./memory.ts";
 
 /** Loading a model again costs 1 to 6 seconds, so it has to give back at least this. */
@@ -28,8 +28,7 @@ export class Scheduler {
   constructor(
     readonly family: Family,
     readonly ollama: Ollama,
-    /** Who paints and who films. */
-    readonly makers: Maker[] = [],
+    readonly painter?: Painter,
     /** How long a model stays, in Ollama's words. */
     readonly keep: (base: Base) => string | number = (base) => base.resident ? -1 : "30m",
   ) {}
@@ -101,8 +100,8 @@ export class Scheduler {
     await this.#clear(name, sizeGB, signal);
   }
 
-  /** The same, to paint or to film. Returns the big model that has left, if any. */
-  async makeRoomToMake({ name, peakGB }: Maker, signal: AbortSignal): Promise<Base | undefined> {
+  /** The same, to paint. Returns the big model that has left, if any. */
+  async makeRoomToPaint({ name, peakGB }: Painter, signal: AbortSignal): Promise<Base | undefined> {
     const gone = await this.#clear(name, peakGB, signal);
     return gone.filter((b) => !b.resident).sort((a, b) => b.memoryGB - a.memoryGB)[0];
   }
@@ -110,7 +109,7 @@ export class Scheduler {
   /** Takes models out until there is room for `need`, and says which ones of Ollama. */
   async #clear(name: string, need: number, signal: AbortSignal): Promise<Base[]> {
     const limit = this.family.gpuGB - this.family.marginGB;
-    const makerOf = (name: string) => this.makers.find((m) => m.name === name);
+    const paints = (name: string) => name === this.painter?.name;
     const tried = new Set<string>();
     const gone: Base[] = [];
     while (true) {
@@ -120,16 +119,15 @@ export class Scheduler {
       const others = loaded.filter((m) => m !== own);
       const total = others.reduce((sum, m) => sum + m.sizeGB, Math.max(own?.sizeGB ?? 0, need));
       // If there is no place for one more, Ollama would choose by itself who leaves, and it does not know who matters.
-      const places = this.family.mostLoaded - (own || makerOf(name) ? 0 : 1);
-      const crowded = others.filter((m) => !makerOf(m.name)).length > places;
+      const places = this.family.mostLoaded - (own || paints(name) ? 0 : 1);
+      const crowded = others.filter((m) => !paints(m.name)).length > places;
       if (total <= limit && !crowded) return gone;
 
       const leaving = this.#whoLeaves(name, need, total - limit, own, others, tried);
       if (!leaving) return gone; // nothing of ours is left to take out, so Ollama has the last word
       tried.add(leaving);
-      const maker = makerOf(leaving);
-      if (maker) {
-        await maker.unload();
+      if (paints(leaving)) {
+        await this.painter!.unload();
         continue;
       }
       await this.ollama.unload(leaving);
@@ -142,11 +140,8 @@ export class Scheduler {
 
   /** Everything that takes memory, inside and outside Ollama. */
   async #loaded(): Promise<LoadedModel[]> {
-    const [models, ...makers] = await Promise.all([
-      this.ollama.loaded(),
-      ...this.makers.map(async (m) => ({ name: m.name, sizeGB: (await m.status())?.sizeGB ?? 0 })),
-    ]);
-    return [...models, ...makers.filter((m) => m.sizeGB)];
+    const [models, painter] = await Promise.all([this.ollama.loaded(), this.painter?.status()]);
+    return painter?.sizeGB ? [...models, { name: this.painter!.name, sizeGB: painter.sizeGB }] : models;
   }
   #base = (name: string) => Object.values(this.family.bases).find((b) => sameModel(b.ollama, name));
 
@@ -165,7 +160,7 @@ export class Scheduler {
         memoryGB: b.memoryGB,
         resident: b.resident,
       })),
-      ...this.makers.map((m) => ({ name: m.name, memoryGB: m.peakGB, resident: false })),
+      ...(this.painter ? [{ name: this.painter.name, memoryGB: this.painter.peakGB, resident: false }] : []),
       { name: voice.hears.ollama, memoryGB: voice.hears.memoryGB, resident: false },
       ...Object.values(voice.speaks.ollama).map((name) => ({
         name,

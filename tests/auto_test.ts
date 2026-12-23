@@ -1,5 +1,12 @@
 import { assertEquals } from "@std/assert";
-import { asksForCode, asksForFact, choose, mayBeToMake, type Sorted } from "../src/router/auto.ts";
+import {
+  asksForCode,
+  asksForFact,
+  asksForVideo,
+  choose,
+  mayBeToMake,
+  type Sorted,
+} from "../src/router/auto.ts";
 import { says, start } from "./helpers.ts";
 
 const user = (content: string, images?: string[]) => [{ role: "user" as const, content, images }];
@@ -96,7 +103,7 @@ Deno.test("if Draco is in memory it answers without anybody sorting", async () =
   await astral.close();
 });
 
-Deno.test("what may be a picture or a video is told apart from what is written", () => {
+Deno.test("what may be a picture is told apart from what is written", () => {
   const maybe = [
     "genera un gatito munchkin",
     "Dibújame un dragón",
@@ -121,6 +128,33 @@ Deno.test("what may be a picture or a video is told apart from what is written",
   ];
   assertEquals(maybe.filter((t) => !mayBeToMake(t)), []);
   assertEquals(not.filter((t) => mayBeToMake(t)), []);
+});
+
+Deno.test("asking for a video is told apart from talking about one", () => {
+  const video = [
+    "hazme un vídeo de un barco",
+    "Hazme un video corto de olas",
+    "¿puedes hacer vídeos?",
+    "crea un clip de un tren",
+    "grábame un vídeo de la lluvia",
+    "quiero un vídeo de una clase de yoga",
+    "hazme una animación de un cohete",
+    "can you make a short video of a boat?",
+  ];
+  const not = [
+    "haz un resumen del vídeo",
+    "hazme una lista de vídeos de cocina",
+    "haz un script que descargue vídeos",
+    "crea una página con un vídeo",
+    "crea una animación en CSS",
+    "crea un clip-path en CSS",
+    "make a video game in Python",
+    "¿qué vídeo me recomiendas?",
+    "escribe el guion de un vídeo",
+    "dibuja un barco",
+  ];
+  assertEquals(video.filter((t) => !asksForVideo(t)), []);
+  assertEquals(not.filter(asksForVideo), []);
 });
 
 Deno.test("to write code no tools are needed", () => {

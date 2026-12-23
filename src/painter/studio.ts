@@ -12,7 +12,7 @@ import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
 import { type Ollama, type OllamaMessage, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
 import type { Store } from "../store/store.ts";
-import { type Canvas, type Filmer, type Maker, MakerError, type Painter, type Shot } from "./client.ts";
+import { type Canvas, type Painter, PainterError } from "./client.ts";
 
 /** As they are when a square has 1024 on each side. */
 export const SHAPES = { square: [1024, 1024], landscape: [1216, 832], portrait: [832, 1216] } as const;
@@ -26,14 +26,7 @@ export interface Wish extends Omit<Canvas, "model" | "side" | "steps"> {
 }
 
 /** What can be asked for. */
-export type Make = "image" | "edit" | "video";
-/** The model of the videos has two sizes, lying or standing. The big one takes more than twice as long. */
-export function frames(shape: string, hd: boolean): { width: number; height: number; seconds: number } {
-  const [long, short, seconds] = hd ? [1280, 704, 143] : [832, 448, 56];
-  return shape === "portrait"
-    ? { width: short, height: long, seconds }
-    : { width: long, height: short, seconds };
-}
+export type Make = "image" | "edit";
 type Tell = (progress: Progress) => void;
 const NO_MODEL = "There is no model to paint with. One can be downloaded in the settings of the interface";
 const MOST_SOURCES = 4;
@@ -45,25 +38,17 @@ const order = z.object({
   name: z.string().trim().min(1),
   words: z.string().trim().min(1),
   shape: z.enum(["square", "landscape", "portrait"]).default("square"),
-  hd: z.boolean().default(false),
 });
 type Order = z.infer<typeof order>;
 
 const text = { type: "string" };
 const schema = (kind: Make) => ({
   type: "object",
-  required: [
-    "prompt",
-    "name",
-    "words",
-    ...(kind === "edit" ? [] : ["shape"]),
-    ...(kind === "video" ? ["hd"] : []),
-  ],
+  required: ["prompt", "name", "words", ...(kind === "edit" ? [] : ["shape"])],
   properties: {
     prompt: text,
     name: text,
     words: text,
-    ...(kind === "video" && { hd: { type: "boolean" } }),
     ...(kind !== "edit" && { shape: { type: "string", enum: Object.keys(SHAPES) } }),
   },
 });
@@ -74,8 +59,6 @@ const schema = (kind: Make) => ({
  */
 const REST = `name is a title of two to five words, in the language of the user.
 words is one short sentence for the user, in their language, for when the picture is ready. Offer to change something. Do not describe it.`;
-/** A video cannot be changed, only made again. */
-const AGAIN = REST.replace("the picture", "the video").replace("change something", "make another one");
 const NEW =
   `You prepare orders for a painter who has not read the conversation. Do not answer the user. Reply only with the JSON.
 
@@ -100,17 +83,7 @@ user: mejor pequeñas
 user: que parezca de dia
 {"prompt":"Change the scene to daytime, with bright daylight. Keep everything else the same.","name":"A plena luz del día","words":"Listo, ya es de día. ¿Quieres otro cambio?"}`;
 
-const FILM =
-  `You prepare orders for somebody who films clips of five seconds without sound, and has not read the conversation. Do not answer the user. Reply only with the JSON.
-
-prompt is in English: two to four sentences with a single shot that fits in five seconds. Say who or what is in it, the one thing that happens and how it moves, what the camera does, the setting, the light and the style. Keep everything they ask for. No cuts, no text and nobody talking.
-The camera is still or glides smoothly: never write handheld, POV, viewer or anything that puts somebody behind it. If they do not ask for people, say that there are none, like "an empty shore, nobody in sight, only the sea".
-${AGAIN}
-shape: portrait if it is for a phone or they ask for it standing, landscape for the rest.
-hd: true only if they ask for high quality, HD or a big one.
-
-Example: "hazme un video de un barco en una tormenta" -> {"prompt":"An old sailing ship climbs a huge wave in a storm at sea and its sails shake in the wind. The camera follows it slowly from the side. Dark clouds, rain and a ray of light on the water. The deck is empty, nobody in sight. Cinematic, realistic.","name":"Barco en la tormenta","words":"Aquí tienes tu barco. ¿Quieres otro distinto?","shape":"landscape","hd":false}`;
-const RULES = { image: NEW, edit: CHANGE, video: FILM };
+const RULES = { image: NEW, edit: CHANGE };
 
 /**
  * The painter keeps nothing in memory, so the place goes back to who had it almost at once. An app that asks for several
@@ -128,16 +101,15 @@ export class Studio {
     readonly ollama: Ollama,
     readonly catalog: Catalog,
     readonly painter: Painter,
-    readonly filmer: Filmer,
     readonly scheduler: Scheduler,
     readonly shelf: Shelf,
     readonly store: Store,
     readonly staysMs = STAYS_MS,
   ) {}
 
-  /** Whether somebody can make it now. */
-  async open(kind: Make = "image"): Promise<boolean> {
-    return !!(await (kind === "video" ? this.filmer : this.painter).status())?.ready;
+  /** Whether somebody can paint now. */
+  async open(): Promise<boolean> {
+    return !!(await this.painter.status())?.ready;
   }
   /** Why there is nobody to paint. */
   async why(): Promise<string> {
@@ -145,17 +117,14 @@ export class Studio {
   }
   /** For the interface: what can be made here, and the memory it takes, which is 0 while nobody works. */
   async about() {
-    const [paints, films] = await Promise.all([this.painter.status(), this.filmer.status()]);
+    const paints = await this.painter.status();
     const model = this.#who(paints?.models);
     const { memoryGB = 0, levels = {} } = model ? this.family.painter.models[model] : {};
     const painter = paints
       // Without a model, it is there to have one downloaded.
       ? { name: this.painter.name, sizeGB: paints.sizeGB, memoryGB, model, levels: Object.keys(levels) }
       : undefined;
-    const filmer = films?.ready
-      ? { name: this.filmer.name, sizeGB: films.sizeGB, memoryGB: this.filmer.peakGB }
-      : undefined;
-    return { makes: { image: !!model, edit: !!model, video: !!filmer, audio: false }, painter, filmer };
+    return { makes: { image: !!model, edit: !!model, audio: false }, painter };
   }
   /** Of those installed: the one the user has chosen, the usual one, or the one there is. */
   #who(installed: PainterName[] = []): PainterName | undefined {
@@ -182,7 +151,6 @@ export class Studio {
    * What the picture has to be. If it is the first thing the user says, their own words are the order, because the
    * painter understands them as well as English, and the small model only finds the title and the shape. If it depends
    * on what was said before, the small one gets it wrong, and loading another costs much less than the wrong picture.
-   * A video always needs somebody to think of what moves.
    * Call it during a turn.
    */
   async describe(
@@ -196,7 +164,7 @@ export class Studio {
     const baseOf = (id: string) => bases[models[id].base];
     const ready = sorter &&
       (await this.ollama.loaded()).some((m) => sameModel(m.name, baseOf(sorter).ollama));
-    const who = sorter && (talked || ready || kind === "video") ? sorter : scribe;
+    const who = sorter && (talked || ready) ? sorter : scribe;
     const base = baseOf(who);
     const { think } = models[who].efforts.low;
     const last = messages.findLast((m) => m.role === "user")?.content ?? "";
@@ -223,31 +191,18 @@ export class Studio {
         if (chunk.done) addUsage(usage, usageOf(chunk));
       }
       const written = order.parse(JSON.parse(json));
-      return talked || kind === "video" ? written : { ...written, prompt: own };
+      return talked ? written : { ...written, prompt: own };
     } catch {
       signal.throwIfAborted();
       const name = own.split(/\s+/).slice(0, 5).join(" ");
-      return { prompt: own, name, words: "Aquí lo tienes.", shape: "square", hd: false };
+      return { prompt: own, name, words: "Aquí lo tienes.", shape: "square" };
     }
   }
 
   /** Paints and keeps it in the conversation. */
   async paint(space: string, name: string, wish: Wish, tell: Tell, signal: AbortSignal) {
-    return await this.#keep(space, `${name}.png`, await this.render(wish, tell, signal));
-  }
-  async film(
-    space: string,
-    name: string,
-    { seconds, ...shot }: Shot & { seconds: number },
-    tell: Tell,
-    signal: AbortSignal,
-  ) {
-    tell({ event: "filming", progress: 0, left: seconds });
-    const bytes = await this.#work(this.filmer, () => this.filmer.film(shot, signal), tell, signal);
-    return await this.#keep(space, `${name}.mp4`, bytes);
-  }
-  async #keep(space: string, name: string, bytes: Uint8Array<ArrayBuffer>) {
-    const file = await this.shelf.add(space, name, bytes, "astral");
+    const bytes = await this.render(wish, tell, signal);
+    const file = await this.shelf.add(space, `${name}.png`, bytes, "astral");
     return { id: file.id, name: file.name, size: file.size };
   }
 
@@ -260,7 +215,7 @@ export class Studio {
     const there = await this.painter.status();
     const { usual, models } = this.family.painter;
     const model = this.#who(there?.models);
-    if (there && !model) throw new MakerError("painter_unavailable", NO_MODEL, 503);
+    if (there && !model) throw new PainterError(NO_MODEL, "painter_unavailable", 503);
     const { memoryGB, changeGB, moreGB, levels } = models[model ?? usual];
     const pictures = wish.images?.length ?? 0;
     // Each one more makes the first step much longer: with four, changing them carefully could take over 8 minutes.
@@ -271,23 +226,14 @@ export class Studio {
     tell({ event: "painting", step: 0, of: steps }); // it begins here: making room takes a while too
     // What is asked for with a size of its own has it.
     const canvas = { width, height, ...wish, model, side, steps };
-    return await this.#work(this.painter, () => this.painter.paint(canvas, signal), tell, signal);
-  }
-
-  async #work(
-    maker: Maker,
-    begin: () => AsyncGenerator<Progress | Uint8Array<ArrayBuffer>>,
-    tell: Tell,
-    signal: AbortSignal,
-  ): Promise<Uint8Array<ArrayBuffer>> {
     clearTimeout(this.#timer);
-    this.#before = await this.scheduler.makeRoomToMake(maker, signal) ?? this.#before;
+    this.#before = await this.scheduler.makeRoomToPaint(this.painter, signal) ?? this.#before;
     try {
-      for await (const news of begin()) {
+      for await (const news of this.painter.paint(canvas, signal)) {
         if (news instanceof Uint8Array) return news;
         tell(news);
       }
-      throw maker.failed();
+      throw new PainterError(`${this.painter.name} has not painted anything`);
     } finally {
       this.#later();
     }
@@ -302,9 +248,7 @@ export class Studio {
     if (this.scheduler.status().busy) return this.#later();
     this.scheduler.background(async (signal) => {
       try {
-        for (const maker of [this.painter, this.filmer]) {
-          if ((await maker.status())?.sizeGB) await maker.unload();
-        }
+        if ((await this.painter.status())?.sizeGB) await this.painter.unload();
         const before = this.#before;
         this.#before = undefined;
         const { bases } = this.family;

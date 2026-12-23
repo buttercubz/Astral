@@ -101,7 +101,7 @@ const chatRequest = z.strictObject({
     /** Whose files they work with. The same one in all the requests of a conversation. */
     space: z.uuid().optional(),
     /** Something that is not words, when it is already known. Otherwise auto finds out. */
-    make: z.enum(["image", "edit", "video", "audio"]).optional(),
+    make: z.enum(["image", "edit", "audio"]).optional(),
     /** Look at the internet before answering, whatever the model thinks. */
     search: z.boolean().optional(),
     /** The answer is going to be said out loud, in Spanish unless it says another. */

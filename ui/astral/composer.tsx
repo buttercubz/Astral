@@ -199,7 +199,7 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
 
   /** Only what is installed: each one is a model or a service that may not be there. */
   const installed = [
-    ...(["image", "video", "audio"] as const).filter((kind) => status?.makes?.[kind]).map((kind) => ({
+    ...(["image", "audio"] as const).filter((kind) => status?.makes?.[kind]).map((kind) => ({
       name: say(MAKES[kind].chip),
       icon: MAKES[kind].icon,
       on: chosen === kind,

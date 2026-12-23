@@ -1,20 +1,20 @@
-/** How asking for an image, a video or audio is shown. */
+/** How asking for an image or for audio is shown. */
 
 import { AudioLines, Clapperboard, ImagePlus, type LucideIcon, WandSparkles } from "lucide-react";
-import type { Make } from "./api.ts";
+import type { Made, Make } from "./api.ts";
 import type { Strings } from "./strings.ts";
 
-export const MAKES: Record<
-  Make,
-  {
-    icon: LucideIcon;
-    menu: keyof Strings;
-    chip: keyof Strings;
-    hint: keyof Strings;
-    cannot: keyof Strings;
-    why: keyof Strings;
-  }
-> = {
+interface Look {
+  icon: LucideIcon;
+  chip: keyof Strings;
+  cannot: keyof Strings;
+  why: keyof Strings;
+}
+const VIDEO: Look = { icon: Clapperboard, chip: "videoChip", cannot: "cannotVideo", why: "noVideos" };
+/** Also of what was asked for in an old conversation. */
+export const lookOf = (made: Made): Look => made === "video" ? VIDEO : MAKES[made];
+
+export const MAKES: Record<Make, Look & { menu: keyof Strings; hint: keyof Strings }> = {
   image: {
     icon: ImagePlus,
     menu: "makeImage",
@@ -30,14 +30,6 @@ export const MAKES: Record<
     hint: "describeEdit",
     cannot: "cannotEdit",
     why: "cannotPaint",
-  },
-  video: {
-    icon: Clapperboard,
-    menu: "makeVideo",
-    chip: "videoChip",
-    hint: "describeVideo",
-    cannot: "cannotVideo",
-    why: "cannotFilm",
   },
   audio: {
     icon: AudioLines,

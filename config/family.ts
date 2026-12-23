@@ -94,8 +94,6 @@ export interface Family {
     usual: PainterName;
     models: Record<PainterName, PaintingModel>;
   };
-  /** Who makes videos. The same as who paints. */
-  filmer: { name: string; memoryGB: number };
   /** How many models Ollama keeps at the same time: its `OLLAMA_MAX_LOADED_MODELS`, which is 3 unless it is changed. */
   mostLoaded: number;
   /** To talk out loud. They are in Ollama, but they are not models of the family: they only hear and speak. */
@@ -165,9 +163,6 @@ export const family: Family = {
       },
     },
   },
-  // Horologium is the constellation of the clock. FastMetal-5B-QAD: a clip of 5 seconds takes one minute at
-  // 832x448, and over two at 1280x704, which is when it takes this much.
-  filmer: { name: "astral-horologium", memoryGB: 10.2 },
 
   mostLoaded: 3,
   // Measured in the M1 Max, once loaded and working.

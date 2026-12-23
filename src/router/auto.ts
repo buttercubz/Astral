@@ -51,8 +51,22 @@ const codes = new RegExp(
 /** Whether it asks for code to be written, which needs no tools. With them the small one searches, or says it cannot. */
 export const asksForCode = (text: string) => codes.test(text);
 
-/** Whether it is worth asking if it wants a picture or a video. Only a filter: it has to let through what could be. */
+/** Whether it is worth asking if it wants a picture. Only a filter: it has to let through what could be. */
 export const mayBeToMake = (text: string) => text.length < 2_000 && makes.test(text);
+
+/** That one of these is what has to be made: `haz un resumen del vídeo` does not ask for a video. */
+const making = (what: string) =>
+  new RegExp(
+    `^[^.\\n]{0,30}?(?<!\\p{L})(?:${MAKE}|f[ií]lma)(?:me|r)?\\s+(?:(?:una?|unos|unas|otr[oa]|el|la|los|an?|the|some)\\s+)?(?:\\p{L}+\\s+)?(?:${what})(?![\\p{L}-])`,
+    "iu",
+  );
+const films = making("(?:v[ií]deos?|clips?|videoclips?)(?!\\s+(?:player|games?|calls?|chat|editor|script))");
+const animates = making("animaci[oó]n(?:es)?|animations?");
+/**
+ * Whether it asks for a video to be made. Astral does not make them, and a picture instead would be wrong. An animation
+ * may also be of a page, and that is code.
+ */
+export const asksForVideo = (text: string) => films.test(text) || animates.test(text) && !asksForCode(text);
 
 const CHATTING =
   "hola|buen[oa]s(?: (?:d[ií]as|tardes|noches))?|hey|gracias|muchas gracias|de nada|ok|okay|vale|dale|listo|perfecto|genial|adi[oó]s|chao|hasta (?:luego|ma[ñn]ana|pronto)|qu[eé] tal|c[oó]mo (?:est[aá]s|va|te va)|est[aá]s ah[ií]|(?:qu[eé]|qui[eé]n) eres|qu[eé] puedes hacer|c[oó]mo te llamas|hello|hi|thanks|thank you|good (?:morning|afternoon|evening|night)|bye|how are you|what'?s up|are you there|who are you|what can you do";
@@ -172,8 +186,6 @@ export interface Seen {
   draco?: boolean;
   /** The client shows pictures and there is somebody to paint them. */
   paints?: boolean;
-  /** The same with the videos. */
-  films?: boolean;
   /** The user wants it to look at the internet. */
   searches?: boolean;
   /** There is one to change, attached or made before. */
@@ -187,6 +199,8 @@ export interface Choice {
   why: string;
   /** No model has to answer: it is only a picture. */
   make?: Make;
+  /** It may want a video, and somebody has to say that there are none. */
+  video?: boolean;
 }
 
 export function choose(
@@ -198,7 +212,6 @@ export function choose(
     files = false,
     draco = false,
     paints = false,
-    films = false,
     picture = false,
     searches = false,
   }: Seen,
@@ -216,20 +229,21 @@ export function choose(
     return { name: "astral-cetus", effort: "medium", level: 4, why: "asked to think it through" };
   }
   // The level of the conversation stays as it was: a picture says nothing about it.
-  // Whoever sorts has not learnt about videos: for it they are pictures, and painting one instead would be wrong.
+  // Whoever sorts has not learnt about videos: for it they are pictures.
   const video = /\bv[ií]deos?\b|\bclips?\b/i.test(last) &&
     ["image", "image_edit"].includes(request?.main ?? "");
+  // Nor about animations of a page, which are code.
+  const coded = animates.test(last) && asksForCode(last);
   if (searches) atLeast(2, "internet");
-  if (video && films && !searches) return { ...LEVELS[0], level: before, why: "films", make: "video" };
   if (video) atLeast(2, "video");
-  if (!video && !searches && paints && request?.main === "image") {
+  if (!video && !coded && !searches && paints && request?.main === "image") {
     return { ...LEVELS[0], level: before, why: "paints", make: "image" };
   }
   if (!video && !searches && paints && picture && request?.main === "image_edit") {
     return { ...LEVELS[0], level: before, why: "paints", make: "edit" };
   }
   if (paints && request?.new_picture) atLeast(2, "image"); // among other things, and the small one does not paint
-  if (request?.main === "code" || last.includes("```")) atLeast(3, "code");
+  if (request?.main === "code" || coded || last.includes("```")) atLeast(3, "code");
   if (request?.main === "browse") atLeast(3, "browse");
   if (request?.main === "files" || request?.document) atLeast(2, "document");
   // If nobody draws, and nothing speaks or listens yet, somebody has to explain it.
@@ -241,6 +255,6 @@ export function choose(
   if (messages.some((m) => m.images)) atLeast(2, "image");
   if (tokens > LONG_TOKENS) atLeast(2, "long text");
   atLeast(before, "same conversation");
-  if (!level && asksForFact(last)) return { ...LEVELS[0], effort: "medium", level, why };
-  return { ...LEVELS[level], level, why };
+  if (!level && asksForFact(last)) return { ...LEVELS[0], effort: "medium", level, why, video };
+  return { ...LEVELS[level], level, why, video };
 }

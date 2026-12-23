@@ -1,13 +1,12 @@
-/** Painting and filming in the middle of an answer. When it is all that is wanted, see `engine/draw.ts`. */
+/** Painting in the middle of an answer. When it is all that is wanted, see `engine/draw.ts`. */
 
 import { kindOf, type Shelf } from "../files/shelf.ts";
-import { frames, type Shape, SHAPES, type Studio, type Wish } from "../painter/studio.ts";
+import { type Shape, SHAPES, type Studio, type Wish } from "../painter/studio.ts";
 import { findFile } from "./files.ts";
 import type { Desk, Outcome, Tool } from "./tool.ts";
 
 /** Loading the painter, and as many steps as it takes. Changing one with the most care takes over 5 minutes. */
 const PATIENCE_MS = 10 * 60_000;
-const FILMING_MS = 9 * 60_000;
 
 export function pictureTools(studio: Studio, shelf: Shelf): Tool[] {
   const done = (file: NonNullable<Outcome["file"]>, words?: string): Outcome => ({
@@ -58,34 +57,6 @@ export function pictureTools(studio: Studio, shelf: Shelf): Tool[] {
         if (!found) throw new Error("There is no image yet in this conversation");
         if (kindOf(found.name) !== "image") throw new Error(`${found.name} is not an image`);
         return await paint(desk, name, words, { prompt, images: [await shelf.picture(found)] });
-      },
-    },
-    {
-      name: "create_video",
-      description: "Film a new clip of five seconds, without sound. It takes a minute, so only if asked for.",
-      parameters: {
-        prompt: {
-          type: "string",
-          description:
-            "In English: a single shot, who or what is in it, the one thing that happens, how the camera glides (never handheld or POV), the light and the style. If nobody asked for people, say that there is nobody in sight",
-        },
-        name: { type: "string", description: "A short title, in the language of the user" },
-        shape: { type: "string", description: "landscape or portrait. Landscape by default" },
-        quality: {
-          type: "string",
-          description:
-            "normal, or high only if the user asks for high quality, HD or a big one. Normal by default",
-        },
-      },
-      required: ["prompt", "name"],
-      timeout: FILMING_MS,
-      displaces: true,
-      run: async ({ prompt, name, shape, quality, words }, desk) => {
-        const size = frames(shape, (quality as string) === "high");
-        return done(
-          await studio.film(desk.space, name, { prompt, ...size }, desk.tell, desk.signal),
-          words,
-        );
       },
     },
   ];

@@ -12,7 +12,7 @@ Una familia de modelos propia que vive en tu ordenador. Cuatro nombres, una API 
 Con `astral-auto` no hay que elegir: Astral mira qué se pide y decide quién contesta.
 
 - **Conversa** con herramientas: lee PDF, Word y Excel, escribe archivos y busca en internet.
-- **Crea y cambia imágenes, y hace vídeos** de cinco segundos.
+- **Crea y cambia imágenes**, con el modelo que elijas.
 - **Habla y escucha:** conversación continua, dictado y notas de voz.
 - **Resume lo antiguo** cuando una conversación se alarga, en archivos que puedes leer y corregir.
 - **Todo se queda en tu equipo.** Solo sale lo que se busca en internet, y solo si pones una clave de [Exa](https://exa.ai).
@@ -47,7 +47,7 @@ astral.chat.completions.create(model="astral-auto", messages=[{"role": "user", "
 | [Instalar y usar](docs/instalacion.md) | requisitos, modelos, variables, dos equipos y qué mirar si algo falla |
 | [Los modelos](docs/modelos.md) | la familia, el modo auto, los niveles, los parámetros, la memoria y los resúmenes |
 | [Herramientas y archivos](docs/herramientas.md) | qué pueden hacer los modelos, con qué límites y dónde queda |
-| [Imagen, vídeo y voz](docs/imagen-video-voz.md) | cómo se instalan, se piden y funcionan |
+| [Imagen y voz](docs/imagen-voz.md) | cómo se instalan, se piden y funcionan |
 | [La interfaz](docs/interfaz.md) | qué se puede hacer y cómo está hecha |
 | [La API](docs/api.md) | rutas, campos propios, avisos y errores |
 | [Arquitectura](docs/arquitectura.md) | las piezas, el camino de un mensaje, la memoria y la seguridad |

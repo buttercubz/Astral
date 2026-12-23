@@ -9,7 +9,7 @@ Una página en React que se sirve desde el propio Astral. Usa `/v1` para convers
 - **Conversar**, con respuesta en directo que se puede parar. Editar un mensaje, repetir una respuesta o repetirla con otro modelo abre una rama; lo anterior no se pierde. **Si se cierra la página, se bloquea el móvil o se corta la conexión, la respuesta sigue** y se guarda: al volver se ve por donde vaya, o entera. Solo la para el botón «Parar», o borrar el chat.
 - **Elegir quién contesta y cuánto piensa**, o dejarlo en Auto. Siempre se ve quién contestó y por qué, y a cuántos tokens por segundo escribió: cuenta lo que pensó, y no lo que tardó en cargar, leer o buscar. El razonamiento está plegado, también mientras piensa, y se abre con un toque; los pasos (buscar, leer, crear) quedan a la vista.
 - **Adjuntar** imágenes, PDF, Word, Excel, texto y código, también arrastrando. Si no leyó uno entero, la respuesta dice al pie qué parte leyó.
-- **Crear y cambiar imágenes, y hacer vídeos:** desde el inicio, desde «+» o escribiéndolo. El inicio enseña solo lo que hay instalado; en «+», lo que falta sale apagado. Si se entiende por cómo empieza el mensaje, sale una marca en la caja que se quita con un toque. Si pinta FLUX 3, al lado se elige la [calidad](imagen-video-voz.md#quién-pinta).
+- **Crear y cambiar imágenes:** desde el inicio, desde «+» o escribiéndolo. El inicio enseña solo lo que hay instalado; en «+», lo que falta sale apagado. Si se entiende por cómo empieza el mensaje, sale una marca en la caja que se quita con un toque. Si pinta FLUX 3, al lado se elige la [calidad](imagen-voz.md#quién-pinta).
 - **Buscar en internet:** desde «+», o escribiéndolo («busca en internet…»), sale la marca «Internet» y ese mensaje busca siempre. En Ajustes → Internet se elige si además busca por su cuenta.
 - **Dictar, enviar notas de voz y conversar hablando.** Reconoce si le hablas en español o en inglés, y contesta en lo mismo.
 - **Ver los archivos** de la conversación, ordenados por tipo, y las imágenes en grande.
@@ -38,9 +38,9 @@ En Windows y Linux, Ctrl en vez de ⌘.
 | `app.tsx`, `sidebar.tsx`, `composer.tsx`, `conversation.tsx` | la página, la barra lateral, la caja y la conversación |
 | `picks.tsx`, `dock.tsx`, `figure.tsx` | elegir modelo y esfuerzo, y las constelaciones como iconos |
 | `memory.tsx`, `settings.tsx`, `painters.tsx`, `advanced.tsx`, `files.tsx` | los paneles |
-| `pictures.tsx`, `gallery.tsx`, `video.tsx`, `note.tsx` | imágenes, el visor, vídeos y notas de voz |
-| `guess.ts`, `make.ts` | entender que se pide una imagen, un vídeo o audio, y cómo se enseña |
-| `voice.tsx`, `voice/` | [hablar](imagen-video-voz.md#cómo-escucha-la-página): oír, trocear, decir y llevar el turno |
+| `pictures.tsx`, `gallery.tsx`, `video.tsx`, `note.tsx` | imágenes, el visor, los vídeos de antes y notas de voz |
+| `guess.ts`, `make.ts` | entender que se pide una imagen o audio, y cómo se enseña |
+| `voice.tsx`, `voice/` | [hablar](imagen-voz.md#cómo-escucha-la-página): oír, trocear, decir y llevar el turno |
 | `universe.tsx`, `universe/`, `stars.ts` | el cielo |
 | `inscription.tsx`, `sounds.tsx` | la escritura y los sonidos |
 
@@ -61,5 +61,5 @@ El viaje de llegada dura 9,5 segundos. Sale una vez al día, siempre o nunca, se
 - **Un color por constelación**, solo en su nombre, su figura y el botón de enviar.
 - **El movimiento explica algo** y dura poco. Se respeta «reducir movimiento».
 - **Las transparencias llevan siempre desenfoque.**
-- **Se dice lo que pasa:** si un modelo se está cargando, si hay algo por delante o cuánto le falta a un vídeo.
+- **Se dice lo que pasa:** si un modelo se está cargando, si hay algo por delante o por qué paso va una imagen.
 - **Todo texto, en los dos idiomas**, en `strings.ts`.

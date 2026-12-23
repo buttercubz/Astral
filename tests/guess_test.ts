@@ -20,15 +20,12 @@ const alone: Record<string, string[]> = {
     "hazme una locución del anuncio",
     "Read this aloud",
   ],
-  video: [
-    "Hazme un vídeo de un gato que salta",
-    "crea un video de las olas",
-    "genera un clip corto de un tren",
-    "¿Puedes hacer una animación de un cohete?",
-    "grábame un vídeo de la lluvia",
-    "make a video of a dancing robot",
-  ],
   words: [
+    // Astral makes no videos: a model says it.
+    "Hazme un vídeo de un gato que salta",
+    "dibuja un vídeo de las olas",
+    "¿Puedes hacer una animación de un cohete?",
+    "make a video of a dancing robot",
     "haz un script que descargue vídeos",
     "¿Qué vídeo me recomiendas?",
     "resume este vídeo en tres frases",

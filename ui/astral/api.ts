@@ -112,7 +112,9 @@ export interface Step {
 }
 
 /** What can be asked for besides words. */
-export type Make = "image" | "edit" | "video" | "audio";
+export type Make = "image" | "edit" | "audio";
+/** Astral made videos for a while, and there are conversations that asked for them. */
+export type Made = Make | "video";
 
 /** Something recorded. What it says is in the message, because the models read it. */
 export interface Note {
@@ -124,10 +126,10 @@ export interface Note {
 
 export interface Extra {
   /** In a question: that it is not for words. In an answer, `cannot` says what could not be made. */
-  make?: Make;
+  make?: Made;
   /** In a question: that it has to look on the internet before answering. */
   search?: boolean;
-  cannot?: Make;
+  cannot?: Made;
   files?: StoredFile[];
   steps?: Step[];
   /** It was going round in circles, and had to answer with what it had. */
@@ -203,8 +205,6 @@ export interface Status {
     /** What can be chosen in it. */
     levels: Quality[];
   };
-  /** And the one that films. */
-  filmer?: { name: string; sizeGB: number; memoryGB: number };
   bases: Base[];
   loaded: Base[];
   othersGB: number;
@@ -236,8 +236,6 @@ export type Notice =
   | { event: "compacting"; model: string }
   | { event: "loading"; model: string; seconds: number }
   | { event: "painting"; step: number; of: number }
-  /** From 0 to 1, and the seconds that are left. */
-  | { event: "filming"; progress: number; left: number }
   | ({ event: "tool" } & Step)
   /** Coming back to an answer that has already begun: everything there is until now. */
   | { event: "so_far"; message: Pick<Message, "content" | "extra"> };

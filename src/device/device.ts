@@ -51,9 +51,7 @@ export class Device {
       );
       return `${name}${who.length ? ` (${who.join(" and ")})` : ""} ${gb(sizeGB)}`;
     });
-    for (const maker of [made.painter, made.filmer]) {
-      if (maker?.sizeGB) inMemory.push(`${maker.name} ${gb(maker.sizeGB)}`);
-    }
+    if (made.painter?.sizeGB) inMemory.push(`${made.painter.name} ${gb(made.painter.sizeGB)}`);
     const { battery, plugged } = now ?? {};
     return [
       `Time: ${time(new Date())}`,

@@ -9,7 +9,7 @@ Contesta en el idioma del usuario, directo y sin relleno. Si no sabes algo, dilo
 
 /** Without this, asked for a song, Lupus said that it could only write: 0 right out of 3, and with it 4 out of 4. */
 const NOT_ONLY_WORDS =
-  " No hace música ni canciones. Si te preguntan qué puedes hacer, cuenta todo eso: no eres solo de texto.";
+  " No hace vídeos, música ni canciones. Si te preguntan qué puedes hacer, cuenta todo eso: no eres solo de texto.";
 
 /**
  * What it could not know by itself. Always the same words, or everything after them would have to be read again.
