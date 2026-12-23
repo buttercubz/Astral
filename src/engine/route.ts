@@ -11,7 +11,7 @@ import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts
 import { FILMING, guide, PAINTING, READING, TOOL_NAMES, type ToolName, WEB } from "../tools/toolbox.ts";
 import type { Make } from "../painter/studio.ts";
 import type { Astral } from "./astral.ts";
-import { attach, type Attached } from "./attached.ts";
+import { attach, type Attached, ROOM } from "./attached.ts";
 import { facts, introduce } from "./identity.ts";
 import type { Params } from "./tuning.ts";
 
@@ -30,6 +30,10 @@ export interface Route {
   spoken: boolean;
   /** The user has asked to look at the internet: it is done before answering, or it is said why not. */
   search?: true | Unavailable["why"];
+  /** The words of the last question, without what is attached. */
+  question: string;
+  /** The documents that are not whole in the conversation. */
+  documents: Attached[];
   base: Base;
   /** The longest conversation that fits here. */
   limit: number;
@@ -54,7 +58,7 @@ const aliases: Record<string, Effort> = { none: "low", minimal: "low", xhigh: "e
 export async function route(astral: Astral, request: ChatRequest, signal: AbortSignal): Promise<Route> {
   const { family, catalog, compactor, device, memory, shelf, toolbox, studio, tuning, voice, web } = astral;
   const compact = request.astral?.compact ?? true;
-  const { messages, attached } = await translate(shelf, request.messages);
+  const { messages, attached, question } = await translate(shelf, request.messages);
   const talk = await compactor.open(messages, compact);
   const known = memory.recall(talk);
   talk.density = known?.density ?? 1;
@@ -89,8 +93,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (chosen === "audio") throw unsupported("astral.make", "Audio is not available yet.");
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
-  const last = talk.current.findLast((m) => m.role === "user")?.content ?? "";
-  const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(last);
+  const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);
   const offered = async (kind: Make, tool: ToolName) =>
     (chosen ? chosen === kind : (asked === AUTO || passes) && names.has(tool)) && await studio.open(kind);
   const [paints, films] = await Promise.all([
@@ -147,8 +150,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (!limit) {
     throw new ApiError(503, "model_does_not_fit", `${name} does not fit in the memory of this machine.`);
   }
-  const question = talk.current.findLastIndex((m) => m.role === "user");
-  if (!sees && !make && talk.current.slice(question).some((m) => m.images)) {
+  const at = talk.current.findLastIndex((m) => m.role === "user");
+  if (!sees && !make && talk.current.slice(at).some((m) => m.images)) {
     const image = request.messages.findLastIndex((m) =>
       Array.isArray(m.content) && m.content.some((p) => p.type === "image_url" || p.type === "file")
     );
@@ -169,7 +172,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     if (why) throw new ApiError(503, `web_${why}`, OFFLINE[why]);
   }
   // The small one is only told what it needs to write it: with more, it searches or lists what Astral can do.
-  const codes = !!model.tools && !searches && asksForCode(last);
+  const codes = !!model.tools && !searches && asksForCode(question);
   if (codes) [...WEB, "device_status"].forEach((n) => names.delete(n));
   const picked = make || !able || request.tool_choice === "none"
     ? []
@@ -195,6 +198,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     make,
     spoken: !!spoken,
     search,
+    question,
+    documents: attached.filter((a) => a.seen.length),
     base,
     limit,
     sees,
@@ -386,6 +391,9 @@ export function describe({ name, effort, why, base, think }: Route): string {
 /** From OpenAI's messages to Ollama's, with the documents already read. */
 async function translate(shelf: Shelf, given: ChatRequest["messages"]) {
   const attached: Attached[] = [];
+  // In order, so that what was already said does not change with what comes next.
+  let room = ROOM;
+  let question = "";
   const names = new Map<string, string>();
   const current = given.findLastIndex((m) => m.role === "user");
   const messages: OllamaMessage[] = [];
@@ -393,21 +401,25 @@ async function translate(shelf: Shelf, given: ChatRequest["messages"]) {
     const role = message.role === "developer" ? "system" : message.role;
     const images: string[] = [];
     const text: string[] = [];
-    if (typeof message.content === "string") text.push(message.content);
+    /** Without what is attached. */
+    const words: string[] = [];
+    if (typeof message.content === "string") [text, words].forEach((t) => t.push(message.content as string));
     else {
       for (const [i, part] of (message.content ?? []).entries()) {
         const param = `messages[${index}].content[${i}]`;
-        if (part.type === "text") text.push(part.text);
+        if (part.type === "text") [text, words].forEach((t) => t.push(part.text));
         else if (part.type === "image_url") {
           images.push(base64Of(part.image_url.url, `${param}.image_url.url`));
         } else {
-          const own = await attach(shelf, part.file, `${param}.file`);
+          const own = await attach(shelf, part.file, `${param}.file`, { room, asked: index === current });
+          room -= own.took;
           attached.push(own);
           images.push(...own.images);
           text.push(own.text);
         }
       }
     }
+    if (index === current) question = words.join("\n");
     const own: OllamaMessage = { role, content: text.join("\n"), images: images.length ? images : undefined };
     if (message.role === "assistant") {
       // The thinking of previous turns takes room and is not needed. The one of the turn in progress is.
@@ -429,7 +441,7 @@ async function translate(shelf: Shelf, given: ChatRequest["messages"]) {
     }
     messages.push(own);
   }
-  return { messages, attached };
+  return { messages, attached, question };
 }
 
 function objectOf(json: string, param: string): Record<string, unknown> {

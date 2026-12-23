@@ -259,7 +259,7 @@ test("documents: the short ones go whole, and for the long ones there are tools"
     { content: "TORRE-5813" },
   ];
   const long = await send("largo.pdf");
-  assertMatch(long.messages[1].content, /Esto es solo el principio/);
+  assertMatch(long.messages[1].content, /no cabe entero/);
   assertEquals(offered(long), ["list_files", "read_file", "search_files", "view_image"]);
   const [found, read] = results(long);
   assertMatch(found, /largo\.pdf \[57\], line \d+: .*TORRE-5813/);

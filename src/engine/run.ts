@@ -3,6 +3,7 @@
 import { basename } from "node:path";
 import { type Limit, type Step, takeTurn } from "../agent/loop.ts";
 import { estimateTools } from "../compact/conversation.ts";
+import type { Part } from "../files/coverage.ts";
 import { sameModel, type ToolCall } from "../ollama/client.ts";
 import type { Progress } from "../tools/tool.ts";
 import { PAINTING } from "../tools/toolbox.ts";
@@ -33,6 +34,8 @@ export type Piece =
     /** What was done with Astral's. */
     steps: Step[];
     limit?: Limit;
+    /** The documents that it has only seen in part. */
+    read?: Part[];
     compacted?: { from: number; to: number; file: string };
   };
 
@@ -72,6 +75,8 @@ export async function* run(
         tools: route.tools,
         theirs: route.theirs,
         search: route.search,
+        question: route.question,
+        documents: route.documents,
         desk: route.desk,
         limit: route.limit,
         count: (messages) => talk.tokens(messages) + estimateTools(route.specs),
@@ -91,7 +96,7 @@ export async function* run(
         yield piece;
         continue;
       }
-      const { reason, calls, steps, limit } = piece;
+      const { reason, calls, steps, limit, read: parts } = piece;
       const compacted = talk.summary && {
         from: talk.tokens([...talk.instructions, ...talk.messages]),
         to: read,
@@ -101,7 +106,7 @@ export async function* run(
       if (steps.some((s) => s.ok && PAINTING.includes(s.name))) {
         memory.remember(talk, { density: talk.density, level: route.level, painted: true });
       }
-      yield { type: "end", reason, usage, calls, steps, limit, compacted };
+      yield { type: "end", reason, usage, calls, steps, limit, read: parts, compacted };
     }
   } finally {
     giveBack();

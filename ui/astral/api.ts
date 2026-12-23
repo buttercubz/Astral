@@ -112,6 +112,8 @@ export interface Extra {
   steps?: Step[];
   /** It was going round in circles, and had to answer with what it had. */
   limit?: "steps" | "time" | "repeated";
+  /** The documents of which it has only read a part, from 0 to 1. */
+  read?: { name: string; part: number; searched?: boolean }[];
   reasoning?: string;
   model?: string;
   effort?: string;
@@ -302,6 +304,7 @@ export type Piece =
     tokens?: number;
     compacted?: Extra["compacted"];
     limit?: Extra["limit"];
+    read?: Extra["read"];
   };
 
 type Content =
@@ -342,8 +345,8 @@ export async function* chat(request: ChatRequest, signal: AbortSignal): AsyncGen
       if (choice?.delta.reasoning) yield { type: "reasoning", text: choice.delta.reasoning };
       if (choice?.delta.content) yield { type: "content", text: choice.delta.content };
       if (choice?.finish_reason) {
-        const { compacted, limit } = chunk.astral ?? {};
-        end = { type: "end", reason: choice.finish_reason, compacted, limit };
+        const { compacted, limit, read } = chunk.astral ?? {};
+        end = { type: "end", reason: choice.finish_reason, compacted, limit, read };
       }
       if (chunk.usage && end) end.tokens = chunk.usage.total_tokens;
     }

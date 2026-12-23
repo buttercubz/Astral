@@ -28,7 +28,7 @@ flowchart LR
 | `src/scheduler/` | la cola y la memoria |
 | `src/agent/` | el bucle de un modelo con herramientas |
 | `src/tools/` | las herramientas |
-| `src/files/` | los archivos de cada conversación, y leer PDF, Word y Excel |
+| `src/files/` | los archivos de cada conversación, leer PDF, Word y Excel, y llevar la cuenta de qué parte ha visto el modelo (`coverage.ts`) |
 | `src/compact/` | los resúmenes |
 | `src/painter/` | hablar con Pictor y Horologium, y decidir qué hay que pintar o grabar |
 | `src/voice/` | la conversación hablada |

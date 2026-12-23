@@ -43,12 +43,16 @@ export function fileTools(shelf: Shelf): Tool[] {
       parameters: {
         file,
         line: { type: "integer", description: "The line to begin at. 1 by default" },
+        lines: {
+          type: "integer",
+          description: "How many to read, like the rows of a sheet. As many as fit by default",
+        },
         page: { type: "integer", description: "In a PDF, the page to read, instead of the line" },
       },
       required: ["file"],
       outside: true,
       timeout: 60_000,
-      async run({ file: name, line = 1 as never, page }, desk) {
+      async run({ file: name, line = 1 as never, lines: most, page }, desk) {
         const found = findFile(desk, name);
         if (kindOf(found.name) === "image") throw new Error("It is an image: use view_image");
         const { lines, sections, scanned } = await shelf.document(found);
@@ -63,6 +67,7 @@ export function fileTools(shelf: Shelf): Tool[] {
           // Only that one: whoever asks for a page does not want to wait for the following ones to be read.
           end = (sections[page]?.line ?? end + 1) - 1;
         }
+        if (most > 0) end = Math.min(end, start + most);
         if (start < 0 || start >= lines.length) throw new Error(`It has ${lines.length} lines`);
         const text: string[] = [];
         let size = 0, at = start;
@@ -79,7 +84,12 @@ export function fileTools(shelf: Shelf): Tool[] {
           text.push(`[Pages without text, to look at with view_image: ${scanned.join(", ")}]`);
         }
         const where = page ? `, page ${page}` : line > 1 ? `, line ${line}` : "";
-        return { text: text.join("\n"), vouched: found.origin === "user", target: found.name + where };
+        return {
+          text: text.join("\n"),
+          vouched: found.origin === "user",
+          target: found.name + where,
+          read: { name: found.name, lines, from: start, to: at },
+        };
       },
     },
     {
@@ -95,11 +105,12 @@ export function fileTools(shelf: Shelf): Tool[] {
       async run({ words, file: name }, desk) {
         const plain = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
         const wanted = plain(words).split(/\s+/).filter(Boolean);
-        const matches: string[] = [];
+        const matches: string[] = [], searched: string[] = [];
         let count = 0;
         for (const f of name ? [findFile(desk, name)] : desk.files()) {
           if (kindOf(f.name) === "image") continue;
           const document = await shelf.document(f).catch(() => null);
+          if (document) searched.push(f.name);
           document?.lines.forEach((line, i) => {
             const own = plain(line);
             if (!wanted.every((w) => own.includes(w)) || ++count > MATCHES) return;
@@ -110,7 +121,7 @@ export function fileTools(shelf: Shelf): Tool[] {
           });
         }
         if (count > MATCHES) matches.push(`[${count - MATCHES} more]`);
-        return { text: matches.join("\n") || "No line has all those words.", target: words };
+        return { text: matches.join("\n") || "No line has all those words.", target: words, searched };
       },
     },
     {

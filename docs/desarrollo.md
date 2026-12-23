@@ -29,6 +29,7 @@ No necesitan modelos ni red. En lugar de Ollama, Pictor, Horologium y Exa hay ot
 | `scheduler_test.ts` | la cola y la memoria |
 | `tools_test.ts` | las herramientas, los documentos y los engaños |
 | `pictures_test.ts`, `video_test.ts`, `voice_test.ts` | imagen, vídeo y voz en el servidor |
+| `reading_test.ts` | los documentos largos: que no conteste sin leer, y que diga qué parte leyó |
 | `device_test.ts` | lo que saben los modelos del equipo, y lo que no se les dice |
 | `web_test.ts` | la búsqueda, y que la clave no salga por ningún sitio |
 | `lineup_test.ts`, `tuning_test.ts` | cambiar de modelo y de parámetros |

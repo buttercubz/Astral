@@ -14,6 +14,7 @@ export function webTools(web: Web): Tool[] {
       parameters: { query: { type: "string", description: "What to search for, in a few words" } },
       required: ["query"],
       outside: true,
+      reminder: "En la respuesta, enlaza las páginas que uses así: [título](dirección).",
       timeout: 20_000,
       async run({ query }, { signal }) {
         const results = await web.search(query, RESULTS, signal);
@@ -38,6 +39,7 @@ export function webTools(web: Web): Tool[] {
       },
       required: ["url"],
       outside: true,
+      reminder: "En la respuesta, enlaza las páginas que uses así: [título](dirección).",
       timeout: 40_000,
       async run({ url, part = 1 as never }, { known, signal }) {
         const address = allowed(url, known);

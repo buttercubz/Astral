@@ -45,7 +45,7 @@ Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Aut
 | `voice` | `true`, `"es"` o `"en"`: la respuesta se va a decir en voz alta |
 | `events` | en directo, cuenta también lo que pasa |
 
-La respuesta trae, si hace falta, su propio `astral`: `compacted` (`from`, `to`, `file`), `tools` (cada paso, con `file` si creó algo) y `limit` (`steps`, `time` o `repeated`, si se topó con un freno).
+La respuesta trae, si hace falta, su propio `astral`: `compacted` (`from`, `to`, `file`), `tools` (cada paso, con `file` si creó algo) `limit` (`steps`, `time` o `repeated`, si se topó con un freno) y `read` (de cada documento que no leyó entero, `name`, `part` de 0 a 1 y `searched` si buscó palabras en todo él).
 
 ### Los avisos
 

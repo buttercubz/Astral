@@ -60,7 +60,9 @@ export class Device {
       now && `Machine: ${[now.model, now.chip, now.system].filter(Boolean).join(", ")}`,
       now?.memory &&
       `Memory: ${whole(now.memory)} in all${
-        now.available ? `, ${gb(now.available / 1e9)} available now` : ""
+        now.available
+          ? `, ${gb(now.available / 1e9)} available now; the system and other programs have the rest`
+          : ""
       }`,
       `Models in memory, all open and made by others: ${inMemory.join(", ") || "none"}`,
       `The biggest model that fits is ${gb(most)} with its conversation. Models share ${

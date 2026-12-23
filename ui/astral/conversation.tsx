@@ -378,6 +378,14 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
               </Alert>
             )}
             {extra.limit && <Note>{say("limited")}</Note>}
+            {extra.read?.map(({ name, part, searched }) => (
+              <Note key={name}>
+                {say(searched ? "readPartAndSearched" : "readPart", {
+                  name,
+                  part: String(Math.max(1, Math.round(part * 100))),
+                })}
+              </Note>
+            ))}
             {!live && extra.steps?.some((s) =>
               s.why
             ) && (

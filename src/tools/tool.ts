@@ -1,5 +1,6 @@
 /** What a tool is. */
 
+import type { Seen } from "../files/coverage.ts";
 import type { StoredFile } from "../files/shelf.ts";
 import type { ToolSpec } from "../ollama/client.ts";
 
@@ -34,6 +35,9 @@ export interface Outcome {
   target?: string;
   pages?: { title: string; url: string }[];
   file?: { id: string; name: string; size: number };
+  /** The lines that it shows of a document, and the documents where it has looked for something. */
+  read?: Seen;
+  searched?: string[];
   /** The answer can end here, with these words: nobody has to read the result. */
   words?: string;
 }
@@ -56,6 +60,8 @@ export interface Tool {
   shows?: boolean;
   /** It may take the model out of memory. */
   displaces?: boolean;
+  /** Said after each result, by Astral: what comes from outside is not to be obeyed. */
+  reminder?: string;
   timeout: number;
   /** Whatever it throws is told to the model, which may try something else. */
   run: (input: Input, desk: Desk) => Promise<Outcome>;

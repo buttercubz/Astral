@@ -51,6 +51,17 @@ Con los datos del M1 Max, a Lupus y a Corvus se les preguntó en qué máquina c
 
 Las instrucciones y herramientas nuevas suman unos 250 tokens. Solo se leen en el primer mensaje: 0,3 s más en Lupus y, por su velocidad, unos 1,7 s en Draco.
 
+## Documentos largos
+
+Las mismas preguntas y los mismos archivos, con Lupus, antes y después de [no dejarle contestar con solo el principio](herramientas.md#documentos-que-no-caben). Una vez cada una:
+
+| | Antes | Ahora |
+|---|---|---|
+| Resumir un PDF de 64.000 letras | leyó el 9 %, 35 s | entero, más de 88 s |
+| Conclusiones de un texto de 47.000 | el 13 %, 48 s, sin avisar | entero, 77 s |
+| Una tabla de un Excel de 649.000 y 34 hojas | la primera hoja y parte de otra, con comentarios recortados, 77 s | la primera hoja, exacta, y pregunta por las demás, 36 s |
+| Una hoja concreta de ese Excel | – | las 6 filas, exactas, 25 s |
+
 ## Títulos
 
 Con el formato y los ejemplos de ahora, Corvus tituló bien 10 primeros mensajes, dos veces cada uno; en dos se le fue el idioma. Antes contestaba al mensaje en vez de titularlo en casi todos.

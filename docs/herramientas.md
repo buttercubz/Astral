@@ -21,7 +21,15 @@ Una petición las pide en `astral.tools`: por su nombre, o `"all"`. Sin eso, Ast
 - **Pedirle una imagen o un vídeo a Corvus**, que no puede hacerlos: si lo parece, lo confirma quien clasifica y Astral lo encarga. Lo demás lo contesta Corvus.
 - **Frenos:** 15 pasos, 10 minutos, o la misma llamada tres veces. Entonces contesta con lo que tenga, y la respuesta lo dice en `astral.limit`.
 - **Las herramientas de tu app** van en `tools`, como en OpenAI, y se pueden mezclar con las de Astral. No se puede forzar una con `tool_choice`.
-- **Archivos adjuntos:** `/v1/files` y `{"type": "file", "file": {"file_id": "..."}}`. Los cortos van enteros en el mensaje; de los largos va el principio, y el modelo lee el resto por partes. De un PDF escaneado van las páginas como imagen.
+- **Archivos adjuntos:** `/v1/files` y `{"type": "file", "file": {"file_id": "..."}}`. Van enteros en el mensaje mientras quepan 100.000 letras entre todos los de la conversación; [lo que no cabe](#documentos-que-no-caben) se lee por partes. De un PDF escaneado van las páginas como imagen.
+
+## Documentos que no caben
+
+Un modelo que solo recibe el principio contesta como si lo hubiera leído todo, así que Astral no lo deja en sus manos:
+
+- **De un texto o un PDF** van las primeras 24.000 letras, y no puede contestar sin leer algo más o buscar en él. Si contesta antes, ese texto no se enseña y se le vuelve a pedir; si insiste, Astral le abre la parte siguiente.
+- **De un Excel** van la primera hoja y un índice de las demás: cuántas filas tiene cada una, desde qué línea y cómo empieza. Con eso sabe lo que le falta, y no se le obliga.
+- **La respuesta dice qué parte leyó**, porque lo cuenta Astral y no el modelo. Llega en `astral.read`, y la interfaz lo pone al pie.
 
 ## Lo que saben sin preguntar
 
@@ -49,7 +57,7 @@ Los modelos reciben en sus instrucciones la fecha, qué modelo real tienen detr�
 | La misma llamada | 3 veces |
 | Cada archivo que se sube | 100 MB |
 | Cada archivo que escribe un modelo | 2 MB, solo formatos de texto |
-| Documento que va entero en el mensaje | 24.000 caracteres; de los más largos van los 6.000 primeros |
+| Documentos que van enteros en el mensaje | 100.000 letras entre todos; uno de hasta 24.000 va siempre |
 | Páginas escaneadas que van como imagen | 4 |
 | Resultados de una búsqueda | 5 |
 

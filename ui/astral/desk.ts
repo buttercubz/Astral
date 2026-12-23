@@ -539,6 +539,7 @@ class Desk {
             tokens: piece.tokens,
             compacted: piece.compacted,
             limit: piece.limit,
+            read: piece.read,
           });}
       }
     } catch (error) {

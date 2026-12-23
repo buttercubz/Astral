@@ -2,12 +2,18 @@
 
 import { createHash } from "node:crypto";
 import { ApiError } from "../api/errors.ts";
+import type { Seen } from "../files/coverage.ts";
+import type { Document } from "../files/reader.ts";
 import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
 import { describe } from "../tools/files.ts";
 
-/** Up to here a document goes whole inside the message. From there on, only how it begins. */
+/** In letters. A document that fits goes whole inside the message: with only the beginning, models answered as if it were all. */
 const WHOLE = 24_000;
-const BEGINNING = 6_000;
+/** Longer ones too, while there is room for them among all those of the conversation. Lupus reads this in 40 seconds. */
+export const ROOM = 100_000;
+/** From there on, only how it begins or, in a spreadsheet, what is in each sheet. */
+const BEGINNING = 24_000;
+const OUTLINE = 12_000;
 const MOST_SCANNED = 4;
 
 export interface Attached {
@@ -16,12 +22,21 @@ export interface Attached {
   images: string[];
   /** Not all of it is in the message, so there has to be a way to read the rest. */
   partial: boolean;
+  /** The letters it takes in the message. */
+  took: number;
+  /** If it is not whole, what is there. */
+  seen: Seen[];
+  /** Where what has to be read before answering begins, counting from 1. Of a spreadsheet it knows what it is missing. */
+  next?: number;
+  /** It came with the last question. */
+  asked: boolean;
 }
 
 export async function attach(
   shelf: Shelf,
   given: { file_id?: string; file_data?: string; filename?: string },
   param: string,
+  { room, asked }: { room: number; asked: boolean },
 ): Promise<Attached> {
   const file = given.file_id
     ? shelf.get(given.file_id)
@@ -29,7 +44,8 @@ export async function attach(
   if (!file) throw new ApiError(404, "file_not_found", `There is no file '${given.file_id}'.`, param);
   const title = `[Archivo adjunto: ${file.name}`;
   if (kindOf(file.name) === "image") {
-    return { file, text: `${title}]`, images: [await shelf.picture(file)], partial: false };
+    const images = [await shelf.picture(file)];
+    return { file, text: `${title}]`, images, partial: false, took: 0, seen: [], asked };
   }
   let document;
   try {
@@ -41,20 +57,64 @@ export async function attach(
   const text = lines.join("\n");
   const images = await Promise.all(scanned.slice(0, MOST_SCANNED).map((page) => shelf.picture(file, page)))
     .catch(() => []);
-  const whole = text.length <= WHOLE;
+  const whole = text.length <= Math.max(WHOLE, room);
+  const sheets = kindOf(file.name) === "xlsx" && document.sections.length > 0;
+  const start = whole ? { text, ranges: [], next: 1 } : begin(document, sheets);
+  const seen = start.ranges.map(([from, to]) => ({ name: file.name, lines, from, to }));
   const head = `${title}, ${await describe(shelf, file)}]`;
   const looked = images.length
     ? `\n[Está escaneado. Van como imagen las páginas ${scanned.slice(0, images.length).join(", ")}]`
     : "";
   const rest = whole
     ? ""
-    : `\n[Esto es solo el principio. El resto lo puedes leer tú: busca en él con search_files o ábrelo con read_file antes de contestar]`;
+    : sheets
+    ? `\n[Aviso de Astral, no del usuario: ha adjuntado ${file.name} entero, pero aquí solo cabe la primera hoja, y de las demás cuántas filas tienen y cómo empiezan. Si la pregunta necesita otras filas, léelas con read_file, con line y lines, o búscalas con search_files. Si no sabes cuáles quiere, contesta con lo que hay y pregúntaselo]`
+    : `\n[Aviso de Astral, no del usuario: ${file.name} no cabe entero, y esto es solo una parte. Antes de contestar lee lo que falta con read_file, desde line=${start.next}, o busca en él con search_files]`;
   return {
     file,
-    text: `${head}${looked}\n${whole ? text : text.slice(0, BEGINNING)}${rest}`,
+    text: `${head}${looked}\n${start.text}${rest}`,
     images,
     partial: !whole || scanned.length > images.length,
+    took: whole ? text.length : start.text.length,
+    seen,
+    next: sheets || whole ? undefined : start.next,
+    asked,
   };
+}
+
+/** Whole lines, because half a name looks like a name. */
+export function begin({ lines, sections }: Document, sheets: boolean) {
+  const text: string[] = [];
+  const ranges: [number, number][] = [];
+  let size = 0;
+  /** As many of these as fit. Returns where it has stopped. */
+  const add = (from: number, to: number, most: number) => {
+    let at = from;
+    for (; at < to && size < most; at++) {
+      text.push(lines[at].slice(0, most));
+      size += lines[at].length + 1;
+    }
+    if (at > from) ranges.push([from, at]);
+    return at;
+  };
+  if (!sheets) {
+    const next = add(0, lines.length, BEGINNING) + 1;
+    return { text: text.join("\n"), ranges, next };
+  }
+  // Of each sheet, how long it is and its first rows. If the columns are the same as before, it is enough to say so.
+  const columns = (line = "") => line.replace(/^\d+ \| /, "");
+  let before = "";
+  for (const [i, { name, line }] of sections.entries()) {
+    const from = line - 1, to = (sections[i + 1]?.line ?? lines.length + 1) - 1;
+    const same = columns(lines[from]) === before;
+    text.push(
+      `[Hoja ${name}: ${to - from} filas, desde line=${line}${same ? ", con las mismas columnas" : ""}]`,
+    );
+    size += text.at(-1)!.length + 1;
+    before = columns(lines[from]);
+    if (!same) add(from, i ? Math.min(to, from + 3) : to, OUTLINE);
+  }
+  return { text: text.join("\n"), ranges, next: 1 };
 }
 
 /** Clients that send the file itself send it again in every turn. It is only kept once. */

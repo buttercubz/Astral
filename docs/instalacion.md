@@ -34,6 +34,10 @@ deno task compile
 
 Sale un solo archivo de unos 73 MB, con el servidor y la página dentro. Abre `http://127.0.0.1:8787` en el navegador; con `--no-open`, no. Se puede llevar a otra carpeta, pero **solo puede escribir en la carpeta personal de quien lo compiló**. Actualizar es cambiar ese archivo.
 
+Para llevarlo a otro Mac con otro usuario hay que compilarlo con la carpeta de allí en `--allow-read` y `--allow-write`. Así se probó en un M1 Max sin Deno instalado: página, documentos, equipo, Exa e imágenes funcionan.
+
+**Dos Astral con el mismo Ollama no se ven entre sí:** cada uno reparte la memoria como si fuera suya. Mejor no usarlos a la vez.
+
 ## Claves para otras apps
 
 ```bash

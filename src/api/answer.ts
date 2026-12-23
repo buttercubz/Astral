@@ -21,13 +21,14 @@ const usageOf = ({ promptTokens, cachedTokens, completionTokens }: Usage) => ({
 });
 
 /** Nothing if there is nothing to tell. */
-const notice = ({ compacted, steps, limit }: End) =>
-  compacted || steps.length || limit
+const notice = ({ compacted, steps, limit, read }: End) =>
+  compacted || steps.length || limit || read?.length
     ? {
       astral: {
         ...(compacted && { compacted }),
         ...(steps.length && { tools: steps }),
         ...(limit && { limit }),
+        ...(read?.length && { read }),
       },
     }
     : undefined;
