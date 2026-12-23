@@ -31,7 +31,7 @@ Muse no cabe. Este conjunto está probado en un M4 Pro de 24 GB:
 | Lupus | `gemma4:e4b` | 9,5 GB |
 | Draco y Cetus | `gemma4:26b` | 16,1 GB |
 
-Se arranca con `ASTRAL_GPU_GB=19.1` y `ASTRAL_MARGIN_GB=1`, y los modelos se eligen en los ajustes avanzados. El grande solo cabe a solas y deja poca memoria a los demás programas, así que conviene ponerle pocos minutos en memoria. [Cómo rinde](mediciones.md#en-un-mac-de-24-gb).
+Los modelos se eligen en los ajustes avanzados. La memoria que pueden usar, 19,1 GB, la calcula Astral. El grande solo cabe a solas y deja poca memoria a los demás programas, así que conviene ponerle pocos minutos en memoria. [Cómo rinde](mediciones.md#en-un-mac-de-24-gb).
 
 ## Compilar y abrir
 
@@ -91,8 +91,8 @@ Lo que se busca y las direcciones que se leen llegan a Exa. Sin clave, o sin sal
 |---|---|
 | `ASTRAL_HOME` | dónde se guarda todo. `~/Astral` si no se dice |
 | `ASTRAL_HOST` | `0.0.0.0` para que la API responda a la red de casa |
-| `ASTRAL_GPU_GB` | cuánta memoria da la GPU, en GB. El registro de Ollama la dice al arrancar, en GiB: hay que multiplicar por 1,074 |
-| `ASTRAL_MARGIN_GB` | cuánta se deja libre para trabajar. 2 si no se dice |
+| `ASTRAL_GPU_GB` | cuánta memoria da la GPU, en GB. Astral la calcula con la del Mac; solo está medida con 24 y 32 GB, y en los demás se queda corta. La exacta la dice el registro de Ollama al arrancar, en GiB: hay que multiplicar por 1,074 |
+| `ASTRAL_MARGIN_GB` | cuánta se deja libre para trabajar. Si no se dice, 2, o 1 en un Mac de menos de 32 GB |
 | `ASTRAL_BASE_LFM3`, `_GEMMA`, `_MUSE` | otro nombre para cada modelo |
 | `ASTRAL_OLLAMA` | la dirección de Ollama |
 | `ASTRAL_PAINTER` | la de Pictor |
@@ -109,7 +109,7 @@ ssh -N -L 11435:127.0.0.1:11434 -L 8790:127.0.0.1:8790 usuario@otro-mac
 
 Y Astral se arranca con `ASTRAL_OLLAMA=http://127.0.0.1:11435` y permiso para ese puerto. Si el túnel se corta, Astral sigue abierto y dice que Ollama no contesta; al volver, funciona sin reiniciarlo.
 
-**`ASTRAL_GPU_GB` es la del equipo de los modelos**, no la del que ejecuta Astral.
+**La memoria que cuenta es la del equipo de los modelos**, no la del que ejecuta Astral. La dice Pictor desde allí; si no está en marcha al abrir Astral, hay que poner `ASTRAL_GPU_GB`.
 
 ### La ventana aquí y Astral en otro equipo
 

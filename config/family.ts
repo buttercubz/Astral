@@ -72,7 +72,7 @@ export interface Model {
 }
 
 export interface Family {
-  /** What the GPU can hold. It is not half of the Mac's memory nor a fixed share: Ollama's log says it on starting. */
+  /** What the GPU can hold. On starting it is worked out for the Mac that there is: see `roomIn`. */
   gpuGB: number;
   /** Left free for the work itself. */
   marginGB: number;

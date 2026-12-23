@@ -2,7 +2,7 @@
 
 import { family } from "../config/family.ts";
 import { createApp } from "./api/app.ts";
-import { askMachine, thisMachine } from "./device/machine.ts";
+import { askMachine, limitByHand, roomIn, thisMachine } from "./device/machine.ts";
 import { assemble } from "./engine/astral.ts";
 import { Ollama } from "./ollama/client.ts";
 import type { Store } from "./store/store.ts";
@@ -29,9 +29,7 @@ export async function serve(home: string, store: Store): Promise<Deno.HttpServer
   const folders = { summaries: `${home}/resumenes`, files: `${home}/conversaciones` };
   for (const folder of Object.values(folders)) await Deno.mkdir(folder, { recursive: true });
 
-  // For trying Astral on another Mac: its memory, and other names for the same models.
-  family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
-  family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
+  // For trying Astral on another Mac: other names for the same models.
   for (const [key, base] of Object.entries(family.bases)) {
     base.ollama = Deno.env.get(`ASTRAL_BASE_${key.toUpperCase()}`) ?? base.ollama;
   }
@@ -40,12 +38,13 @@ export async function serve(home: string, store: Store): Promise<Deno.HttpServer
   const ollama = new Ollama(elsewhere);
   // It may not be there.
   const painter = Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790";
-  const around = {
-    painter,
-    web: new Web(new Exa(), new Keychain(), store),
-    // If the models are in another one, only whoever paints there can tell what it is like.
-    machine: () => elsewhere ? askMachine(painter) : thisMachine(home),
-  };
+  // If the models are in another one, only whoever paints there can tell what it is like.
+  const machine = () => elsewhere ? askMachine(painter) : thisMachine(home);
+  const memory = (await machine())?.memory;
+  if (memory) Object.assign(family, roomIn(memory, elsewhere ? 0 : await limitByHand()));
+  family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
+  family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
+  const around = { painter, web: new Web(new Exa(), new Keychain(), store), machine };
   const astral = assemble(family, ollama, store, folders, around);
   // Once compiled the page is inside the program, in the same place.
   const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist` });

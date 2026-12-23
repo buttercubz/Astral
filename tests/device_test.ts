@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertMatch, assertStringIncludes } from "@std/assert";
-import { askMachine, type Machine } from "../src/device/machine.ts";
+import { askMachine, type Machine, roomIn } from "../src/device/machine.ts";
 import { says, start } from "./helpers.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -112,4 +112,15 @@ Deno.test("from the one who tells only what is expected is believed", async () =
   assertEquals(JSON.parse(JSON.stringify(await askMachine(url))), good);
   await server.shutdown();
   assertEquals(await askMachine(url), undefined);
+});
+
+Deno.test("the room for the models comes from the memory of the Mac, and never too much", () => {
+  const sold = (gb: number, limit?: number) => roomIn(gb * 2 ** 30, limit);
+  assertEquals(sold(32), { gpuGB: 26.3, marginGB: 2 });
+  assertEquals(sold(24), { gpuGB: 19.1, marginGB: 1 });
+  for (const gb of [8, 16, 18, 36, 48, 64, 128]) {
+    const { gpuGB } = sold(gb), all = gb * 2 ** 30 / 1e9;
+    assert(gpuGB > all * .6 && gpuGB < all * .75, `${gpuGB} GB with ${gb}`);
+  }
+  assertEquals(sold(24, 21_000).gpuGB, 22, "what is set by hand is what there is");
 });

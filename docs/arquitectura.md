@@ -64,7 +64,7 @@ Si solo se pide una imagen, los pasos 5 y 6 cambian: un modelo escribe el pedido
 
 Pictor no está en Ollama, pero usa la misma memoria: cuenta y sale como uno más. Los modelos ajenos a Astral cuentan y no se tocan. Además, **Ollama no mantiene más de tres modelos a la vez**; Astral lo sabe (`mostLoaded`) y saca uno antes de que Ollama elija por su cuenta.
 
-Las sumas están en [memory.ts](../src/scheduler/memory.ts), siempre en GB y no en GiB: `gpuGB` (26,3 en un M1 Max de 32) menos `marginGB` (2).
+Las sumas están en [memory.ts](../src/scheduler/memory.ts), siempre en GB y no en GiB: `gpuGB` (26,3 en un M1 Max de 32, 19,1 en un M4 Pro de 24) menos `marginGB` (2 y 1). Al arrancar las calcula `roomIn`, en [machine.ts](../src/device/machine.ts), con la memoria del Mac.
 
 ## Qué se guarda y dónde
 

@@ -59,6 +59,20 @@ export async function thisMachine(home: string): Promise<Machine | undefined> {
   });
 }
 
+/**
+ * What the graphics card can use, and what is left free of that to work, in GB. macOS only says it to whoever uses Metal,
+ * so it comes from the memory: 74 % measured with 24 GB, and 76.5 % with 32. With any other size it falls short, because
+ * going over makes the whole Mac slow. `limitMB` is what the user has set by hand, or 0.
+ */
+export function roomIn(memory: number, limitMB = 0): { gpuGB: number; marginGB: number } {
+  const sold = Math.round(memory / 2 ** 30);
+  const bytes = limitMB > 0 ? limitMB * 2 ** 20 : memory * (sold === 32 ? .765 : sold >= 24 ? .74 : .66);
+  return { gpuGB: Math.round(bytes / 1e8) / 10, marginGB: sold < 32 ? 1 : 2 };
+}
+/** The limit that can be set with `sysctl iogpu.wired_limit_mb`. Usually nobody has, and it is 0. */
+export const limitByHand = async () =>
+  Number(await ask("/usr/sbin/sysctl", "-n", "iogpu.wired_limit_mb")) || 0;
+
 async function ask(command: string, ...args: string[]): Promise<string> {
   try {
     const { stdout } = await new Deno.Command(command, { args, signal: AbortSignal.timeout(3_000) }).output();
