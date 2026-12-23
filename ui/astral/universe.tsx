@@ -112,9 +112,21 @@ function labels(root: HTMLElement, language: string, unit: string) {
   };
 }
 
+/** The free part of the page, for whoever draws there. */
+export class Place {
+  now: Room = { x: 0, y: 0, width: innerWidth, height: innerHeight };
+  tell?: (room: Room) => void;
+  set({ x, y, width, height }: Room) {
+    const { now } = this;
+    if (now.x === x && now.y === y && now.width === width && now.height === height) return;
+    this.now = { x, y, width, height };
+    this.tell?.(this.now);
+  }
+}
+
 export function UniverseView({ model, room, night, busy, arriving, onArrived }: {
   model: Name | null;
-  room: Room;
+  room: Place;
   night: boolean;
   /** Something is being answered, and the graphics card is not for this. */
   busy: boolean;
@@ -145,7 +157,11 @@ export function UniverseView({ model, room, night, busy, arriving, onArrived }: 
   useEffect(() => {
     write.current = names.current && labels(names.current, document.documentElement.lang, say("lightYears"));
   }, [say]);
-  useEffect(() => universe.current?.room(room), [room.x, room.y, room.width, room.height]);
+  useEffect(() => {
+    universe.current?.room(room.now);
+    room.tell = (free) => universe.current?.room(free);
+    return () => room.tell = undefined;
+  }, [room]);
   useEffect(() => universe.current?.moving(!reduce), [reduce]);
   useEffect(() => {
     universe.current?.night(night);

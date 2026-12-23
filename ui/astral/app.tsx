@@ -23,8 +23,7 @@ import { Painters } from "./painters.tsx";
 import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Sounds } from "./sounds.tsx";
-import { UniverseView } from "./universe.tsx";
-import type { Room } from "./universe/scene.ts";
+import { Place, UniverseView } from "./universe.tsx";
 import { Voice } from "./voice.tsx";
 import { languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
 import { IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
@@ -100,25 +99,28 @@ function useNight() {
   return night;
 }
 
-/** Where an element is, whenever that changes. */
+/**
+ * Where an element is, whenever that changes: also in each step of the menu coming and going, and that is why it is told
+ * straight to the universe. Drawing the whole page again each time would be too much.
+ */
 function useRoom() {
-  const element = useRef<HTMLDivElement>(null);
-  const [room, set] = useState<Room>({ x: 0, y: 0, width: innerWidth, height: innerHeight });
+  const element = useRef<HTMLDivElement | null>(null);
+  const [place] = useState(() => new Place());
   const measure = useCallback(() => {
-    if (!element.current) return;
-    const { x, y, width, height } = element.current.getBoundingClientRect();
-    set((old) =>
-      old.x === x && old.y === y && old.width === width && old.height === height
-        ? old
-        : { x, y, width, height }
-    );
+    if (element.current) place.set(element.current.getBoundingClientRect());
+  }, []);
+  const sizes = useRef<ResizeObserver>(null);
+  const stage = useCallback((found: HTMLDivElement | null) => {
+    element.current = found;
+    sizes.current?.disconnect();
+    if (found) (sizes.current ??= new ResizeObserver(measure)).observe(found);
   }, []);
   useLayoutEffect(measure);
   useEffect(() => {
     addEventListener("resize", measure);
     return () => removeEventListener("resize", measure);
   }, []);
-  return [element, room] as const;
+  return [stage, place] as const;
 }
 
 const SEEN = "astral-arrival", today = () => new Date().toDateString();

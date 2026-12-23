@@ -174,6 +174,8 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
   let from: Pose, pose: Pose | undefined;
   const drag = { x: 0, y: 0 };
   let room: Room = { x: 0, y: 0, width: 1, height: 1 }, shown: Room | null = null;
+  /** When the free part changed. If it does again right away it is sliding, as with the menu, and it is not left behind. */
+  let changed = -Infinity, sliding = false;
   let trip: ReturnType<typeof journey> | null = null, second = 0, landed: (() => void) | null = null;
   let last = 0, clock = 0, pending = 4, frame = 0;
 
@@ -218,7 +220,7 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
     const passed = Math.min(.05, (ms - last) / 1000 || .016);
     last = ms, clock += passed;
     const width = canvas.clientWidth || 1, height = canvas.clientHeight || 1;
-    if (!shown || !moving) shown = { ...room };
+    if (!shown || !moving || sliding) shown = { ...room };
     else {for (const k of ["x", "y", "width", "height"] as const) {
         shown[k] += (room[k] - shown[k]) * Math.min(1, passed * 5);
       }}
@@ -371,8 +373,13 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
       wake();
     },
     room(free: Room) {
+      const now = performance.now();
+      sliding = now - changed < 100;
+      changed = now;
       room = free;
       wake();
+      // Now and not in the next frame: the page around it has already moved.
+      if (sliding && !trip && !document.hidden) draw(now);
     },
     night,
     colors(tones: Record<Name, string>) {
