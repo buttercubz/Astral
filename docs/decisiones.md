@@ -49,7 +49,6 @@ Visto en su código o ejecutándolo, en la versión 0.40.25:
 
 **Para publicarlo:**
 
-- elegir la licencia del código;
 - proponer modelos según la memoria de cada equipo, y un instalador que pida permiso antes de descargar;
 - que el ejecutable no lleve grabada la carpeta de quien lo compila, y firmarlo para macOS;
 - esta documentación en inglés;
@@ -59,7 +58,7 @@ Astral no tiene relación con la empresa Astral, la de `uv` y `ruff`.
 
 ## Licencias de los modelos
 
-No van incluidos: cada persona los descarga y acepta su licencia.
+La de Astral es MIT y vale solo para su código. Los modelos no van incluidos: cada persona los descarga y acepta su licencia.
 
 | | |
 |---|---|

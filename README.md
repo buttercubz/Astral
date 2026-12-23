@@ -57,6 +57,10 @@ astral.chat.completions.create(model="astral-auto", messages=[{"role": "user", "
 
 ## Estado
 
-Funciona y se usa a diario en un M1 Max de 32 GB, que es el único equipo donde está medido. Lo que falta está en [decisiones](docs/decisiones.md#lo-que-falta). El código aún no tiene licencia; las de lo que usa, en [THIRD_PARTY.md](THIRD_PARTY.md).
+Funciona y se usa a diario en un M1 Max de 32 GB, que es el único equipo donde está medido. Lo que falta está en [decisiones](docs/decisiones.md#lo-que-falta).
+
+## Licencia
+
+[MIT](LICENSE). Lo que incluye de otros tiene la suya, en [THIRD_PARTY.md](THIRD_PARTY.md). **Los modelos no van incluidos y no todos permiten lo mismo**: la voz en español, por ejemplo, no admite uso comercial. Están en [decisiones](docs/decisiones.md#licencias-de-los-modelos).
 
 No tiene relación con la empresa Astral, la de `uv` y `ruff`.
