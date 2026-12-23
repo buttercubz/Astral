@@ -61,7 +61,11 @@ deno task dmg
 
 Hace `Astral.dmg`: una ventana con la app y Aplicaciones, para arrastrar una a la otra. Está firmada sin cuenta de desarrollador de Apple: en el Mac que la compila se abre sin más; en otro, la primera vez hay que permitirla en Ajustes del Sistema → Privacidad y seguridad. Después de cada actualización es posible que macOS vuelva a pedir permiso para el micrófono.
 
-Para llevarlo a otro Mac con otro usuario hay que compilarlo con la carpeta de allí en `--allow-read` y `--allow-write`. Así se probó en un M1 Max sin Deno instalado: página, documentos, equipo, Exa e imágenes funcionan.
+Para llevarla a otro Mac donde el usuario se llama distinto, se añaden sus carpetas al compilar, con una coma delante. La misma app vale entonces para los dos, y allí no hace falta Deno:
+
+```bash
+ASTRAL_ALSO=",/Users/otra/Astral,/Users/otra/Downloads" deno task dmg
+```
 
 **Dos Astral con el mismo Ollama no se ven entre sí:** cada uno reparte la memoria como si fuera suya. Mejor no usarlos a la vez.
 
