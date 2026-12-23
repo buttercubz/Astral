@@ -150,7 +150,7 @@ export const family: Family = {
       },
       // Choosing among three tools, 8 of 8 against 7 of 8 without thinking, and it still takes about a second.
       effortWithTools: "medium",
-      tools: ["web_search", "list_files", "read_file", "search_files"],
+      tools: ["web_search", "list_files", "read_file", "search_files", "device_status"],
       compact: { after: 6_000, before: 8_000, keep: 2_000 },
     },
     "astral-lupus": {

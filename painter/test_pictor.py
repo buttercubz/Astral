@@ -1,5 +1,5 @@
 """python3 painter/test_pictor.py : the service, with a pretended engine. No model and nothing to install."""
-import base64, http.client, json, struct, threading, time, unittest
+import base64, http.client, json, struct, sys, threading, time, unittest
 import pictor
 
 
@@ -33,6 +33,17 @@ class Service(unittest.TestCase):
         for body in ({}, dict(prompt=" "), dict(prompt="x", width=100), dict(prompt="x", width=1000), dict(prompt="x", steps=99), dict(prompt="x", images=["ñ"]), dict(prompt="x", images=[""] * 5), []):
             self.assertEqual(self.call("POST", "/paint", body)[0], 400, body)
         self.assertEqual(self.call("GET", "/otra")[0], 404)
+
+    def test_says_what_the_machine_is_and_not_whose(self):
+        status, [machine] = self.call("GET", "/machine")
+        self.assertEqual(status, 200)
+        self.assertLessEqual(set(machine), {"model", "chip", "system", "memory", "available", "disk", "battery", "plugged"})
+        self.assertGreater(machine["disk"], 0)
+        if sys.platform == "darwin":
+            self.assertRegex(machine["model"] + machine["chip"] + machine["system"], r"^[\w .,()-]+$")
+            self.assertTrue(0 < machine["available"] < machine["memory"])
+            self.assertIn(machine["plugged"], (True, False))
+        self.assertEqual(self.call("GET", "/machine", headers={"Origin": "https://example.com"})[0], 403)
 
     def test_a_change_is_the_size_of_the_original(self):
         self.assertEqual([pictor.like(*s) for s in ((1024, 1024), (4032, 3024), (3024, 4032), (100, 3000))],

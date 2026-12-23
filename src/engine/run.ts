@@ -71,6 +71,7 @@ export async function* run(
       {
         tools: route.tools,
         theirs: route.theirs,
+        search: route.search,
         desk: route.desk,
         limit: route.limit,
         count: (messages) => talk.tokens(messages) + estimateTools(route.specs),

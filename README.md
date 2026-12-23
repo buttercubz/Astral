@@ -15,7 +15,7 @@ Con `astral-auto` no hay que elegir: Astral mira qué se pide y decide quién co
 - **Crea y cambia imágenes, y hace vídeos** de cinco segundos.
 - **Habla y escucha:** conversación continua, dictado y notas de voz.
 - **Resume lo antiguo** cuando una conversación se alarga, en archivos que puedes leer y corregir.
-- **Todo se queda en tu equipo.** Solo sale lo que se busca en internet.
+- **Todo se queda en tu equipo.** Solo sale lo que se busca en internet, y solo si pones una clave de [Exa](https://exa.ai).
 
 ## Empezar
 

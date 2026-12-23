@@ -162,7 +162,7 @@ export class Compactor {
   }
 
   async #ask(route: Route, talk: Conversation, sent: OllamaMessage[], output: number, signal: AbortSignal) {
-    const messages = introduce(route.model, sent, route.guide);
+    const messages = introduce(route, sent);
     const { base, limit, think } = route;
     await this.scheduler.makeRoom(base, talk.tokens(messages) + output, signal);
     const chat = {

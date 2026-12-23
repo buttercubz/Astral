@@ -177,12 +177,11 @@ class Desk {
     }
   }
 
-  async lookForSession(): Promise<boolean> {
-    const web = await api.session();
+  /** It goes straight to the keychain of the machine: here it is not kept anywhere. */
+  async webKey(key?: string) {
+    const web = await api.webKey(key);
     if (this.#state.status) this.#set({ status: { ...this.#state.status, web } });
-    const ready = web.signedIn && web.credit;
-    if (ready) this.configure({ web: true });
-    return ready;
+    if (key) this.configure({ web: true });
   }
 
   /** The address says which conversation is open, so that it is still there after reloading. */
@@ -335,7 +334,11 @@ class Desk {
 
   // Talking
 
-  async send(text: string, files: File[], make?: Make, recorded?: Omit<Note, "file"> & { sound: Blob }) {
+  async send(text: string, files: File[], { make, search, recorded }: {
+    make?: Make;
+    search?: boolean;
+    recorded?: Omit<Note, "file"> & { sound: Blob };
+  } = {}) {
     let id = this.#state.open;
     const now = Date.now();
     const fresh = !id;
@@ -360,7 +363,7 @@ class Desk {
       parent,
       role: "user",
       content: text,
-      extra: { files: stored, make, note },
+      extra: { files: stored, make, search, note },
       at: now,
     });
   }
@@ -464,16 +467,18 @@ class Desk {
       });
     };
     try {
-      const { make } = this.#state.messages[talk][parent].extra;
+      const { make, search } = this.#state.messages[talk][parent].extra;
       if (make && !this.#state.status?.makes?.[make]) throw new Failure(make, "cannot_make", 501);
       const request: ChatRequest = {
         model: choice.model,
         reasoning_effort: choice.effort === "auto" ? undefined : choice.effort,
         messages: this.#history(talk, parent),
         astral: {
-          tools: this.#state.settings.web === false ? AT_HOME : "all",
+          // Asking for it counts more than what is usual.
+          tools: this.#state.settings.web === false && !search ? AT_HOME : "all",
           space: talk,
           make,
+          search,
           voice: spoken?.language,
         },
       };
@@ -515,7 +520,12 @@ class Desk {
       if (stop.signal.aborted) update({ end: "stopped" });
       else if (error instanceof Failure && error.code === "cannot_make") {
         update({ end: "stop", cannot: error.message as Make });
-      } else update({ end: "error", error: error instanceof Failure ? error.message : String(error) });
+      } else {
+        const { message, code } = error instanceof Failure
+          ? error
+          : { message: String(error), code: undefined };
+        update({ end: "error", error: message, code });
+      }
     }
     if (thinkingAt && !message.extra.thought) update({ thought: Date.now() - thinkingAt });
     cancelAnimationFrame(painting);

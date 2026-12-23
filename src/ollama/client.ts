@@ -2,7 +2,7 @@
 
 import type { Think } from "../../config/family.ts";
 
-export type OllamaFailure = "unreachable" | "missing" | "rejected" | "failed" | "signed_out" | "no_credit";
+export type OllamaFailure = "unreachable" | "missing" | "rejected" | "failed";
 
 export class OllamaError extends Error {
   override name = "OllamaError";
@@ -69,12 +69,6 @@ export interface OllamaInfo {
   model_info?: Record<string, unknown>;
   /** The ones its author has set, one per line. */
   parameters?: string;
-}
-
-export interface WebResult {
-  title: string;
-  url: string;
-  content: string;
 }
 
 export interface LoadedModel {
@@ -148,25 +142,6 @@ export class Ollama {
     return await (await this.#send("/api/show", { model })).json();
   }
 
-  /** Whether it has a session in ollama.com, which is what its web tools need. If not, where to start one. */
-  async session(): Promise<{ signedIn: boolean; url?: string }> {
-    const response = await fetch(`${this.url}/api/me`, { method: "POST" }).catch(() => null);
-    const body = await response?.json().catch(() => null);
-    return { signedIn: !!response?.ok, url: body?.signin_url };
-  }
-
-  /** The searches and the pages go through ollama.com: Astral itself never connects to the internet. */
-  async search(query: string, most: number, signal: AbortSignal): Promise<WebResult[]> {
-    const body = { query, max_results: most };
-    return (await (await this.#send("/api/experimental/web_search", body, signal)).json()).results ?? [];
-  }
-  async page(
-    url: string,
-    signal: AbortSignal,
-  ): Promise<{ title?: string; content?: string; links?: string[] }> {
-    return await (await this.#send("/api/experimental/web_fetch", { url }, signal)).json();
-  }
-
   /** What is said in a sound. */
   async hear(model: string, wav: Uint8Array<ArrayBuffer>, language: string | undefined, signal: AbortSignal) {
     const form = new FormData();
@@ -203,15 +178,8 @@ export class Ollama {
       const { error } = JSON.parse(text);
       message = error?.message ?? error ?? text; // the routes that imitate OpenAI put it inside
     } catch { /* not JSON: the text itself is the message */ }
-    const kind = response.status === 401
-      ? "signed_out"
-      : response.status === 402
-      ? "no_credit"
-      : response.status === 404
-      ? "missing"
-      : response.status < 500
-      ? "rejected"
-      : "failed";
+    const { status } = response;
+    const kind = status === 404 ? "missing" : status < 500 ? "rejected" : "failed";
     throw new OllamaError(kind, message);
   }
 }

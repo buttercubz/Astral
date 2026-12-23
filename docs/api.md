@@ -26,7 +26,7 @@ Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Aut
 - **Sin `model`** se usa `astral-auto`.
 - **El nivel** va en `reasoning_effort` o pegado al nombre: `astral-draco-high`. Si van los dos, manda el nombre. `none` y `minimal` valen como `low`, y `xhigh` como `extra`.
 - **El razonamiento** llega en `reasoning`, aparte de la respuesta.
-- **Imágenes** en `image_url`, como `data:` en PNG, JPEG o WebP. Astral no descarga direcciones.
+- **Imágenes** en `image_url`, como `data:` en PNG, JPEG o WebP. Astral no descarga direcciones. Un modelo que no ve responde `cannot_see` si la imagen está en la última pregunta; de las anteriores solo sabe que las hubo.
 - **Documentos** con `{"type": "file", "file": {"file_id": "..."}}`, o el archivo mismo en `file_data` y `filename`.
 - **Formato fijo** con `response_format`: `json_object` o `json_schema`.
 - **También se respetan** `temperature`, `top_p`, `presence_penalty`, `frequency_penalty`, `seed`, `stop`, `max_tokens` y `max_completion_tokens`.
@@ -41,6 +41,7 @@ Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Aut
 | `space` | de qué conversación son los archivos. El mismo uuid en todas sus peticiones |
 | `compact` | `false` para que la conversación vaya entera, sin resumir |
 | `make` | `"image"`, `"edit"` o `"video"`, si ya se sabe que no se piden palabras. `"audio"` responde 400: todavía no se puede |
+| `search` | `true` para que mire en internet antes de contestar, aunque `tools` no lo incluya. Si no se puede, contesta igual, y el paso `web_search` llega con `ok: false` y su `why` |
 | `voice` | `true`, `"es"` o `"en"`: la respuesta se va a decir en voz alta |
 | `events` | en directo, cuenta también lo que pasa |
 
@@ -68,16 +69,16 @@ Con la forma de OpenAI: `{"error": {"message", "type", "param", "code"}}`.
 
 | Estado | `code` |
 |---|---|
-| 400 | `invalid_json`, `invalid_value`, `unknown_parameter`, `unsupported_parameter`, `context_length_exceeded`, `rejected_by_model`, `invalid_image_url`, `invalid_image_format`, `invalid_audio_format`, `unreadable_file`, `no_image` |
+| 400 | `invalid_json`, `invalid_value`, `unknown_parameter`, `unsupported_parameter`, `context_length_exceeded`, `rejected_by_model`, `invalid_image_url`, `invalid_image_format`, `invalid_audio_format`, `unreadable_file`, `no_image`, `cannot_see` |
 | 401 | `invalid_api_key`; en la interfaz, `no_session` |
 | 403 | `not_here`: la interfaz solo se abre en el equipo donde está Astral |
 | 404 | `model_not_found`, `file_not_found`, `unknown_url`, `not_found` |
 | 409 | al cambiar el modelo de una constelación: `does_not_fit`, `model_not_installed`, `cannot_chat`, `does_not_load` |
 | 413 | `request_too_large`: 40 MB por mensaje, 100 por archivo, 50 en imágenes y 25 en sonido |
 | 499 | `client_closed`: quien preguntaba se ha ido. Solo se ve en el registro |
-| 500 | `internal_error`: el registro dice dónde |
+| 500 | `internal_error`: el registro dice dónde. Al cambiar la clave de Exa, `not_kept` y `not_removed`, si el Llavero no deja |
 | 502 | `model_failed`, `painter_failed`, `filmer_failed` |
-| 503 | `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `ollama_signed_out`, `ollama_no_credit`, `painter_unavailable`, `filmer_unavailable` |
+| 503 | `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, `filmer_unavailable` |
 
 En una respuesta en directo que ya ha empezado, el error llega como un trozo más.
 
@@ -93,7 +94,7 @@ Bajo `/app`. No llevan clave: solo las puede usar la página servida por este mi
 | `PUT /app/memory/<base>` | cargar o descargar un modelo: `{"loaded": true}` |
 | `GET /app/bases`, `PUT /app/models/<id>/base` | qué modelos se pueden elegir, y elegir uno: `{"ollama": "gemma4:e4b"}`, o `null` para el de fábrica |
 | `POST /app/voice` | abrir (`{"on": true, "model", "language"}`), mantener o cerrar una conversación hablada |
-| `POST /app/session` | volver a mirar si Ollama tiene sesión |
+| `PUT`, `DELETE /app/web/key` | poner (`{"key": "..."}`) o quitar la clave de Exa. Responde con `key`, `credit`, `hint`, sus cuatro últimos caracteres, y `usage`: `searches`, `pages` y `dollars` del mes, desde `since`. Si no vale, 400 `bad_key`; si Exa no contesta, 502 `unreachable`, y sigue la de antes |
 | `GET`, `PUT`, `DELETE /app/conversations/<id>` | una conversación |
 | `PUT /app/conversations/<id>/messages/<id>` | un mensaje |
 | `GET`, `POST /app/conversations/<id>/files` | sus archivos |

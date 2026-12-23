@@ -7,17 +7,49 @@ FOLDER has the weights (mflux-community/flux2-klein-4b-mflux-q8). It never goes 
 in this machine, and lets go of the memory when it is told to, or by itself after half an hour without work.
 
     GET  /status    {"ready", "loaded", "size", "busy"}
+    GET  /machine   what this Mac is and how it is now. Astral asks here because Ollama does not say where it runs
     POST /paint     {"prompt", "width"?, "height"?, "seed"?, "steps"?, "images"?: [base64]}, answered line by line:
                     {"step": 0, "total": 4} ... {"image": base64 of a PNG, "seconds": 21.3} or {"error": "..."}
                     With images it changes them, and without a size the result is like the first one.
                     Closing the connection stops it at the next step.
     POST /unload    once nothing of it is left in memory
 """
-import argparse, base64, binascii, gc, importlib.util, io, json, os, queue, random, sys, tempfile, threading, time
+import argparse, base64, binascii, gc, importlib.util, io, json, os, queue, random, re, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MOST_BODY = 80 * 1024 * 1024
 IDLE_SECONDS = 30 * 60
+
+
+def machine():
+    """Sizes in bytes. Models read it and may write it anywhere, so nothing here says whose Mac it is: neither names
+    nor serial numbers nor addresses. What cannot be found out is left out."""
+    def ask(*command):
+        try:
+            return subprocess.run(command, capture_output=True, text=True, timeout=3).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    def find(pattern, text):
+        found = re.search(pattern, text)
+        return found and found.group(1)
+
+    sysctl = lambda name: ask("/usr/sbin/sysctl", "-n", name)
+    pages, power = ask("/usr/bin/vm_stat"), ask("/usr/bin/pmset", "-g", "batt")
+    # What is only kept in case it is needed again counts as available: "free" alone is always close to nothing.
+    unused = sum(int(find(rf"Pages {kind}:\s+(\d+)", pages) or 0) for kind in ("free", "inactive", "speculative", "purgeable"))
+    system, battery, disk = sysctl("kern.osproductversion"), find(r"(\d+)%", power), os.statvfs(os.path.expanduser("~"))
+    known = dict(
+        model=find(r'"product-name" = <"([^"]+)">', ask("/usr/sbin/ioreg", "-r", "-d", "1", "-n", "product")),
+        chip=sysctl("machdep.cpu.brand_string") or None,
+        system=f"macOS {system}" if system else None,
+        memory=int(sysctl("hw.memsize") or 0) or None,
+        available=unused * int(find(r"page size of (\d+)", pages) or 0) or None,
+        disk=disk.f_bavail * disk.f_frsize,
+        battery=int(battery) if battery else None,
+        plugged="'AC Power'" in power if power else None,
+    )
+    return {name: value for name, value in known.items() if value is not None}
 
 
 class Cancelled(Exception):
@@ -231,8 +263,10 @@ def handler(studio, steps, port):
         def do_GET(self):
             if not self.allowed():
                 return
+            if self.path == "/machine":
+                return self.answer(200, machine())
             if self.path != "/status":
-                return self.answer(404, dict(error="there is only /status, /paint and /unload"))
+                return self.answer(404, dict(error="there is only /status, /machine, /paint and /unload"))
             self.answer(200, dict(ready=studio.engine.ready(), loaded=studio.size > 0, size=studio.size, busy=studio.busy))
 
         def do_POST(self):
@@ -246,7 +280,7 @@ def handler(studio, steps, port):
                 studio.ask("unload")["news"].get()
                 return self.answer(200, dict(loaded=False))
             if self.path != "/paint":
-                return self.answer(404, dict(error="there is only /status, /paint and /unload"))
+                return self.answer(404, dict(error="there is only /status, /machine, /paint and /unload"))
             try:
                 body = json.loads(raw)
                 job = check(body if isinstance(body, dict) else {}, steps)

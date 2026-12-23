@@ -32,6 +32,25 @@ Hasta 5 minutos por respuesta. Muse, en `medium`; los demás, pensando. A Gemma 
 
 Ya con las reglas de Astral, elige el modelo justo en 135 de 150 y se queda corto en 6.
 
+## Buscar en internet
+
+Sin pedirlo, solo mirando si el modelo pide la herramienta. Diez preguntas cuya respuesta cambia (cargos, precios, versiones, récords) y otras que no:
+
+| | Busca cuando debe | No busca cuando no debe |
+|---|---|---|
+| Lupus, antes | 5 de 10 | – |
+| **Lupus, ahora** | **9 de 10** | **10 de 10** |
+| Corvus, antes | 10 de 10 | 11 de 14 |
+| **Corvus, ahora** | **10 de 10** | **13 de 14** |
+
+Lo que cambió fue una frase de las instrucciones. Sin ella, Lupus decía de memoria quién dirige una empresa, y se equivocaba. Lo de Lupus y las 10 primeras de Corvus se midieron con la frase casi final; con la definitiva, solo las 14 de Corvus y dos de Lupus.
+
+## Lo que saben del equipo
+
+Con los datos del M1 Max, a Lupus y a Corvus se les preguntó en qué máquina corren, cuánta memoria queda y si cabría un modelo de 30 GB: las seis respuestas fueron buenas. Lupus no nombró el equipo en las dos preguntas que no iban de eso.
+
+Las instrucciones y herramientas nuevas suman unos 250 tokens. Solo se leen en el primer mensaje: 0,3 s más en Lupus y, por su velocidad, unos 1,7 s en Draco.
+
 ## Tiempos de respuesta en Astral
 
 Entre dos Macs, por un túnel: un saludo con Corvus, 2,7 s; reescribir con Lupus sin pensar, 4 s; explicar con Lupus, 10 s; código con Draco ya cargado, 25 s. Parar a mitad funciona, y la siguiente empieza 0,2 s después.

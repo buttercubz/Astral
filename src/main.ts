@@ -2,10 +2,14 @@
 
 import { family } from "../config/family.ts";
 import { createApp } from "./api/app.ts";
+import { askMachine, thisMachine } from "./device/machine.ts";
 import { assemble } from "./engine/astral.ts";
 import { keys } from "./keys.ts";
 import { Ollama } from "./ollama/client.ts";
 import { Store } from "./store/store.ts";
+import { Exa } from "./web/exa.ts";
+import { Keychain } from "./web/keychain.ts";
+import { Web } from "./web/web.ts";
 
 const PORT = 8787;
 
@@ -22,17 +26,22 @@ for (const [key, base] of Object.entries(family.bases)) {
   base.ollama = Deno.env.get(`ASTRAL_BASE_${key.toUpperCase()}`) ?? base.ollama;
 }
 
-const ollama = new Ollama(Deno.env.get("ASTRAL_OLLAMA")); // in this same machine if it does not say
+const elsewhere = Deno.env.get("ASTRAL_OLLAMA"); // in this same machine if it does not say
+const ollama = new Ollama(elsewhere);
 // They may not be there.
-const makers = {
-  painter: Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790",
+const painter = Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790";
+const around = {
+  painter,
   filmer: Deno.env.get("ASTRAL_FILMER") ?? "http://127.0.0.1:8791",
+  web: new Web(new Exa(), new Keychain(), store),
+  // If the models are in another one, only whoever paints there can tell what it is like.
+  machine: () => elsewhere ? askMachine(painter) : thisMachine(home),
 };
-const astral = assemble(family, ollama, store, folders, makers);
+const astral = assemble(family, ollama, store, folders, around);
 // `deno compile` keeps the page inside the program, in the same place.
 const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist` });
 
-await astral.lineup.check();
+await Promise.all([astral.lineup.check(), astral.device.look()]);
 for (const problem of await astral.catalog.problems()) {
   console.warn(JSON.stringify({ level: "warning", problem }));
 }

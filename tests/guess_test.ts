@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { guess } from "../ui/astral/guess.ts";
+import { asksToSearch, guess } from "../ui/astral/guess.ts";
 
 const alone: Record<string, string[]> = {
   image: [
@@ -70,4 +70,29 @@ Deno.test("with a picture, what is asked for is to change it", () => {
   for (const [what, all] of Object.entries(withPicture)) {
     for (const text of all) assertEquals([text, guess(text, true) ?? "words"], [text, what]);
   }
+});
+
+Deno.test("asking to look on the internet is understood wherever it is said", () => {
+  for (
+    const text of [
+      "quien resolvio la hipotesis de riemman? busca en internet",
+      "Búscalo en internet",
+      "¿Puedes mirar en la web cuánto cuesta?",
+      "busca los horarios del museo en internet",
+      "comprueba en google si sigue abierto",
+      "search the web for the latest Deno version",
+      "who won? look it up online",
+    ]
+  ) assertEquals(asksToSearch(text), true, text);
+  for (
+    const text of [
+      "",
+      "quien resolvio la hipotesis de riemman?",
+      "¿Cómo buscar en internet sin anuncios?",
+      "busca los errores de este código",
+      "¿Qué es internet?",
+      "How to search the web from Python",
+      "busca el fallo. Creo que está en la web que hice ayer",
+    ]
+  ) assertEquals(asksToSearch(text), false, text);
 });

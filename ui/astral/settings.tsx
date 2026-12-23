@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils.ts";
-import { api, type Settings as All } from "./api.ts";
+import { api, type Failure, type Settings as All, type Usage } from "./api.ts";
 import { desk } from "./desk.ts";
 import { Markdown } from "./markdown.tsx";
-import { Button, Dialog, focus, useDesk, useSay } from "./ui.tsx";
+import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
 
 const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const command = mac ? "⌘" : "Ctrl";
@@ -79,6 +79,36 @@ export function Settings({ onClose, onInternet, onAdvanced }: {
         options={[["always", say("always")], ["daily", say("daily")], ["never", say("never")]]}
         onChoose={(arrival) => desk.configure({ arrival })}
       />
+      <button
+        type="button"
+        onClick={onInternet}
+        className={cn(
+          "mt-6 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
+          focus,
+        )}
+      >
+        {say("internet")}
+        <span className="text-sm text-muted-foreground">
+          {!status?.web.key
+            ? say("keyMissing")
+            : !status.web.credit
+            ? say("noCreditShort")
+            : status.web.usage
+            ? say("usageShort", { dollars: number(status.web.usage.dollars, 2) })
+            : say("connected")}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={onAdvanced}
+        className={cn(
+          "mt-3 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
+          focus,
+        )}
+      >
+        {say("p_advanced")}
+        <span className="text-sm text-muted-foreground max-sm:hidden">{say("p_advancedNote")}</span>
+      </button>
       <h3 className="mt-7 text-sm text-muted-foreground max-sm:hidden">{say("shortcuts")}</h3>
       <ul className="mt-1 max-sm:hidden">
         {shortcuts.map(([label, keys]) => (
@@ -108,30 +138,6 @@ export function Settings({ onClose, onInternet, onAdvanced }: {
           </ul>
         </div>
       )}
-      <button
-        type="button"
-        onClick={onAdvanced}
-        className={cn(
-          "mt-6 -mb-3 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
-          focus,
-        )}
-      >
-        {say("p_advanced")}
-        <span className="text-sm text-muted-foreground max-sm:hidden">{say("p_advancedNote")}</span>
-      </button>
-      <button
-        type="button"
-        onClick={onInternet}
-        className={cn(
-          "mt-6 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
-          focus,
-        )}
-      >
-        {say("internet")}
-        <span className="text-sm text-muted-foreground">
-          {say(!status?.web.signedIn ? "signIn" : status.web.credit ? "connected" : "noCreditShort")}
-        </span>
-      </button>
       <p className="mt-6 text-sm text-muted-foreground">
         {say("local")}{" "}
         <a
@@ -147,42 +153,168 @@ export function Settings({ onClose, onInternet, onAdvanced }: {
   );
 }
 
-/** Starting the session is for the user: Astral only opens the page and looks whether it is done. */
+const KEYS = "https://dashboard.exa.ai/api-keys";
+const BILLING = "https://dashboard.exa.ai/billing";
+
+/** The key is of the user, who gets it from Exa. It is written once and never shown again. */
 export function Internet({ onClose }: { onClose: () => void }) {
   const say = useSay();
-  const { status } = useDesk();
-  const [late, setLate] = useState(false);
+  const { status, settings } = useDesk();
   const web = status?.web;
-  const ready = web?.signedIn && web.credit;
+  const [changing, setChanging] = useState(false);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const asks = !web?.key || changing;
+  const act = async (given?: string) => {
+    setBusy(true);
+    setProblem("");
+    try {
+      await desk.webKey(given);
+      setKey("");
+      setChanging(false);
+    } catch (error) {
+      const { code, message } = error as Failure;
+      setProblem(
+        code === "bad_key" ? say("keyWrong") : code === "unreachable" ? say("keyUnreachable") : message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const link = (href: string, words: string) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={cn("rounded underline underline-offset-4", focus)}
+    >
+      {words}
+    </a>
+  );
   return (
     <Dialog title={say("webTitle")} onClose={onClose}>
       <p className="text-muted-foreground">
-        {say(!web?.signedIn ? "webOff" : web.credit ? "webOn" : "noCreditText")}
+        {say(!web?.key ? "webOff" : web.credit ? "webOn" : "noCreditText")}
       </p>
-      {!ready && (
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          {!web?.signedIn && web?.url && (
-            <a
-              href={web.url}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(
-                "flex h-10 items-center rounded-xl bg-foreground px-4 text-[15px] font-medium text-background hover:opacity-85 max-sm:h-11",
-                focus,
-              )}
-            >
-              {say("signIn")}
-            </a>
-          )}
-          <Button onClick={async () => setLate(!await desk.lookForSession())}>
-            {say(web?.signedIn ? "tryAgain" : "signedIn")}
-          </Button>
-        </div>
-      )}
-      {late && !web?.signedIn && (
-        <p role="status" className="mt-3 text-sm text-muted-foreground">{say("notYet")}</p>
+      {web?.key && !web.credit && <p className="mt-3 text-[15px]">{link(BILLING, say("seeCredit"))}</p>}
+      {asks
+        ? (
+          <form
+            className="mt-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (key.trim() && !busy) act(key.trim());
+            }}
+          >
+            <label htmlFor="exa-key" className="flex items-baseline justify-between gap-4 text-sm">
+              <span className="text-muted-foreground">{say("exaKey")}</span>
+              {link(KEYS, say("getKey"))}
+            </label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="exa-key"
+                data-first
+                // It is not a password of this page, and nobody has to offer to keep it.
+                type="password"
+                autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+                spellCheck={false}
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                aria-invalid={!!problem}
+                aria-describedby="exa-note"
+                className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-foreground/[0.03] px-3 text-[15px] outline-none transition-colors focus:border-foreground/40 max-sm:h-11"
+              />
+              <Button
+                kind="main"
+                type="submit"
+                disabled={!key.trim() || busy}
+                className="disabled:opacity-40"
+              >
+                {say(busy ? "checking" : "saveKey")}
+              </Button>
+            </div>
+            {problem && <p role="alert" className="mt-2 text-sm text-destructive">{problem}</p>}
+            <p id="exa-note" className="mt-3 text-sm text-muted-foreground">{say("keyNote")}</p>
+            {changing && <Button onClick={() => setChanging(false)} className="mt-4">{say("cancel")}</Button>}
+          </form>
+        )
+        : (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border py-2 pr-2 pl-4">
+            <span className="text-[15px]">
+              {say("exaKey")} <span className="text-muted-foreground tabular-nums">•••• {web.hint}</span>
+            </span>
+            <span className="flex gap-2">
+              <Button onClick={() => setChanging(true)}>{say("changeKey")}</Button>
+              <Button onClick={() => act()} disabled={busy}>{say("removeKey")}</Button>
+            </span>
+          </div>
+        )}
+      {web?.usage && (web.key || web.usage.searches > 0) && <Spent usage={web.usage} />}
+      {!asks && problem && <p role="alert" className="mt-2 text-sm text-destructive">{problem}</p>}
+      {web?.key && (
+        <Choice<"itself" | "asked">
+          label={say("webWhen")}
+          value={settings.web === false ? "asked" : "itself"}
+          options={[["itself", say("webItself")], ["asked", say("webAsked")]]}
+          onChoose={(when) => desk.configure({ web: when === "itself" })}
+        />
       )}
     </Dialog>
+  );
+}
+
+/** What the free plan gives every month. */
+const FREE = 10;
+
+function Spent({ usage: { since, searches, pages, dollars } }: { usage: Usage }) {
+  const say = useSay();
+  // Exa counts the months in one time for everybody.
+  const month = new Date(since).toLocaleDateString(document.documentElement.lang, {
+    month: "long",
+    timeZone: "UTC",
+  });
+  const part = Math.min(1, dollars / FREE);
+  return (
+    <section className="mt-6">
+      <h3 className="flex items-baseline justify-between gap-4 text-[15px]">
+        <span className="font-medium">{say("usage", { month })}</span>
+        <span className="tabular-nums">
+          {number(dollars, 2)} $ <span className="text-muted-foreground">{say("of")} {FREE} $</span>
+        </span>
+      </h3>
+      <div
+        role="meter"
+        aria-label={say("usage", { month })}
+        aria-valuemin={0}
+        aria-valuemax={FREE}
+        aria-valuenow={Math.min(FREE, dollars)}
+        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-foreground/10"
+      >
+        <div
+          // With something spent there is always something to see.
+          style={{ width: `${dollars > 0 ? Math.max(1, part * 100) : 0}%` }}
+          className={cn("h-full rounded-full", part > .9 ? "bg-destructive" : "bg-foreground/70")}
+        />
+      </div>
+      <p className="mt-2.5 text-sm text-muted-foreground tabular-nums">
+        {say(searches === 1 ? "oneSearch" : "searches", { count: number(searches) })},{" "}
+        {say(pages === 1 ? "onePage" : "pagesRead", { count: number(pages) })}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {say("usageNote")}{" "}
+        <a
+          href={BILLING}
+          target="_blank"
+          rel="noreferrer"
+          className={cn("rounded underline underline-offset-4 hover:text-foreground", focus)}
+        >
+          {say("seeCredit")}
+        </a>
+      </p>
+    </section>
   );
 }
 

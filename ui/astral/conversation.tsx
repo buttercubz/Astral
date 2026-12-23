@@ -1,6 +1,15 @@
 /** A conversation: what was asked, who answered, why, and what happened meanwhile. */
 
-import { ChevronLeft, ChevronRight, Globe, Pencil, RotateCcw, Shuffle, WandSparkles } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Globe,
+  Pencil,
+  RotateCcw,
+  Shuffle,
+  WandSparkles,
+} from "lucide-react";
 import { memo, useMemo, useRef, useState } from "react";
 import { AgentActivity, type AgentActivityItem } from "@/components/agents/agent-activity/index.tsx";
 import type { CitationItem } from "@/components/agents/citations.tsx";
@@ -10,8 +19,10 @@ import {
   MessageBubbleContent,
   MessageScroller,
 } from "@/components/agents/message.tsx";
+import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer.tsx";
 import { StreamingResponse } from "@/components/agents/streaming-response.tsx";
 import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@/components/motion/alert.tsx";
+import { cn } from "@/lib/utils.ts";
 import { figureOf, isFilm, isPicture, type Message, type Step, type StoredFile, toneOf } from "./api.ts";
 import { FileCard } from "./files.tsx";
 import { Gallery, Thumbnail } from "./gallery.tsx";
@@ -25,7 +36,7 @@ import { Markdown } from "./markdown.tsx";
 import { ModelOptions, nameOf } from "./picks.tsx";
 import { Painting, Picture } from "./pictures.tsx";
 import type { Say, Strings } from "./strings.ts";
-import { Button, Dialog, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
+import { Button, Dialog, focus, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
 
 export function Conversation({ talk, onSummary }: { talk: string; onSummary: (file: string) => void }) {
   const { messages, talks, live } = useDesk();
@@ -120,8 +131,8 @@ function Versions({ count, index, go }: Pick<Turn, "count" | "index" | "go">) {
 const Asked = memo(function Asked({ talk, message, first, busy, ...turn }: Turn & { first: boolean }) {
   const say = useSay();
   const [draft, setDraft] = useState<string | null>(null);
-  const { files = [], make } = message.extra;
-  const Asks = make && MAKES[make].icon;
+  const { files = [], make, search } = message.extra;
+  const Asks = make ? MAKES[make].icon : search ? Globe : undefined;
   const save = () => {
     if (!draft?.trim()) return;
     desk.edit(talk, message, draft.trim());
@@ -153,7 +164,7 @@ const Asked = memo(function Asked({ talk, message, first, busy, ...turn }: Turn 
         {Asks && (
           <p className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Asks strokeWidth={1.75} className="size-4" />
-            {say(MAKES[message.extra.make!].chip)}
+            {say(make ? MAKES[make].chip : "webTitle")}
           </p>
         )}
         {draft === null
@@ -225,6 +236,12 @@ function sourcesOf(steps: Step[] = []): CitationItem[] {
 const writtenIn = (steps: Step[] = []): StoredFile[] => [
   ...new Map(steps.flatMap((s) => s.file ? [[s.file.name, s.file]] : [])).values(),
 ];
+
+/** What went wrong, in the language of the page if it is known. */
+function wrong(say: Say, { error = "", code }: Message["extra"]): string {
+  const blind = error.match(/^(astral-\w+) cannot see images/)?.[1];
+  return blind || code === "cannot_see" ? say("cannotSee", { name: nameOf(say, blind ?? AUTO) }) : error;
+}
 
 /** The server says why in its own words, the same for every app. */
 function reason(say: Say, why?: string): string {
@@ -368,7 +385,11 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                 {say(
                   extra.steps.some((s) => s.why === "no_credit")
                     ? "noCredit"
-                    : "noSession",
+                    : extra.steps.some((s) =>
+                        s.why === "bad_key"
+                      )
+                    ? "badKey"
+                    : "noKey",
                 )}
               </Note>
             )}
@@ -379,7 +400,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                 <AlertIcon />
                 <AlertContent>
                   <AlertTitle>{say("failed")}</AlertTitle>
-                  <AlertDescription className="text-muted-foreground">{extra.error}</AlertDescription>
+                  <AlertDescription className="text-muted-foreground">{wrong(say, extra)}</AlertDescription>
                   {!busy && (
                     <Button className="mt-3 text-foreground" onClick={() => again(same)}>
                       <RotateCcw className="mr-2 inline size-4" />
@@ -412,6 +433,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
         <Dialog title={say("repeatWith")} onClose={() => setRepeating(false)}>
           <div role="radiogroup" aria-label={say("repeatWith")} className="-mx-3">
             <ModelOptions
+              pictures={!!asked}
               chosen={extra.model}
               onChoose={(model) => {
                 setRepeating(false);
@@ -443,6 +465,7 @@ const TOOLS: Record<string, Doing> = {
   create_image: ["creatingPicture", "createdPicture"],
   create_video: ["creatingVideo", "createdVideo"],
   edit_image: ["changingPicture", "changedPicture"],
+  device_status: ["lookingAtDevice", "lookedAtDevice"],
 };
 function tell(say: Say, { name, target = "", status }: Step): string {
   const [doing, done] = TOOLS[name] ?? ["reading", "answered"];
@@ -461,6 +484,8 @@ export const hostOf = (url: string) => {
 /** What it is doing while there is nothing to read, and what it did and thought, folded away once it answers. */
 function Activity({ message, live }: { message: Message; live?: Live }) {
   const say = useSay();
+  // What it thinks is for whoever wants to read it. What it does is always in sight.
+  const [open, setOpen] = useState(false);
   const { reasoning, thought, model, steps = [] } = message.extra;
   const working = !!live && live.phase !== "answering";
   if (!working && !reasoning && !steps.length) return null;
@@ -503,7 +528,7 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
       ),
     });
   }
-  if (reasoning) {
+  if (reasoning && (open || !working)) {
     // While it works, what matters is the last thing it has done, so the steps stay in sight below.
     const thoughts = {
       id: "reasoning",
@@ -536,8 +561,32 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
       items={items}
       status={working ? "working" : "complete"}
       activeLabel={label}
+      renderWorkingStatus={reasoning
+        ? () => (
+          <button
+            type="button"
+            aria-expanded={open}
+            title={say(open ? "hideThoughts" : "showThoughts")}
+            onClick={() => setOpen(!open)}
+            className={cn(
+              "relative flex min-w-0 items-center gap-1.5 rounded-full after:absolute after:-inset-x-2 after:-inset-y-2.5",
+              focus,
+            )}
+          >
+            <ThinkingShimmer>{label}</ThinkingShimmer>
+            <ChevronDown
+              aria-hidden
+              className={cn("size-3.5 shrink-0 opacity-70 transition-transform", open && "rotate-180")}
+            />
+          </button>
+        )
+        : undefined}
+      // If they were reading it, it does not close in front of them.
+      collapseOnComplete={!open}
       summary={summary}
-      maxHeight={working ? reasoning ? 210 : Math.min(260, items.length * 48 + (items.length ? 12 : 0)) : 420}
+      maxHeight={working
+        ? reasoning && open ? 210 : Math.min(260, items.length * 48 + (items.length ? 12 : 0))
+        : 420}
       className="mb-2 text-[15px]"
     />
   );

@@ -1,24 +1,18 @@
 /** From what the client asks for to what Ollama is sent. */
 
 import { type Base, type Effort, EFFORTS, type Model, type Think } from "../../config/family.ts";
-import { ApiError, toApiError, unsupported } from "../api/errors.ts";
+import { ApiError, unsupported } from "../api/errors.ts";
 import type { ChatRequest } from "../api/schema.ts";
 import { type Conversation, estimateTools } from "../compact/conversation.ts";
 import { kindOf, type Shelf } from "../files/shelf.ts";
-import {
-  type OllamaChat,
-  OllamaError,
-  type OllamaMessage,
-  sameModel,
-  type ToolSpec,
-} from "../ollama/client.ts";
+import { type OllamaChat, type OllamaMessage, sameModel, type ToolSpec } from "../ollama/client.ts";
 import { AUTO, choose, sort, SORTER_TOKENS } from "../router/auto.ts";
-import { type Desk, specOf, type Tool } from "../tools/tool.ts";
+import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts";
 import { FILMING, guide, PAINTING, READING, TOOL_NAMES, type ToolName, WEB } from "../tools/toolbox.ts";
 import type { Make } from "../painter/studio.ts";
 import type { Astral } from "./astral.ts";
 import { attach, type Attached } from "./attached.ts";
-import { introduce } from "./identity.ts";
+import { facts, introduce } from "./identity.ts";
 import type { Params } from "./tuning.ts";
 
 export interface Route {
@@ -34,9 +28,12 @@ export interface Route {
   make?: Make;
   /** It is going to be said out loud. */
   spoken: boolean;
+  /** The user has asked to look at the internet: it is done before answering, or it is said why not. */
+  search?: true | Unavailable["why"];
   base: Base;
   /** The longest conversation that fits here. */
   limit: number;
+  sees: boolean;
   talk: Conversation;
   /** Astral's tools for this request, and the names of the client's. */
   tools: Tool[];
@@ -55,7 +52,7 @@ export interface Route {
 const aliases: Record<string, Effort> = { none: "low", minimal: "low", xhigh: "extra" };
 
 export async function route(astral: Astral, request: ChatRequest, signal: AbortSignal): Promise<Route> {
-  const { family, catalog, compactor, memory, shelf, toolbox, studio, tuning, voice } = astral;
+  const { family, catalog, compactor, device, memory, shelf, toolbox, studio, tuning, voice, web } = astral;
   const compact = request.astral?.compact ?? true;
   const { messages, attached } = await translate(shelf, request.messages);
   const talk = await compactor.open(messages, compact);
@@ -87,6 +84,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   }
   // Talking, whoever answers asks for the picture: it is the one that has followed the conversation.
   const chosen = spoken ? undefined : request.astral?.make;
+  const searches = !!request.astral?.search && !chosen;
+  if (searches) names.add("web_search").add("web_fetch");
   if (chosen === "audio") throw unsupported("astral.make", "Audio is not available yet.");
   const offered = async (kind: Make, tool: ToolName) =>
     (chosen ? chosen === kind : asked === AUTO && names.has(tool)) && await studio.open(kind);
@@ -115,6 +114,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       painted,
       paints,
       films,
+      searches,
     }, signal)
     : undefined;
   const make = chosen ?? auto?.make;
@@ -141,12 +141,13 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (!limit) {
     throw new ApiError(503, "model_does_not_fit", `${name} does not fit in the memory of this machine.`);
   }
-  if (!sees && !make && talk.current.some((m) => m.images)) {
-    const image = request.messages.findIndex((m) =>
-      Array.isArray(m.content) && m.content.some((p) => p.type === "image_url")
+  const question = talk.current.findLastIndex((m) => m.role === "user");
+  if (!sees && !make && talk.current.slice(question).some((m) => m.images)) {
+    const image = request.messages.findLastIndex((m) =>
+      Array.isArray(m.content) && m.content.some((p) => p.type === "image_url" || p.type === "file")
     );
     const why = `${name} cannot see images. Use another model of the family, or ${AUTO}.`;
-    throw unsupported(`messages[${image}]`, why);
+    throw new ApiError(400, "cannot_see", why, `messages[${image}]`);
   }
 
   // The files of the conversation, and the attached ones wherever they are.
@@ -158,8 +159,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const theirs = new Set(request.tool_choice === "none" ? [] : request.tools?.map((t) => t.function.name));
   if (attached.some((a) => a.partial)) READING.forEach((n) => names.add(n));
   if (Array.isArray(asks) && asks.some((n) => WEB.includes(n))) {
-    const why = await toolbox.offline();
-    if (why) throw toApiError(new OllamaError(why, ""));
+    const why = await web.offline();
+    if (why) throw new ApiError(503, `web_${why}`, OFFLINE[why]);
   }
   const picked = make || !able || request.tool_choice === "none"
     ? []
@@ -167,6 +168,13 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       files: files().length > 0,
       spoken: !!spoken,
     });
+
+  // The client may have a tool of its own with that name. Then it is up to it.
+  const search = !searches || theirs.has("web_search")
+    ? undefined
+    : picked.some((t) => t.name === "web_search")
+    ? true
+    : await web.offline();
 
   return {
     name,
@@ -177,13 +185,20 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     level: chosen || spoken ? known?.level : auto?.level,
     make,
     spoken: !!spoken,
+    search,
     base,
     limit,
+    sees,
     talk,
     tools: picked,
     theirs,
     specs: [...picked.map(specOf), ...(theirs.size ? request.tools! : [])],
     guide: [
+      facts({
+        ollama: base.ollama, // The small one talks about it even when greeting. It has the tool to find out.
+        machine: model.tools ? undefined : device.about(),
+        can: names.size ? await abilities(astral) : [],
+      }),
       guide(picked, theirs.size > 0),
       own.instructions,
       spoken && SPOKEN[spoken],
@@ -202,13 +217,14 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 async function decide(
   astral: Astral,
   talk: Conversation,
-  { before, attached, painted, paints, films }: {
+  { before, attached, painted, paints, films, searches }: {
     before?: number;
     attached: string[];
     /** The picture it has just made. */
     painted?: string;
     paints: boolean;
     films: boolean;
+    searches: boolean;
   },
   signal: AbortSignal,
 ) {
@@ -223,6 +239,7 @@ async function decide(
     paints,
     films,
     picture,
+    searches,
   };
   const names = attached.length || !painted ? attached : [painted];
   if (!family.sorter) return choose(null, seen);
@@ -247,6 +264,33 @@ async function decide(
     end();
   }
 }
+
+/** What the user can ask Astral for, whoever answers. */
+async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
+  const [{ makes }, speaks, offline] = await Promise.all([studio.about(), voice.ready(), web.offline()]);
+  return [
+    makes.image && "crear y cambiar imágenes",
+    makes.video && "hacer vídeos",
+    speaks && "hablar en voz alta",
+    !offline && "buscar en internet",
+  ].filter((a) => a !== false);
+}
+
+/** At the end and not in the instructions, or a long conversation would have to be read again. */
+function noted(messages: OllamaMessage[], search: Route["search"]): OllamaMessage[] {
+  if (!search) return messages;
+  const at = messages.findLastIndex((m) => m.role === "user");
+  const note = search === true
+    ? "[Busca en internet con web_search antes de contestar: lo ha pedido el usuario.]"
+    : "[El usuario ha pedido buscar en internet, pero ahora no se puede. Contesta con lo que sabes y di que no lo has comprobado.]";
+  return messages.with(at, { ...messages[at], content: `${messages[at].content}\n\n${note}` });
+}
+
+const OFFLINE = {
+  no_key: "The internet needs a key for Exa. It is set in the settings of the interface.",
+  bad_key: "Exa does not accept its key any more. Another one can be set in the settings of the interface.",
+  no_credit: "There is no credit left in Exa.",
+};
 
 /** The Spanish one is measured as it is with Lupus. */
 const SPOKEN = {
@@ -273,7 +317,7 @@ const FILMS = {
 /** The final request, with the conversation as it is after compacting. `tokens` is what room has to be made for. */
 export async function compose(astral: Astral, route: Route, talk: Conversation) {
   const { base, limit, request, name, own } = route;
-  const messages = introduce(route.model, astral.memory.complete(talk.current), route.guide);
+  const messages = introduce(route, noted(astral.memory.complete(talk.current), route.search));
   const size = talk.tokens(messages) + estimateTools(route.specs);
   if (size >= limit) {
     const { window, limit: fits } = await astral.catalog.about(base);

@@ -10,6 +10,8 @@ import { run } from "../engine/run.ts";
 import { TOOL_NAMES, WEB } from "../tools/toolbox.ts";
 import type { Language } from "../voice/voice.ts";
 import { sounds } from "../voice/wav.ts";
+import { ExaError } from "../web/exa.ts";
+import { LIKE_A_KEY } from "../web/keychain.ts";
 import type { Astral } from "../engine/astral.ts";
 import { sameModel } from "../ollama/client.ts";
 import { params } from "../engine/tuning.ts";
@@ -103,11 +105,11 @@ export function createInterface(astral: Astral, options: InterfaceOptions) {
     store,
     compactor,
     shelf,
-    toolbox,
     studio,
     tuning,
     voice,
     lineup,
+    web,
   } = astral;
   const session = new Session(options.port);
   const library = new Library(store.db);
@@ -158,7 +160,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions) {
       loaded: known.filter((k) => k.sizeGB),
       othersGB: others.reduce((sum, m) => sum + m.sizeGB, 0),
       turns,
-      web: await toolbox.session(),
+      web: await web.status(),
       painter: about.painter,
       filmer: about.filmer,
       makes: { ...about.makes, voice: await voice.ready() },
@@ -220,8 +222,28 @@ export function createInterface(astral: Astral, options: InterfaceOptions) {
     return c.json(await status());
   });
 
-  /** The user has just started a session, and does not want to wait. */
-  app.post("/app/session", async (c) => c.json(await toolbox.lookAgain()));
+  /** The key for the internet goes in, and never comes out: only its last characters do. */
+  app.put("/app/web/key", async (c) => {
+    const { key } = await read(c, z.strictObject({ key: z.string().trim().max(1_000) }));
+    if (!LIKE_A_KEY.test(key)) throw new ApiError(400, "bad_key", "That is not a key for Exa.", "key");
+    try {
+      await web.use(key);
+    } catch (error) {
+      if (error instanceof ExaError) {
+        throw error.kind === "bad_key"
+          ? new ApiError(400, "bad_key", "Exa does not accept that key.", "key")
+          : new ApiError(502, "unreachable", `The key could not be checked: ${error.message}.`);
+      }
+      throw new ApiError(500, "not_kept", "The Keychain has not kept the key.");
+    }
+    return c.json(await web.status());
+  });
+  app.delete("/app/web/key", async (c) => {
+    await web.forget().catch(() => {
+      throw new ApiError(500, "not_removed", "The Keychain has not removed the key.");
+    });
+    return c.json(await web.status());
+  });
 
   /** How each model comes: what Ollama uses when nobody says anything, and what its author has changed. */
   const sampling = async (model: string) => {

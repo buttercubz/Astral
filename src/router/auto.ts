@@ -140,6 +140,8 @@ export interface Seen {
   paints?: boolean;
   /** The same with the videos. */
   films?: boolean;
+  /** The user wants it to look at the internet. */
+  searches?: boolean;
   /** There is one to change, attached or made before. */
   picture?: boolean;
 }
@@ -164,6 +166,7 @@ export function choose(
     paints = false,
     films = false,
     picture = false,
+    searches = false,
   }: Seen,
 ): Choice {
   const last = messages.findLast((m) => m.role === "user")?.content ?? "";
@@ -182,12 +185,13 @@ export function choose(
   // Whoever sorts has not learnt about videos: for it they are pictures, and painting one instead would be wrong.
   const video = /\bv[ií]deos?\b|\bclips?\b/i.test(last) &&
     ["image", "image_edit"].includes(request?.main ?? "");
-  if (video && films) return { ...LEVELS[0], level: before, why: "films", make: "video" };
+  if (searches) atLeast(2, "internet");
+  if (video && films && !searches) return { ...LEVELS[0], level: before, why: "films", make: "video" };
   if (video) atLeast(2, "video");
-  if (!video && paints && request?.main === "image") {
+  if (!video && !searches && paints && request?.main === "image") {
     return { ...LEVELS[0], level: before, why: "paints", make: "image" };
   }
-  if (!video && paints && picture && request?.main === "image_edit") {
+  if (!video && !searches && paints && picture && request?.main === "image_edit") {
     return { ...LEVELS[0], level: before, why: "paints", make: "edit" };
   }
   if (paints && request?.new_picture) atLeast(2, "image"); // among other things, and the small one does not paint

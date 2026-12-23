@@ -1,12 +1,12 @@
 /** Searching the internet and reading pages. */
 
-import type { Ollama } from "../ollama/client.ts";
+import type { Web } from "../web/web.ts";
 import type { Tool } from "./tool.ts";
 
 const RESULTS = 5;
 const PART = 20_000;
 
-export function webTools(ollama: Ollama): Tool[] {
+export function webTools(web: Web): Tool[] {
   return [
     {
       name: "web_search",
@@ -16,9 +16,9 @@ export function webTools(ollama: Ollama): Tool[] {
       outside: true,
       timeout: 20_000,
       async run({ query }, { signal }) {
-        const results = await ollama.search(query, RESULTS, signal);
-        const text = results.map(({ title, url, content }, i) =>
-          `${i + 1}. ${title}\n${url}\n${cut(content, 3_000)}`
+        const results = await web.search(query, RESULTS, signal);
+        const text = results.map(({ title, url, text }, i) =>
+          `${i + 1}. ${title}\n${url}\n${cut(text, 3_000)}`
         );
         return {
           text: text.join("\n\n") || "Nothing was found. Try other words.",
@@ -41,7 +41,7 @@ export function webTools(ollama: Ollama): Tool[] {
       timeout: 40_000,
       async run({ url, part = 1 as never }, { known, signal }) {
         const address = allowed(url, known);
-        const { title = "", content = "", links = [] } = await ollama.page(address, signal);
+        const { title, text: content, links } = await web.page(address, signal);
         const parts = Math.max(1, Math.ceil(content.length / PART));
         if (part < 1 || part > parts) throw new Error(`It only has ${parts} parts`);
         const text = content.slice((part - 1) * PART, part * PART);

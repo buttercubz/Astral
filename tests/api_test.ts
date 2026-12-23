@@ -120,7 +120,11 @@ test("images go to the models that see", async ({ post, fake }) => {
   assertEquals([auto.body.model, fake.chats.at(-1).model], ["astral-lupus", "gemma4:26b"]);
   assertEquals(fake.chats[0].messages[1], { role: "user", content: "¿qué es?", images: ["iVBORw0KGgo="] });
   const blind = await look("astral-corvus");
-  assertEquals([blind.status, blind.body.error.param], [400, "messages[0]"]);
+  assertEquals([blind.status, blind.body.error.code, blind.body.error.param], [
+    400,
+    "cannot_see",
+    "messages[0]",
+  ]);
   assertMatch(blind.body.error.message, /astral-corvus cannot see images/);
   const far = await look("astral-lupus", "https://example.com/a.png");
   assertEquals([far.status, far.body.error.code], [400, "invalid_image_url"]);
@@ -131,15 +135,40 @@ test("images go to the models that see", async ({ post, fake }) => {
   );
 });
 
+test("an image from before does not stop who cannot see: it knows that there was one", async ({ post, fake }) => {
+  const image_url = { url: "data:image/png;base64,iVBORw0KGgo=" };
+  const messages = [
+    { role: "user", content: [{ type: "text", text: "¿qué es?" }, { type: "image_url", image_url }] },
+    { role: "assistant", content: "Un gato." },
+    { role: "user", content: "escribe un bucle en Python" },
+  ];
+  assertEquals((await post({ model: "astral-corvus", messages })).status, 200);
+  assertEquals(fake.chats.at(-1).messages[1], {
+    role: "user",
+    content: "¿qué es?\n[Aquí había una imagen que tú no puedes ver.]",
+  });
+  await post({ model: "astral-lupus", messages });
+  assertEquals(fake.chats.at(-1).messages[1].images, ["iVBORw0KGgo="], "who sees still does");
+  const again = await post({ model: "astral-corvus", messages: [...messages.slice(0, 2), messages[0]] });
+  assertEquals([again.status, (await again.json()).error.param], [400, "messages[2]"]);
+});
+
 test("each one introduces itself, and the app's instructions are added", async ({ post, fake }) => {
   const names = { corvus: "Corvus", lupus: "Lupus", draco: "Draco", cetus: "Cetus" };
+  const behind = {
+    corvus: "lfm3",
+    lupus: "gemma4:26b",
+    draco: "muse-glimmer-1.5",
+    cetus: "muse-glimmer-1.5",
+  };
   for (const [id, name] of Object.entries(names)) {
     const r = await post({ model: `astral-${id}-high`, messages: says("hola") });
     assertEquals((await r.json()).model, `astral-${id}`);
     const [system, user] = fake.chats.at(-1).messages;
     assertEquals([system.role, user], ["system", { role: "user", content: "hola" }]);
     assert(system.content.startsWith(`Eres ${name}, el modelo `));
-    assert(!/lfm|gemma|muse/i.test(system.content));
+    assertMatch(system.content, /proyecto open source desarrollado por Erick Sosa Garcia \(Buttercubz\)/);
+    assertMatch(system.content, new RegExp(`detrás de ti es ${behind[id as keyof typeof behind]}, `));
   }
   await (await post({
     model: "astral-lupus",

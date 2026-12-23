@@ -97,6 +97,7 @@ Los dos se piden igual y solo escuchan en `127.0.0.1`. Rechazan lo que traiga un
 | | Pictor | Horologium |
 |---|---|---|
 | `GET /status` | `ready`, `loaded`, `size` en bytes, `busy` | lo mismo |
+| `GET /machine` | cómo es y cómo está el equipo, para [los modelos](herramientas.md#lo-que-saben-sin-preguntar) | no |
 | Pedir | `POST /paint` con `prompt`, `width`, `height`, `seed`, `steps`, `images` | `POST /film` con `prompt`, `width`, `height`, `seed` |
 | Avance, una línea JSON cada vez | `{"step": 1, "total": 4}` | `{"progress": 0.31, "left": 38}`, cada 2 s |
 | Final | `{"image": "<png en base64>", "seconds": 21.3}` | `{"video": "<mp4 en base64>", "seconds": 55.2}` |

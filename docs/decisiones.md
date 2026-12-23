@@ -13,7 +13,9 @@
 | **Lupus clasifica, y no Corvus** | Corvus acertaba 33 de 50 peticiones nuevas; Lupus, 48 |
 | **En la duda, hacia arriba** | equivocarse al elegir no puede dar una mala respuesta, solo una más lenta |
 | **Cada modelo anuncia su ventana real** | y aparte, hasta dónde llega este equipo |
-| **Nada de navegador ni de comprar** | con solo buscar y leer, Astral no toca la red |
+| **Buscar con Exa** | busca y lee páginas desde un solo sitio, así que Astral no tiene que salir a ningún otro. La búsqueda de Ollama es de pago y exige una cuenta aparte. SearXNG se descartó: para que los buscadores no lo rechacen hay que hacerse pasar por un navegador |
+| **La clave, en el Llavero** | es el sitio que el sistema tiene para eso, y no acaba en copias ni en registros |
+| **Nada de navegador ni de comprar** | con solo buscar y leer, el modelo no puede hacer nada en una web |
 | **Imagen y vídeo, en programas aparte** | Ollama no ejecuta esos modelos, y así son opcionales |
 | **Cada vídeo, un proceso** | se corta al momento y no puede dejar memoria ocupada |
 | **Al hablar, solo tres modelos** | es lo que Ollama mantiene. Con cuatro se echaban unos a otros y cada frase pagaba una recarga |
@@ -29,7 +31,6 @@ Visto en su código o ejecutándolo, en la versión 0.40.25:
 - **Al descargar, contesta antes de haber soltado la memoria.** Hay que esperar a que desaparezca de la lista.
 - **Mientras carga uno, `/api/ps` puede salir vacío** un instante.
 - **Cerrar la conexión es lo que detiene a un modelo.**
-- **Buscar en internet es de pago**, y solo se sabe que falta saldo al intentarlo (402).
 - **Sin `truncate: false` y `shift: false`**, una conversación que no cabe pierde su principio sin avisar.
 - **Los modelos de voz no se cargan hasta que tienen algo que decir**, y al transcribir un silencio se inventan un «Gracias».
 - **El motor MLX aplica** `temperature`, `top_p`, `top_k`, `min_p`, las penalizaciones, `repeat_last_n`, `seed` y `stop`.
@@ -39,11 +40,10 @@ Visto en su código o ejecutándolo, en la versión 0.40.25:
 - **Un turno que no volvía.** Si el cliente se iba justo al llegar un trozo, la respuesta quedaba a medias y Astral no contestaba a nadie más. Ahora la respuesta siempre se cierra.
 - **Diez segundos de silencio cada 16 respuestas habladas**, al llenarse la memoria de Lupus. Se recarga mientras suena su respuesta.
 - **Personas en vídeos que no las pedían.** Lupus escribía «cámara en mano», y el modelo ponía a alguien detrás. Ahora la cámara está quieta o se desliza, y se dice que no hay nadie.
-- **La interfaz daba por hecho que buscar era gratis.** Ahora explica que falta saldo y deja de ofrecerlo diez minutos.
 
 ## Lo que falta
 
-**Para que haga más:** buscar en internet sin depender de Ollama; crear audio desde el chat; animar una foto; navegar por páginas que piden clics; crear Word, Excel y PDF; conectar herramientas por MCP; exportar conversaciones; consultar el texto original después de resumir.
+**Para que haga más:** crear audio desde el chat; animar una foto; navegar por páginas que piden clics; crear Word, Excel y PDF; conectar herramientas por MCP; exportar conversaciones; consultar el texto original después de resumir.
 
 **Para que lo haga mejor:** los niveles que hoy son iguales. Dependen de que cortar el razonamiento y pedir la conclusión dé buenas respuestas, y eso es lo que mide `eval/cut_and_conclude.py`, que está escrito y sin ejecutar.
 

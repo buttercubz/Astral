@@ -3,6 +3,7 @@ import { toFile } from "openai";
 import { lighten } from "../src/agent/loop.ts";
 import type { OllamaMessage } from "../src/ollama/client.ts";
 import { addressesIn } from "../src/tools/web.ts";
+import { GOOD_KEY } from "./fake_exa.ts";
 import { says, start } from "./helpers.ts";
 
 type Astral = Awaited<ReturnType<typeof start>>;
@@ -65,12 +66,12 @@ test("the stream tells each step while it happens", async ({ post, fake }) => {
   assertEquals(steps[1].pages, [{ title: "Deno 3", url: "https://deno.com/blog/v3" }]);
 });
 
-test("only addresses that somebody else has written can be read", async ({ ask, fake }) => {
+test("only addresses that somebody else has written can be read", async ({ ask, fake, exa }) => {
   const tryIt = async (url: string, message = "hola") => {
-    fake.events = [];
+    exa.asked = [];
     fake.script = [{ content: `Leo ${url}`, calls: [["web_fetch", { url }]] }, { content: "Fin." }];
     const { astral } = await ask({ messages: says(message), ...web });
-    return astral.tools[0].ok && fake.events.some((e) => e.startsWith("web_fetch"));
+    return astral.tools[0].ok && exa.asked.length > 0;
   };
   assertEquals(await tryIt("https://evil.example/?secreto=1234"), false);
   assertEquals(await tryIt("https://deno.com/blog", "Lee deno.com/blog, por favor."), true);
@@ -125,12 +126,12 @@ test("each request gets only the tools that make sense", async ({ ask, post, fak
     await ask({ model, messages: says("hola"), astral: { tools: "all", space } });
     return offered(fake.chats.at(-1)).join(" ");
   };
-  assertEquals(await all("astral-lupus"), "web_search web_fetch create_file");
-  assertEquals(await all("astral-corvus"), "web_search");
+  assertEquals(await all("astral-lupus"), "web_search web_fetch create_file device_status");
+  assertEquals(await all("astral-corvus"), "web_search device_status");
   await astral.shelf.add(space, "a.txt", new TextEncoder().encode("hola"), "user");
   assertEquals(
     await all("astral-draco"),
-    "web_search web_fetch list_files read_file search_files view_image create_file edit_file",
+    "web_search web_fetch list_files read_file search_files view_image create_file edit_file device_status",
   );
   await ask({ messages: says("hola") });
   assertEquals(fake.chats.at(-1).tools, undefined);
@@ -144,28 +145,27 @@ test("each request gets only the tools that make sense", async ({ ask, post, fak
     false,
   ]);
 
-  fake.signedIn = false;
-  await astral.toolbox.lookAgain();
-  assertEquals(await all("astral-corvus"), "list_files read_file search_files");
+  await astral.web.forget();
+  assertEquals(await all("astral-corvus"), "list_files read_file search_files device_status");
   const r = await post({ model: "astral-lupus", messages: says("hola"), ...web });
-  assertEquals([r.status, (await r.json()).error.code], [503, "ollama_signed_out"]);
+  assertEquals([r.status, (await r.json()).error.code], [503, "web_no_key"]);
 });
 
-test("without credit it says why, answers anyway and stops offering the internet", async ({ ask, post, fake, astral }) => {
-  fake.credit = false;
+test("without credit it says why, answers anyway and stops offering the internet", async ({ ask, post, fake, exa, astral }) => {
+  exa.credit = false;
   const search = { calls: [["web_search", { query: "x" }]] as [string, Record<string, unknown>][] };
   fake.script = [search, { content: "Sin mirar en internet, diría que sí." }];
   const answer = await ask({ messages: says("hola"), astral: { tools: "all" } });
   assertEquals([answer.astral.tools[0].ok, answer.astral.tools[0].why], [false, "no_credit"]);
-  assertMatch(results(fake.chats[1])[0], /needs credit.*Answer with what you know and say so/);
+  assertMatch(results(fake.chats[1])[0], /no credit.*Answer with what you know and say so/);
   await ask({ messages: says("hola"), astral: { tools: "all" } });
-  assertEquals(offered(fake.chats.at(-1)), ["create_file"]);
+  assertEquals(offered(fake.chats.at(-1)), ["create_file", "device_status"]);
   const r = await post({ model: "astral-lupus", messages: says("hola"), ...web });
-  assertEquals([r.status, (await r.json()).error.code], [503, "ollama_no_credit"]);
-  fake.credit = true;
-  await astral.toolbox.lookAgain();
+  assertEquals([r.status, (await r.json()).error.code], [503, "web_no_credit"]);
+  exa.credit = true;
+  await astral.web.use(GOOD_KEY);
   await ask({ messages: says("hola"), astral: { tools: "all" } });
-  assertEquals(offered(fake.chats.at(-1)).length, 3);
+  assertEquals(offered(fake.chats.at(-1)).length, 4);
 });
 
 test("the tools of the client, with OpenAI's client", async ({ client, fake }) => {
@@ -372,4 +372,91 @@ Deno.test("when a turn does not fit, the oldest results leave", () => {
     true,
   ]);
   assertEquals(lighten(messages, 9_999, count), messages);
+});
+
+const RIEMANN = "quien resolvio la hipotesis de riemman?";
+const wanted = { astral: { tools: "all", search: true } };
+
+test("asked to search, it searches: what it says without looking is never shown", async ({ ask, fake, exa }) => {
+  fake.script = [
+    { content: "Nadie la ha resuelto." },
+    { calls: [["web_search", { query: "hipótesis de Riemann resuelta" }]] },
+    { content: "Según esto, sí." },
+  ];
+  const answer = await ask({ messages: says(RIEMANN), ...wanted });
+  assertEquals(answer.choices[0].message.content, "Según esto, sí.");
+  assertEquals(exa.asked.map((a: Any) => a.query), ["hipótesis de Riemann resuelta"]);
+  assertMatch(fake.chats[0].messages.at(-1).content, /riemman\?\n\n\[Busca en internet con web_search antes/);
+  assertMatch(fake.chats[1].messages.at(-1).content, /^Todavía no has buscado/);
+});
+
+test("if it does not want to, Astral searches with the words of the user", async ({ ask, fake, exa }) => {
+  fake.script = [{ content: "No hace falta." }, { content: "Insisto en que no." }, {
+    content: "Vale, según esto…",
+  }];
+  const answer = await ask({ messages: says(RIEMANN), ...wanted });
+  assertEquals(answer.choices[0].message.content, "Vale, según esto…");
+  assertEquals(exa.asked.map((a: Any) => a.query), [RIEMANN]);
+  assertEquals(answer.astral.tools.map((t: Any) => [t.name, t.ok]), [["web_search", true]]);
+  assertMatch(results(fake.chats[2])[0], /Deno 3 sale hoy/);
+});
+
+test("a long answer without looking is stopped, and what it says before looking is shown", async (a) => {
+  const { ask, fake } = a;
+  fake.script = [
+    { content: "a".repeat(5_000) },
+    { content: "Voy a mirarlo.", calls: [["web_search", { query: "x" }]] },
+    { content: "Ya." },
+  ];
+  assertEquals(
+    (await ask({ messages: says(RIEMANN), ...wanted })).choices[0].message.content,
+    "Voy a mirarlo.\n\nYa.",
+  );
+});
+
+test("asked to search when it cannot, it says why and answers anyway", async ({ ask, post, fake, astral, exa }) => {
+  await astral.web.forget();
+  fake.script = [{ content: "Sin haberlo comprobado, no." }];
+  const answer = await ask({ messages: says(RIEMANN), ...wanted });
+  assertEquals(answer.choices[0].message.content, "Sin haberlo comprobado, no.");
+  assertEquals(answer.astral.tools.map((t: Any) => [t.name, t.ok, t.why]), [["web_search", false, "no_key"]]);
+  assertMatch(fake.chats.at(-1).messages.at(-1).content, /ahora no se puede/);
+  assertEquals(exa.asked, []);
+
+  await astral.web.use(GOOD_KEY);
+  exa.credit = false;
+  fake.script = [{ calls: [["web_search", { query: "x" }]] }, { content: "Sin saldo." }];
+  const dry = await ask({ messages: says(RIEMANN), ...wanted });
+  assertEquals([dry.choices[0].message.content, dry.astral.tools[0].why], ["Sin saldo.", "no_credit"]);
+  const r = await post({ messages: says("hola"), stream: true, astral: { search: true, events: true } });
+  assertMatch(await r.text(), /"name":"web_search","ok":false,"why":"no_credit","status":"failed"/);
+});
+
+test("in auto, asked to search goes at least to Lupus, and nothing is painted", async ({ ask, fake, painter }) => {
+  painter.ready = true;
+  const sorted = {
+    spoken: false,
+    new_picture: false,
+    todays_internet: false,
+    document: false,
+    difficulty: 0,
+  };
+  fake.sorted = { main: "chat", ...sorted };
+  const search = [{ calls: [["web_search", { query: "x" }]] as [string, Any][] }, { content: "Ya." }];
+  fake.script = [...search];
+  assertEquals(
+    (await ask({ model: "astral-auto", messages: says("hola"), ...wanted })).model,
+    "astral-lupus",
+  );
+  fake.sorted = { main: "image", ...sorted };
+  fake.script = [...search];
+  const answer = await ask({ model: "astral-auto", messages: says("fotos de gatos"), ...wanted });
+  assertEquals(answer.astral.tools.map((t: Any) => t.name), ["web_search"]);
+  fake.script = [...search];
+  const corvus = await ask({
+    model: "astral-corvus",
+    messages: says("hola"),
+    astral: { tools: [], search: true },
+  });
+  assertEquals(corvus.astral.tools[0].ok, true, "without having to ask for the tools");
 });

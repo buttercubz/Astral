@@ -61,14 +61,6 @@ export class FakeOllama {
   /** What the model says in each pass, in order. Without it, the usual greeting. */
   script: { content?: string; thinking?: string; calls?: [name: string, args: Record<string, unknown>][] }[] =
     [];
-  signedIn = true;
-  credit = true;
-  results = [{
-    title: "Deno 3",
-    url: "https://deno.com/blog/v3",
-    content: "Deno 3 sale hoy. Más en https://docs.deno.com/3",
-  }];
-  page = { title: "Deno 3", content: "Todo lo nuevo.", links: ["https://deno.com/install"] };
   sorted: unknown = null;
   heard = "Hola, Astral.";
   /** Somebody has closed the connection while it was speaking. */
@@ -117,11 +109,6 @@ export class FakeOllama {
       const models = here.map((m) => ({ name: m.includes(":") ? m : `${m}:latest`, size: SIZES[m] * 1e9 }));
       return Response.json({ models });
     }
-    if (path === "/api/me") {
-      return Response.json({ signin_url: "https://ollama.com/connect" }, {
-        status: this.signedIn ? 200 : 401,
-      });
-    }
     if (path === "/v1/audio/transcriptions") {
       const form = await request.formData();
       this.#load(form.get("model") as string);
@@ -145,14 +132,6 @@ export class FakeOllama {
         }),
         { headers: { "content-type": "audio/pcm" } },
       );
-    }
-    if (path.startsWith("/api/experimental/")) {
-      this.events.push(`${path.split("/").pop()} ${body.query ?? body.url}`);
-      if (!this.signedIn) return Response.json({ error: "Unauthorized" }, { status: 401 });
-      if (!this.credit) {
-        return Response.json({ error: "Add usage credits to use web search" }, { status: 402 });
-      }
-      return Response.json(path.endsWith("search") ? { results: this.results } : this.page);
     }
     if (!INFO[body.model] || this.missing.has(body.model)) {
       return Response.json({ error: `model '${body.model}' not found` }, { status: 404 });

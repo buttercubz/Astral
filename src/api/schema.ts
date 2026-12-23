@@ -102,6 +102,8 @@ const chatRequest = z.strictObject({
     space: z.uuid().optional(),
     /** Something that is not words, when it is already known. Otherwise auto finds out. */
     make: z.enum(["image", "edit", "video", "audio"]).optional(),
+    /** Look at the internet before answering, whatever the model thinks. */
+    search: z.boolean().optional(),
     /** The answer is going to be said out loud, in Spanish unless it says another. */
     voice: z.union([z.boolean(), z.enum(["es", "en"])]).optional(),
     /** In a stream, also say what is going on: who answers, what is being loaded... */

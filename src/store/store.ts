@@ -24,6 +24,14 @@ export interface UsageRow {
   totalMs: number;
 }
 
+export interface WebSpent {
+  /** In milliseconds. */
+  since: number;
+  searches: number;
+  pages: number;
+  dollars: number;
+}
+
 export interface SummaryRow {
   path: string;
   /** Which messages it stands for: if one of them changes, this is another. */
@@ -69,6 +77,12 @@ export class Store {
         times integer not null
       ) strict;
       create table if not exists settings (name text primary key, value text not null) strict;
+      create table if not exists web (
+        day text primary key,
+        searches integer not null default 0,
+        pages integer not null default 0,
+        dollars real not null default 0
+      ) strict;
     `);
   }
 
@@ -154,6 +168,27 @@ export class Store {
       name,
       JSON.stringify(value),
     );
+  }
+
+  /** What the internet costs, by day. Only how much: neither what was searched for nor what was read. */
+  spend(what: "searches" | "pages", dollars: number, at = Date.now()) {
+    const [searches, pages] = what === "searches" ? [1, 0] : [0, 1];
+    this.db.prepare(`
+      insert into web (day, searches, pages, dollars) values (?, ?, ?, ?)
+      on conflict (day) do update set searches = searches + excluded.searches, pages = pages + excluded.pages,
+        dollars = dollars + excluded.dollars
+    `).run(new Date(at).toISOString().slice(0, 10), searches, pages, dollars);
+  }
+
+  /** In the current month, which is when Exa gives its free credit again. It does not say in which time zone. */
+  spent(at = Date.now()): WebSpent {
+    const now = new Date(at);
+    const since = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+    const { searches, pages, dollars } = this.db.prepare(`
+      select coalesce(sum(searches), 0) as searches, coalesce(sum(pages), 0) as pages,
+        coalesce(sum(dollars), 0.0) as dollars from web where day >= ?
+    `).get(new Date(since).toISOString().slice(0, 10)) as unknown as Omit<WebSpent, "since">;
+    return { since, searches, pages, dollars: Math.round(dollars * 1e6) / 1e6 };
   }
 
   usage() {

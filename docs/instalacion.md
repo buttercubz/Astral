@@ -48,7 +48,11 @@ Son dos programas aparte, opcionales. Cómo instalarlos y arrancarlos está en [
 
 ## Buscar en internet
 
-Va por los servidores de Ollama y **es de pago**: hace falta `ollama signin` y saldo en la cuenta. Sin eso, todo lo demás funciona igual y Astral explica qué falta.
+Lo hace [Exa](https://exa.ai), y hace falta una clave suya. Se crea en [dashboard.exa.ai](https://dashboard.exa.ai/api-keys) y se pone en los ajustes de la interfaz; Astral la comprueba sin gastar nada y la guarda en el Llavero de macOS.
+
+**Es de pago, con una parte gratis.** El 22 de diciembre de 2026, mil búsquedas costaban 7 dólares y leer mil páginas 1, con 10 dólares gratis al mes. En los ajustes se ve lo gastado en el mes, sumando lo que Exa dice que cuesta cada respuesta. Se guarda solo cuánto, por día, y no qué se buscó. El mes empieza el día 1 en horario UTC, que es una suposición: Exa no dice en qué huso repone la parte gratis. Lo que gaste la misma clave fuera de Astral no se ve aquí.
+
+Lo que se busca y las direcciones que se leen llegan a Exa. Sin clave, o sin saldo, todo lo demás funciona igual y Astral dice qué falta.
 
 ## Variables
 
@@ -61,7 +65,7 @@ Va por los servidores de Ollama y **es de pago**: hace falta `ollama signin` y s
 | `ASTRAL_OLLAMA` | la dirección de Ollama |
 | `ASTRAL_PAINTER`, `ASTRAL_FILMER` | las de Pictor y Horologium |
 
-El ejecutable solo tiene permiso para los puertos de siempre: 11434, 8790 y 8791. Con otra dirección hay que compilarlo de nuevo, cambiando `--allow-net` en [deno.json](../deno.json).
+El ejecutable solo tiene permiso para los puertos de siempre (11434, 8790 y 8791) y para `api.exa.ai`. Con otra dirección hay que compilarlo de nuevo, cambiando `--allow-net` en [deno.json](../deno.json).
 
 ## Los modelos en otro equipo
 

@@ -15,10 +15,11 @@
 
 ## Las pruebas
 
-No necesitan modelos ni red. En lugar de Ollama, Pictor y Horologium hay tres simulados que se portan como los de verdad:
+No necesitan modelos ni red. En lugar de Ollama, Pictor, Horologium y Exa hay otros simulados que se portan como los de verdad:
 
 - [fake_ollama.ts](../tests/fake_ollama.ts) tarda en descargar, crece, para al cerrarse la conexión y **echa a un modelo por su cuenta si se carga un cuarto**. El último mensaje dice qué hacer: `slow`, `forever`, `fail`, `silent`…
 - [fake_painter.ts](../tests/fake_painter.ts) son Pictor y Horologium. Anotan quién estaba en memoria mientras trabajaban.
+- [fake_exa.ts](../tests/fake_exa.ts) es Exa, y un Llavero que solo es una variable. **Ninguna prueba usa una clave ni el Llavero de verdad.** En la demostración, la clave buena es `good-key-1234`.
 
 | | Qué cubre |
 |---|---|
@@ -28,6 +29,8 @@ No necesitan modelos ni red. En lugar de Ollama, Pictor y Horologium hay tres si
 | `scheduler_test.ts` | la cola y la memoria |
 | `tools_test.ts` | las herramientas, los documentos y los engaños |
 | `pictures_test.ts`, `video_test.ts`, `voice_test.ts` | imagen, vídeo y voz en el servidor |
+| `device_test.ts` | lo que saben los modelos del equipo, y lo que no se les dice |
+| `web_test.ts` | la búsqueda, y que la clave no salga por ningún sitio |
 | `lineup_test.ts`, `tuning_test.ts` | cambiar de modelo y de parámetros |
 | `interface_test.ts`, `library_test.ts` | las rutas de la página y lo que guarda |
 | `talk_test.ts`, `guess_test.ts`, `math_test.ts` | en la página: cuándo se habla y se calla, qué se pide, y las fórmulas |

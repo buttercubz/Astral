@@ -1,11 +1,10 @@
 /** The box to write in. The way it grows and its button are adapted from beUI's prompt input. */
 
-import { ArrowUp, AudioLines, Globe, Mic, Paperclip, Plus, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, Globe, type LucideIcon, Mic, Paperclip, Plus, Square, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -16,7 +15,7 @@ import { cn } from "@/lib/utils.ts";
 import { type Failure, figureOf, type Make, urlOf } from "./api.ts";
 import { AUTO, desk } from "./desk.ts";
 import { FileIcon } from "./files.tsx";
-import { guess } from "./guess.ts";
+import { asksToSearch, guess } from "./guess.ts";
 import { shrink } from "./image.ts";
 import { MAKES } from "./make.ts";
 import { Recording } from "./note.tsx";
@@ -38,7 +37,7 @@ export function Composer({ onInternet, onVoice, ready: here }: {
 }) {
   const say = useSay();
   const reduce = useReducedMotion();
-  const { choice, open, live, models, status, lost, settings, picked } = useDesk();
+  const { choice, open, live, models, status, lost, picked } = useDesk();
   // What was half written in each conversation stays there.
   const drafts = useRef(new Map<string | null, string>());
   const [text, setText] = useState("");
@@ -49,6 +48,8 @@ export function Composer({ onInternet, onVoice, ready: here }: {
   // What has been chosen in the menu, and what was understood and is not it.
   const [chosen, setChosen] = useState<Make | null>(null);
   const [refused, setRefused] = useState<Make | null>(null);
+  /** To look on the internet: chosen, refused when it was understood, or neither. */
+  const [search, setSearch] = useState<boolean | null>(null);
   const [dragging, setDragging] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -61,8 +62,8 @@ export function Composer({ onInternet, onVoice, ready: here }: {
   const Icon = make && MAKES[make].icon;
   const blind = !make && pictures && choice.model !== AUTO &&
     !models.find((m) => m.id === choice.model)?.sees;
-  const reachable = !!status?.web.signedIn && status.web.credit;
-  const online = reachable && settings.web !== false;
+  const reachable = !!status?.web.key && status.web.credit;
+  const looks = !make && reachable && (search ?? asksToSearch(text));
   const able = !busy && !sending && !blind && !lost && status?.running !== false;
   const ready = (text.trim() || added.length > 0) && able;
 
@@ -140,21 +141,28 @@ export function Composer({ onInternet, onVoice, ready: here }: {
     const said = note && !chosen ? guess(note.text, pictures) : make;
     setProblem("");
     setSending(true);
-    const sent = { text: note ? words : text, added, chosen };
+    const sent = { text: note ? words : text, added, chosen, search };
+    const asked = !said && reachable && (search ?? asksToSearch(words));
     setChosen(null);
     setRefused(null);
+    setSearch(null);
     setText("");
     setAdded([]);
     drafts.current.delete(open);
     try {
       const kind = said === "image" && pictures ? "edit" : said ?? undefined;
-      await desk.send(words, added.map((a) => a.file), kind, note?.recorded);
+      await desk.send(words, added.map((a) => a.file), {
+        make: kind,
+        search: asked || undefined,
+        recorded: note?.recorded,
+      });
       added.forEach((a) => a.url && URL.revokeObjectURL(a.url));
     } catch (error) {
       // It goes back to the box, to be changed and sent again.
       setText(sent.text);
       setAdded(sent.added);
       setChosen(sent.chosen);
+      setSearch(sent.search);
       const { code, message } = error as Failure;
       setProblem(code === "unreadable_file" ? say("unreadable", { name: message }) : message);
     } finally {
@@ -181,6 +189,22 @@ export function Composer({ onInternet, onVoice, ready: here }: {
       element.setSelectionRange(element.value.length, element.value.length);
     });
   };
+
+  /** Only what is installed: each one is a model or a service that may not be there. */
+  const installed = [
+    ...(["image", "video", "audio"] as const).filter((kind) => status?.makes?.[kind]).map((kind) => ({
+      name: say(MAKES[kind].chip),
+      icon: MAKES[kind].icon,
+      on: chosen === kind,
+      run: () => {
+        setChosen(chosen === kind ? null : kind);
+        area.current?.focus({ preventScroll: true });
+      },
+    })),
+    ...(status?.makes?.voice
+      ? [{ name: say("voiceChip"), icon: AudioLines, on: undefined, run: onVoice }]
+      : []),
+  ];
 
   const notice = blind ? say("blind") : problem;
   return (
@@ -274,32 +298,45 @@ export function Composer({ onInternet, onVoice, ready: here }: {
                 {say("attachFile")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {(Object.keys(MAKES) as Make[]).map((kind) => {
-                const { icon: Icon, menu } = MAKES[kind];
+              {(Object.keys(MAKES) as Make[]).filter((kind) =>
+                // There is nothing to install for it yet, and next to the voice it would confuse.
+                kind !== "audio" || status?.makes?.audio
+              ).map((kind) => {
+                const { icon: Icon, menu } = MAKES[kind], there = status?.makes?.[kind];
                 return (
                   <DropdownMenuItem
                     key={kind}
                     onSelect={() => {
                       setChosen(kind);
+                      setSearch(false);
                       // There is nothing to change without one.
                       if (kind === "edit" && !pictures) input.current?.click();
                       else requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
                     }}
                   >
                     <Icon strokeWidth={1.75} className="size-4" />
-                    {say(menu)}
+                    <span className={cn(!there && "text-muted-foreground")}>{say(menu)}</span>
+                    {status?.makes && !there && (
+                      <span className="ml-auto pl-3 text-[13px] text-muted-foreground">
+                        {say("notInstalled")}
+                      </span>
+                    )}
                   </DropdownMenuItem>
                 );
               })}
               <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={online}
-                closeOnSelect={!reachable}
-                onCheckedChange={(web) => reachable ? desk.configure({ web }) : onInternet()}
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (!reachable) return onInternet();
+                  setChosen(null);
+                  setRefused(guessed);
+                  setSearch(true);
+                  requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
+                }}
               >
                 <Globe strokeWidth={1.75} className="size-4" />
                 {say("internet")}
-              </DropdownMenuCheckboxItem>
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <input
@@ -314,30 +351,25 @@ export function Composer({ onInternet, onVoice, ready: here }: {
           />
           <AnimatePresence initial={false}>
             {make && Icon && (
-              <motion.button
+              <Chip
                 key={make}
-                type="button"
-                title={chosen ? undefined : say("guessed")}
-                aria-label={`${say(MAKES[make].chip)}. ${say("notMake")}`}
-                onClick={() => {
+                icon={Icon}
+                words={say(MAKES[make].chip)}
+                understood={!chosen}
+                onRemove={() => {
                   setRefused(guessed);
                   setChosen(null);
                 }}
-                initial={reduce ? { opacity: 0 } : { opacity: 0, scale: .85 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, transition: { duration: .1 } }}
-                transition={SPRING_SWAP}
-                className={cn(
-                  "flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-foreground/[0.07] pr-2 pl-2.5 text-sm transition-colors hover:bg-foreground/[0.11]",
-                  // It was understood, not chosen.
-                  chosen ? "border-transparent" : "border-dashed border-foreground/35",
-                  focus,
-                )}
-              >
-                <Icon strokeWidth={1.75} className="size-4" />
-                {say(MAKES[make].chip)}
-                <X className="size-3.5 text-muted-foreground" />
-              </motion.button>
+              />
+            )}
+            {looks && (
+              <Chip
+                key="internet"
+                icon={Globe}
+                words={say("webTitle")}
+                understood={!search}
+                onRemove={() => setSearch(false)}
+              />
             )}
           </AnimatePresence>
           <span className="flex-1" />
@@ -387,6 +419,60 @@ export function Composer({ onInternet, onVoice, ready: here }: {
           </button>
         </div>
       </form>
+      {!open && (
+        // Its place is kept while it is not known, so that nothing jumps.
+        <ul aria-label={say("canDo")} className="mt-3 flex min-h-9 justify-center gap-2 max-sm:min-h-11">
+          {installed.map(({ name, icon: Icon, on, run }) => (
+            <li key={name}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={run}
+                className={cn(
+                  "flex h-9 items-center gap-2 rounded-full border border-border px-3.5 text-[15px] text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground aria-pressed:border-foreground/40 aria-pressed:text-foreground max-sm:h-11",
+                  focus,
+                )}
+              >
+                <Icon strokeWidth={1.75} className="size-4" />
+                {name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
+  );
+}
+
+/** What has been chosen or understood besides words. It goes away by pressing it. */
+function Chip({ icon: Icon, words, understood, onRemove }: {
+  icon: LucideIcon;
+  words: string;
+  /** It was understood, not chosen. */
+  understood: boolean;
+  onRemove: () => void;
+}) {
+  const say = useSay();
+  const reduce = useReducedMotion();
+  return (
+    <motion.button
+      type="button"
+      title={understood ? say("guessed") : undefined}
+      aria-label={`${words}. ${say("notMake")}`}
+      onClick={onRemove}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, scale: .85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, transition: { duration: .1 } }}
+      transition={SPRING_SWAP}
+      className={cn(
+        "flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-foreground/[0.07] pr-2 pl-2.5 text-sm transition-colors hover:bg-foreground/[0.11]",
+        understood ? "border-dashed border-foreground/35" : "border-transparent",
+        focus,
+      )}
+    >
+      <Icon strokeWidth={1.75} className="size-4" />
+      {words}
+      <X className="size-3.5 text-muted-foreground" />
+    </motion.button>
   );
 }

@@ -83,12 +83,6 @@ const LIST = `# Mudanza
 - [ ] Limpiar el piso viejo
 `;
 
-const RESULTS = [
-  { title: "Deno 3", url: "https://deno.com/blog/v3", content: "Hoy publicamos Deno 3." },
-  { title: "Novedades de Deno 3 en detalle", url: "https://ejemplo.dev/deno-3", content: "Un repaso." },
-  { title: "Notas de la versión", url: "https://github.com/denoland/deno/releases", content: "v3.0.0" },
-];
-
 const THOUGHTS = [
   "Primero, qué me piden exactamente y qué dan por hecho.",
   "Hay dos caminos. El primero es más corto, pero falla si el cliente se va a mitad.",
@@ -221,16 +215,7 @@ export function demoOllama() {
     if (path === "/api/ps") {
       return Response.json({ models: [...loaded].map(([name, gb]) => ({ name, size: gb * 1e9 })) });
     }
-    if (path === "/api/me") return Response.json({ name: "demo" });
     const body: Body = await request.json();
-    if (path.startsWith("/api/experimental/")) {
-      await sleep(900);
-      return Response.json(
-        path.endsWith("search")
-          ? { results: RESULTS }
-          : { title: "Deno 3", content: "Hoy publicamos Deno 3.", links: [] },
-      );
-    }
     if (path === "/api/show") {
       const { window, values, sees } = facts[body.model];
       const capabilities = ["completion", "thinking", ...(sees ? ["vision"] : [])];

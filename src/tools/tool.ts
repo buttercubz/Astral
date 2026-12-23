@@ -14,6 +14,8 @@ export interface Desk {
   space: string;
   /** The files it can see: the ones of the conversation and the attached ones. */
   files: () => StoredFile[];
+  /** How full the conversation is. */
+  talk: () => { tokens: number; limit: number };
   /** The web addresses that somebody other than the model has written. */
   known: ReadonlySet<string>;
   /** For what takes long: how far it has got. */
@@ -38,7 +40,7 @@ export interface Outcome {
 
 /** It is not the model's fault nor will it work by trying again, so whoever watches has to know why. */
 export class Unavailable extends Error {
-  constructor(readonly why: "signed_out" | "no_credit", message: string) {
+  constructor(readonly why: "no_key" | "bad_key" | "no_credit", message: string) {
     super(message);
   }
 }

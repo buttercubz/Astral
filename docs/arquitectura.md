@@ -32,6 +32,8 @@ flowchart LR
 | `src/compact/` | los resúmenes |
 | `src/painter/` | hablar con Pictor y Horologium, y decidir qué hay que pintar o grabar |
 | `src/voice/` | la conversación hablada |
+| `src/web/` | Exa, que busca y lee páginas, y su clave |
+| `src/device/` | cómo es y cómo está el equipo de los modelos |
 | `src/ollama/` | lo único que habla con Ollama |
 | `src/store/` | SQLite: claves, uso, ajustes e índice de resúmenes |
 | `ui/` | la página. Ver [interfaz](interfaz.md) |
@@ -70,7 +72,7 @@ Todo en `~/Astral/`, o donde diga `ASTRAL_HOME`:
 
 | | |
 |---|---|
-| `astral.sqlite` | conversaciones y su búsqueda, ajustes, claves (solo su huella), uso, e índice de archivos y resúmenes |
+| `astral.sqlite` | conversaciones y su búsqueda, ajustes, claves (solo su huella), uso, gasto de la búsqueda por día, e índice de archivos y resúmenes |
 | `conversaciones/<id>/` | los archivos de cada una |
 | `resumenes/*.md` | los resúmenes, para leer y corregir |
 
@@ -78,7 +80,9 @@ Todo en `~/Astral/`, o donde diga `ASTRAL_HOME`:
 
 ## Seguridad
 
-**El programa solo puede lo que se decidió al compilarlo:** hablar con Ollama y los dos servicios en este equipo, leer y escribir en `~/Astral` y abrir el navegador. Aunque alguien engañe a un modelo, Astral no puede conectarse a internet ni a la red de casa.
+**El programa solo puede lo que se decidió al compilarlo:** hablar con Ollama y los dos servicios en este equipo, salir a `api.exa.ai`, leer y escribir en `~/Astral`, abrir el navegador, usar el Llavero y leer cómo está el equipo (`sysctl`, `ioreg` y `pmset`). Aunque alguien engañe a un modelo, Astral no puede conectarse a ningún otro sitio de internet ni a la red de casa.
+
+**La clave de Exa está en el Llavero de macOS y en ningún otro sitio** ([keychain.ts](../src/web/keychain.ts)): ni en la base de datos, ni en archivos, ni en el registro, ni en los errores. Se le pasa a `/usr/bin/security` por la entrada estándar, porque los argumentos de un programa los ve cualquier otro. La página puede cambiarla o quitarla, pero nunca leerla: solo recibe sus cuatro últimos caracteres. Otro programa del mismo usuario sí podría pedírsela al Llavero.
 
 **Cualquier web que se visite puede intentar llamar a `127.0.0.1`.** Para la interfaz hacen falta tres cosas a la vez: una cookie que solo recibe la página servida desde aquí (`HttpOnly`, `SameSite=Strict`), una dirección que sea de verdad este equipo, y que lo que cambie algo venga de la propia página.
 

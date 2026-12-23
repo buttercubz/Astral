@@ -86,7 +86,7 @@ export interface Step {
   target?: string;
   status: "running" | "done" | "failed";
   /** What is missing for the tool to work. */
-  why?: "signed_out" | "no_credit";
+  why?: "no_key" | "bad_key" | "no_credit";
   pages?: { title: string; url: string }[];
   file?: StoredFile;
 }
@@ -105,6 +105,8 @@ export interface Note {
 export interface Extra {
   /** In a question: that it is not for words. In an answer, `cannot` says what could not be made. */
   make?: Make;
+  /** In a question: that it has to look on the internet before answering. */
+  search?: boolean;
   cannot?: Make;
   files?: StoredFile[];
   steps?: Step[];
@@ -125,6 +127,8 @@ export interface Extra {
   voice?: boolean;
   end?: "stop" | "length" | "stopped" | "error";
   error?: string;
+  /** Of the error, to say it in the language of the page. */
+  code?: string;
   compacted?: { from: number; to: number; file: string };
 }
 
@@ -148,6 +152,14 @@ export interface Base {
   loadSeconds: number;
 }
 
+/** What searching has cost since the month began, as Exa says with each answer. Only what Astral has asked for. */
+export interface Usage {
+  since: number;
+  searches: number;
+  pages: number;
+  dollars: number;
+}
+
 export interface Status {
   running: boolean;
   /** Whether somebody is being answered. What goes on in the background does not make anybody wait. */
@@ -164,8 +176,8 @@ export interface Status {
   loaded: Base[];
   othersGB: number;
   problems: string[];
-  /** Ollama has a session, which is what it needs to go out to the internet. If not, where to start one. */
-  web: { signedIn: boolean; credit: boolean; url?: string };
+  /** Searching is done by Exa, with a key of the user. It never comes back here, only how it ends. */
+  web: { key: boolean; credit: boolean; hint?: string; usage?: Usage };
 }
 
 export interface Settings {
@@ -254,7 +266,9 @@ export const api = {
     await (await ask("POST", `/app/conversations/${talk}/files?name=${encodeURIComponent(name)}`, file))
       .json(),
   files: (talk: string) => read<StoredFile[]>(`/app/conversations/${talk}/files`),
-  session: async (): Promise<Status["web"]> => await (await ask("POST", "/app/session")).json(),
+  /** Without one, it takes away the one there is. */
+  webKey: async (key?: string): Promise<Status["web"]> =>
+    await (await ask(key ? "PUT" : "DELETE", "/app/web/key", key ? { key } : undefined)).json(),
   settings: (settings: Settings) => ask("PUT", "/app/settings", settings),
   memory: async (base: string, loaded: boolean): Promise<Status> =>
     await (await ask("PUT", `/app/memory/${encodeURIComponent(base)}`, { loaded })).json(),
@@ -298,7 +312,7 @@ export interface ChatRequest {
   reasoning_effort?: string;
   messages: { role: string; content: Content }[];
   max_completion_tokens?: number;
-  astral?: { tools: "all" | string[]; space: string; make?: Make; voice?: string };
+  astral?: { tools: "all" | string[]; space: string; make?: Make; search?: boolean; voice?: string };
 }
 
 /** One streamed answer. Aborting the signal stops the model. */

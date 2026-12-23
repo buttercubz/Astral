@@ -1,10 +1,16 @@
-/** Astral with a pretended Ollama at http://127.0.0.1:8788. The page builds and reloads itself on saving. */
+/**
+ * Astral with a pretended Ollama, and a pretended Exa, at http://127.0.0.1:8788. The page builds and reloads itself on
+ * saving. Here a good key for the internet is `good-key-1234`, and it is only kept while this runs.
+ */
 
 import { family } from "../config/family.ts";
 import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
+import { Exa } from "../src/web/exa.ts";
+import { Web } from "../src/web/web.ts";
+import { FakeExa, FakeVault } from "../tests/fake_exa.ts";
 import { build } from "./build.ts";
 import { demoOllama } from "./demo_ollama.ts";
 
@@ -16,10 +22,11 @@ const page = `${home}/page`;
 await Deno.mkdir(`${home}/resumenes`, { recursive: true });
 
 const ollama = new Ollama(demoOllama());
-const astral = assemble(family, ollama, new Store(`${home}/astral.sqlite`), {
+const store = new Store(`${home}/astral.sqlite`);
+const astral = assemble(family, ollama, store, {
   summaries: `${home}/resumenes`,
   files: `${home}/conversaciones`,
-});
+}, { web: new Web(new Exa(new FakeExa().url), new FakeVault(), store) });
 const app = createApp(astral, {
   port: PORT,
   page,

@@ -13,21 +13,28 @@ const tone = (model: string) => ({ "--tone": toneOf(model) }) as React.CSSProper
 export const nameOf = (say: Say, model: string) =>
   figureOf(model) ? figureOf(model)![0].toUpperCase() + figureOf(model)!.slice(1) : say("auto");
 
-export function ModelOptions({ chosen, onChoose }: { chosen?: string; onChoose: (model: string) => void }) {
+export function ModelOptions({ chosen, pictures, onChoose }: {
+  chosen?: string;
+  /** There are some to look at, so whoever cannot see is no use. */
+  pictures?: boolean;
+  onChoose: (model: string) => void;
+}) {
   const say = useSay();
   const { models } = useDesk();
+  const blind = (id: string) => pictures && models.find((m) => m.id === id)?.sees === false;
   return [AUTO, ...models.map((m) => m.id)].map((id) => (
     <Option
       key={id}
+      disabled={blind(id)}
       chosen={id === chosen}
       onClick={() => onChoose(id)}
       style={tone(id)}
-      className="h-10 grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-2.5 px-2.5 max-sm:h-11"
+      className="h-10 grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-2.5 px-2.5 disabled:opacity-45 max-sm:h-11"
     >
       <Constellation name={figureOf(id)} size={22} className="justify-self-center" />
       <span className="font-medium text-tone">{nameOf(say, id)}</span>
       <span className="text-sm text-muted-foreground">
-        {say(`${figureOf(id) ?? "auto"}Short` as keyof Strings)}
+        {say(blind(id) ? "blindShort" : `${figureOf(id) ?? "auto"}Short` as keyof Strings)}
       </span>
     </Option>
   ));

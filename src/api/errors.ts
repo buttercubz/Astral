@@ -40,14 +40,6 @@ export function toApiError(error: unknown): ApiError {
         return new ApiError(503, "ollama_unreachable", "Ollama is not running behind Astral.");
       case "missing":
         return new ApiError(503, "model_not_installed", `Ollama: ${error.message}`);
-      case "no_credit":
-        return new ApiError(
-          503,
-          "ollama_no_credit",
-          "Searching with Ollama needs credit, and there is none.",
-        );
-      case "signed_out":
-        return new ApiError(503, "ollama_signed_out", "Ollama has no session. Start one with: ollama signin");
       case "rejected":
         return new ApiError(400, "rejected_by_model", `Ollama: ${error.message}`);
       case "failed":

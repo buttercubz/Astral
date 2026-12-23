@@ -20,6 +20,11 @@ const READ =
 /** What is made comes right after: `haz un script que descargue fotos` does not ask for photos. */
 const NEXT = "\\s+(?:(?:una?|unos|unas|la|el|los|las|otra?|an?|the|some)\\s+)?(?:\\p{L}+\\s+)?";
 
+/** Anywhere in the message, because it usually comes at the end. */
+const SEARCH =
+  "(?:b[uú]sca(?:lo|me|r)?|m[ií]ra(?:lo|r)?|consulta(?:lo|r)?|compru[eé]ba(?:lo)?|search|look (?:it )?up|google)[^.\\n]{0,40}?(?:en (?:la )?(?:internet|web|red)|en google|online|(?:on |the )?(?:internet|web))|busca en (?:internet|google)|google it";
+const searches = new RegExp(`(?<![\\p{L}])(?:${SEARCH})(?![\\p{L}])`, "iu");
+
 const draws = new RegExp(`${START}${word(DRAW)}`, "iu");
 const pictures = new RegExp(`${START}${word(CREATE)}${NEXT}${word(PICTURE)}`, "iu");
 const films = new RegExp(
@@ -42,3 +47,7 @@ export function guess(text: string, withPicture: boolean): Make | null {
   if (speaks.test(text)) return "audio";
   return draws.test(text) || pictures.test(text) ? "image" : null;
 }
+
+/** Whether it says that it has to look on the internet. Asking how to do it is not asking for it. */
+export const asksToSearch = (text: string) =>
+  searches.test(text) && !/^[\s¿¡]*(?:c[oó]mo|por qu[eé]|qu[eé] es|how|why|what is)(?![\p{L}])/iu.test(text);
