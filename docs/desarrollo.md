@@ -6,7 +6,7 @@
 | `deno task start` | Astral de verdad, sin compilar |
 | `deno task build` | solo la página, en `dist/` |
 | `deno task compile` | `Astral.app`, y `./astral` para el terminal |
-| `deno task dmg` | lo mismo, en una imagen para instalarla |
+| `deno task dmg` | lo mismo, en una imagen para instalarla. Parte de `ui/dmg/base.dmg`, que ya tiene el fondo y el sitio de cada icono |
 | `deno task test` | las pruebas, en segundos |
 | `deno task check` | formato, errores comunes y tipos |
 | `python3 painter/test_pictor.py` | el servicio de las imágenes |

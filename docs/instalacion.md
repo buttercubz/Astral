@@ -59,7 +59,7 @@ Salen `Astral.app`, de unos 74 MB, con el servidor y la página dentro, y `./ast
 deno task dmg
 ```
 
-Hace `Astral.dmg`, con la app y un acceso a Aplicaciones para arrastrarla. Está firmada sin cuenta de desarrollador de Apple: en el Mac que la compila se abre sin más; en otro, la primera vez hay que permitirla en Ajustes del Sistema → Privacidad y seguridad. Después de cada actualización es posible que macOS vuelva a pedir permiso para el micrófono.
+Hace `Astral.dmg`: una ventana con la app y Aplicaciones, para arrastrar una a la otra. Está firmada sin cuenta de desarrollador de Apple: en el Mac que la compila se abre sin más; en otro, la primera vez hay que permitirla en Ajustes del Sistema → Privacidad y seguridad. Después de cada actualización es posible que macOS vuelva a pedir permiso para el micrófono.
 
 Para llevarlo a otro Mac con otro usuario hay que compilarlo con la carpeta de allí en `--allow-read` y `--allow-write`. Así se probó en un M1 Max sin Deno instalado: página, documentos, equipo, Exa e imágenes funcionan.
 
