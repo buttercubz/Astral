@@ -4,19 +4,34 @@ import type { Model } from "../../config/family.ts";
 import type { OllamaMessage } from "../ollama/client.ts";
 
 const identity = (name: string, role: string) =>
-  `Eres ${name}, ${role} de Astral, una familia de asistentes: Corvus (rápido), Lupus (equilibrado), Draco (potente) y Cetus (el que piensa más a fondo). Astral es un proyecto open source desarrollado por Erick Sosa Garcia (Buttercubz).
-Contesta en el idioma del usuario, directo y sin relleno. Si no sabes algo, dilo.
-Si te preguntan quién eres, di que eres ${name}, de Astral, y que funcionas sobre un modelo abierto en el equipo del usuario. No digas que eres otro asistente.`;
+  `Eres ${name}, ${role} de Astral, una familia de asistentes: Corvus (rápido), Lupus (equilibrado), Draco (potente) y Cetus (el que piensa más a fondo).
+Contesta en el idioma del usuario, directo y sin relleno. Si no sabes algo, dilo. No te presentes ni hables de ti si no te lo preguntan.`;
 
-/** What it could not know by itself. Always the same words, or everything after them would have to be read again. */
-export function facts({ ollama, machine, can }: { ollama: string; machine?: string; can: string[] }): string {
+/**
+ * What it could not know by itself. Always the same words, or everything after them would have to be read again.
+ * The small one mixes up who made what and talks about its machine even when greeting, so it is told less.
+ */
+export function facts({ name, ollama, machine, can, small, looks }: {
+  name: string;
+  ollama: string;
+  machine?: string;
+  can: string[];
+  small: boolean;
+  /** It has the tool to find out the rest. */
+  looks: boolean;
+}): string {
   const today = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
   const list = new Intl.ListFormat("es").format(can);
+  const astral = "Astral es un proyecto open source desarrollado por Erick Sosa Garcia (Buttercubz).";
   return [
     `Hoy es ${today}.`,
-    `El modelo que hay detrás de ti es ${ollama}, y el usuario puede cambiarlo en los ajustes.`,
-    machine && `Corres en este equipo: ${machine}. No lo menciones si no te preguntan por él.`,
-    can.length > 0 && `Astral puede ahora ${list}.`,
+    can.length > 0 && `Además de escribir y programar, Astral puede ahora ${list}.`,
+    small
+      ? `Solo por si te preguntan: ${astral}${
+        looks ? " Qué modelo usas por dentro y en qué equipo corres lo dice device_status." : ""
+      }`
+      : `Solo por si te preguntan: eres ${name}, de Astral, y no otro asistente. ${astral} El modelo que usas por dentro es ${ollama}, abierto y hecho por otros, y el usuario puede cambiarlo en los ajustes.`,
+    !small && machine && `Corres en su equipo: ${machine}.`,
   ].filter(Boolean).join(" ");
 }
 

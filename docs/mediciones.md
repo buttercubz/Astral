@@ -39,17 +39,21 @@ Sin pedirlo, solo mirando si el modelo pide la herramienta. Diez preguntas cuya 
 | | Busca cuando debe | No busca cuando no debe |
 |---|---|---|
 | Lupus, antes | 5 de 10 | – |
-| **Lupus, ahora** | **9 de 10** | **10 de 10** |
+| **Lupus, ahora** | **10 de 10** | **10 de 10** |
 | Corvus, antes | 10 de 10 | 11 de 14 |
 | **Corvus, ahora** | **10 de 10** | **13 de 14** |
 
-Lo que cambió fue una frase de las instrucciones. Sin ella, Lupus decía de memoria quién dirige una empresa, y se equivocaba. Lo de Lupus y las 10 primeras de Corvus se midieron con la frase casi final; con la definitiva, solo las 14 de Corvus y dos de Lupus.
+Lo que cambió fue una frase de las instrucciones. Sin ella, Lupus decía de memoria quién dirige una empresa, y se equivocaba. Las 10 que Lupus busca se midieron con las instrucciones de ahora; las demás, con frases casi iguales de un rato antes. Lo que Corvus busca sin deber es quién escribió el Quijote.
 
 ## Lo que saben del equipo
 
-Con los datos del M1 Max, a Lupus y a Corvus se les preguntó en qué máquina corren, cuánta memoria queda y si cabría un modelo de 30 GB: las seis respuestas fueron buenas. Lupus no nombró el equipo en las dos preguntas que no iban de eso.
+Con los datos del M1 Max, a Lupus y a Corvus se les preguntó en qué máquina corren, cuánta memoria queda y si cabría un modelo de 30 GB: las seis respuestas fueron buenas. Lupus no nombró el equipo en las dos preguntas que no iban de eso. Con las instrucciones de ahora, Corvus acertó quién hizo Astral en tres de tres, y miró en qué equipo corre en dos de tres.
 
 Las instrucciones y herramientas nuevas suman unos 250 tokens. Solo se leen en el primer mensaje: 0,3 s más en Lupus y, por su velocidad, unos 1,7 s en Draco.
+
+## Títulos
+
+Con el formato y los ejemplos de ahora, Corvus tituló bien 10 primeros mensajes, dos veces cada uno; en dos se le fue el idioma. Antes contestaba al mensaje en vez de titularlo en casi todos.
 
 ## Tiempos de respuesta en Astral
 

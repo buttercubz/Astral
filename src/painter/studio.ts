@@ -63,6 +63,8 @@ const schema = (kind: Make) => ({
  */
 const REST = `name is a title of two to five words, in the language of the user.
 words is one short sentence for the user, in their language, for when the picture is ready. Offer to change something. Do not describe it.`;
+/** A video cannot be changed, only made again. */
+const AGAIN = REST.replace("the picture", "the video").replace("change something", "make another one");
 const NEW =
   `You prepare orders for a painter who has not read the conversation. Do not answer the user. Reply only with the JSON.
 
@@ -92,7 +94,7 @@ const FILM =
 
 prompt is in English: two to four sentences with a single shot that fits in five seconds. Say who or what is in it, the one thing that happens and how it moves, what the camera does, the setting, the light and the style. Keep everything they ask for. No cuts, no text and nobody talking.
 The camera is still or glides smoothly: never write handheld, POV, viewer or anything that puts somebody behind it. If they do not ask for people, say that there are none, like "an empty shore, nobody in sight, only the sea".
-${REST}
+${AGAIN}
 shape: portrait if it is for a phone or they ask for it standing, landscape for the rest.
 hd: true only if they ask for high quality, HD or a big one.
 

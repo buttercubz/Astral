@@ -18,6 +18,31 @@ import type { Settings, Status, Talk } from "./api.ts";
 
 export const AUTO = "astral-auto";
 
+/** How to give a name to a conversation. Without examples and a fixed form, the small model answers the message. */
+const TITLE = {
+  type: "json_schema",
+  json_schema: {
+    name: "title",
+    schema: { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
+  },
+};
+const NAMING = [
+  {
+    role: "system",
+    content:
+      "Pones título a conversaciones. Recibes el primer mensaje del usuario y no lo contestas: dices de qué trata, en su mismo idioma y con dos a cinco palabras.",
+  },
+  ...[
+    ["hola, buenas", "Saludo"],
+    ["how do I center a div?", "Centering a div"],
+    ["hazme una lista de la compra para una semana", "Lista de la compra semanal"],
+    ["dibuja un barco en una tormenta", "Barco en la tormenta"],
+  ].flatMap(([message, title]) => [
+    { role: "user", content: message },
+    { role: "assistant", content: JSON.stringify({ title }) },
+  ]),
+];
+
 export interface Choice {
   model: string;
   /** An effort, or `auto`, which only exists with Auto. */
@@ -564,23 +589,22 @@ class Desk {
   /** Corvus is always awake, so it gives the conversation a name. */
   async #name(talk: string, message: string) {
     const said = this.#state.messages[talk][message].content.slice(0, 1_500);
-    const content =
-      `Escribe un título de dos a seis palabras para una conversación que empieza así, en su mismo idioma. Solo el título, sin comillas ni punto final.\n\n${said}`;
-    let title = "";
+    let written = "", title = "";
     const before = this.talk(talk)?.title;
     try {
       const request = {
         model: "astral-corvus-low",
-        messages: [{ role: "user", content }],
+        messages: [...NAMING, { role: "user" as const, content: said }],
         max_completion_tokens: 40,
+        response_format: TITLE,
       };
       for await (const piece of chat(request, new AbortController().signal)) {
-        if (piece.type === "content") title += piece.text;
+        if (piece.type === "content") written += piece.text;
       }
+      title = String(JSON.parse(written).title).trim();
     } catch {
       return; // it keeps the first words
     }
-    title = title.trim().split("\n")[0].replace(/^["«“#*\s]+|["»”*.\s]+$/g, "");
     if (title && title.length <= 80 && this.talk(talk)?.title === before) this.rename(talk, title);
   }
 

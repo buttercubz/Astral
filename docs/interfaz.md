@@ -13,6 +13,7 @@ Una página en React que se sirve desde el propio Astral. Usa `/v1` para convers
 - **Buscar en internet:** desde «+», o escribiéndolo («busca en internet…»), sale la marca «Internet» y ese mensaje busca siempre. En Ajustes → Internet se elige si además busca por su cuenta.
 - **Dictar, enviar notas de voz y conversar hablando.**
 - **Ver los archivos** de la conversación, ordenados por tipo, y las imágenes en grande.
+- **Títulos:** los pone Corvus a partir del primer mensaje.
 - **Buscar** en todas las conversaciones, fijarlas y ordenarlas por fecha o a mano.
 - **Ver la memoria** y cargar o descargar modelos.
 - **Ajustes:** claro u oscuro, español o inglés, sonidos, el viaje al abrir, y la búsqueda en internet con su clave y lo gastado en el mes.

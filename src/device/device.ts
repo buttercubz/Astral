@@ -62,7 +62,7 @@ export class Device {
       `Memory: ${whole(now.memory)} in all${
         now.available ? `, ${gb(now.available / 1e9)} available now` : ""
       }`,
-      `Models in memory: ${inMemory.join(", ") || "none"}`,
+      `Models in memory, all open and made by others: ${inMemory.join(", ") || "none"}`,
       `The biggest model that fits is ${gb(most)} with its conversation. Models share ${
         gb(gpuGB)
       }, and part of it is always taken. Astral takes the others out to make room`,

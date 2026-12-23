@@ -257,3 +257,26 @@ test("the images of OpenAI's own library", async ({ client, painter, astral }) =
   const wrong = await assertRejects(() => client.images.edit({ image: text, prompt: "x" })) as Any;
   assertEquals(wrong.code, "invalid_image_format");
 });
+
+test("whoever cannot paint passes the order on, and answers the rest itself", async ({ ask, fake, painter }) => {
+  const corvus = { model: "astral-corvus", astral: { tools: "all" } };
+  fake.sorted = sorted("image");
+  const painted = await ask({ messages: says("genera un gatito munchkin"), ...corvus });
+  assertEquals(painted.astral.tools.map((t: Any) => t.name), ["create_image"]);
+  assertEquals(painter.orders.length, 1);
+
+  // The sorter is the one who decides, and only when it may be a picture.
+  const asked = () => fake.chats.filter((c) => c.format).length;
+  fake.sorted = sorted("chat");
+  const before = asked();
+  const said = await ask({ messages: says("necesito unas vacaciones"), ...corvus });
+  assertEquals([said.model, said.astral?.tools, asked() - before], ["astral-corvus", undefined, 1]);
+  await ask({ messages: says("crea un todo list en js plano"), ...corvus });
+  await ask({ messages: says("genera un gatito"), model: "astral-corvus" });
+  await ask({ messages: says("genera un gatito"), model: "astral-lupus", astral: { tools: "all" } });
+  assertEquals(
+    [asked() - before, painter.orders.length],
+    [1, 1],
+    "without tools, or with who paints, as always",
+  );
+});

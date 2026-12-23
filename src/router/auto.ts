@@ -32,6 +32,28 @@ const LEVELS: { name: string; effort: Effort }[] = [
   { name: "astral-draco", effort: "high" },
 ];
 
+const MAKE =
+  "dib[uú]ja|p[ií]nta|il[uú]stra|gen[eé]ra|cr[eé]a|haz|hacer|dise[ñn]a|gr[aá]ba|quiero|necesito|draw|paint|generate|create|make|design";
+const SEEN =
+  "im[aá]gen|im[aá]genes|fotos?|fotograf[ií]as?|dibujos?|logos?|iconos?|retratos?|v[ií]deos?|clips?|images?|pictures?|photos?|drawings?|videos?";
+const WRITTEN =
+  "resumen|lista|listado|texto|tabla|correo|email|mensaje|carta|poema|cuento|historia|chiste|plan|esquema|informe|art[ií]culo|t[ií]tulo|traducci[oó]n|receta|men[uú]|rutina|horario|funci[oó]n|clase|script|c[oó]digo|programa|app|api|p[aá]gina|web|formulario|todo|bucle|consulta|servidor|componente|juego|test|tests|json|sql|html|css|que|saber|ayuda|summary|list|text|table|letter|poem|story|joke|function|class|code|program|page|form|loop|query|server|component|game";
+const makes = new RegExp(
+  `(?<!\\p{L})(?:${SEEN})(?!\\p{L})|^[^.\\n]{0,30}?(?<!\\p{L})(?:${MAKE})(?:me|r)?\\s+(?!(?:(?:una?|unos|unas|el|la|an?|the)\\s+)?(?:${WRITTEN})(?!\\p{L}))\\p{L}`,
+  "iu",
+);
+const CODE =
+  "funci[oó]n|clase|script|c[oó]digo|programa|app|api|(?:p[aá]gina|sitio) web|web|formulario|todo ?list|bucle|consulta sql|servidor|componente|algoritmo|expresi[oó]n regular|regex|function|class|code|program|web ?(?:page|site)|form|loop|query|server|component|algorithm|(?:java|type)script|js|ts|python|rust|go|java|c\\+\\+|html|css|sql|react|bash";
+const codes = new RegExp(
+  `^[^.\\n]{0,30}?(?<!\\p{L})(?:${MAKE}|escr[ií]be|progr[aá]ma|impleme?nta|write|code|build|implement)(?:me|r)?\\s[^.\\n]{0,40}?(?<!\\p{L})(?:${CODE})(?!\\p{L})`,
+  "iu",
+);
+/** Whether it asks for code to be written, which needs no tools. With them the small one searches, or says it cannot. */
+export const asksForCode = (text: string) => codes.test(text);
+
+/** Whether it is worth asking if it wants a picture or a video. Only a filter: it has to let through what could be. */
+export const mayBeToMake = (text: string) => text.length < 2_000 && makes.test(text);
+
 const KINDS = {
   chat: "talk, explain, translate, correct, write a text, reason, or answer about an attached picture",
   code: "write, fix, explain or review code, SQL, regular expressions, shell commands or databases",

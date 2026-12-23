@@ -312,6 +312,7 @@ export interface ChatRequest {
   reasoning_effort?: string;
   messages: { role: string; content: Content }[];
   max_completion_tokens?: number;
+  response_format?: object;
   astral?: { tools: "all" | string[]; space: string; make?: Make; search?: boolean; voice?: string };
 }
 

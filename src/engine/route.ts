@@ -6,7 +6,7 @@ import type { ChatRequest } from "../api/schema.ts";
 import { type Conversation, estimateTools } from "../compact/conversation.ts";
 import { kindOf, type Shelf } from "../files/shelf.ts";
 import { type OllamaChat, type OllamaMessage, sameModel, type ToolSpec } from "../ollama/client.ts";
-import { AUTO, choose, sort, SORTER_TOKENS } from "../router/auto.ts";
+import { asksForCode, AUTO, choose, mayBeToMake, sort, SORTER_TOKENS } from "../router/auto.ts";
 import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts";
 import { FILMING, guide, PAINTING, READING, TOOL_NAMES, type ToolName, WEB } from "../tools/toolbox.ts";
 import type { Make } from "../painter/studio.ts";
@@ -87,8 +87,12 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const searches = !!request.astral?.search && !chosen;
   if (searches) names.add("web_search").add("web_fetch");
   if (chosen === "audio") throw unsupported("astral.make", "Audio is not available yet.");
+  // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
+  const { tools: few } = family.models[asked] ?? {};
+  const last = talk.current.findLast((m) => m.role === "user")?.content ?? "";
+  const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(last);
   const offered = async (kind: Make, tool: ToolName) =>
-    (chosen ? chosen === kind : asked === AUTO && names.has(tool)) && await studio.open(kind);
+    (chosen ? chosen === kind : (asked === AUTO || passes) && names.has(tool)) && await studio.open(kind);
   const [paints, films] = await Promise.all([
     offered(chosen === "edit" ? "edit" : "image", "create_image"),
     offered("video", "create_video"),
@@ -107,7 +111,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 
   // After a picture, what comes next is probably about it, and whoever sorts only sees the last message.
   const painted = known?.painted ? studio.latest(space)?.name : undefined;
-  const auto = !chosen && !spoken && asked === AUTO
+  const sorted = !chosen && !spoken && (asked === AUTO || passes && (paints || films))
     ? await decide(astral, talk, {
       before: known?.level,
       attached: attached.map((a) => a.file.name),
@@ -115,8 +119,10 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       paints,
       films,
       searches,
+      passes,
     }, signal)
     : undefined;
+  const auto = asked === AUTO || sorted?.make ? sorted : undefined;
   const make = chosen ?? auto?.make;
   const name = make && family.scribe || (auto?.name ?? (asked === AUTO ? family.voice.answers : asked));
   const own = tuning.of(name);
@@ -162,6 +168,9 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     const why = await web.offline();
     if (why) throw new ApiError(503, `web_${why}`, OFFLINE[why]);
   }
+  // The small one is only told what it needs to write it: with more, it searches or lists what Astral can do.
+  const codes = !!model.tools && !searches && asksForCode(last);
+  if (codes) [...WEB, "device_status"].forEach((n) => names.delete(n));
   const picked = make || !able || request.tool_choice === "none"
     ? []
     : await toolbox.pick(model, sees, [...names].filter((n) => !theirs.has(n)), {
@@ -195,9 +204,12 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     specs: [...picked.map(specOf), ...(theirs.size ? request.tools! : [])],
     guide: [
       facts({
-        ollama: base.ollama, // The small one talks about it even when greeting. It has the tool to find out.
-        machine: model.tools ? undefined : device.about(),
-        can: names.size ? await abilities(astral) : [],
+        name: model.name,
+        ollama: base.ollama,
+        machine: device.about(),
+        can: names.size && !codes ? await abilities(astral) : [],
+        small: !!model.tools,
+        looks: picked.some((t) => t.name === "device_status"),
       }),
       guide(picked, theirs.size > 0),
       own.instructions,
@@ -217,7 +229,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 async function decide(
   astral: Astral,
   talk: Conversation,
-  { before, attached, painted, paints, films, searches }: {
+  { before, attached, painted, paints, films, searches, passes }: {
     before?: number;
     attached: string[];
     /** The picture it has just made. */
@@ -225,6 +237,8 @@ async function decide(
     paints: boolean;
     films: boolean;
     searches: boolean;
+    /** Only to know if it is a picture or a video, so without sorting there is nothing to do. */
+    passes: boolean;
   },
   signal: AbortSignal,
 ) {
@@ -251,7 +265,7 @@ async function decide(
   try {
     const loaded = await ollama.loaded();
     const has = (base: Base) => loaded.some((m) => sameModel(m.name, base.ollama));
-    if (has(muse) && !has(sorter)) return choose(null, { ...seen, draco: true });
+    if (!passes && has(muse) && !has(sorter)) return choose(null, { ...seen, draco: true });
     await scheduler.makeRoom(sorter, SORTER_TOKENS, signal);
     const settings = {
       model: sorter.ollama,

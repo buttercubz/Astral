@@ -15,18 +15,19 @@ Una petición las pide en `astral.tools`: por su nombre, o `"all"`. Sin eso, Ast
 | `create_video` | hacer un vídeo de cinco segundos, si Horologium está en marcha |
 | `device_status` | cómo está el equipo ahora: hora, memoria, modelos cargados y el mayor que cabe, disco, batería y lo que lleva gastado la conversación |
 
-- **Cada petición recibe solo las que tienen sentido.** Sin archivos no hay herramientas para leerlos, y Corvus solo busca, lee y mira el equipo.
+- **Cada petición recibe solo las que tienen sentido.** Sin archivos no hay herramientas para leerlos, y Corvus solo busca, lee y mira el equipo. Si se le pide código no recibe ninguna: con ellas buscaba, o decía que no podía.
 - **Buscar cuando lo pides tú:** con `"search": true` siempre hay una búsqueda antes de la respuesta. Si el modelo contesta sin buscar, ese texto no se enseña y se le vuelve a pedir; si insiste, Astral busca con tus palabras y le da el resultado.
 - **Buscar por su cuenta:** las instrucciones le piden mirar lo que puede haber cambiado, como cargos, precios, versiones o récords, y no lo que no cambia. [Está medido](mediciones.md#buscar-en-internet).
+- **Pedirle una imagen o un vídeo a Corvus**, que no puede hacerlos: si lo parece, lo confirma quien clasifica y Astral lo encarga. Lo demás lo contesta Corvus.
 - **Frenos:** 15 pasos, 10 minutos, o la misma llamada tres veces. Entonces contesta con lo que tenga, y la respuesta lo dice en `astral.limit`.
 - **Las herramientas de tu app** van en `tools`, como en OpenAI, y se pueden mezclar con las de Astral. No se puede forzar una con `tool_choice`.
 - **Archivos adjuntos:** `/v1/files` y `{"type": "file", "file": {"file_id": "..."}}`. Los cortos van enteros en el mensaje; de los largos va el principio, y el modelo lee el resto por partes. De un PDF escaneado van las páginas como imagen.
 
 ## Lo que saben sin preguntar
 
-Todos los modelos reciben en sus instrucciones la fecha, qué modelo real tienen detrás, qué puede crear Astral en ese momento y quién lo desarrolla. También el equipo en el que corren: modelo, chip, memoria y sistema. Lo que cambia a cada rato no va ahí, porque habría que volver a leer la conversación entera: para eso está `device_status`.
+Los modelos reciben en sus instrucciones la fecha, qué modelo real tienen detrás, qué puede crear Astral en ese momento y quién lo desarrolla. También el equipo en el que corren: modelo, chip, memoria y sistema. Lo que cambia a cada rato no va ahí, porque habría que volver a leer la conversación entera: para eso está `device_status`.
 
-- **A Corvus no se le dice el equipo**, porque lo contaba hasta al saludar. Lo mira si se le pregunta.
+- **A Corvus se le dice menos:** ni el equipo, que contaba hasta al saludar, ni su modelo real, porque se lo atribuía a quien hizo Astral. Lo mira si se le pregunta.
 - **Es el equipo de los modelos, no el de Astral.** Si `ASTRAL_OLLAMA` apunta a otro, lo cuenta Pictor desde allí. Sin Pictor no se sabe, y no se dice nada.
 - **Nunca sale** el nombre del equipo, el usuario, el número de serie, la dirección ni la zona horaria por su nombre: un modelo podría escribirlos en una búsqueda.
 

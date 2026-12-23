@@ -168,7 +168,14 @@ test("each one introduces itself, and the app's instructions are added", async (
     assertEquals([system.role, user], ["system", { role: "user", content: "hola" }]);
     assert(system.content.startsWith(`Eres ${name}, el modelo `));
     assertMatch(system.content, /proyecto open source desarrollado por Erick Sosa Garcia \(Buttercubz\)/);
-    assertMatch(system.content, new RegExp(`detrás de ti es ${behind[id as keyof typeof behind]}, `));
+    if (id === "corvus") {
+      assert(!system.content.includes("por dentro es"), "it would say that the author made it");
+    } else {
+      assertMatch(
+        system.content,
+        new RegExp(`eres ${name}, de Astral, .* por dentro es ${behind[id as keyof typeof behind]}, `),
+      );
+    }
   }
   await (await post({
     model: "astral-lupus",

@@ -32,17 +32,26 @@ test("each one knows the date, its real model, where it runs and what Astral can
     return fake.chats.at(-1).messages[0].content as string;
   };
   const before = await told({});
-  assertMatch(before, /Hoy es \d+ de \w+ de \d{4}\. El modelo que hay detrás de ti es gemma4:26b/);
-  assert(!/Corres en|Astral puede ahora/.test(before), "what is not known, or not offered, is not said");
+  assertMatch(
+    before,
+    /Hoy es \d+ de \w+ de \d{4}\. .*El modelo que usas por dentro es gemma4:26b, .* en los ajustes\.$/m,
+  );
+  assert(
+    !/Astral puede ahora|equipo/.test(before.split("\n\n")[1]),
+    "what is not known, or not offered, is not said",
+  );
 
   [machine.now, painter.ready] = [MACHINE, true];
   await astral.device.look();
   const after = await told(all);
   assertStringIncludes(
     after,
-    "MacBook Pro (14-inch, 2021), Apple M1 Max, 32 GB de memoria, macOS 27.2.1. No lo",
+    "MacBook Pro (14-inch, 2021), Apple M1 Max, 32 GB de memoria, macOS 27.2.1.",
   );
-  assertMatch(after, /Astral puede ahora crear y cambiar imágenes, .*y buscar en internet\./);
+  assertMatch(
+    after,
+    /Astral puede ahora crear y cambiar imágenes, .*y buscar en internet\. Solo por si te preguntan/,
+  );
   assert(!/6\.1|212|80/.test(after), "nothing that changes, or everything would have to be read again");
   machine.now = { ...MACHINE, available: 1e9, battery: 12 };
   await astral.device.look();
@@ -79,7 +88,7 @@ test("the tool tells how the machine is now, and how full the conversation", asy
       "Power: plugged in, battery at 80 %",
     ]
   ) assertStringIncludes(known, line);
-  assertMatch(known, /^Models in memory: .*gemma4:26b \(Lupus\) \d+\.\d GB/m);
+  assertMatch(known, /^Models in memory, .*gemma4:26b \(Lupus\) \d+\.\d GB/m);
   assertMatch(known, /The biggest model that fits is 22\.\d GB/);
   assertMatch(known, /This conversation: about \d+ tokens of the \d+ that fit/);
 });

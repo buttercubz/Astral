@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { choose, type Sorted } from "../src/router/auto.ts";
+import { asksForCode, choose, mayBeToMake, type Sorted } from "../src/router/auto.ts";
 import { says, start } from "./helpers.ts";
 
 const user = (content: string, images?: string[]) => [{ role: "user" as const, content, images }];
@@ -94,4 +94,50 @@ Deno.test("if Draco is in memory it answers without anybody sorting", async () =
   );
   assertEquals(astral.fake.chats.slice(seen).map((c) => c.model), ["muse-glimmer-1.5"]);
   await astral.close();
+});
+
+Deno.test("what may be a picture or a video is told apart from what is written", () => {
+  const maybe = [
+    "genera un gatito munchkin",
+    "Dibújame un dragón",
+    "crea a un astronauta en la playa",
+    "¿puedes hacer un perro con gafas?",
+    "quiero una foto de un lago",
+    "un logo para mi panadería",
+    "hazme un vídeo de olas",
+    "paint a red fox",
+    "make me a picture of a boat",
+  ];
+  const not = [
+    "crea un todo list en js plano",
+    "haz un resumen de esto",
+    "genera una lista de nombres",
+    "escribe un correo",
+    "hazme una función que sume",
+    "create a function that adds",
+    "necesito ayuda con la renta",
+    "hola",
+    "¿quién pintó la Gioconda?",
+  ];
+  assertEquals(maybe.filter((t) => !mayBeToMake(t)), []);
+  assertEquals(not.filter((t) => mayBeToMake(t)), []);
+});
+
+Deno.test("to write code no tools are needed", () => {
+  const code = [
+    "crea un todo list en js plano",
+    "hazme una página web con un formulario",
+    "escribe una función que sume",
+    "¿me puedes programar un juego en Python?",
+    "write a React component",
+  ];
+  const not = [
+    "busca la última versión de Python",
+    "hola",
+    "¿qué es una función?",
+    "crea una lista de la compra",
+    "haz un resumen de las noticias",
+  ];
+  assertEquals(code.filter((t) => !asksForCode(t)), []);
+  assertEquals(not.filter((t) => asksForCode(t)), []);
 });
