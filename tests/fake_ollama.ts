@@ -1,0 +1,257 @@
+/**
+ * An Ollama without models. The last message says what to do: `slow`, `forever`, `break`, `fail`, `silent`. It also
+ * summarizes conversations and sorts requests, with what `summary` and `sorted` say.
+ * Like the real one, it lists what is loaded, takes time to unload, and stops when the connection is closed.
+ */
+
+const SIZES: Record<string, number> = {
+  "lfm3": 1.8,
+  "small": 1.8,
+  "gemma4:26b": 16.7,
+  "muse-glimmer-1.5": 19.7,
+  "lfm3-audio": 2.2,
+  "phonon:es": 0.14,
+  "phonon:en": 0.14,
+  "new:4b": 9.5,
+  "plain": 5,
+  "huge": 30,
+};
+const INFO: Record<string, { window: number; values: unknown[]; capabilities: string[] }> = {
+  "lfm3": { window: 262_144, values: [true, false], capabilities: ["completion", "tools", "thinking"] },
+  "small": {
+    window: 128_000,
+    values: [true, false],
+    capabilities: ["completion", "vision", "tools", "thinking"],
+  },
+  "gemma4:26b": {
+    window: 262_144,
+    values: [false, true],
+    capabilities: ["completion", "vision", "tools", "thinking"],
+  },
+  "muse-glimmer-1.5": {
+    window: 1_048_576,
+    values: ["low", "medium", "high", "xhigh"],
+    capabilities: ["completion", "vision", "tools", "thinking"],
+  },
+  "lfm3-audio": { window: 128_000, values: [], capabilities: ["completion", "audio", "speech"] },
+  "phonon:es": { window: 0, values: [], capabilities: ["speech"] },
+  "phonon:en": { window: 0, values: [], capabilities: ["speech"] },
+  "new:4b": {
+    window: 131_072,
+    values: [false, true],
+    capabilities: ["completion", "vision", "tools", "thinking"],
+  },
+  "plain": { window: 32_768, values: [], capabilities: ["completion"] },
+  "huge": { window: 262_144, values: ["low", "high"], capabilities: ["completion", "tools", "thinking"] },
+};
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export class FakeOllama {
+  /** What is loaded and its size in GB. */
+  loaded = new Map<string, number>();
+  missing = new Set<string>();
+  // deno-lint-ignore no-explicit-any
+  chats: any[] = [];
+  /** `load x`, `unload x`, `chat x`, in order. */
+  events: string[] = [];
+  stopped = 0;
+  summary = (n: number) =>
+    `# Viaje a ../Roma: "plan" ${n}\n\n## Objetivo\nIr.\n\n## Datos exactos\nHotel 217.`;
+  summaryMs = 0;
+  /** What the model says in each pass, in order. Without it, the usual greeting. */
+  script: { content?: string; thinking?: string; calls?: [name: string, args: Record<string, unknown>][] }[] =
+    [];
+  signedIn = true;
+  credit = true;
+  results = [{
+    title: "Deno 3",
+    url: "https://deno.com/blog/v3",
+    content: "Deno 3 sale hoy. Más en https://docs.deno.com/3",
+  }];
+  page = { title: "Deno 3", content: "Todo lo nuevo.", links: ["https://deno.com/install"] };
+  sorted: unknown = null;
+  heard = "Hola, Astral.";
+  /** Somebody has closed the connection while it was speaking. */
+  silenced = false;
+  /** What the small model writes for the painter. */
+  order: unknown = {
+    prompt: "A red fox in the snow.",
+    name: "Zorro en la nieve",
+    words: "Aquí está.",
+    shape: "landscape",
+  };
+  mostGB = 0;
+  mostAtOnce = 0;
+  #now = 0;
+  #server = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, (r) => this.#answer(r));
+  url = `http://127.0.0.1:${this.#server.addr.port}`;
+
+  close = () => this.#server.shutdown();
+
+  /** Like the real one, it keeps three and takes out the oldest by itself. */
+  #load(model: string) {
+    if (!this.loaded.has(model)) {
+      if (this.loaded.size >= 3) {
+        const oldest = this.loaded.keys().next().value!;
+        this.loaded.delete(oldest);
+        this.events.push(`evict ${oldest}`);
+      }
+      this.events.push(`load ${model}`);
+      this.loaded.set(model, SIZES[model]);
+    }
+    this.mostGB = Math.max(this.mostGB, [...this.loaded.values()].reduce((a, b) => a + b, 0));
+  }
+
+  async #answer(request: Request): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    if (path === "/api/version") return Response.json({ version: "0.40.25" });
+    if (path === "/api/ps") {
+      const models = [...this.loaded].map(([name, gb]) => ({
+        name: name.includes(":") ? name : `${name}:latest`,
+        size: gb * 1e9,
+      }));
+      return Response.json({ models });
+    }
+    if (path === "/api/tags") {
+      const here = Object.keys(INFO).filter((m) => !this.missing.has(m));
+      const models = here.map((m) => ({ name: m.includes(":") ? m : `${m}:latest`, size: SIZES[m] * 1e9 }));
+      return Response.json({ models });
+    }
+    if (path === "/api/me") {
+      return Response.json({ signin_url: "https://ollama.com/connect" }, {
+        status: this.signedIn ? 200 : 401,
+      });
+    }
+    if (path === "/v1/audio/transcriptions") {
+      const form = await request.formData();
+      this.#load(form.get("model") as string);
+      this.events.push(`hear ${form.get("language")}`);
+      return Response.json({ text: ` ${this.heard} ` });
+    }
+    const body = await request.json();
+    if (path === "/v1/audio/speech") {
+      this.#load(body.model);
+      this.events.push(`say ${body.input}`);
+      return new Response(
+        new ReadableStream({
+          start: async (controller) => {
+            for (let i = 0; !this.silenced && (i < 3 || body.input === "forever"); i++) {
+              controller.enqueue(new Uint8Array(480).fill(i));
+              await sleep(5);
+            }
+            if (!this.silenced) controller.close();
+          },
+          cancel: () => void (this.silenced = true),
+        }),
+        { headers: { "content-type": "audio/pcm" } },
+      );
+    }
+    if (path.startsWith("/api/experimental/")) {
+      this.events.push(`${path.split("/").pop()} ${body.query ?? body.url}`);
+      if (!this.signedIn) return Response.json({ error: "Unauthorized" }, { status: 401 });
+      if (!this.credit) {
+        return Response.json({ error: "Add usage credits to use web search" }, { status: 402 });
+      }
+      return Response.json(path.endsWith("search") ? { results: this.results } : this.page);
+    }
+    if (!INFO[body.model] || this.missing.has(body.model)) {
+      return Response.json({ error: `model '${body.model}' not found` }, { status: 404 });
+    }
+    if (path === "/api/show") {
+      const { window, values, capabilities } = INFO[body.model];
+      return Response.json({
+        capabilities,
+        thinking: { values },
+        model_info: { "x.context_length": window, "x.block_count": 40, "x.embedding_length": 2_560 },
+      });
+    }
+    if (path === "/api/generate") {
+      if (body.keep_alive === 0) {
+        setTimeout(() => {
+          this.loaded.delete(body.model);
+          this.events.push(`unload ${body.model}`);
+        }, 30);
+      } else if (INFO[body.model].capabilities.includes("completion")) this.#load(body.model);
+      return Response.json({ done: true });
+    }
+    return await this.#chat(body);
+  }
+
+  // deno-lint-ignore no-explicit-any
+  async #chat(body: any): Promise<Response> {
+    this.chats.push(body);
+    this.#load(body.model);
+    this.events.push(`chat ${body.model}`);
+    this.mostAtOnce = Math.max(this.mostAtOnce, ++this.#now);
+    const order = body.messages.at(-1).content;
+    const free = () => this.#now--;
+    if (order === "fail") {
+      free();
+      return Response.json({ error: "the runner has died" }, { status: 500 });
+    }
+    if (order === "silent") await sleep(300);
+
+    const size = body.messages.reduce((n: number, m: { content: string }) => n + m.content.length / 4, 0);
+    const read = size > 1_000 ? Math.ceil(size) : 20;
+    const encoder = new TextEncoder();
+    let closed = false;
+    const stop = () => {
+      closed = true;
+      this.stopped++;
+      free();
+    };
+    const stream = new ReadableStream({
+      start: (controller) => {
+        const line = (x: unknown) => closed || controller.enqueue(encoder.encode(JSON.stringify(x) + "\n"));
+        (async () => {
+          if (body.think && !this.script.length) {
+            line({ message: { content: "", thinking: "Pienso. " }, done: false });
+          }
+          if (order === "forever") {
+            while (!closed) line({ message: { content: "a" }, done: false }), await sleep(10);
+          }
+          if (order === "slow") await sleep(80);
+          const scene = body.format || order.startsWith("Resume esta") ? undefined : this.script.shift();
+          if (scene) {
+            if (scene.thinking) line({ message: { thinking: scene.thinking }, done: false });
+            if (scene.content) line({ message: { content: scene.content }, done: false });
+            const tool_calls = scene.calls?.map(([name, args]) => ({ function: { name, arguments: args } }));
+            line({ message: { content: "", tool_calls }, done: false });
+            line({ done: true, done_reason: "stop", prompt_eval_count: read, eval_count: 7 });
+            closed = true;
+            free();
+            return controller.close();
+          }
+          const summarizes = order.startsWith("Resume esta conversación");
+          if (summarizes) await sleep(this.summaryMs);
+          const words = summarizes
+            ? [this.summary(body.messages.length)]
+            : body.format?.properties?.main
+            ? [JSON.stringify(this.sorted)]
+            : body.format?.properties?.prompt
+            ? [JSON.stringify(this.order)]
+            : ["¡Hola", " señor!"];
+          for (const word of words) line({ message: { content: word }, done: false });
+          if (closed) return;
+          closed = true;
+          free();
+          if (order === "break") controller.enqueue(encoder.encode('{"error":"out of memory"}\n'));
+          else {
+            const done_reason = order === "short" ? "length" : "stop";
+            const last = {
+              done: true,
+              done_reason,
+              prompt_eval_count: read,
+              prompt_eval_cached_count: 5,
+              eval_count: 7,
+            };
+            controller.enqueue(encoder.encode(JSON.stringify(last) + "\n"));
+          }
+          controller.close();
+        })();
+      },
+      cancel: stop,
+    });
+    return new Response(stream);
+  }
+}

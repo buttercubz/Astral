@@ -1,0 +1,350 @@
+/** Everything the page asks to Astral. Chatting uses /v1, like any other app. */
+
+import type { Name } from "./stars.ts";
+
+export type Effort = "low" | "medium" | "high" | "extra" | "max";
+export const EFFORTS: Effort[] = ["low", "medium", "high", "extra", "max"];
+
+/** What the user can set in a model. What is not here is as it comes. */
+export interface Params {
+  temperature?: number;
+  top_p?: number;
+  top_k?: number;
+  min_p?: number;
+  repeat_penalty?: number;
+  repeat_last_n?: number;
+  presence_penalty?: number;
+  frequency_penalty?: number;
+  seed?: number;
+  stop?: string[];
+  /** Thinking and answer, in tokens. */
+  max_tokens?: number;
+  /** The longest conversation. */
+  context?: number;
+  effort?: Effort;
+  /** Minutes in memory after using it. -1 is always. */
+  keep_minutes?: number;
+  compact_after?: number;
+  compact_before?: number;
+  compact_keep?: number;
+  instructions?: string;
+}
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+  defaultEffort: Effort;
+  efforts: Record<Effort, boolean | string>;
+  window: number | null;
+  limit: number;
+  sees: boolean;
+  /** The real one that is behind now, and the one that comes with Astral. */
+  ollama?: string;
+  factoryOllama?: string;
+  /** As it comes. */
+  factory?: Params;
+}
+
+/** One of those installed, that could be behind any of the family. */
+export interface Engine {
+  ollama: string;
+  sizeGB: number;
+  memoryGB: number;
+  /** False if what it takes in memory is a guess, because it has never been loaded here. */
+  measured: boolean;
+  fits: boolean;
+  sees: boolean;
+  tools: boolean;
+  thinks: boolean;
+  window: number | null;
+  /** Who uses it now. */
+  models: string[];
+}
+
+export interface Talk {
+  id: string;
+  title: string;
+  leaf: string | null;
+  model: string | null;
+  updated: number;
+  pinned: number;
+  /** Where the user has put it: the bigger, the higher. */
+  place: number | null;
+}
+
+export interface StoredFile {
+  id: string;
+  name: string;
+  size: number;
+  origin?: "user" | "astral";
+}
+
+/** Something a model did with a tool. */
+export interface Step {
+  id: string;
+  name: string;
+  target?: string;
+  status: "running" | "done" | "failed";
+  /** What is missing for the tool to work. */
+  why?: "signed_out" | "no_credit";
+  pages?: { title: string; url: string }[];
+  file?: StoredFile;
+}
+
+/** What can be asked for besides words. */
+export type Make = "image" | "edit" | "video" | "audio";
+
+/** Something recorded. What it says is in the message, because the models read it. */
+export interface Note {
+  file: StoredFile;
+  seconds: number;
+  /** How loud it is along the way, from 0 to 9, to draw it without opening it. */
+  wave: string;
+}
+
+export interface Extra {
+  /** In a question: that it is not for words. In an answer, `cannot` says what could not be made. */
+  make?: Make;
+  cannot?: Make;
+  files?: StoredFile[];
+  steps?: Step[];
+  /** It was going round in circles, and had to answer with what it had. */
+  limit?: "steps" | "time" | "repeated";
+  reasoning?: string;
+  model?: string;
+  effort?: string;
+  /** Why it was chosen, if it was not the user. */
+  why?: string;
+  /** How long it was thinking, in milliseconds. */
+  thought?: number;
+  /** The conversation, with this answer. */
+  tokens?: number;
+  /** The words of the message, as they were said. */
+  note?: Note;
+  /** It was said aloud. */
+  voice?: boolean;
+  end?: "stop" | "length" | "stopped" | "error";
+  error?: string;
+  compacted?: { from: number; to: number; file: string };
+}
+
+export interface Message {
+  id: string;
+  parent: string | null;
+  role: "user" | "assistant";
+  content: string;
+  extra: Extra;
+  at: number;
+}
+
+/** A real model, which may be behind several names. */
+export interface Base {
+  base: string;
+  models: string[];
+  /** What it takes now. 0 if it is not in memory. */
+  sizeGB: number;
+  /** What it takes just loaded, and how long that is. */
+  memoryGB: number;
+  loadSeconds: number;
+}
+
+export interface Status {
+  running: boolean;
+  /** Whether somebody is being answered. What goes on in the background does not make anybody wait. */
+  turns: { busy: boolean; background: boolean; waiting: number };
+  gpuGB: number;
+  marginGB: number;
+  /** What can be made right now. */
+  makes?: Partial<Record<Make | "voice", boolean>>;
+  /** The one that paints is not in Ollama, but takes the same memory. It comes and goes with each image. */
+  painter?: { name: string; sizeGB: number; memoryGB: number };
+  /** And the one that films. */
+  filmer?: { name: string; sizeGB: number; memoryGB: number };
+  bases: Base[];
+  loaded: Base[];
+  othersGB: number;
+  problems: string[];
+  /** Ollama has a session, which is what it needs to go out to the internet. If not, where to start one. */
+  web: { signedIn: boolean; credit: boolean; url?: string };
+}
+
+export interface Settings {
+  theme?: "system" | "light" | "dark";
+  language?: "system" | "es" | "en";
+  model?: string;
+  effort?: string;
+  web?: boolean;
+  sound?: boolean;
+  /** How often it shows how it got here. */
+  arrival?: "always" | "daily" | "never";
+  /** Of the conversations: the last ones first, or as the user has put them. */
+  order?: "date" | "manual";
+  /** By model. */
+  params?: Record<string, Params>;
+}
+
+export type Notice =
+  | { event: "routed"; model: string; effort: string; why?: string }
+  | { event: "waiting" }
+  | { event: "compacting"; model: string }
+  | { event: "loading"; model: string; seconds: number }
+  | { event: "painting"; step: number; of: number }
+  /** From 0 to 1, and the seconds that are left. */
+  | { event: "filming"; progress: number; left: number }
+  | ({ event: "tool" } & Step);
+
+export class Failure extends Error {
+  constructor(message: string, readonly code: string, readonly status: number) {
+    super(message);
+  }
+}
+
+async function ask(method: string, path: string, body?: unknown, init: RequestInit = {}): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      body: body instanceof Blob || body instanceof FormData || body === undefined
+        ? body
+        : JSON.stringify(body),
+      ...init,
+    });
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    throw new Failure("Astral does not answer", "unreachable", 0);
+  }
+  if (response.ok) return response;
+  // Astral has been started again since the page was loaded: a new page gets in.
+  if (response.status === 401) location.reload();
+  const { error } = await response.json().catch(() => ({
+    error: { message: response.statusText, code: "" },
+  }));
+  throw new Failure(error.message, error.code, response.status);
+}
+const read = async <T>(path: string): Promise<T> => await (await ask("GET", path)).json();
+
+interface Whole {
+  models: ModelInfo[];
+  settings: Settings;
+  conversations: Talk[];
+  status: Status;
+}
+
+export const api = {
+  state: () => read<Whole>("/app/state"),
+  engines: () => read<Engine[]>("/app/bases"),
+  /** Null puts back the one that comes with Astral. */
+  assign: async (model: string, ollama: string | null): Promise<Whole> =>
+    await (await ask("PUT", `/app/models/${model}/base`, { ollama })).json(),
+  status: () => read<Status>("/app/status"),
+  search: async (q: string) => {
+    const found = await read<(Talk & { snippet?: string })[]>(`/app/search?q=${encodeURIComponent(q)}`);
+    // When it is the title that matches, it is already in sight.
+    // deno-lint-ignore no-control-regex
+    const plain = (t = "") => t.replace(/[\u0001\u0002]/g, "");
+    return found.map((t) => plain(t.snippet) === t.title ? { ...t, snippet: undefined } : t);
+  },
+  open: (id: string) => read<{ conversation: Talk; messages: Message[] }>(`/app/conversations/${id}`),
+  saveTalk: ({ id, ...rest }: Talk, keepalive = false) =>
+    ask("PUT", `/app/conversations/${id}`, rest, { keepalive }),
+  saveMessage: (talk: string, { id, ...rest }: Message, keepalive = false) =>
+    ask("PUT", `/app/conversations/${talk}/messages/${id}`, rest, { keepalive }),
+  remove: (id: string) => ask("DELETE", `/app/conversations/${id}`),
+  attach: async (talk: string, file: Blob, name: string): Promise<StoredFile> =>
+    await (await ask("POST", `/app/conversations/${talk}/files?name=${encodeURIComponent(name)}`, file))
+      .json(),
+  files: (talk: string) => read<StoredFile[]>(`/app/conversations/${talk}/files`),
+  session: async (): Promise<Status["web"]> => await (await ask("POST", "/app/session")).json(),
+  settings: (settings: Settings) => ask("PUT", "/app/settings", settings),
+  memory: async (base: string, loaded: boolean): Promise<Status> =>
+    await (await ask("PUT", `/app/memory/${encodeURIComponent(base)}`, { loaded })).json(),
+  order: (ids: string[]) => ask("PUT", "/app/order", { ids }),
+  /** Gets ready to talk, and answers when whoever hears, thinks and speaks are all in memory. Or lets them go. */
+  voice: (on: boolean, what: { model?: string; language?: string } = {}, init?: RequestInit) =>
+    ask("POST", "/app/voice", { on, ...what }, init),
+  hear: async (sound: Blob, language: string, signal: AbortSignal): Promise<string> => {
+    const form = new FormData();
+    form.set("file", sound, "voice.wav");
+    form.set("model", "astral-oido");
+    form.set("language", language);
+    return (await (await ask("POST", "/v1/audio/transcriptions", form, { signal })).json()).text;
+  },
+  /** 24 kHz, one channel and 16 bits, while it is being made. */
+  speak: async (input: string, language: string, signal: AbortSignal) => {
+    const what = { model: "astral-voz", input, language, response_format: "pcm" };
+    return (await ask("POST", "/v1/audio/speech", what, { signal })).body!;
+  },
+  summary: async (file: string) =>
+    await (await ask("GET", `/app/summaries/${encodeURIComponent(file)}`)).text(),
+};
+
+export type Piece =
+  | { type: "notice"; notice: Notice }
+  | { type: "reasoning"; text: string }
+  | { type: "content"; text: string }
+  | {
+    type: "end";
+    reason: "stop" | "length";
+    tokens?: number;
+    compacted?: Extra["compacted"];
+    limit?: Extra["limit"];
+  };
+
+type Content =
+  | string
+  | ({ type: "text"; text: string } | { type: "file"; file: { file_id: string } })[];
+export interface ChatRequest {
+  model: string;
+  reasoning_effort?: string;
+  messages: { role: string; content: Content }[];
+  max_completion_tokens?: number;
+  astral?: { tools: "all" | string[]; space: string; make?: Make; voice?: string };
+}
+
+/** One streamed answer. Aborting the signal stops the model. */
+export async function* chat(request: ChatRequest, signal: AbortSignal): AsyncGenerator<Piece> {
+  const body = {
+    ...request,
+    stream: true,
+    stream_options: { include_usage: true },
+    astral: { ...request.astral, events: true },
+  };
+  const response = await ask("POST", "/v1/chat/completions", body, { signal });
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  let end: Extract<Piece, { type: "end" }> | undefined;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const events = (rest + value).split("\n\n");
+    rest = events.pop()!;
+    for (const event of events) {
+      if (!event.startsWith("data: ") || event === "data: [DONE]") continue;
+      const chunk = JSON.parse(event.slice(6));
+      if (chunk.error) throw new Failure(chunk.error.message, chunk.error.code, 200);
+      if (chunk.astral?.event) yield { type: "notice", notice: chunk.astral };
+      const choice = chunk.choices[0];
+      if (choice?.delta.reasoning) yield { type: "reasoning", text: choice.delta.reasoning };
+      if (choice?.delta.content) yield { type: "content", text: choice.delta.content };
+      if (choice?.finish_reason) {
+        const { compacted, limit } = chunk.astral ?? {};
+        end = { type: "end", reason: choice.finish_reason, compacted, limit };
+      }
+      if (chunk.usage && end) end.tokens = chunk.usage.total_tokens;
+    }
+  }
+  if (!end) throw new Failure("The answer was cut", "cut", 200);
+  yield end;
+}
+
+/** The figure of a model, or null for auto and for anything unknown. */
+export const figureOf = (model?: string | null): Name | null => {
+  const name = model?.replace("astral-", "");
+  return name === "corvus" || name === "lupus" || name === "draco" || name === "cetus" ? name : null;
+};
+export const toneOf = (model?: string | null) => `var(--${figureOf(model) ?? "auto"})`;
+
+export const isFilm = (name: string) => /\.mp4$/i.test(name);
+export const isPicture = (name: string) => /\.(png|jpe?g|webp)$/i.test(name);
+export const urlOf = ({ id }: StoredFile, download = false) =>
+  `/app/files/${id}${download ? "?download" : ""}`;

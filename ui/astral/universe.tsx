@@ -1,0 +1,189 @@
+/** The universe on the page: the canvas and the names of the stars. */
+
+import { useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils.ts";
+import type { Name } from "./stars.ts";
+import { useSay } from "./ui.tsx";
+import { famous, shapes } from "./universe/catalogue.ts";
+import { createUniverse, distance, NAMES, type Room, type Universe, type View } from "./universe/scene.ts";
+
+const capital = (name: string) => name[0].toUpperCase() + name.slice(1);
+const GREEK: Record<string, string> = { Alfa: "Alpha", Épsilon: "Epsilon", Fi: "Phi", Ji: "Chi" };
+
+interface Label {
+  element: HTMLElement;
+  star: number;
+  /** The ones it is joined to: the name goes to the other side. */
+  next: number[];
+  x: number | null;
+  y: number;
+  width: number;
+}
+
+/** Writes the names where the stars are. Straight to the page: thirty times a second is too much for React. */
+function labels(root: HTMLElement, language: string, unit: string) {
+  root.textContent = "";
+  const add = (kind: string, text: string, under = "") => {
+    const element = document.createElement("span");
+    element.className = kind;
+    element.textContent = text;
+    if (under) element.append(document.createElement("br"), under);
+    root.append(element);
+    return element;
+  };
+  const spell = (name: string) => language === "es" ? name : GREEK[name] ?? name;
+  const light = (star: number) => Math.round(distance[star]).toLocaleString(language);
+  const names = NAMES.map((name) => {
+    const element = add("astral-figure", capital(name));
+    element.style.color = `var(--${name})`;
+    const { stars, lines, names } = shapes[name];
+    const own = stars.map((star, i): Label => ({
+      element: add("astral-star", spell(names[i]), `${light(star)} ${unit}`),
+      star,
+      next: lines.filter((l) => l.includes(i)).map(([a, b]) => stars[a === i ? b : a]),
+      x: null,
+      y: 0,
+      width: 0,
+    }));
+    return { name, element, own };
+  });
+  const known = Object.entries(famous).map(([name, star]) => ({ element: add("astral-famous", name), star }));
+
+  const show = (element: HTMLElement, x: number, y: number, seen: boolean) => {
+    element.style.opacity = seen ? "1" : "0";
+    if (seen) element.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  };
+  return (view: View) => {
+    const taken: [number, number, number, number][] = [];
+    const free = (x: number, y: number, w: number, h: number) => {
+      if (taken.some(([a, b, c, d]) => x < c && x + w > a && y < d && y + h > b)) return false;
+      taken.push([x, y, x + w, y + h]);
+      return true;
+    };
+    const { center } = view,
+      wide = root.clientWidth,
+      sphere = !view.at && !view.flying && view.journey === null;
+    for (const { name, element, own } of names) {
+      const spots = own.map((o) => view.spot(o.star)), seen = spots.filter((s) => s.seen).length;
+      const x = spots.reduce((sum, s) => sum + s.x, 0) / spots.length;
+      const top = Math.min(...spots.map((s) => s.y)), bottom = Math.max(...spots.map((s) => s.y));
+      // Below its figure, or above it when there is no sphere left below.
+      const low = Math.hypot(x - center.x, bottom + 26 - center.y) < center.radius * .97;
+      const w = element.offsetWidth, y = low ? bottom + 6 : top - 42;
+      const inside = Math.sqrt(Math.max(0, (center.radius * .97) ** 2 - (y + 15 - center.y) ** 2)) - w / 2;
+      const left = Math.max(center.x - inside, Math.min(center.x + inside, x)) - w / 2;
+      const on = sphere && seen > spots.length * .6;
+      show(element, left, y, on);
+      if (on) taken.push([left - 6, y - 2, left + w + 6, y + 32]);
+
+      own.forEach((o, i) => {
+        const p = spots[i];
+        if (view.at !== name || view.inside < .35 || !p.seen) {
+          o.x = null;
+          return show(o.element, 0, 0, false);
+        }
+        o.width ||= o.element.offsetWidth;
+        let dx = 0, dy = 0;
+        for (const other of o.next) {
+          const q = view.spot(other), far = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+          dx -= (q.x - p.x) / far;
+          dy -= (q.y - p.y) / far;
+        }
+        const far = Math.hypot(dx, dy);
+        [dx, dy] = far < .25 ? [1, 0] : [dx / far, dy / far];
+        const x = dx * (o.width / 2 + 14), y = dy * 28;
+        if (o.x === null) [o.x, o.y] = [x, y];
+        else {
+          o.x += (x - o.x) * .08;
+          o.y += (y - o.y) * .08;
+        }
+        const left = Math.max(8, Math.min(wide - o.width - 8, p.x + o.x - o.width / 2)),
+          above = p.y + o.y - 17;
+        const clear = above > 8 && above < center.y * 2 - 24;
+        show(o.element, left, above, clear && free(left, above, o.width, 34));
+      });
+    }
+    for (const { element, star } of known) {
+      const p = view.spot(star), x = p.x + 9, y = p.y - 8;
+      const inner = Math.hypot(p.x + 30 - center.x, p.y - center.y) < center.radius * .9;
+      show(element, x, y, sphere && wide > 640 && p.seen && inner && free(x, y, 62, 16));
+    }
+  };
+}
+
+export function UniverseView({ model, room, night, busy, arriving, onArrived }: {
+  model: Name | null;
+  room: Room;
+  night: boolean;
+  /** Something is being answered, and the graphics card is not for this. */
+  busy: boolean;
+  /** Show how it got here first. */
+  arriving: boolean;
+  onArrived: () => void;
+}) {
+  const say = useSay();
+  const reduce = useReducedMotion();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const names = useRef<HTMLDivElement>(null);
+  const universe = useRef<Universe | null>(null);
+  const write = useRef<ReturnType<typeof labels> | null>(null);
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    try {
+      const made = createUniverse(canvas.current!, (view) => write.current?.(view));
+      universe.current = made;
+      Object.assign(globalThis, { astralUniverse: made });
+      return () => made.dispose();
+    } catch {
+      // Without WebGL there is still the rest of the page.
+      setBroken(true);
+      onArrived();
+    }
+  }, []);
+  useEffect(() => {
+    write.current = names.current && labels(names.current, document.documentElement.lang, say("lightYears"));
+  }, [say]);
+  useEffect(() => universe.current?.room(room), [room.x, room.y, room.width, room.height]);
+  useEffect(() => universe.current?.moving(!reduce), [reduce]);
+  useEffect(() => {
+    universe.current?.night(night);
+    const style = getComputedStyle(document.documentElement);
+    universe.current?.colors(
+      Object.fromEntries(NAMES.map((n) => [n, style.getPropertyValue(`--${n}`).trim()])) as Record<
+        Name,
+        string
+      >,
+    );
+  }, [night]);
+  useEffect(() => {
+    if (arriving) universe.current?.journey().then(onArrived);
+  }, []);
+  useEffect(() => {
+    if (!arriving) universe.current?.go(model);
+  }, [model, arriving]);
+  useEffect(() => universe.current?.still(busy), [busy]);
+
+  return (
+    <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+      <canvas
+        ref={canvas}
+        tabIndex={-1}
+        className={cn(
+          "absolute inset-0 size-full touch-none outline-none",
+          broken && "hidden",
+          "cursor-grab active:cursor-grabbing",
+        )}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          universe.current?.grab(e);
+        }}
+        onPointerMove={(e) => universe.current?.pull(e)}
+        onPointerUp={() => universe.current?.grab(null)}
+        onPointerCancel={() => universe.current?.grab(null)}
+      />
+      <div ref={names} className="pointer-events-none absolute inset-0" />
+    </div>
+  );
+}

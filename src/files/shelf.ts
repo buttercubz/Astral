@@ -1,0 +1,212 @@
+/**
+ * The files of each conversation, in a folder of its own. Nothing is lost: when a file changes, the previous one stays
+ * among its versions, and whoever had it by its identifier still has that one.
+ */
+
+import type { DatabaseSync } from "node:sqlite";
+import type { Document, Order } from "./reader.ts";
+
+export interface StoredFile {
+  id: string;
+  /** The conversation, or whatever groups them. */
+  space: string;
+  name: string;
+  /** Inside the folder of all of them. */
+  path: string;
+  size: number;
+  /** `user` if it was attached, `astral` if a model wrote it. */
+  origin: "user" | "astral";
+  /** In milliseconds. */
+  at: number;
+}
+
+/** What can be read, and how. */
+const KINDS: Record<string, string> = {
+  pdf: "pdf",
+  docx: "docx",
+  xlsx: "xlsx",
+  png: "image",
+  jpg: "image",
+  jpeg: "image",
+  webp: "image",
+  wav: "sound",
+  mp4: "video",
+};
+const TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  wav: "audio/wav",
+  mp4: "video/mp4",
+};
+const extensionOf = (name: string) => name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? "";
+export const kindOf = (name: string) => KINDS[extensionOf(name)] ?? "text";
+export const typeOf = (name: string) => TYPES[extensionOf(name)] ?? "text/plain; charset=utf-8";
+
+const OPEN_MS = 60_000;
+/** Long PDFs take a second to open, and they are read in parts. */
+const KEPT = 12;
+
+export class Shelf {
+  #open = new Map<string, Promise<Document>>();
+
+  constructor(readonly folder: string, readonly db: DatabaseSync) {
+    db.exec(`
+      create table if not exists files (
+        id text primary key,
+        space text not null,
+        name text not null,
+        path text not null,
+        size integer not null,
+        origin text not null,
+        at integer not null,
+        current integer not null default 1
+      ) strict;
+      create index if not exists files_of on files (space, name);
+    `);
+  }
+
+  list(space: string): StoredFile[] {
+    return this.db.prepare("select * from files where space = ? and current = 1 order by at, rowid")
+      .all(space) as unknown as StoredFile[];
+  }
+  get(id: string): StoredFile | undefined {
+    return this.db.prepare("select * from files where id = ?").get(id) as unknown as StoredFile | undefined;
+  }
+  #named = (space: string, name: string) =>
+    this.list(space).find((f) => f.name.toLowerCase() === name.toLowerCase());
+
+  /** Two different files with the same name do not replace each other: the second gets a number. */
+  async add(
+    space: string,
+    name: string,
+    bytes: Uint8Array,
+    origin: StoredFile["origin"],
+  ): Promise<StoredFile> {
+    const clean = safe(name);
+    let own = clean;
+    for (let n = 2; this.#named(space, own); n++) {
+      own = clean.replace(/(\.[^.]*)?$/, (dot) => ` (${n})${dot}`);
+    }
+    return await this.#write(space, own, bytes, origin);
+  }
+
+  /** Writes a file, keeping what there was. */
+  async put(
+    space: string,
+    name: string,
+    bytes: Uint8Array,
+  ): Promise<{ file: StoredFile; replaced: boolean }> {
+    const before = this.#named(space, safe(name));
+    if (before) {
+      const path = `${space}/.versiones/${before.id}-${before.name}`;
+      await Deno.mkdir(`${this.folder}/${space}/.versiones`, { recursive: true });
+      await Deno.rename(`${this.folder}/${before.path}`, `${this.folder}/${path}`);
+      this.db.prepare("update files set path = ?, current = 0 where id = ?").run(path, before.id);
+    }
+    const file = await this.#write(space, before?.name ?? safe(name), bytes, "astral");
+    return { file, replaced: !!before };
+  }
+
+  async #write(
+    space: string,
+    name: string,
+    bytes: Uint8Array,
+    origin: StoredFile["origin"],
+  ): Promise<StoredFile> {
+    const id = `file-${crypto.randomUUID()}`;
+    const file: StoredFile = {
+      id,
+      space,
+      name,
+      path: `${space}/${name}`,
+      size: bytes.length,
+      origin,
+      at: Date.now(),
+    };
+    await Deno.mkdir(`${this.folder}/${space}`, { recursive: true });
+    // Only if it did not exist: a link put there by hand could lead anywhere.
+    await Deno.writeFile(`${this.folder}/${file.path}`, bytes, { createNew: true });
+    this.db.prepare(
+      "insert into files (id, space, name, path, size, origin, at) values (?, ?, ?, ?, ?, ?, ?)",
+    )
+      .run(id, space, name, file.path, file.size, origin, file.at);
+    return file;
+  }
+
+  bytes = (file: StoredFile) => Deno.readFile(`${this.folder}/${file.path}`);
+
+  /** Its text, by lines. */
+  document(file: StoredFile): Promise<Document> {
+    if (["sound", "video"].includes(kindOf(file.name))) {
+      return Promise.reject(new Error("It is not something to read"));
+    }
+    let document = this.#open.get(file.id);
+    if (!document) {
+      document = this.bytes(file).then((bytes) => read<Document>({ kind: kindOf(file.name), bytes }));
+      document.catch(() => this.#open.delete(file.id));
+    }
+    this.#open.delete(file.id);
+    this.#open.set(file.id, document);
+    if (this.#open.size > KEPT) this.#open.delete(this.#open.keys().next().value!);
+    return document;
+  }
+
+  /** An image, or a scanned page of a PDF, in base64. */
+  async picture(file: StoredFile, page = 1): Promise<string> {
+    const bytes = await this.bytes(file);
+    const kind = kindOf(file.name);
+    if (kind === "image") return bytes.toBase64();
+    if (kind !== "pdf") throw new Error(`${file.name} is not an image`);
+    return (await read<Uint8Array>({ kind, bytes, page })).toBase64();
+  }
+
+  async remove(file: StoredFile) {
+    await Deno.remove(`${this.folder}/${file.path}`).catch(() => {});
+    await Deno.remove(`${this.folder}/${file.space}`).catch(() => {}); // only if it is left empty
+    this.db.prepare("delete from files where id = ?").run(file.id);
+  }
+  async removeAll(space: string) {
+    await Deno.remove(`${this.folder}/${space}`, { recursive: true }).catch(() => {});
+    this.db.prepare("delete from files where space = ?").run(space);
+  }
+}
+
+/** A name for a file and nothing else: no folders, nothing hidden and nothing the system does not take. */
+function safe(name: string): string {
+  const own = name.normalize("NFC").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()+,&'-]+/gu, " ").replace(
+    /\s+/g,
+    " ",
+  )
+    .replace(/^[. ]+/, "").trim();
+  const extension = own.match(/\.[\p{L}\p{N}]{1,10}$/u)?.[0] ?? "";
+  return (own.slice(0, own.length - extension.length).slice(0, 100).trim() || "archivo") + extension;
+}
+
+/** In a worker of its own, which is thrown away at the end. */
+function read<T>(order: Order): Promise<T> {
+  // Once compiled, both are bundled and side by side.
+  const url = new URL(
+    import.meta.url.endsWith("/server.js") ? "./reader.js" : "./reader.ts",
+    import.meta.url,
+  );
+  const worker = new Worker(url, { type: "module", deno: { permissions: "none" } } as WorkerOptions);
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("It takes too long to open")), OPEN_MS);
+    worker.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      if (data.error) reject(new Error(data.error));
+      else resolve(data.value);
+    };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      clearTimeout(timer);
+      reject(new Error("It could not be opened"));
+    };
+    worker.postMessage(order, [order.bytes.buffer]);
+  }).finally(() => worker.terminate());
+}

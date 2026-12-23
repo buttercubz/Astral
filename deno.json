@@ -1,0 +1,50 @@
+{
+  "tasks": {
+    "start": "deno task build && mkdir -p $HOME/Astral && deno run --no-prompt --allow-net=127.0.0.1:8787,0.0.0.0:8787,127.0.0.1:11434,127.0.0.1:8790,127.0.0.1:8791 --allow-read=./,$HOME/Astral --allow-write=$HOME/Astral --allow-env=\"HOME,ASTRAL_*\" --allow-run=/usr/bin/open src/main.ts",
+    "key": "mkdir -p $HOME/Astral && deno run --no-prompt --allow-net=127.0.0.1:8787,0.0.0.0:8787,127.0.0.1:11434,127.0.0.1:8790,127.0.0.1:8791 --allow-read=./,$HOME/Astral --allow-write=$HOME/Astral --allow-env=\"HOME,ASTRAL_*\" --allow-run=/usr/bin/open src/main.ts key",
+    "dev": "deno run -A --watch=src,config ui/dev.ts",
+    "build": "deno run -A ui/build.ts",
+    "compile": "deno task build && deno bundle --platform deno -o dist/server.js src/main.ts && deno bundle --platform deno -o dist/reader.js src/files/reader.ts && deno compile --node-modules-dir=none --no-prompt --allow-net=127.0.0.1:8787,0.0.0.0:8787,127.0.0.1:11434,127.0.0.1:8790,127.0.0.1:8791 --allow-read=./,$HOME/Astral --allow-write=$HOME/Astral --allow-env=\"HOME,ASTRAL_*\" --allow-run=/usr/bin/open --include dist -o astral dist/server.js",
+    "test": "deno test --parallel --no-prompt --allow-net=127.0.0.1 --allow-env --allow-read --allow-write tests/",
+    "check": "deno fmt --check && deno lint && deno check src tests config ui"
+  },
+  "imports": {
+    "@std/assert": "jsr:@std/assert@^1",
+    "hono": "npm:hono@^5.0.4",
+    "openai": "npm:openai@^7.80.0",
+    "unpdf": "npm:unpdf@^3.1.0",
+    "zod": "npm:zod@^4.6.7"
+  },
+  "unstable": [
+    "no-legacy-abort",
+    "worker-options"
+  ],
+  "fmt": {
+    "lineWidth": 110,
+    "exclude": [
+      "README.md",
+      "docs",
+      "THIRD_PARTY.md",
+      "dist",
+      "node_modules",
+      "ui/components/agents",
+      "ui/components/motion",
+      "ui/lib",
+      ".dev"
+    ]
+  },
+  "workspace": [
+    "./ui"
+  ],
+  "nodeModulesDir": "auto",
+  "lint": {
+    "exclude": [
+      "dist",
+      "node_modules",
+      "ui/components/agents",
+      "ui/components/motion",
+      "ui/lib",
+      ".dev"
+    ]
+  }
+}

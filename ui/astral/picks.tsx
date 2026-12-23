@@ -1,0 +1,198 @@
+/** Choosing who answers and how much it thinks. */
+
+import { useState } from "react";
+import { TextMorph } from "@/components/motion/text-morph.tsx";
+import { cn } from "@/lib/utils.ts";
+import { type Effort as Level, EFFORTS, figureOf, type ModelInfo, toneOf } from "./api.ts";
+import { AUTO, type Choice } from "./desk.ts";
+import { Constellation, Effort } from "./figure.tsx";
+import type { Say, Strings } from "./strings.ts";
+import { Option, Picker, useDesk, useMedia, useSay } from "./ui.tsx";
+
+const tone = (model: string) => ({ "--tone": toneOf(model) }) as React.CSSProperties;
+export const nameOf = (say: Say, model: string) =>
+  figureOf(model) ? figureOf(model)![0].toUpperCase() + figureOf(model)!.slice(1) : say("auto");
+
+export function ModelOptions({ chosen, onChoose }: { chosen?: string; onChoose: (model: string) => void }) {
+  const say = useSay();
+  const { models } = useDesk();
+  return [AUTO, ...models.map((m) => m.id)].map((id) => (
+    <Option
+      key={id}
+      chosen={id === chosen}
+      onClick={() => onChoose(id)}
+      style={tone(id)}
+      className="h-10 grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-2.5 px-2.5 max-sm:h-11"
+    >
+      <Constellation name={figureOf(id)} size={22} className="justify-self-center" />
+      <span className="font-medium text-tone">{nameOf(say, id)}</span>
+      <span className="text-sm text-muted-foreground">
+        {say(`${figureOf(id) ?? "auto"}Short` as keyof Strings)}
+      </span>
+    </Option>
+  ));
+}
+
+export function ModelPicker({ choice, onChoose }: { choice: Choice; onChoose: (model: string) => void }) {
+  const say = useSay();
+  const name = nameOf(say, choice.model);
+  return (
+    <Picker
+      label={`${say("chooseModel")}: ${name}`}
+      trigger={
+        <>
+          <Constellation name={figureOf(choice.model)} size={22} />
+          {/* On a phone the constellation is enough, and the buttons to talk need the place. */}
+          <TextMorph className="max-[27rem]:hidden">{name}</TextMorph>
+        </>
+      }
+      panelClass="w-64"
+    >
+      {(close) => (
+        <ModelOptions
+          chosen={choice.model}
+          onChoose={(id) => {
+            onChoose(id);
+            close();
+          }}
+        />
+      )}
+    </Picker>
+  );
+}
+
+/** What a level does in a model. Two that do the same say so, instead of pretending. */
+function meaning(say: Say, info: ModelInfo | undefined, level: Level): string {
+  if (!info) {
+    if (level === "max") return say("sameAsBefore", { level: "extra" });
+    return say((["low", "medium", "high", "xhigh"] as const)[EFFORTS.indexOf(level)]);
+  }
+  const think = info.efforts[level];
+  const twin = EFFORTS.find((e) => info.efforts[e] === think)!;
+  if (twin !== level) return say("sameAsBefore", { level: twin });
+  return say(think === true ? "on" : think === false ? "off" : think as "low" | "medium" | "high" | "xhigh");
+}
+
+/** Cassiopeia again, stretched so that each star is over its level. */
+const STARS = [15, 5, 17, 7, 13].map((y, i) => [27 + i * 54, y]);
+
+/** All the levels in one line, from one star to five. */
+function Levels({ auto, chosen, info, onChoose }: {
+  auto: boolean;
+  chosen: string;
+  info?: ModelInfo;
+  onChoose: (level: string) => void;
+}) {
+  const say = useSay();
+  const [near, setNear] = useState<string | null>(null);
+  const shown = near ?? chosen, lit = EFFORTS.indexOf(shown as Level) + 1;
+  const text = shown === "auto" ? say("autoEffort") : meaning(say, info, shown as Level);
+  const level = (name: string, className: string) => (
+    <button
+      key={name}
+      type="button"
+      role="radio"
+      aria-checked={name === chosen}
+      aria-label={`${name}: ${name === "auto" ? say("autoEffort") : meaning(say, info, name as Level)}`}
+      tabIndex={name === chosen ? 0 : -1}
+      onClick={() => onChoose(name)}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setNear(name)}
+      onFocus={() => setNear(name)}
+      className={cn(
+        "flex h-15 flex-1 items-end justify-center rounded-xl pb-1.5 text-[13px] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:bg-foreground/[0.07] aria-checked:font-medium aria-checked:text-foreground",
+        className,
+      )}
+    >
+      {name}
+    </button>
+  );
+  return (
+    <div onPointerLeave={() => setNear(null)}>
+      <p className="px-2.5 pt-1.5 pb-1 text-sm text-muted-foreground" aria-hidden="true">
+        {text}
+        {shown === info?.defaultEffort && `, ${say("byDefault")}`}
+      </p>
+      <div className="flex">
+        {auto && (
+          <div className="relative flex w-14 shrink-0 border-r border-border">
+            <Constellation
+              name={null}
+              size={18}
+              className={cn(
+                "pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 transition-opacity",
+                shown !== "auto" && "opacity-35",
+              )}
+            />
+            {level("auto", "")}
+          </div>
+        )}
+        <div className="relative min-w-0 flex-1">
+          <svg
+            viewBox="0 0 270 22"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-2"
+          >
+            {STARS.slice(1).map(([x, y], i) => (
+              <line
+                key={i}
+                x1={STARS[i][0]}
+                y1={STARS[i][1]}
+                x2={x}
+                y2={y}
+                stroke={i + 1 < lit ? "var(--tone)" : "currentColor"}
+                strokeWidth={i + 1 < lit ? 1.6 : 1}
+                opacity={i + 1 < lit ? .75 : .25}
+                className="transition-[stroke,opacity] duration-200"
+              />
+            ))}
+            {STARS.map(([x, y], i) => (
+              <circle
+                key={i}
+                cx={x}
+                cy={y}
+                r={i < lit ? 4.4 : 2.6}
+                fill={i < lit ? "var(--tone)" : "currentColor"}
+                opacity={i < lit ? 1 : .4}
+                style={{ transition: `r .2s ${i * 25}ms, fill .2s ${i * 25}ms, opacity .2s` }}
+              />
+            ))}
+          </svg>
+          <div className="flex">{EFFORTS.map((e) => level(e, "min-w-0"))}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function EffortPicker({ choice, onChoose }: { choice: Choice; onChoose: (effort: string) => void }) {
+  const say = useSay();
+  const { models } = useDesk();
+  const auto = choice.model === AUTO;
+  const wide = useMedia("(min-width: 26rem)"); // on a phone, the stars alone say it
+  return (
+    <Picker
+      label={`${say("chooseEffort")}: ${choice.effort}`}
+      trigger={
+        <>
+          <Effort level={EFFORTS.indexOf(choice.effort as Level) + 1} width={42} />
+          {wide && <TextMorph>{choice.effort}</TextMorph>}
+        </>
+      }
+      panelClass={auto
+        ? "w-[min(21.5rem,calc(100%-1rem))] sm:w-[21.5rem]"
+        : "w-[min(18.5rem,calc(100%-1rem))] sm:w-[18.5rem]"}
+    >
+      {(close) => (
+        <Levels
+          auto={auto}
+          chosen={choice.effort}
+          info={models.find((m) => m.id === choice.model)}
+          onChoose={(level) => {
+            onChoose(level);
+            close();
+          }}
+        />
+      )}
+    </Picker>
+  );
+}

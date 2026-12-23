@@ -1,0 +1,397 @@
+/** The interface and its own routes. Chatting is not here: it uses /v1 like any other app. */
+
+import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { ApiError } from "../api/errors.ts";
+import { AUTO } from "../router/auto.ts";
+import { route } from "../engine/route.ts";
+import { run } from "../engine/run.ts";
+import { TOOL_NAMES, WEB } from "../tools/toolbox.ts";
+import type { Language } from "../voice/voice.ts";
+import { sounds } from "../voice/wav.ts";
+import type { Astral } from "../engine/astral.ts";
+import { sameModel } from "../ollama/client.ts";
+import { params } from "../engine/tuning.ts";
+import { MAX_FILE, pictureOf, publicFile, send, tooBig } from "../api/files.ts";
+import { kindOf } from "../files/shelf.ts";
+import { Library, type MessageRow } from "./library.ts";
+import { Session } from "./session.ts";
+
+export interface InterfaceOptions {
+  port: number;
+  /** Where the built page is. */
+  page: string;
+  /** Read the page again every time, and reload it when it changes. */
+  dev?: boolean;
+}
+
+const POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'", // the animations write styles of their own
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "media-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const TYPES: Record<string, string> = {
+  html: "text/html; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  svg: "image/svg+xml",
+  woff2: "font/woff2",
+  json: "application/json",
+  txt: "text/plain; charset=utf-8",
+};
+
+const uuid = z.uuid();
+const text = z.string().max(4_000_000);
+const conversation = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  leaf: uuid.nullable(),
+  model: z.string().max(100).nullable(),
+  updated: z.int(),
+  pinned: z.int().min(0).max(1),
+  place: z.number().nullable().default(null),
+});
+const message = z.strictObject({
+  parent: uuid.nullable(),
+  role: z.enum(["user", "assistant"]),
+  content: text,
+  extra: z.record(z.string(), z.unknown()),
+  at: z.int(),
+});
+const settings = z.strictObject({
+  theme: z.enum(["system", "light", "dark"]).optional(),
+  language: z.enum(["system", "es", "en"]).optional(),
+  model: z.string().max(100).optional(),
+  effort: z.string().max(20).optional(),
+  /** Whether the models can go out to the internet. */
+  web: z.boolean().optional(),
+  sound: z.boolean().optional(),
+  /** How often it shows how it got here. */
+  arrival: z.enum(["always", "daily", "never"]).optional(),
+  /** Of the conversations: the last ones first, or as the user has put them. */
+  order: z.enum(["date", "manual"]).optional(),
+  params: z.record(z.string().max(100), params).optional(),
+});
+
+/** Ollama's own values, from `DefaultOptions` in its code (0.40.25). */
+const OLLAMA = {
+  temperature: 0.8,
+  top_p: 0.9,
+  top_k: 40,
+  min_p: 0,
+  repeat_penalty: 1,
+  repeat_last_n: 64,
+  presence_penalty: 0,
+  frequency_penalty: 0,
+};
+
+export function createInterface(astral: Astral, options: InterfaceOptions) {
+  const {
+    family,
+    ollama,
+    catalog,
+    scheduler,
+    store,
+    compactor,
+    shelf,
+    toolbox,
+    studio,
+    tuning,
+    voice,
+    lineup,
+  } = astral;
+  const session = new Session(options.port);
+  const library = new Library(store.db);
+  const app = new Hono();
+
+  const read = async <T>(c: Context, shape: z.ZodType<T>): Promise<T> => {
+    const { data, error } = shape.safeParse(await c.req.json().catch(() => null));
+    if (error) {
+      throw new ApiError(400, "invalid_value", error.issues[0].message, error.issues[0].path.join("."));
+    }
+    return data;
+  };
+  const idOf = (c: Context, name = "id") => {
+    const { data } = uuid.safeParse(c.req.param(name));
+    if (!data) throw new ApiError(400, "invalid_value", "That is not an identifier.", name);
+    return data;
+  };
+  const missing = () => new ApiError(404, "not_found", "It is not there any more.");
+
+  app.use("/app/*", async (c, next) => {
+    if (!session.allows(c)) {
+      throw new ApiError(401, "no_session", "Only the interface can use this. Reload the page.");
+    }
+    await next();
+    c.header("cache-control", "no-store");
+  });
+
+  const status = async () => {
+    const turns = scheduler.status(); // as it is when somebody asks, and not after looking at everything else
+    const about = await studio.about();
+    const loaded = await ollama.loaded().catch(() => null);
+    const all = Object.entries(family.bases).map(([key, base]) => ({
+      base: key,
+      models: Object.entries(family.models).filter(([, m]) => m.base === key).map(([id]) => id),
+      sizeGB: loaded?.find((m) => sameModel(m.name, base.ollama))?.sizeGB ?? 0,
+      memoryGB: base.memoryGB,
+      loadSeconds: base.loadSeconds,
+    }));
+    const known = all.filter((b) => b.models.length || b.sizeGB);
+    const others = (loaded ?? []).filter((m) =>
+      !Object.values(family.bases).some((b) => sameModel(m.name, b.ollama))
+    );
+    return {
+      running: !!loaded,
+      gpuGB: family.gpuGB,
+      marginGB: family.marginGB,
+      bases: known,
+      loaded: known.filter((k) => k.sizeGB),
+      othersGB: others.reduce((sum, m) => sum + m.sizeGB, 0),
+      turns,
+      web: await toolbox.session(),
+      painter: about.painter,
+      filmer: about.filmer,
+      makes: { ...about.makes, voice: await voice.ready() },
+      problems: loaded ? await catalog.problems() : ["Ollama is not running"],
+    };
+  };
+  app.get("/app/status", async (c) => c.json(await status()));
+
+  /**
+   * What the user wants in memory. It waits for its turn, like everything else: taking a model out in the middle of
+   * an answer would break it. Whoever is missing later comes back by itself.
+   */
+  app.put("/app/memory/:base", async (c) => {
+    const base = family.bases[c.req.param("base")];
+    if (!base) throw missing();
+    const { loaded } = await read(c, z.strictObject({ loaded: z.boolean() }));
+    const { signal } = c.req.raw;
+    const giveBack = await scheduler.turn(signal);
+    try {
+      if (loaded) {
+        await scheduler.makeRoom(base, 0, signal);
+        await ollama.load(base.ollama, scheduler.keep(base));
+      } else await ollama.unload(base.ollama);
+    } finally {
+      giveBack();
+    }
+    return c.json(await status());
+  });
+
+  /**
+   * The first answer would have to read the instructions and the tools, which takes 2 seconds. Asking for a single word
+   * with the same ones leaves them read before anybody speaks.
+   */
+  const rehearse = async (model: string, language: Language, signal: AbortSignal) => {
+    const tools = library.settings().web === false ? TOOL_NAMES.filter((n) => !WEB.includes(n)) : "all";
+    const chosen = await route(astral, {
+      model,
+      messages: [{ role: "user", content: "Hola" }],
+      max_completion_tokens: 1,
+      astral: { voice: language, tools, compact: false },
+    }, signal);
+    for await (const _ of run(astral, chosen, signal)) { /* nobody is listening */ }
+  };
+
+  /** Beginning and ending a spoken conversation. While it lasts, it is repeated every minute. */
+  app.post("/app/voice", async (c) => {
+    const { on, model, language } = await read(
+      c,
+      z.strictObject({
+        on: z.boolean(),
+        model: z.enum([AUTO, ...Object.keys(family.models)]).default(AUTO),
+        language: z.enum(["es", "en"]).default("es"),
+      }),
+    );
+    const { signal } = c.req.raw;
+    const base = family.bases[family.models[model === AUTO ? family.voice.answers : model].base];
+    if (!on) await voice.close();
+    else if (await voice.open(base, language, signal)) await rehearse(model, language, signal);
+    return c.json(await status());
+  });
+
+  /** The user has just started a session, and does not want to wait. */
+  app.post("/app/session", async (c) => c.json(await toolbox.lookAgain()));
+
+  /** How each model comes: what Ollama uses when nobody says anything, and what its author has changed. */
+  const sampling = async (model: string) => {
+    const { parameters = "" } = await ollama.info(model).catch(() => ({ parameters: "" }));
+    const own = Object.fromEntries(
+      [...parameters.matchAll(/^(\w+)\s+(-?[\d.]+)$/gm)].map(([, k, v]) => [k, Number(v)]),
+    );
+    return Object.fromEntries(Object.entries(OLLAMA).map(([k, v]) => [k, own[k] ?? v]));
+  };
+  const state = async () => {
+    const models = await Promise.all(
+      Object.entries(family.models).map(async ([id, m]) => {
+        const base = family.bases[m.base];
+        const { window, limit, sees } = await catalog.about(base);
+        const factory = {
+          ...await sampling(base.ollama),
+          max_tokens: family.outputTokens,
+          context: limit,
+          effort: m.defaultEffort,
+          keep_minutes: base.resident ? -1 : 30,
+          compact_after: m.compact.after,
+          compact_before: m.compact.before ?? Math.floor(limit * 0.85),
+          compact_keep: m.compact.keep,
+        };
+        const efforts = Object.fromEntries(Object.entries(m.efforts).map(([e, { think }]) => [e, think]));
+        const most = Math.min(tuning.of(id).context ?? limit, limit);
+        return {
+          id,
+          name: m.name,
+          ollama: base.ollama,
+          factoryOllama: lineup.factoryOf(id),
+          defaultEffort: m.defaultEffort,
+          efforts,
+          window,
+          limit: most,
+          sees,
+          factory,
+        };
+      }),
+    );
+    return {
+      models,
+      settings: library.settings(),
+      conversations: library.list(),
+      status: await status(),
+    };
+  };
+  app.get("/app/state", async (c) => c.json(await state()));
+
+  /** Which model is behind each name. */
+  app.get("/app/bases", async (c) => c.json(await lineup.candidates()));
+  app.put("/app/models/:id/base", async (c) => {
+    const id = c.req.param("id");
+    if (!Object.hasOwn(family.models, id)) throw missing();
+    const { ollama } = await read(c, z.strictObject({ ollama: z.string().min(1).max(200).nullable() }));
+    await lineup.assign(id, ollama, c.req.raw.signal);
+    return c.json(await state());
+  });
+
+  app.put("/app/settings", async (c) => {
+    library.saveSettings(await read(c, settings));
+    return c.body(null, 204);
+  });
+
+  app.put("/app/order", async (c) => {
+    library.arrange((await read(c, z.strictObject({ ids: z.array(uuid).max(10_000) }))).ids);
+    return c.body(null, 204);
+  });
+
+  app.get("/app/search", (c) => c.json(library.search(c.req.query("q") ?? "")));
+
+  app.get("/app/conversations/:id", (c) => {
+    const found = library.get(idOf(c));
+    if (!found) throw missing();
+    return c.json(found);
+  });
+  app.put("/app/conversations/:id", async (c) => {
+    library.saveConversation({ id: idOf(c), ...await read(c, conversation) });
+    return c.body(null, 204);
+  });
+  app.put("/app/conversations/:id/messages/:message", async (c) => {
+    const id = idOf(c);
+    if (!library.get(id)) throw missing();
+    library.saveMessage(id, { id: idOf(c, "message"), ...await read(c, message) });
+    return c.body(null, 204);
+  });
+
+  /** With its files, and the summaries of any of its branches. */
+  app.delete("/app/conversations/:id", async (c) => {
+    const id = idOf(c);
+    const found = library.get(id);
+    if (!found) return c.body(null, 204);
+    await scheduler.interrupt(); // it could be writing the summary that is about to be deleted
+    for (const branch of branches(found.messages)) {
+      const talk = await compactor.open(branch.map(({ role, content }) => ({ role, content })), true);
+      if (!talk.summary) continue;
+      await Deno.remove(talk.summary.path).catch(() => {});
+      store.forgetSummary(talk.summary.path);
+    }
+    await shelf.removeAll(id);
+    library.remove(id);
+    return c.body(null, 204);
+  });
+
+  app.get("/app/conversations/:id/files", (c) => c.json(shelf.list(idOf(c)).map(publicFile)));
+  app.post("/app/conversations/:id/files", bodyLimit({ maxSize: MAX_FILE, onError: tooBig }), async (c) => {
+    const name = c.req.query("name") ?? "";
+    const file = await shelf.add(idOf(c), name, await c.req.raw.bytes(), "user");
+    // Better to know now than when somebody asks about it.
+    try {
+      if (kindOf(file.name) === "image") pictureOf(await shelf.bytes(file));
+      else if (kindOf(file.name) === "sound") sounds(await shelf.bytes(file));
+      else await shelf.document(file);
+    } catch (error) {
+      await shelf.remove(file);
+      throw new ApiError(400, "unreadable_file", (error as Error).message, "name");
+    }
+    return c.json(publicFile(file));
+  });
+  app.get("/app/files/:id", async (c) => {
+    const file = shelf.get(c.req.param("id"));
+    const bytes = file && await shelf.bytes(file).catch(() => null);
+    if (!file || !bytes) throw missing();
+    return send(file, bytes, c.req.query("download") !== undefined, c.req.header("range"));
+  });
+
+  app.get("/app/summaries/:file", async (c) => {
+    const text = await compactor.files.read(c.req.param("file"));
+    if (!text) throw missing();
+    return c.text(text);
+  });
+
+  // The page. Everything it needs is in one folder, which travels inside the executable.
+  const kept = new Map<string, Uint8Array<ArrayBuffer>>();
+  const page = async (name: string) => {
+    const bytes = kept.get(name) ?? await Deno.readFile(`${options.page}/${name}`).catch(() => null);
+    if (bytes && !options.dev) kept.set(name, bytes);
+    return bytes;
+  };
+  app.get("/:file?", async (c, next) => {
+    const name = c.req.param("file") || "index.html";
+    const extension = name.match(/^[a-z0-9-]+\.([a-z0-9]+)$/)?.[1];
+    if (!extension || !TYPES[extension]) return await next();
+    if (!session.isHere(c)) {
+      throw new ApiError(403, "not_here", "The interface only opens on the machine where Astral runs.");
+    }
+    const bytes = await page(name);
+    if (!bytes) return await next();
+    if (extension === "html") session.open(c);
+    return c.body(bytes, 200, {
+      "content-type": TYPES[extension],
+      "content-security-policy": POLICY,
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "cache-control": extension === "woff2" ? "max-age=31536000" : "no-cache",
+    });
+  });
+
+  return { app, session };
+}
+
+/** From each last message to the first one. */
+function branches(messages: MessageRow[]): MessageRow[][] {
+  const byId = new Map(messages.map((m) => [m.id, m]));
+  const parents = new Set(messages.map((m) => m.parent));
+  return messages.filter((m) => !parents.has(m.id)).map((leaf) => {
+    const branch: MessageRow[] = [];
+    for (let m: MessageRow | undefined = leaf; m; m = m.parent ? byId.get(m.parent) : undefined) {
+      branch.unshift(m);
+    }
+    return branch;
+  });
+}

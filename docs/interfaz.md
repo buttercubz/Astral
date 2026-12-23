@@ -1,0 +1,63 @@
+# La interfaz
+
+Una página en React que se sirve desde el propio Astral. Usa `/v1` para conversar, como cualquier otra app, y `/app` para lo suyo.
+
+**La idea:** una civilización avanzada que viene de las estrellas creó Astral como un regalo para la humanidad. De ahí salen el viaje de llegada, las constelaciones y la escritura de los títulos.
+
+## Qué se puede hacer
+
+- **Conversar**, con respuesta en directo que se puede parar. Editar un mensaje, repetir una respuesta o repetirla con otro modelo abre una rama; lo anterior no se pierde.
+- **Elegir quién contesta y cuánto piensa**, o dejarlo en Auto. Siempre se ve quién contestó y por qué.
+- **Adjuntar** imágenes, PDF, Word, Excel, texto y código, también arrastrando.
+- **Crear y cambiar imágenes, y hacer vídeos:** desde «+» o escribiéndolo. Si se entiende por cómo empieza el mensaje, sale una marca en la caja que se quita con un toque.
+- **Dictar, enviar notas de voz y conversar hablando.**
+- **Ver los archivos** de la conversación, ordenados por tipo, y las imágenes en grande.
+- **Buscar** en todas las conversaciones, fijarlas y ordenarlas por fecha o a mano.
+- **Ver la memoria** y cargar o descargar modelos.
+- **Ajustes:** claro u oscuro, español o inglés, sonidos, el viaje al abrir y la búsqueda en internet.
+- **Ajustes avanzados:** una página por constelación, con el modelo que usa y todos sus [parámetros](modelos.md#parámetros-de-cada-modelo).
+
+| Atajo | |
+|---|---|
+| ⌘K | buscar y órdenes rápidas |
+| ⌘⇧O | conversación nueva |
+| ⇧↵ | línea nueva |
+| Esc | parar |
+
+En Windows y Linux, Ctrl en vez de ⌘.
+
+## Cómo está hecha
+
+| | |
+|---|---|
+| `desk.ts` | lo que la página sabe y hace. Los componentes solo lo enseñan |
+| `api.ts` | todo lo que pide a Astral |
+| `strings.ts` | los textos, en español y en inglés |
+| `app.tsx`, `sidebar.tsx`, `composer.tsx`, `conversation.tsx` | la página, la barra lateral, la caja y la conversación |
+| `picks.tsx`, `dock.tsx`, `figure.tsx` | elegir modelo y esfuerzo, y las constelaciones como iconos |
+| `memory.tsx`, `settings.tsx`, `advanced.tsx`, `files.tsx` | los paneles |
+| `pictures.tsx`, `gallery.tsx`, `video.tsx`, `note.tsx` | imágenes, el visor, vídeos y notas de voz |
+| `guess.ts`, `make.ts` | entender que se pide una imagen, un vídeo o audio, y cómo se enseña |
+| `voice.tsx`, `voice/` | [hablar](imagen-video-voz.md#cómo-escucha-la-página): oír, trocear, decir y llevar el turno |
+| `universe.tsx`, `universe/`, `stars.ts` | el cielo |
+| `inscription.tsx`, `sounds.tsx` | la escritura y los sonidos |
+
+- **React 19, Tailwind 4 y `deno bundle`.** Sin Node ni Vite. La página compilada son un script, una hoja de estilos y tres letras: nada se carga de fuera.
+- **Los componentes de beUI, Panelo UI y OpenSource UI están copiados** en `ui/components` y `ui/lib`, no instalados, y se han adaptado. Sus licencias, en [THIRD_PARTY.md](../THIRD_PARTY.md).
+- **Las respuestas se enseñan con [markdown.tsx](../ui/astral/markdown.tsx)**, como elementos y nunca como HTML. Las fórmulas en LaTeX (`$…$`, `\(…\)`, `$$…$$` y `\[…\]`) las convierte Temml en MathML y las dibuja el navegador, sin fuentes propias. Un importe como «$5 y $10» no es una fórmula, y lo que no se entienda se queda como estaba escrito.
+
+## El cielo
+
+Es real: 8.948 estrellas del catálogo Hipparcos, dibujadas con Babylon.js. En la esfera todas están a la misma distancia, como se ven desde aquí. Al elegir un modelo la cámara entra, cada estrella va a su sitio de verdad y la figura se deshace.
+
+**La tarjeta gráfica es para los modelos.** El cielo dibuja treinta veces por segundo y nada si está quieto. En una conversación se quita de la página: no gasta mientras alguien contesta.
+
+El viaje de llegada dura 9,5 segundos. Sale una vez al día, siempre o nunca, según los ajustes; se salta con una tecla y no aparece con «reducir movimiento».
+
+## Reglas de aspecto
+
+- **Un color por constelación**, solo en su nombre, su figura y el botón de enviar.
+- **El movimiento explica algo** y dura poco. Se respeta «reducir movimiento».
+- **Las transparencias llevan siempre desenfoque.**
+- **Se dice lo que pasa:** si un modelo se está cargando, si hay algo por delante o cuánto le falta a un vídeo.
+- **Todo texto, en los dos idiomas**, en `strings.ts`.

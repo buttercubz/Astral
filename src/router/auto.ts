@@ -1,0 +1,207 @@
+/**
+ * `astral-auto`: which model and how much effort. A model may sort the request first (`sorter` in the family), and
+ * then comes what can be told without asking anybody.
+ *
+ * Getting it wrong has to be harmless, so every doubt goes upwards: what is seen in the request can only raise the
+ * level, a conversation never goes down from the one it has already needed, and a request nobody has sorted is a 2.
+ */
+
+import { z } from "zod";
+import type { Effort } from "../../config/family.ts";
+import type { Ollama, OllamaChat, OllamaMessage } from "../ollama/client.ts";
+import type { Make } from "../painter/studio.ts";
+
+export const AUTO = "astral-auto";
+
+/** What auto announces has to hold for the ones that get the long conversations. */
+export const AUTO_CHOICES = ["astral-lupus", "astral-draco"];
+
+const LONG_TOKENS = 6_000;
+/** The most that sorting reads and writes. */
+export const SORTER_TOKENS = 3_000;
+
+/**
+ * By difficulty. For 1 the design leaves it between Corvus thinking and Lupus without thinking; it is Lupus because
+ * those are mostly texts to rewrite, where Corvus gets 6 out of 10 in Spanish.
+ */
+const LEVELS: { name: string; effort: Effort }[] = [
+  { name: "astral-corvus", effort: "low" },
+  { name: "astral-lupus", effort: "low" },
+  { name: "astral-lupus", effort: "medium" },
+  { name: "astral-draco", effort: "medium" },
+  { name: "astral-draco", effort: "high" },
+];
+
+const KINDS = {
+  chat: "talk, explain, translate, correct, write a text, reason, or answer about an attached picture",
+  code: "write, fix, explain or review code, SQL, regular expressions, shell commands or databases",
+  image: "create a new picture, logo, icon or drawing",
+  image_edit: "change the attached picture",
+  speech: "only say something out loud or turn a text into audio",
+  transcribe: "turn an attached audio into text",
+  research: "facts from the internet that change with time, or a given web page, or sources",
+  browse: "click, log in, filter or fill forms on a web site",
+  files: "read an attached document or spreadsheet, or create, change or search files",
+};
+type Kind = keyof typeof KINDS;
+
+const sorted = z.object({
+  main: z.enum(Object.keys(KINDS) as [Kind]),
+  spoken: z.boolean(),
+  new_picture: z.boolean(),
+  todays_internet: z.boolean(),
+  document: z.boolean(),
+  difficulty: z.int().min(0).max(4),
+});
+export type Sorted = z.infer<typeof sorted>;
+
+/** Measured as it is, in Spanish. Changing a word means measuring it again. */
+const INSTRUCTIONS =
+  `You classify requests for an assistant. Do not answer the request. Reply only with the JSON.
+
+main, the one thing it mostly asks for:
+${Object.entries(KINDS).map(([kind, what]) => `- ${kind}: ${what}`).join("\n")}
+
+spoken: true only if the user asks to hear the answer or to get it as audio
+new_picture: true only if the user asks for a picture to be made
+todays_internet: true only if the answer changes with time or is on a given web page
+document: true only if it reads an attached document or must create, change or search a file
+difficulty: 0 greeting, thanks or one-word fact; 1 short and easy; 2 a normal explanation or summary; 3 several steps, planning, comparing or debugging; 4 a proof or a very hard problem
+
+Examples:
+"buenas noches" -> {"main":"chat","spoken":false,"new_picture":false,"todays_internet":false,"document":false,"difficulty":0}
+"pintame un barco en una tormenta" -> {"main":"image","spoken":false,"new_picture":true,"todays_internet":false,"document":false,"difficulty":1}
+"que noticias hay hoy de la nasa" -> {"main":"research","spoken":false,"new_picture":false,"todays_internet":true,"document":false,"difficulty":2}
+"cuanto pesa un litro de agua" -> {"main":"chat","spoken":false,"new_picture":false,"todays_internet":false,"document":false,"difficulty":0}
+"[attachment: factura.pdf] cuanto tengo que pagar? dimelo en audio" -> {"main":"files","spoken":true,"new_picture":false,"todays_internet":false,"document":true,"difficulty":1}`;
+
+const bool = { type: "boolean" };
+const SCHEMA = {
+  type: "object",
+  required: ["main", "spoken", "new_picture", "todays_internet", "document", "difficulty"],
+  properties: {
+    main: { type: "string", enum: Object.keys(KINDS) },
+    spoken: bool,
+    new_picture: bool,
+    todays_internet: bool,
+    document: bool,
+    difficulty: { type: "integer", minimum: 0, maximum: 4 },
+  },
+};
+
+/** Asks a model what the last message wants. Null if it does not manage. Call it during a turn. */
+export async function sort(
+  ollama: Ollama,
+  sorter: Pick<OllamaChat, "model" | "keep_alive" | "think"> & { num_ctx: number },
+  messages: OllamaMessage[],
+  attached: string[],
+  signal: AbortSignal,
+): Promise<Sorted | null> {
+  const last = messages.findLast((m) => m.role === "user");
+  if (!last) return null;
+  // The beginning and the end are enough to know what is wanted, and a whole document would take a while to read.
+  const { content } = last;
+  const text = content.length > 4_000
+    ? `${content.slice(0, 3_000)}\n[...]\n${content.slice(-1_000)}`
+    : content;
+  const names = last.images && !attached.length ? ["image.jpg"] : attached;
+  const request = names.map((n) => `[attachment: ${n}] `).join("") + text;
+  try {
+    let json = "";
+    const chat = {
+      model: sorter.model,
+      keep_alive: sorter.keep_alive,
+      messages: [{ role: "system" as const, content: INSTRUCTIONS }, {
+        role: "user" as const,
+        content: request,
+      }],
+      think: sorter.think,
+      format: SCHEMA,
+      options: { temperature: 0, num_ctx: sorter.num_ctx, num_predict: sorter.think ? 3_000 : 200 },
+    };
+    for await (const chunk of ollama.chat(chat, signal)) json += chunk.message?.content ?? "";
+    return sorted.parse(JSON.parse(json));
+  } catch {
+    signal.throwIfAborted();
+    return null;
+  }
+}
+
+export interface Seen {
+  messages: OllamaMessage[];
+  tokens: number;
+  /** The level this same conversation has already needed. */
+  before?: number;
+  /** There are documents attached. */
+  files?: boolean;
+  /** Draco is in memory. Then nobody sorts: changing models costs more than letting the most capable one answer. */
+  draco?: boolean;
+  /** The client shows pictures and there is somebody to paint them. */
+  paints?: boolean;
+  /** The same with the videos. */
+  films?: boolean;
+  /** There is one to change, attached or made before. */
+  picture?: boolean;
+}
+
+export interface Choice {
+  name: string;
+  effort: Effort;
+  level: number;
+  why: string;
+  /** No model has to answer: it is only a picture. */
+  make?: Make;
+}
+
+export function choose(
+  request: Sorted | null,
+  {
+    messages,
+    tokens,
+    before = 0,
+    files = false,
+    draco = false,
+    paints = false,
+    films = false,
+    picture = false,
+  }: Seen,
+): Choice {
+  const last = messages.findLast((m) => m.role === "user")?.content ?? "";
+  // A long text goes to Lupus even so, because it reads almost 5 times faster.
+  const stays = !request && draco && tokens <= LONG_TOKENS;
+  let level = request?.difficulty ?? (stays ? 3 : 2);
+  let why = request ? `${request.main}, difficulty ${level}` : stays ? "already in memory" : "everyday";
+  const atLeast = (minimum: number, reason: string) => {
+    if (level < minimum) [level, why] = [minimum, reason];
+  };
+
+  if (/pi[eé]nsa(te)?lo( muy| bien)? a fondo/i.test(last)) {
+    return { name: "astral-cetus", effort: "medium", level: 4, why: "asked to think it through" };
+  }
+  // The level of the conversation stays as it was: a picture says nothing about it.
+  // Whoever sorts has not learnt about videos: for it they are pictures, and painting one instead would be wrong.
+  const video = /\bv[ií]deos?\b|\bclips?\b/i.test(last) &&
+    ["image", "image_edit"].includes(request?.main ?? "");
+  if (video && films) return { ...LEVELS[0], level: before, why: "films", make: "video" };
+  if (video) atLeast(2, "video");
+  if (!video && paints && request?.main === "image") {
+    return { ...LEVELS[0], level: before, why: "paints", make: "image" };
+  }
+  if (!video && paints && picture && request?.main === "image_edit") {
+    return { ...LEVELS[0], level: before, why: "paints", make: "edit" };
+  }
+  if (paints && request?.new_picture) atLeast(2, "image"); // among other things, and the small one does not paint
+  if (request?.main === "code" || last.includes("```")) atLeast(3, "code");
+  if (request?.main === "browse") atLeast(3, "browse");
+  if (request?.main === "files" || request?.document) atLeast(2, "document");
+  // If nobody draws, and nothing speaks or listens yet, somebody has to explain it.
+  if (request && ["image", "image_edit", "speech", "transcribe"].includes(request.main)) {
+    atLeast(2, request.main);
+  }
+  if (request?.todays_internet) atLeast(2, "internet");
+  if (files) atLeast(2, "document");
+  if (messages.some((m) => m.images)) atLeast(2, "image");
+  if (tokens > LONG_TOKENS) atLeast(2, "long text");
+  atLeast(before, "same conversation");
+  return { ...LEVELS[level], level, why };
+}

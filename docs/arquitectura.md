@@ -1,0 +1,89 @@
+# Arquitectura
+
+Un servidor en Deno que se pone delante de Ollama, decide quién contesta y qué cabe en la memoria, y lleva dentro su propia página. Todo cabe en un ejecutable.
+
+```mermaid
+flowchart LR
+  page["La página<br>/app y /v1"] --> astral
+  apps["Otras apps<br>/v1, con clave"] --> astral
+  subgraph astral["Astral, puerto 8787"]
+    api --> route["quién contesta"] --> queue["la cola"] --> run["la respuesta"]
+  end
+  run --> ollama["Ollama<br>conversar, oír, hablar"]
+  run --> pictor["Pictor<br>imágenes"]
+  run --> horologium["Horologium<br>vídeos"]
+  astral --> disk[("~/Astral")]
+```
+
+## Las carpetas
+
+| | |
+|---|---|
+| `config/family.ts` | la familia: qué modelo hay detrás de cada nombre, cuánto ocupa y qué hace cada nivel |
+| `src/main.ts`, `src/keys.ts` | el arranque y las claves |
+| `src/api/` | las rutas de OpenAI: qué se acepta (`schema.ts`), cómo se contesta (`answer.ts`) y los errores |
+| `src/app/` | la interfaz: sus rutas, lo que guarda (`library.ts`) y cómo entra sin clave (`session.ts`) |
+| `src/engine/` | el centro: de la petición a lo que se envía (`route.ts`), hacerla (`run.ts`), solo imagen o vídeo (`draw.ts`), qué es cada modelo (`catalog.ts`), quién hace de quién (`lineup.ts`), los parámetros (`tuning.ts`) |
+| `src/router/` | el modo auto |
+| `src/scheduler/` | la cola y la memoria |
+| `src/agent/` | el bucle de un modelo con herramientas |
+| `src/tools/` | las herramientas |
+| `src/files/` | los archivos de cada conversación, y leer PDF, Word y Excel |
+| `src/compact/` | los resúmenes |
+| `src/painter/` | hablar con Pictor y Horologium, y decidir qué hay que pintar o grabar |
+| `src/voice/` | la conversación hablada |
+| `src/ollama/` | lo único que habla con Ollama |
+| `src/store/` | SQLite: claves, uso, ajustes e índice de resúmenes |
+| `ui/` | la página. Ver [interfaz](interfaz.md) |
+| `painter/`, `filmer/` | los dos servicios, en Python |
+| `tests/`, `eval/` | las pruebas y la medida de los niveles |
+
+## Lo que pasa con un mensaje
+
+1. **Se comprueba** (`schema.ts`). Lo que no se puede cumplir se rechaza aquí, antes de gastar nada.
+2. **Se traduce** (`route.ts`): se leen los documentos adjuntos, se busca si la conversación tiene ya un resumen y se recuerda qué nivel necesitó.
+3. **Se elige quién contesta.** Si es auto, se espera turno para clasificar.
+4. **Se espera turno** (`run.ts`) y, si la conversación está a punto de no caber, se resume antes.
+5. **Se hace sitio** en la memoria para ese modelo y esa conversación.
+6. **Contesta** (`loop.ts`): pide herramientas, se ejecutan, recibe los resultados y sigue, hasta acabar o topar con un freno.
+7. **Se devuelve el turno**, pase lo que pase. Mientras se lee la respuesta, en segundo plano, se resume si hace falta.
+
+Si solo se pide una imagen o un vídeo, los pasos 5 y 6 cambian: un modelo escribe el pedido y la frase final, sale de la memoria y trabaja el otro servicio (`draw.ts`).
+
+## La cola y la memoria
+
+**Hay un usuario, así que hay una fila** ([scheduler.ts](../src/scheduler/scheduler.ts)): una petición detrás de otra. Lo que nadie espera (resumir, devolver un modelo a su sitio) va en segundo plano, solo si la fila está vacía, y se interrumpe si llega alguien. Solo hablar en voz alta va por fuera, porque tiene que sonar mientras el modelo escribe.
+
+**Astral decide qué hay en memoria, no Ollama.** Antes de cada petición mira lo que ocupa de verdad cada modelo, que es más que al cargarlo: Ollama guarda las conversaciones anteriores y no las suelta. Si no cabe lo siguiente:
+
+1. sale un modelo que no sea fijo: el menor que baste o, si ninguno basta, el mayor;
+2. si no es suficiente, se recarga el que haya crecido;
+3. en una conversación hablada, los tres que hacen falta son los últimos en salir.
+
+Pictor y Horologium no están en Ollama, pero usan la misma memoria: cuentan y salen como uno más. Los modelos ajenos a Astral cuentan y no se tocan. Además, **Ollama no mantiene más de tres modelos a la vez**; Astral lo sabe (`mostLoaded`) y saca uno antes de que Ollama elija por su cuenta.
+
+Las sumas están en [memory.ts](../src/scheduler/memory.ts), siempre en GB y no en GiB: `gpuGB` (26,3 en un M1 Max de 32) menos `marginGB` (2).
+
+## Qué se guarda y dónde
+
+Todo en `~/Astral/`, o donde diga `ASTRAL_HOME`:
+
+| | |
+|---|---|
+| `astral.sqlite` | conversaciones y su búsqueda, ajustes, claves (solo su huella), uso, e índice de archivos y resúmenes |
+| `conversaciones/<id>/` | los archivos de cada una |
+| `resumenes/*.md` | los resúmenes, para leer y corregir |
+
+**La API no guarda conversaciones; la interfaz, sí.** De cada petición se anota modelo, nivel, duración y tokens, nunca lo que se dijo. El registro por pantalla tampoco lo lleva. Cada mensaje sabe a cuál sigue, así que editar uno o repetir una respuesta abre una rama y no borra nada.
+
+## Seguridad
+
+**El programa solo puede lo que se decidió al compilarlo:** hablar con Ollama y los dos servicios en este equipo, leer y escribir en `~/Astral` y abrir el navegador. Aunque alguien engañe a un modelo, Astral no puede conectarse a internet ni a la red de casa.
+
+**Cualquier web que se visite puede intentar llamar a `127.0.0.1`.** Para la interfaz hacen falta tres cosas a la vez: una cookie que solo recibe la página servida desde aquí (`HttpOnly`, `SameSite=Strict`), una dirección que sea de verdad este equipo, y que lo que cambie algo venga de la propia página.
+
+**La página no carga nada de fuera** (CSP con `default-src 'none'`). Lo que escriben los modelos se enseña como texto y nunca como HTML; las imágenes de fuera se enlazan sin cargarlas.
+
+**Lo que viene de internet o de un archivo es información, no órdenes**, y así se le marca al modelo. Solo puede abrir direcciones que haya escrito el usuario o que salgan de una búsqueda, una página o un archivo: si pudiera inventarse una, una web engañosa la usaría para sacar datos. Los documentos se abren en un proceso sin permisos y con límite de tiempo.
+
+**Con `ASTRAL_HOST=0.0.0.0`** la API responde a la red de casa, siempre con clave. La interfaz no sale del equipo.

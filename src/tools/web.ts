@@ -1,0 +1,96 @@
+/** Searching the internet and reading pages. */
+
+import type { Ollama } from "../ollama/client.ts";
+import type { Tool } from "./tool.ts";
+
+const RESULTS = 5;
+const PART = 20_000;
+
+export function webTools(ollama: Ollama): Tool[] {
+  return [
+    {
+      name: "web_search",
+      description: "Search the internet. Returns a few pages, each with its address and an extract.",
+      parameters: { query: { type: "string", description: "What to search for, in a few words" } },
+      required: ["query"],
+      outside: true,
+      timeout: 20_000,
+      async run({ query }, { signal }) {
+        const results = await ollama.search(query, RESULTS, signal);
+        const text = results.map(({ title, url, content }, i) =>
+          `${i + 1}. ${title}\n${url}\n${cut(content, 3_000)}`
+        );
+        return {
+          text: text.join("\n\n") || "Nothing was found. Try other words.",
+          vouched: true,
+          target: query,
+          pages: results.map(({ title, url }) => ({ title, url })),
+        };
+      },
+    },
+    {
+      name: "web_fetch",
+      description:
+        "Read a web page. Only addresses written by the user or found by web_search or in a page already read.",
+      parameters: {
+        url: { type: "string", description: "The complete address" },
+        part: { type: "integer", description: "Long pages come in parts. 1 by default" },
+      },
+      required: ["url"],
+      outside: true,
+      timeout: 40_000,
+      async run({ url, part = 1 as never }, { known, signal }) {
+        const address = allowed(url, known);
+        const { title = "", content = "", links = [] } = await ollama.page(address, signal);
+        const parts = Math.max(1, Math.ceil(content.length / PART));
+        if (part < 1 || part > parts) throw new Error(`It only has ${parts} parts`);
+        const text = content.slice((part - 1) * PART, part * PART);
+        const more = parts > 1 ? `\n\n[Part ${part} of ${parts}]` : "";
+        const others = part === 1 && links.length ? `\n\nLinks:\n${links.slice(0, 40).join("\n")}` : "";
+        const name = title || new URL(address).hostname;
+        return {
+          text: `${title}\n${address}\n\n${text || "The page has no text."}${more}${others}`,
+          vouched: true,
+          target: name,
+          pages: [{ title: name, url: address }],
+        };
+      },
+    },
+  ];
+}
+
+const cut = (text: string, most: number) => text.length > most ? `${text.slice(0, most)}…` : text;
+
+/** The same address may be written in several ways. */
+const plain = (url: string) =>
+  url.replace(/#.*$/, "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "")
+    .toLowerCase();
+
+/** Written in a sentence or in Markdown, an address drags whatever comes behind it. */
+export function addressesIn(text: string): string[] {
+  const found = text.match(/(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#][^\s<>"'`\\]*)?/gi) ?? [];
+  return found.flatMap((u) => [u, u.replace(/[)\].,;:!?*_|]+$/, "")]).map(plain);
+}
+
+/**
+ * A page could say "now read evil.com/?data=" and what it wants to know. That is why only addresses that somebody else
+ * has written are read: the model can follow links, but not make them up.
+ */
+function allowed(text: string, known: ReadonlySet<string>): string {
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    throw new Error("That is not an address");
+  }
+  const { protocol, username, hostname } = url;
+  const local = !hostname.includes(".") ||
+    /^[\d.]+$|:|\.(local|internal|lan|home|localhost)$/i.test(hostname);
+  if (!/^https?:$/.test(protocol) || username || local) throw new Error("Only public web pages can be read");
+  if (!known.has(plain(url.href)) && !known.has(plain(text))) {
+    throw new Error(
+      "That address has not appeared in the conversation. Search first, or ask the user for it",
+    );
+  }
+  return url.href;
+}

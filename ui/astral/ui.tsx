@@ -1,0 +1,233 @@
+/** Small shared pieces. */
+
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  type ComponentProps,
+  createContext,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils.ts";
+import { desk } from "./desk.ts";
+import { type Say, speaker } from "./strings.ts";
+
+export const SayContext = createContext<Say>(speaker("es"));
+export const useSay = () => useContext(SayContext);
+export const useDesk = () => useSyncExternalStore(desk.subscribe, desk.get);
+
+/** In the language of the page, which may not be the one of the browser. */
+export const number = (n: number, decimals = 0) =>
+  n.toLocaleString(document.documentElement.lang, {
+    maximumFractionDigits: decimals,
+    minimumFractionDigits: decimals,
+  });
+
+export const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+export function IconButton({ label, className, ...props }: ComponentProps<"button"> & { label: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground max-sm:size-11 [&_svg]:size-[18px]",
+        focus,
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function useMedia(query: string) {
+  const media = useMemo(() => matchMedia(query), [query]);
+  return useSyncExternalStore((changed) => {
+    media.addEventListener("change", changed);
+    return () => media.removeEventListener("change", changed);
+  }, () => media.matches);
+}
+
+/** `now` advances while `running`, to tell how long something has been going on. */
+export function useClock(running: boolean) {
+  const [now, set] = useState(Date.now);
+  useEffect(() => {
+    if (!running) return;
+    set(Date.now());
+    const timer = setInterval(() => set(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [running]);
+  return now;
+}
+
+/**
+ * Something small to choose from, over its button; on a phone, over the whole box. Arrows move, Escape and a click
+ * outside close it, and the focus goes back to the button.
+ */
+export function Picker({ label, trigger, triggerClass, panelClass, children }: {
+  label: string;
+  trigger: ReactNode;
+  triggerClass?: string;
+  panelClass?: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const reduce = useReducedMotion();
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const close = () => {
+    setOpen(false);
+    button.current?.focus({ preventScroll: true });
+  };
+  const options = () => [...panel.current?.querySelectorAll<HTMLElement>("[role=radio]") ?? []];
+
+  useEffect(() => {
+    if (!open) return;
+    const all = options();
+    (all.find((o) => o.ariaChecked === "true") ?? all[0])?.focus({ preventScroll: true });
+    const outside = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      return close();
+    }
+    if (e.key === "Tab") return setOpen(false);
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const all = options();
+    all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length]?.focus();
+  };
+
+  return (
+    <div ref={root} className="sm:relative">
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          "flex h-10 items-center gap-2 rounded-xl px-2.5 text-[15px] transition-colors hover:bg-foreground/[0.06] aria-expanded:bg-foreground/[0.06] max-sm:h-11",
+          focus,
+          triggerClass,
+        )}
+      >
+        {trigger}
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={panel}
+            role="radiogroup"
+            aria-label={label}
+            onKeyDown={onKeyDown}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: .98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: reduce ? 0 : 5, transition: { duration: .1 } }}
+            transition={{ duration: .2, ease: [.16, 1, .3, 1] }}
+            className={cn(
+              "astral-menu absolute right-2 bottom-full z-50 mb-2 origin-bottom-right rounded-2xl border border-border p-1.5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.28)] sm:right-0",
+              panelClass,
+            )}
+          >
+            {children(close)}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function Option({ chosen, className, ...props }: ComponentProps<"button"> & { chosen: boolean }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={chosen}
+      tabIndex={chosen ? 0 : -1}
+      className={cn(
+        "grid w-full items-center rounded-xl px-3 text-left transition-colors outline-none hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.07] aria-checked:bg-foreground/[0.05]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** The browser's own dialog: it keeps the focus inside and closes with Escape. */
+export function Dialog({ title, onClose, children, wide }: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const say = useSay();
+  const element = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = element.current!;
+    if (!dialog.open) dialog.showModal();
+    // Not on the button to close, which is what the browser would choose.
+    (dialog.querySelector<HTMLElement>("[data-first]") ?? dialog).focus();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={element}
+      tabIndex={-1}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === element.current && onClose()}
+      className={cn(
+        "m-auto w-full overflow-hidden astral-menu rounded-3xl border border-border p-0 text-foreground outline-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none",
+        "transition-[opacity,translate] duration-200 ease-out starting:translate-y-3 starting:opacity-0",
+        wide ? "sm:max-w-2xl" : "sm:max-w-md",
+      )}
+    >
+      <div className="flex max-h-[min(86dvh,46rem)] flex-col">
+        <div className="flex items-center justify-between gap-4 pt-4 pr-4 pb-2 pl-6">
+          <h2 className="text-lg font-medium">{title}</h2>
+          <IconButton label={say("close")} onClick={onClose}>
+            <X strokeWidth={1.75} />
+          </IconButton>
+        </div>
+        <div className="min-h-0 overflow-y-auto px-6 pb-6 [scrollbar-width:thin]">{children}</div>
+      </div>
+    </dialog>
+  );
+}
+
+export function Button(
+  { kind = "quiet", className, ...props }: ComponentProps<"button"> & { kind?: "main" | "quiet" | "danger" },
+) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "h-10 rounded-xl px-4 text-[15px] font-medium transition-[background-color,opacity] max-sm:h-11",
+        kind === "main" && "bg-foreground text-background hover:opacity-85",
+        kind === "quiet" && "border border-border hover:bg-foreground/[0.05]",
+        kind === "danger" && "bg-destructive text-background hover:opacity-85",
+        focus,
+        className,
+      )}
+      {...props}
+    />
+  );
+}

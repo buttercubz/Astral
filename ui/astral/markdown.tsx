@@ -1,0 +1,146 @@
+/**
+ * What the models write, as elements and never as HTML: whatever tags they produce are shown as text. Only formulas
+ * are drawn in another way: see `formula.tsx`. Images from
+ * outside are not loaded either, only linked, because asking for one would tell somebody that it was seen.
+ */
+
+import type { Token, Tokens } from "marked";
+import { Fragment, memo, type ReactNode, useMemo } from "react";
+import { CodeBlock } from "@/components/agents/code-block.tsx";
+import { Formula } from "./formula.tsx";
+import { type Formulated, read } from "./math.ts";
+
+export const Markdown = memo(function Markdown({ text, live = false }: { text: string; live?: boolean }) {
+  const blocks = useMemo(() => read(text), [text]);
+  return (
+    <div className="astral-text" data-live={live || undefined}>
+      {blocks.map((token, i) => (
+        <Block key={i} token={token} raw={token.raw} live={live && i === blocks.length - 1} />
+      ))}
+    </div>
+  );
+});
+
+/** While an answer grows, only its last block changes. */
+const Block = memo(
+  function Block({ token, live }: { token: Token; raw: string; live: boolean }) {
+    return <>{block(token, live)}</>;
+  },
+  (a, b) => a.raw === b.raw && a.live === b.live,
+);
+
+const HEADINGS = ["h2", "h3", "h4", "h5", "h6", "h6"] as const;
+
+function block(token: Token, live = false): ReactNode {
+  switch (token.type) {
+    case "space":
+      return null;
+    case "heading": {
+      const Heading = HEADINGS[token.depth - 1];
+      return <Heading>{inline(token.tokens)}</Heading>;
+    }
+    case "paragraph":
+      return <p>{inline(token.tokens)}</p>;
+    case "code":
+      return (
+        <CodeBlock
+          code={token.text}
+          language={token.lang?.split(/\s/)[0] || "text"}
+          status={live ? "streaming" : "complete"}
+          showLineNumbers={false}
+          maxHeight={560}
+        />
+      );
+    case "blockquote":
+      return <blockquote>{token.tokens?.map((t, i) => <Fragment key={i}>{block(t)}</Fragment>)}</blockquote>;
+    case "list": {
+      const { ordered, start, items } = token as Tokens.List;
+      const list = items.map((item, i) => (
+        <li key={i} data-task={item.task || undefined}>
+          {item.task && <input type="checkbox" checked={item.checked} readOnly tabIndex={-1} />}
+          {item.tokens.filter((t) => t.type !== "checkbox").map((t, j) => (
+            <Fragment key={j}>
+              {t.type === "text" ? inline((t as Tokens.Text).tokens) ?? plain(t) : block(t)}
+            </Fragment>
+          ))}
+        </li>
+      ));
+      return ordered ? <ol start={start || 1}>{list}</ol> : <ul>{list}</ul>;
+    }
+    case "table": {
+      const { header, rows, align } = token as Tokens.Table;
+      const side = (i: number) => ({ textAlign: align[i] ?? undefined });
+      return (
+        <div className="astral-table">
+          <table>
+            <thead>
+              <tr>{header.map((c, i) => <th key={i} style={side(i)}>{inline(c.tokens)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={i}>{row.map((c, j) => <td key={j} style={side(j)}>{inline(c.tokens)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    case "math":
+      return formula(token);
+    case "hr":
+      return <hr />;
+    case "text":
+      return <p>{inline((token as Tokens.Text).tokens) ?? plain(token)}</p>;
+    default:
+      return <p>{token.raw}</p>;
+  }
+}
+
+function inline(tokens?: Token[]): ReactNode {
+  return tokens?.map((t, i) => <Fragment key={i}>{span(t)}</Fragment>);
+}
+
+function span(token: Token): ReactNode {
+  switch (token.type) {
+    case "strong":
+      return <strong>{inline(token.tokens)}</strong>;
+    case "em":
+      return <em>{inline(token.tokens)}</em>;
+    case "del":
+      return <del>{inline(token.tokens)}</del>;
+    case "codespan":
+      return <code>{token.text}</code>;
+    case "math":
+      return formula(token);
+    case "br":
+      return <br />;
+    case "link":
+      return <Link href={token.href}>{inline(token.tokens)}</Link>;
+    case "image":
+      return <Link href={token.href}>{token.text || token.href}</Link>;
+    case "text":
+      return inline((token as Tokens.Text).tokens) ?? plain(token);
+    case "escape":
+      return plain(token);
+    default:
+      return token.raw;
+  }
+}
+
+function formula(token: Token): ReactNode {
+  const { text, display, raw } = token as unknown as Formulated;
+  return <Formula tex={text} display={display} raw={raw} />;
+}
+
+/** marked escapes for HTML, and here there is none. */
+const plain = (token: Token) =>
+  ("text" in token ? String(token.text) : token.raw)
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(
+      /&amp;/g,
+      "&",
+    );
+
+function Link({ href, children }: { href: string; children: ReactNode }) {
+  if (!/^(https?:|mailto:)/i.test(href)) return <>{children}</>;
+  return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+}

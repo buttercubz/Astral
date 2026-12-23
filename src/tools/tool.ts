@@ -1,0 +1,85 @@
+/** What a tool is. */
+
+import type { StoredFile } from "../files/shelf.ts";
+import type { ToolSpec } from "../ollama/client.ts";
+
+/** Painting goes in a few steps, and 0 is getting ready. Filming tells what part is done, and the seconds left. */
+export type Progress =
+  | { event: "painting"; step: number; of: number }
+  | { event: "filming"; progress: number; left: number };
+
+/** What the tools may need from the request they serve. */
+export interface Desk {
+  /** Where what it writes goes. */
+  space: string;
+  /** The files it can see: the ones of the conversation and the attached ones. */
+  files: () => StoredFile[];
+  /** The web addresses that somebody other than the model has written. */
+  known: ReadonlySet<string>;
+  /** For what takes long: how far it has got. */
+  tell: (progress: Progress) => void;
+  signal: AbortSignal;
+}
+
+export interface Outcome {
+  /** For the model. */
+  text: string;
+  /** In base64, for the ones that see. */
+  images?: string[];
+  /** What it says does not come from a model, so the addresses in it can be followed. */
+  vouched?: boolean;
+  /** For whoever watches: what it was about, the pages it found or the file it wrote. */
+  target?: string;
+  pages?: { title: string; url: string }[];
+  file?: { id: string; name: string; size: number };
+  /** The answer can end here, with these words: nobody has to read the result. */
+  words?: string;
+}
+
+/** It is not the model's fault nor will it work by trying again, so whoever watches has to know why. */
+export class Unavailable extends Error {
+  constructor(readonly why: "signed_out" | "no_credit", message: string) {
+    super(message);
+  }
+}
+
+export interface Tool {
+  name: string;
+  description: string;
+  parameters: Record<string, { type: "string" | "integer"; description: string }>;
+  required: string[];
+  /** It comes from outside, so it may contain orders for the model. */
+  outside?: boolean;
+  /** Only for models that see. */
+  shows?: boolean;
+  /** It may take the model out of memory. */
+  displaces?: boolean;
+  timeout: number;
+  /** Whatever it throws is told to the model, which may try something else. */
+  run: (input: Input, desk: Desk) => Promise<Outcome>;
+}
+
+/** What the model has filled in, already checked. */
+export type Input = Record<string, string & number>;
+
+export const specOf = ({ name, description, parameters, required }: Tool): ToolSpec => ({
+  type: "function",
+  function: { name, description, parameters: { type: "object", properties: parameters, required } },
+});
+
+/** Models send numbers as text and leave out what is needed. The first is understood, and the second is explained. */
+export function check({ parameters, required }: Tool, given: Record<string, unknown>): Input {
+  const input: Record<string, unknown> = {};
+  for (const [name, { type }] of Object.entries(parameters)) {
+    const value = given[name];
+    if (value === undefined || value === null || value === "" && type === "integer") {
+      if (required.includes(name)) throw new Error(`'${name}' is missing`);
+      continue;
+    }
+    if (type === "integer") {
+      if (!Number.isInteger(Number(value))) throw new Error(`'${name}' has to be a whole number`);
+      input[name] = Number(value);
+    } else input[name] = typeof value === "string" ? value : JSON.stringify(value);
+  }
+  return input as Input;
+}

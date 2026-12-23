@@ -1,0 +1,231 @@
+/**
+ * Which model is behind each name. `family.ts` has the ones it comes with, and the user can put another one that is
+ * installed in Ollama. What is known about the new one is what Ollama says, what it takes once loaded, and a guess.
+ */
+
+import { type Base, type Effort, type Family, type Model, type Think } from "../../config/family.ts";
+import { ApiError } from "../api/errors.ts";
+import { type Ollama, OllamaError, type OllamaInfo, sameModel } from "../ollama/client.ts";
+import { tokensThatFit } from "../scheduler/memory.ts";
+import type { Scheduler } from "../scheduler/scheduler.ts";
+import type { Store } from "../store/store.ts";
+import { type Catalog, windowOf } from "./catalog.ts";
+
+/** The one that is always in memory has to be small, or the rest would not fit next to it. */
+const SMALL_GB = 4;
+/** With less conversation than this it is of no use. */
+const LEAST_TOKENS = 8_192;
+
+type Team = Pick<Family, "bases" | "models">;
+interface Chosen {
+  base: Base;
+  /** The ways of thinking it has. */
+  values: Think[];
+}
+interface Saved {
+  chosen: Record<string, Chosen>;
+  /** What each one takes just loaded, in GB. */
+  measured: Record<string, number>;
+}
+
+export interface Candidate {
+  ollama: string;
+  sizeGB: number;
+  memoryGB: number;
+  /** `memoryGB` has been seen, and is not a guess. */
+  measured: boolean;
+  fits: boolean;
+  sees: boolean;
+  tools: boolean;
+  thinks: boolean;
+  window: number | null;
+  /** Who uses it now. */
+  models: string[];
+}
+
+export class Lineup {
+  readonly #factory: Team;
+
+  constructor(
+    readonly family: Family,
+    readonly ollama: Ollama,
+    readonly catalog: Catalog,
+    readonly scheduler: Scheduler,
+    readonly store: Store,
+  ) {
+    this.#factory = structuredClone({ bases: family.bases, models: family.models });
+    Object.assign(family, this.#team(this.#saved().chosen));
+  }
+
+  /** The one a name comes with. */
+  factoryOf = (id: string) => this.#factory.bases[this.#factory.models[id].base].ollama;
+
+  /** On starting: whoever is not installed any more gives its place back. What was chosen is kept, in case it returns. */
+  async check(): Promise<void> {
+    const { chosen } = this.#saved();
+    const gone: string[] = [];
+    for (const [id, { base }] of Object.entries(chosen)) {
+      const missing = await this.ollama.info(base.ollama)
+        .then(() => false, (error) => error instanceof OllamaError && error.kind === "missing");
+      if (!missing) continue;
+      delete chosen[id];
+      gone.push(`${base.ollama} is not installed any more: ${id} is back to ${this.factoryOf(id)}`);
+    }
+    if (gone.length) Object.assign(this.family, this.#team(chosen));
+    this.catalog.notes = gone;
+  }
+
+  /** The installed ones that can hold a conversation. */
+  async candidates(): Promise<Candidate[]> {
+    const { family } = this;
+    const { measured } = this.#saved();
+    const all = await Promise.all((await this.ollama.installed()).map(async ({ name, sizeGB }) => {
+      const info = await this.catalog.info(name).catch(() => null);
+      if (!info || !talks(info) || sameModel(name, family.voice.hears.ollama)) return [];
+      const known = this.#known(name);
+      const base = known ?? guess(name, sizeGB, info, measured[name]);
+      const team = { ...family, bases: { ...family.bases, [name]: base } };
+      return [{
+        ollama: known?.ollama ?? name,
+        sizeGB,
+        memoryGB: base.memoryGB,
+        measured: !!known || name in measured,
+        fits: tokensThatFit(team, base) >= LEAST_TOKENS,
+        sees: info.capabilities.includes("vision"),
+        tools: info.capabilities.includes("tools"),
+        thinks: valuesOf(info).some((v) => v !== false),
+        window: windowOf(info),
+        models: Object.keys(family.models).filter((id) =>
+          sameModel(family.bases[family.models[id].base].ollama, name)
+        ),
+      }];
+    }));
+    return all.flat().sort((a, b) => a.memoryGB - b.memoryGB);
+  }
+
+  /** Null is the one it comes with. It waits for its turn, so nobody loses the model in the middle of an answer. */
+  async assign(id: string, name: string | null, signal: AbortSignal): Promise<void> {
+    const giveBack = await this.scheduler.turn(signal);
+    try {
+      const { chosen, measured } = this.#saved();
+      delete chosen[id];
+      if (name !== null && !sameModel(name, this.factoryOf(id))) {
+        chosen[id] = await this.#describe(name, measured);
+        this.#mustFit(chosen);
+        const { base } = chosen[id];
+        if (!this.#known(name) && !(base.ollama in measured)) {
+          measured[base.ollama] = base.memoryGB = await this.#measure(base, signal);
+          this.#mustFit(chosen);
+        }
+      }
+      this.store.saveSetting("lineup", { chosen, measured } satisfies Saved);
+      Object.assign(this.family, this.#team(chosen));
+      this.catalog.notes = [];
+      const small = this.family.bases[this.family.models[this.family.scribe].base];
+      if (small.resident) await this.ollama.load(small.ollama, this.scheduler.keep(small)).catch(() => {});
+    } finally {
+      giveBack();
+    }
+  }
+
+  async #describe(name: string, measured: Saved["measured"]): Promise<Chosen> {
+    const found = (await this.ollama.installed()).find((m) => sameModel(m.name, name));
+    if (!found) throw new ApiError(409, "model_not_installed", `Ollama does not have ${name}.`, "ollama");
+    const info = await this.catalog.info(found.name);
+    if (!talks(info) || sameModel(name, this.family.voice.hears.ollama)) {
+      throw new ApiError(409, "cannot_chat", `${name} is not made to hold a conversation.`, "ollama");
+    }
+    const base = this.#known(name) ?? guess(found.name, found.sizeGB, info, measured[found.name]);
+    return { base, values: valuesOf(info) };
+  }
+
+  /** Loading it is the only way of knowing what it takes, and whether it works. */
+  async #measure(base: Base, signal: AbortSignal): Promise<number> {
+    await this.scheduler.makeRoom(base, LEAST_TOKENS, signal);
+    try {
+      await this.ollama.load(base.ollama, "5m");
+    } catch (error) {
+      const why = error instanceof OllamaError ? error.message : "it does not answer";
+      throw new ApiError(409, "does_not_load", `${base.ollama} does not load: ${why}.`, "ollama");
+    }
+    const { sizeGB } = (await this.ollama.loaded()).find((m) => sameModel(m.name, base.ollama)) ?? {};
+    return sizeGB ? Math.round(sizeGB * 1.04 * 10) / 10 : base.memoryGB; // it grows a little with the first answer
+  }
+
+  #mustFit(chosen: Saved["chosen"]) {
+    const team = { ...this.family, ...this.#team(chosen) };
+    for (const { name, base } of Object.values(team.models)) {
+      const { ollama, memoryGB } = team.bases[base];
+      if (tokensThatFit(team, team.bases[base]) >= LEAST_TOKENS) continue;
+      const why =
+        `${name} would have no room: ${ollama} takes ${memoryGB} GB, and this machine has ${team.gpuGB}.`;
+      throw new ApiError(409, "does_not_fit", why, "ollama");
+    }
+  }
+
+  #known = (name: string) => Object.values(this.#factory.bases).find((b) => sameModel(b.ollama, name));
+
+  #saved(): Saved {
+    const { chosen = {}, measured = {} } = this.store.setting("lineup") as Partial<Saved> ?? {};
+    // A name that Astral does not have any more is of no use.
+    const own = Object.entries(chosen).filter(([id]) => Object.hasOwn(this.#factory.models, id));
+    return { chosen: Object.fromEntries(own), measured };
+  }
+
+  /** The whole family with these changes. The ones it comes with stay, because they may still be in memory. */
+  #team(chosen: Saved["chosen"]): Team {
+    const { bases, models } = structuredClone(this.#factory);
+    for (const [id, { base, values }] of Object.entries(chosen)) {
+      const key = Object.keys(bases).find((k) => sameModel(bases[k].ollama, base.ollama)) ?? base.ollama;
+      bases[key] ??= structuredClone(base);
+      models[id] = { ...models[id], base: key, efforts: suited(models[id].efforts, values) };
+    }
+    const small = bases[models[this.family.scribe].base];
+    for (const base of Object.values(bases)) base.resident = base === small && base.memoryGB <= SMALL_GB;
+    return { bases, models };
+  }
+}
+
+const talks = (info: OllamaInfo) => info.capabilities.includes("completion");
+const valuesOf = (info: OllamaInfo): Think[] => info.thinking?.values ?? [];
+
+/** Prudent on purpose: guessing too much only makes conversations shorter, and too little fills the memory. */
+function guess(ollama: string, sizeGB: number, info: OllamaInfo, measured?: number): Base {
+  const own = (key: string) => {
+    const [, value] = Object.entries(info.model_info ?? {}).find(([k]) => k.endsWith(`.${key}`)) ?? [];
+    return typeof value === "number" ? value : undefined;
+  };
+  // As if every layer kept the whole conversation. A quarter of the heads is the usual when it does not say.
+  const heads = own("attention.head_count"), kept = own("attention.head_count_kv");
+  const share = heads && kept ? kept / heads : 1 / 4;
+  const bytesPerToken = Math.ceil(
+    (own("block_count") ?? 48) * (own("embedding_length") ?? 4_096) * 4 * share,
+  );
+  return {
+    ollama,
+    memoryGB: measured ?? Math.round((sizeGB * 1.05 + 0.2) * 10) / 10,
+    loadSeconds: Math.round((0.5 + sizeGB / 4) * 10) / 10,
+    cache: { bytesPerToken, fixedGB: 0 },
+  };
+}
+
+const LEVELS = ["low", "medium", "high", "xhigh"] as const;
+const DEPTH: Record<Effort, number> = { low: 0, medium: 1, high: 2, extra: 3, max: 3 };
+
+/** The same efforts, said in the words of another model. */
+export function suited(efforts: Model["efforts"], values: Think[]): Model["efforts"] {
+  const levels = LEVELS.filter((l) => values.includes(l));
+  const translate = (effort: Effort, think: Think): Think => {
+    if (values.includes(think)) return think;
+    if (!values.length) return false;
+    if (!levels.length) {
+      const on = think !== false && think !== "low";
+      return values.includes(on) ? on : values[0];
+    }
+    const depth = think === false ? 0 : think === true ? DEPTH[effort] : LEVELS.indexOf(think);
+    return levels[Math.min(depth, levels.length - 1)];
+  };
+  return Object.fromEntries(
+    Object.entries(efforts).map(([e, { think }]) => [e, { think: translate(e as Effort, think) }]),
+  ) as Model["efforts"];
+}

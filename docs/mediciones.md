@@ -1,0 +1,99 @@
+# Mediciones
+
+Todo, el 22 de diciembre de 2026, en un M1 Max de 32 GB con Ollama 0.40.25, salvo que se diga otra cosa. Son medidas de un solo equipo, y muchas de pocos casos: el número está puesto para que se pueda juzgar.
+
+## Los modelos de conversación
+
+| | Muse Glimmer 1.5 | Gemma 4 26B | Gemma 4 e4b | LFM3 1.7B |
+|---|---|---|---|---|
+| **En Astral** | Draco y Cetus | Lupus | – | Corvus |
+| **Nota** | **98** (150/153) | **97** (132/136) | 83 (130/156) | 81 (112/138) |
+| Código | 9/10 | 2/2 | 7/10 | 5/10 |
+| Agentes | 8/8 | 3/3 | 3/8 | 6/8 |
+| Visión | 10/10 | 9/10 | 8/10 | – |
+| Español | 9/10 | 9/10 | 4/10 | 6/10 |
+| Texto largo | 4/4 | 2/2 | 4/4 | 1/4 |
+| Escribe, tokens/s | 31 | 58 | 102 | 115 |
+| Lee, tokens/s | 150 | 705 | 1.483 | 2.477 |
+| Memoria al cargar | 19,7 GB | 16,7 GB | 9,5 GB | 1,8 GB |
+| Carga | 5,7 s | 4,1 s | 3,8 s | 1,1 s |
+
+Hasta 5 minutos por respuesta. Muse, en `medium`; los demás, pensando. A Gemma 26B le faltaron 22 pruebas, sobre todo de código y agentes.
+
+## El modo auto
+
+150 peticiones en español: 100 para ajustarlo y 50 nuevas, escritas sin ver ningún resultado.
+
+| Quién clasifica | 100 primeras | 50 nuevas | Manda algo difícil a Corvus | Tiempo |
+|---|---|---|---|---|
+| **Lupus, sin pensar** | 97 | 48 | 0 | 0,7 s |
+| D3 | 90 | 42 | 0 | 1,6 s |
+| Corvus | 81 | 33 | 2 | 0,4 s |
+
+Ya con las reglas de Astral, elige el modelo justo en 135 de 150 y se queda corto en 6.
+
+## Tiempos de respuesta en Astral
+
+Entre dos Macs, por un túnel: un saludo con Corvus, 2,7 s; reescribir con Lupus sin pensar, 4 s; explicar con Lupus, 10 s; código con Draco ya cargado, 25 s. Parar a mitad funciona, y la siguiente empieza 0,2 s después.
+
+## Memoria
+
+| | |
+|---|---|
+| Lo que crece Lupus por cada respuesta hablada | 0,4 GB |
+| Lo que gasta una conversación, medido con LFM3-VL | 14 KB por token; su arquitectura dice 12,3 |
+| LFM3-VL tras 24 minutos de uso | de 1,8 a 4,8 GB |
+| LFM3-Audio y Phonon, trabajando | 2,2 y 0,14 GB |
+
+## Imágenes
+
+FLUX.2 klein 4B en 8 bits, 4 pasos, a 1024×1024:
+
+| | Tiempo | Pico |
+|---|---|---|
+| Crear, en 16 bits | 21,8 s | 8,9 GB |
+| Crear, sin eso | 28,6 s | |
+| Editar | de 51 a 68 s, tres medidas | 10,1 GB |
+
+Desde el chat, de principio a fin: crear, 30 s; cambiar la anterior, 55 s. En español entiende igual que en inglés. Fallo visto: se pide un lobo y salen dos.
+
+**Quién escribe el pedido.** Para lo primero que se pide valen las palabras del usuario. Si depende de lo hablado, Corvus se equivocaba («ahora un lobo» daba un zorro, y «mejor verde», un tejado rojo) y Lupus acertó los seis casos.
+
+**Pedirlas hablando.** De 16 frases, Lupus acertó las 16: 9 pedían una imagen o un cambio y 7 no.
+
+## Vídeos
+
+FastMetal-5B-QAD, clips de 5 segundos con `--fast`:
+
+| | Leer | Grabar | Terminar | De principio a fin, desde Astral |
+|---|---|---|---|---|
+| 832×448 | 22 s | 28 s | 6 s | 62 a 64 s, tres clips |
+| 1280×704 | 22 s | 85 a 104 s | 18 a 39 s | 127 s, un clip |
+
+La cuenta atrás se equivocó en 1 a 4 segundos en los pequeños, y en 18 en el grande. Un mensaje pedido a mitad esperó y salió bien. Al cortar uno, el programa desapareció en menos de medio segundo.
+
+Unas olas en vertical, sin pedir personas: apareció una en la única toma hecha con las primeras instrucciones, y en ninguna de las tres hechas con las de ahora.
+
+## Voz
+
+Con voces sintéticas:
+
+| | |
+|---|---|
+| Transcribir una frase | 0,14 a 0,37 s |
+| Una nota de 8,6 s | 0,4 s; 1,6 la primera vez |
+| Empezar a sonar, desde que recibe la frase | 0,69 s de mediana y 0,79 la peor, de cinco |
+| Lo mismo, contando que la página note el silencio | 1,28 a 1,55 s, cinco turnos |
+| Phonon mientras Lupus escribe | empieza en 0,02 s; Lupus baja de 49 a 46 tokens/s |
+| Con Draco en `low` | 5 s de mediana |
+| Palabras mal oídas | del 1,5 al 4,5 %, casi todas en «Ollama» |
+| Una foto pedida hablando | 24,6 s hasta la frase final |
+
+## Lo que está sin medir
+
+- La voz con micrófonos y personas de verdad, el eco con altavoces, Safari y el móvil.
+- Los niveles `low`, `high` y `extra` de Draco, y Cetus entero.
+- Conversaciones que lleguen de verdad al tope de Lupus o Draco.
+- Resumir una conversación larga sin perder datos: solo hay una prueba corta, 10 de 10.
+- Auto y voz con un modelo distinto del que trae Lupus.
+- Cualquier equipo que no sea el de arriba.

@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "deno.ns",
+      "esnext"
+    ]
+  },
+  "imports": {
+    "@/": "./",
+    "react": "npm:react@^19",
+    "react/jsx-runtime": "npm:react@^19/jsx-runtime",
+    "react-dom": "npm:react-dom@^19",
+    "react-dom/client": "npm:react-dom@^19/client",
+    "@types/react": "npm:@types/react@^19",
+    "@types/react-dom": "npm:@types/react-dom@^19",
+    "motion/react": "npm:motion@^12/react",
+    "motion": "npm:motion@^12",
+    "clsx": "npm:clsx@^2",
+    "tailwind-merge": "npm:tailwind-merge@^3",
+    "class-variance-authority": "npm:class-variance-authority@^0.7",
+    "lucide-react": "npm:lucide-react@^1",
+    "@floating-ui/dom": "npm:@floating-ui/dom@^1",
+    "@tanstack/react-virtual": "npm:@tanstack/react-virtual@^3",
+    "marked": "npm:marked@^17",
+    "temml": "npm:temml@^0.14.1",
+    "shiki": "./lib/shiki.ts",
+    "shiki/": "npm:/shiki@^3/",
+    "tailwindcss": "npm:tailwindcss@^4",
+    "@tailwindcss/cli": "npm:@tailwindcss/cli@^4",
+    "@fontsource-variable/hanken-grotesk": "npm:@fontsource-variable/hanken-grotesk@^5",
+    "@fontsource-variable/eb-garamond": "npm:@fontsource-variable/eb-garamond@^5",
+    "@babylonjs/core/": "npm:/@babylonjs/core@^9/"
+  }
+}

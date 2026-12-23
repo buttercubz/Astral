@@ -1,0 +1,77 @@
+/**
+ * The summaries, one Markdown file per conversation. They are for the user to read and to correct: what is in the file
+ * is what counts. Models never write here; Astral does, and it never deletes one.
+ */
+
+import type { Store } from "../store/store.ts";
+import type { Conversation, Summary } from "./conversation.ts";
+
+const OLD = "## Resúmenes anteriores";
+
+export interface Written {
+  model: string;
+  text: string;
+  covers: number;
+  times: number;
+  from: number;
+  to: number;
+}
+
+export class SummaryFiles {
+  constructor(readonly folder: string, readonly store: Store) {}
+
+  /** The summary that covers most of this conversation, as it is now in its file. */
+  async find(talk: Conversation): Promise<Summary | undefined> {
+    for (const { path, covers, times } of this.store.findSummaries(talk.prints)) {
+      const text = await Deno.readTextFile(path).then(body).catch(() => "");
+      if (text) return { path, text, covers, times };
+      this.store.forgetSummary(path); // the user took it away
+    }
+  }
+
+  /** One of them, by the name of its file. */
+  async read(name: string): Promise<string | undefined> {
+    if (name.includes("/") || name.includes("\\") || !name.endsWith(".md")) return;
+    return await Deno.readTextFile(`${this.folder}/${name}`).then(body).catch(() => undefined);
+  }
+
+  async write(talk: Conversation, { model, text, covers, times, from, to }: Written): Promise<Summary> {
+    const print = talk.prints[covers - 1];
+    const now = new Date().toLocaleString("sv-SE").slice(0, 16);
+    const known = talk.summary?.path;
+    const before = known ? await Deno.readTextFile(known).catch(() => "") : "";
+    const old = before && [
+      `### ${before.match(/^actualizado: (.+)$/m)?.[1] ?? "Anterior"}`,
+      body(before).replace(/^(#+) /gm, "###$1 "),
+      before.split(`\n${OLD}\n`)[1]?.trim(),
+    ].filter(Boolean).join("\n\n");
+
+    const path = known ?? await this.#newPath(text, now.slice(0, 10));
+    const content = [
+      `---\nmodelo: ${model}\nactualizado: ${now}\ntokens: ${from} → ${to}\nhuella: ${print}\n---`,
+      text,
+      old && `${OLD}\n\n${old}`,
+    ].filter(Boolean).join("\n\n") + "\n";
+    // In two steps, so that a power cut never leaves half a file.
+    await Deno.writeTextFile(`${path}.tmp`, content, { mode: 0o600 });
+    await Deno.rename(`${path}.tmp`, path);
+    this.store.saveSummary({ path, print, covers, times });
+    return { path, text, covers, times };
+  }
+
+  /** The title comes from a model, so only letters, digits and a few signs get to the name of the file. */
+  async #newPath(text: string, day: string): Promise<string> {
+    const title =
+      (text.match(/^# (.+)$/m)?.[1] ?? "").replace(/[^\p{L}\p{N} ,_-]+/gu, " ").replace(/\s+/g, " ")
+        .trim().slice(0, 80).trim() || "Conversación";
+    for (let n = 1;; n++) {
+      const path = `${this.folder}/${day} ${title}${n > 1 ? ` (${n})` : ""}.md`;
+      if (!await Deno.stat(path).catch(() => null)) return path;
+    }
+  }
+}
+
+/** The latest summary: without the header, and without the previous ones, which are only for reading. */
+function body(file: string): string {
+  return file.replace(/^---\n[^]*?\n---\n/, "").split(`\n${OLD}\n`)[0].trim();
+}

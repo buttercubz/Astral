@@ -1,0 +1,44 @@
+/** Understanding, from how a message begins, that it does not ask for words. */
+
+import type { Make } from "./api.ts";
+
+// JavaScript's own word limits do not know accents.
+const word = (all: string) => `(?<![\\p{L}])(?:${all})(?![\\p{L}])`;
+const START =
+  "^[\\s¿¡]*(?:(?:por favor|please|puedes|podrías|can you|could you|quiero que|necesito que)[,\\s]+)?";
+const DRAW = "dib[uú]ja(?:me|r)?|p[ií]nta(?:me|r)?|il[uú]stra(?:me|r)?|draw(?: me)?|paint(?: me)?";
+const CREATE =
+  `${DRAW}|cr[eé]a(?:me|r)?|gen[eé]ra(?:me|r)?|haz(?:me)?|hacer|dise[ñn]a(?:me|r)?|create|generate|make(?: me)?|design`;
+const PICTURE =
+  "im[aá]gen(?:es)?|foto(?:graf[ií]a)?s?|dibujos?|ilustraci[oó]n(?:es)?|logos?|logotipos?|iconos?|p[oó]ster|cartel(?:es)?|retratos?|image|images|picture|photo|drawing|illustration|poster|portrait";
+const FILM = "v[ií]deos?|videoclips?|clips?|animaci[oó]n(?:es)?|videos?|animations?|movie";
+const CHANGE =
+  "ed[ií]ta(?:la|lo|me|r)?|ret[oó]ca(?:la|r)?|c[aá]mbia(?:le|la|r)?|qu[ií]ta(?:le|r)?|p[oó]n(?:le|er|me)?|a[ñn][aá]de(?:le)?|b[oó]rra(?:le)?|rec[oó]rta(?:la)?|m[eé]jora(?:la)?|convi[eé]rte(?:la)?|haz que|edit|change|remove|add|crop|replace|turn (?:it|this)";
+const SPEECH = "audio|voz alta|locuci[oó]n|narraci[oó]n|nota de voz|aloud|voice ?over|speech";
+const READ =
+  "l[eé]e(?:lo|me|r)?|n[aá]rra(?:lo|me|r)?|loc[uú]ta(?:lo|r)?|convi[eé]rte(?:lo)?|pasa(?:lo|r)?|read|narrate|turn";
+/** What is made comes right after: `haz un script que descargue fotos` does not ask for photos. */
+const NEXT = "\\s+(?:(?:una?|unos|unas|la|el|los|las|otra?|an?|the|some)\\s+)?(?:\\p{L}+\\s+)?";
+
+const draws = new RegExp(`${START}${word(DRAW)}`, "iu");
+const pictures = new RegExp(`${START}${word(CREATE)}${NEXT}${word(PICTURE)}`, "iu");
+const films = new RegExp(
+  `${START}(?:${word(CREATE)}|${word("gr[aá]ba(?:me|r)?|f[ií]lma(?:me|r)?")})${NEXT}${word(FILM)}`,
+  "iu",
+);
+const changes = new RegExp(`${START}${word(CHANGE)}`, "iu");
+const speaks = new RegExp(
+  `${START}(?:${word(CREATE)}${NEXT}${word(SPEECH)}|${word(READ)}[^.\n]{0,60}?${word(SPEECH)})`,
+  "iu",
+);
+
+/**
+ * Only when it is clear from how it begins, because it is seen in the box and whoever writes can take it away. What
+ * is not caught here is for Lupus, which reads the whole request.
+ */
+export function guess(text: string, withPicture: boolean): Make | null {
+  if (withPicture) return changes.test(text) ? "edit" : null;
+  if (films.test(text)) return "video";
+  if (speaks.test(text)) return "audio";
+  return draws.test(text) || pictures.test(text) ? "image" : null;
+}

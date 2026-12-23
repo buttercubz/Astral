@@ -1,0 +1,478 @@
+import { Folder, type LucideIcon, Moon, PanelLeft, Plus, Rocket, Settings2, Sun } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ContextMeter } from "@/components/agents/context-meter.tsx";
+import { type CommandItem, CommandPalette } from "@/components/motion/command-palette.tsx";
+import { DeleteButton } from "@/components/motion/delete-button.tsx";
+import { PinButton } from "@/components/motion/pin-button.tsx";
+import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@/components/motion/alert.tsx";
+import { LocaleProvider } from "@/lib/i18n.tsx";
+import { SoundProvider } from "@/lib/sound.tsx";
+import { cn } from "@/lib/utils.ts";
+import { figureOf, type Talk, toneOf } from "./api.ts";
+import { Advanced } from "./advanced.tsx";
+import { Composer } from "./composer.tsx";
+import { Conversation } from "./conversation.tsx";
+import { AUTO, desk, path } from "./desk.ts";
+import { ModelDock } from "./dock.tsx";
+import { Constellation } from "./figure.tsx";
+import { Inscription } from "./inscription.tsx";
+import { nameOf } from "./picks.tsx";
+import { Files } from "./files.tsx";
+import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
+import { Sidebar } from "./sidebar.tsx";
+import { Sounds } from "./sounds.tsx";
+import { UniverseView } from "./universe.tsx";
+import type { Room } from "./universe/scene.ts";
+import { Voice } from "./voice.tsx";
+import { languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
+import { IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
+
+export function App() {
+  const { settings } = useDesk();
+  const language = languageOf(settings.language);
+  const say = useMemo(() => {
+    document.documentElement.lang = language; // before anything is drawn: numbers look at it
+    return speaker(language);
+  }, [language]);
+  const pieces = useMemo(() => piecesIn(say), [say]);
+
+  useEffect(() => {
+    if (!settings.theme) return;
+    localStorage.setItem("astral-theme", settings.theme);
+  }, [settings.theme]);
+  useEdgeLight();
+  useEffect(() => {
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const paint = () => {
+      const chosen = settings.theme ?? localStorage.getItem("astral-theme");
+      const night = chosen === "dark" || chosen !== "light" && dark.matches;
+      document.documentElement.dataset.theme = night ? "dark" : "light";
+    };
+    paint();
+    dark.addEventListener("change", paint);
+    return () => dark.removeEventListener("change", paint);
+  }, [settings.theme]);
+
+  return (
+    <SayContext.Provider value={say}>
+      <LocaleProvider locale={language} messages={pieces}>
+        <SoundProvider enabled={settings.sound !== false} volume={.4}>
+          <Sounds />
+          <Page />
+        </SoundProvider>
+      </LocaleProvider>
+    </SayContext.Provider>
+  );
+}
+
+/** The light that the edges of the sheets catch goes with the pointer. */
+function useEdgeLight() {
+  useEffect(() => {
+    if (!matchMedia("(pointer: fine)").matches) return;
+    let frame = 0;
+    const onMove = ({ clientX, clientY }: PointerEvent) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        for (const sheet of document.querySelectorAll<HTMLElement>(".astral-sheet")) {
+          const { left, top, width, height } = sheet.getBoundingClientRect();
+          const x = clientX - left, y = clientY - top;
+          const far = Math.hypot(Math.max(-x, 0, x - width), Math.max(-y, 0, y - height));
+          sheet.style.setProperty("--px", `${x}px`);
+          sheet.style.setProperty("--py", `${y}px`);
+          sheet.style.setProperty("--lit", `${Math.max(0, 1 - far / 160)}`);
+        }
+      });
+    };
+    addEventListener("pointermove", onMove, { passive: true });
+    return () => removeEventListener("pointermove", onMove);
+  }, []);
+}
+
+function useNight() {
+  const [night, set] = useState(document.documentElement.dataset.theme === "dark");
+  useEffect(() => {
+    const watch = new MutationObserver(() => set(document.documentElement.dataset.theme === "dark"));
+    watch.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    return () => watch.disconnect();
+  }, []);
+  return night;
+}
+
+/** Where an element is, whenever that changes. */
+function useRoom() {
+  const element = useRef<HTMLDivElement>(null);
+  const [room, set] = useState<Room>({ x: 0, y: 0, width: innerWidth, height: innerHeight });
+  const measure = useCallback(() => {
+    if (!element.current) return;
+    const { x, y, width, height } = element.current.getBoundingClientRect();
+    set((old) =>
+      old.x === x && old.y === y && old.width === width && old.height === height
+        ? old
+        : { x, y, width, height }
+    );
+  }, []);
+  useLayoutEffect(measure);
+  useEffect(() => {
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
+  }, []);
+  return [element, room] as const;
+}
+
+const SEEN = "astral-arrival", today = () => new Date().toDateString();
+/** The settings come later than the first frame, so what they say about this is also kept here. */
+const comes = () => {
+  const [how, day] = (localStorage.getItem(SEEN) ?? "daily|").split("|");
+  return !location.hash && how !== "never" && (how === "always" || day !== today()) &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+};
+
+function Page() {
+  const say = useSay();
+  const { choice, open, talks, live, lost, status, models, messages, settings: chosen } = useDesk();
+  const reduce = useReducedMotion();
+  const night = useNight();
+  const [arriving, setArriving] = useState(comes);
+  const [voice, setVoice] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const [hidden, setHidden] = useState(() => localStorage.getItem("astral-side") === "hidden");
+  const [stage, room] = useRoom();
+  const arrived = useCallback(() => {
+    localStorage.setItem(SEEN, `${desk.get().settings.arrival ?? "daily"}|${today()}`);
+    setArriving(false);
+  }, []);
+  const hide = (yes: boolean) => {
+    localStorage.setItem("astral-side", yes ? "hidden" : "shown");
+    setHidden(yes);
+  };
+  useEffect(() => {
+    if (chosen.arrival) {
+      localStorage.setItem(SEEN, `${chosen.arrival}|${localStorage.getItem(SEEN)?.split("|")[1] ?? ""}`);
+    }
+  }, [chosen.arrival]);
+  const [menu, setMenu] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [internet, setInternet] = useState(false);
+  const [files, setFiles] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Talk | null>(null);
+  const talk = talks.find((t) => t.id === open);
+  const quiet = voice || advanced || settings || palette || internet || files || !!summary || !!removing;
+
+  useEffect(() => void (document.title = talk ? `${talk.title} · Astral` : "Astral"), [talk?.title]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        desk.show(null);
+      }
+      if (e.key === "Escape" && !e.defaultPrevented && !quiet) {
+        menu ? setMenu(false) : open && desk.stop(open);
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [open, menu, quiet]);
+
+  const commands: CommandItem[] = [
+    { id: "new", label: say("newChat"), group: say("commands"), icon: Plus, onSelect: () => desk.show(null) },
+    ...[AUTO, ...models.map((m) => m.id)].map((id) => ({
+      id,
+      label: say("talkTo", { name: nameOf(say, id) }),
+      group: say("commands"),
+      icon: figureIcon(id),
+      onSelect: () => desk.choose({ model: id }),
+    })),
+    {
+      id: "light",
+      label: `${say("appearance")}: ${say("light")}`,
+      group: say("commands"),
+      icon: Sun,
+      onSelect: () => desk.configure({ theme: "light" }),
+    },
+    {
+      id: "dark",
+      label: `${say("appearance")}: ${say("dark")}`,
+      group: say("commands"),
+      icon: Moon,
+      onSelect: () => desk.configure({ theme: "dark" }),
+    },
+    ...(reduce ? [] : [{
+      id: "journey",
+      label: say("replay"),
+      group: say("commands"),
+      icon: Rocket,
+      onSelect: () => {
+        desk.show(null);
+        setArriving(true);
+      },
+    }]),
+    {
+      id: "settings",
+      label: say("settings"),
+      group: say("commands"),
+      icon: Settings2,
+      onSelect: () => setSettings(true),
+    },
+    ...talks.slice(0, 50).map((t) => ({
+      id: t.id,
+      label: t.title,
+      group: say("conversation"),
+      icon: figureIcon(t.model),
+      onSelect: () => desk.show(t.id),
+    })),
+  ];
+
+  const branch = open && messages[open] ? path(messages[open], talk?.leaf ?? null) : [];
+  const last = branch.findLast((m) => m.extra.tokens && m.extra.model);
+  const limit = models.find((m) => m.id === last?.extra.model)?.limit;
+  const down = lost ? "lost" : status && !status.running ? "ollamaDown" : null;
+
+  const answering = !!Object.keys(live).length;
+  return (
+    <div style={{ "--tone": toneOf(choice.model) } as never} className="relative h-full">
+      {/* In a conversation there is only the conversation, and the graphics card is all for the models. */}
+      {!open && (
+        <motion.div
+          key="universe"
+          initial={{ opacity: arriving ? 1 : 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: .4 }}
+          className="absolute inset-0"
+        >
+          <UniverseView
+            model={figureOf(choice.model)}
+            room={room}
+            night={night}
+            busy={answering}
+            arriving={arriving}
+            onArrived={arrived}
+          />
+        </motion.div>
+      )}
+      {arriving && <Arriving />}
+      <div
+        inert={arriving}
+        data-arriving={arriving}
+        className={cn(
+          "astral-page pointer-events-none relative grid h-full grid-cols-[minmax(0,1fr)] transition-[grid-template-columns] duration-500 ease-out",
+          hidden ? "md:grid-cols-[0rem_minmax(0,1fr)]" : "md:grid-cols-[17rem_minmax(0,1fr)]",
+        )}
+      >
+        <div className="max-md:absolute md:min-w-0">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={() => setMenu(false)}
+            className={cn(
+              "astral-scrim fixed inset-0 z-30 transition-opacity md:hidden",
+              menu ? "pointer-events-auto" : "opacity-0",
+            )}
+          />
+          <div
+            // Out of sight it is also out of the way of the keyboard.
+            className={cn(
+              "pointer-events-auto z-40 h-full w-[17rem] transition-[translate,visibility] duration-500 ease-out max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:w-[min(20rem,88vw)] max-md:duration-300",
+              !menu && "max-md:invisible max-md:-translate-x-full",
+              hidden && "md:invisible md:-translate-x-full",
+            )}
+          >
+            <Sidebar
+              onClose={() => setMenu(false)}
+              onHide={() => hide(true)}
+              onSettings={() => setSettings(true)}
+              onRemove={setRemoving}
+            />
+          </div>
+        </div>
+
+        <main className="relative flex h-full min-h-0 min-w-0 flex-col">
+          <header className="relative z-10 flex h-16 shrink-0 items-center gap-1 px-3 md:px-5 [&>*]:pointer-events-auto">
+            <IconButton label={say("menu")} onClick={() => setMenu(true)} className="md:hidden">
+              <PanelLeft strokeWidth={1.75} />
+            </IconButton>
+            {hidden && (
+              <IconButton label={say("menu")} onClick={() => hide(false)} className="max-md:hidden">
+                <PanelLeft strokeWidth={1.75} />
+              </IconButton>
+            )}
+            <h1 className="min-w-0 flex-1 truncate font-medium">{talk?.title}</h1>
+            {talk && (
+              <>
+                {last && !!limit && (
+                  <ContextMeter
+                    side="bottom"
+                    align="end"
+                    limit={limit}
+                    formatTokens={(n) => number(n)}
+                    segments={[{ key: "talk", label: say("conversation"), tokens: last.extra.tokens! }]}
+                    className="max-sm:hidden"
+                  />
+                )}
+                {branch.some((m) => m.extra.files?.length || m.extra.steps?.some((s) => s.file)) && (
+                  <IconButton
+                    label={say("files")}
+                    onClick={() => setFiles(true)}
+                  >
+                    <Folder strokeWidth={1.75} />
+                  </IconButton>
+                )}
+                <PinButton
+                  pinned={!!talk.pinned}
+                  onPinnedChange={() => desk.pin(talk.id)}
+                  showLabel={false}
+                  className="size-9 border-transparent bg-transparent hover:bg-foreground/[0.06] max-sm:hidden"
+                />
+                <DeleteButton
+                  key={talk.id}
+                  onDelete={() => desk.remove(talk.id)}
+                  className="border-transparent bg-transparent max-sm:hidden"
+                />
+                <IconButton label={say("newChat")} onClick={() => desk.show(null)} className="md:hidden">
+                  <Plus strokeWidth={1.75} />
+                </IconButton>
+              </>
+            )}
+          </header>
+
+          {open
+            ? (
+              <div className="pointer-events-auto flex min-h-0 flex-1 flex-col">
+                <Conversation talk={open} onSummary={setSummary} />
+              </div>
+            )
+            : (
+              <>
+                {/* The sphere is drawn here, behind the page. */}
+                <div ref={stage} className="-mt-10 min-h-36 flex-1" />
+                <Hello model={choice.model} ready={!arriving} />
+              </>
+            )}
+          <div className="relative z-10 mx-auto w-full max-w-[49rem] px-4 sm:px-6 [&>*]:pointer-events-auto">
+            <Alert
+              open={!!down}
+              variant="warning"
+              className="mb-3 border border-border bg-popover text-foreground"
+            >
+              <AlertIcon />
+              <AlertContent>
+                <AlertTitle>{down && say(down)}</AlertTitle>
+                <AlertDescription className="text-muted-foreground">
+                  {down && say(`${down}Text`)}
+                </AlertDescription>
+              </AlertContent>
+            </Alert>
+          </div>
+          <Composer
+            onInternet={() => setInternet(true)}
+            onVoice={() => setVoice(true)}
+            ready={!arriving}
+          />
+          {!open && (
+            <div className="relative z-10 flex justify-center pb-[max(1.25rem,env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
+              <ModelDock />
+            </div>
+          )}
+        </main>
+      </div>
+
+      <AnimatePresence>
+        {voice && <Voice model={choice.model} onClose={() => setVoice(false)} />}
+      </AnimatePresence>
+      <CommandPalette
+        items={commands}
+        open={palette}
+        onOpenChange={setPalette}
+        className="astral-menu"
+      />
+      {settings && (
+        <Settings
+          onClose={() => setSettings(false)}
+          onInternet={() => {
+            setSettings(false);
+            setInternet(true);
+          }}
+          onAdvanced={() => {
+            setSettings(false);
+            setAdvanced(true);
+          }}
+        />
+      )}
+      {advanced && <Advanced onClose={() => setAdvanced(false)} />}
+      {internet && <Internet onClose={() => setInternet(false)} />}
+      {open && <Files talk={open} open={files} onOpenChange={setFiles} />}
+      {summary && <SummaryOf file={summary} onClose={() => setSummary(null)} />}
+      {removing && (
+        <Remove
+          name={removing.title}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => desk.remove(removing.id)}
+        />
+      )}
+      <span className="sr-only" aria-live="polite">{open && live[open] ? say("thinking") : ""}</span>
+    </div>
+  );
+}
+
+/** The palette takes icons as components. Always the same ones, or it would draw them again each time. */
+const icons = new Map<string | null, LucideIcon>();
+function figureIcon(model: string | null): LucideIcon {
+  const name = figureOf(model);
+  const icon = icons.get(name) ??
+    ((({ className }: { className?: string }) => (
+      <Constellation
+        name={name}
+        size={16}
+        className={className}
+      />
+    )) as unknown as LucideIcon);
+  icons.set(name, icon);
+  return icon;
+}
+
+/** While it comes, only their words. Any key or a click, and it is here. */
+function Arriving() {
+  const say = useSay();
+  useEffect(() => {
+    const skip = () => (globalThis as { astralUniverse?: { skip(): void } }).astralUniverse?.skip();
+    addEventListener("keydown", skip);
+    addEventListener("pointerdown", skip);
+    return () => {
+      removeEventListener("keydown", skip);
+      removeEventListener("pointerdown", skip);
+    };
+  }, []);
+  return (
+    <div data-theme="dark" className="pointer-events-none absolute inset-0 z-20 text-[#eaf1f2]">
+      <p className="astral-dedication font-display absolute inset-x-6 bottom-[14%] text-center text-[clamp(1.375rem,2.6vw,2rem)] text-balance">
+        <Inscription delay={3600} pace={45}>{say("gift")}</Inscription>
+      </p>
+      <button
+        type="button"
+        className="pointer-events-auto absolute right-4 bottom-4 h-11 rounded-xl px-4 text-[15px] text-[#b9c6ca] transition-colors hover:text-white"
+      >
+        {say("skip")}
+      </button>
+    </div>
+  );
+}
+
+/** Before the first word: who is going to listen. */
+function Hello({ model, ready }: { model: string; ready: boolean }) {
+  const say = useSay();
+  const name = figureOf(model);
+  const title = name ? nameOf(say, model) : say("autoHello");
+  return (
+    <div className="relative flex flex-col items-center px-6 pb-6 text-center">
+      <h2 className="font-display min-h-[1.05em] text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.05] text-balance text-tone">
+        {ready && <Inscription key={title}>{title}</Inscription>}
+      </h2>
+      <p className="mt-2.5 text-[17px] text-balance text-muted-foreground">
+        {say(name ? `${name}Hello` as keyof Strings : "autoHelloText")}
+      </p>
+    </div>
+  );
+}

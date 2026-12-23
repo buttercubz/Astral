@@ -1,0 +1,208 @@
+import { assertEquals, assertMatch } from "@std/assert";
+import { family } from "../config/family.ts";
+import { createApp } from "../src/api/app.ts";
+import { assemble } from "../src/engine/astral.ts";
+import { suited } from "../src/engine/lineup.ts";
+import { Ollama } from "../src/ollama/client.ts";
+import { Store } from "../src/store/store.ts";
+import { FakeOllama } from "./fake_ollama.ts";
+import { says, until } from "./helpers.ts";
+
+// deno-lint-ignore no-explicit-any
+type Any = any;
+const HERE = "http://127.0.0.1:8787";
+
+async function open() {
+  const fake = new FakeOllama();
+  const folder = await Deno.makeTempDir({ prefix: "astral-" });
+  await Deno.writeTextFile(`${folder}/index.html`, "<h1>Astral</h1>");
+  const store = new Store(":memory:");
+  /** Another start of the program, with the same database. */
+  const boot = async () => {
+    const astral = assemble(family, new Ollama(fake.url), store, {
+      summaries: folder,
+      files: `${folder}/files`,
+    });
+    await astral.lineup.check();
+    const app = createApp(astral, { port: 8787, page: folder });
+    const cookie = (await app.request(`${HERE}/`, { headers: { host: "127.0.0.1:8787" } })).headers
+      .get("set-cookie")!.split(";")[0];
+    const call = async (method: string, path: string, body?: unknown): Promise<[number, Any]> => {
+      const headers = { host: "127.0.0.1:8787", cookie, origin: HERE, "sec-fetch-site": "same-origin" };
+      const r = await app.request(HERE + path, {
+        method,
+        headers,
+        body: body && JSON.stringify(body) as Any,
+      });
+      return [r.status, await r.json()];
+    };
+    const put = (id: string, ollama: string | null) =>
+      call("PUT", `/app/models/astral-${id}/base`, { ollama });
+    const ask = async (body: object) =>
+      (await call("POST", "/v1/chat/completions", { messages: says("hola"), ...body }))[1];
+    return { astral, call, put, ask };
+  };
+  const close = async () => {
+    await fake.close();
+    store.close();
+    await Deno.remove(folder, { recursive: true });
+  };
+  return { fake, boot, close };
+}
+const test = (
+  name: string,
+  run: (
+    a: Awaited<ReturnType<typeof open>> & Awaited<ReturnType<Awaited<ReturnType<typeof open>>["boot"]>>,
+  ) => Promise<void>,
+) =>
+  Deno.test(name, async () => {
+    const all = await open();
+    try {
+      const first = await all.boot();
+      await run({ ...all, ...first });
+      await until(() => !first.astral.scheduler.status().busy);
+      first.astral.voice.stop();
+    } finally {
+      await all.close();
+    }
+  });
+
+test("who can be chosen: the ones that talk, with what they take and whether they fit", async ({ call }) => {
+  const [, list] = await call("GET", "/app/bases");
+  assertEquals(list.map((b: Any) => [b.ollama, b.measured, b.fits, b.models.length]), [
+    ["lfm3", true, true, 1],
+    ["small", false, true, 0],
+    ["plain", false, true, 0],
+    ["new:4b", false, true, 0],
+    ["gemma4:26b", true, true, 1],
+    ["muse-glimmer-1.5", true, true, 2],
+    ["huge", false, false, 0],
+  ]);
+  const plain = list.find((b: Any) => b.ollama === "plain");
+  assertEquals([plain.sees, plain.tools, plain.thinks, plain.window], [false, false, false, 32_768]);
+});
+
+test("another one for Lupus: it is loaded once to measure it, and auto and the voice follow", async (a) => {
+  const { fake, boot, put, ask, call, astral } = a;
+  const [status, state] = await put("lupus", "new:4b");
+  const lupus = state.models.find((m: Any) => m.id === "astral-lupus");
+  assertEquals([status, lupus.ollama, lupus.factoryOllama], [200, "new:4b", "gemma4:26b"]);
+  assertEquals("lineup" in state.settings, false, "it is not a setting of the page");
+  assertEquals(fake.events, ["load new:4b", "load lfm3"]);
+  assertEquals((await call("GET", "/app/bases"))[1].find((b: Any) => b.ollama === "new:4b").measured, true);
+
+  fake.sorted = {
+    main: "chat",
+    spoken: false,
+    new_picture: false,
+    todays_internet: false,
+    document: false,
+    difficulty: 2,
+  };
+  assertEquals((await ask({})).model, "astral-lupus");
+  assertEquals(fake.chats.map((c) => [c.model, c.think, !!c.format]), [["new:4b", false, true], [
+    "new:4b",
+    true,
+    false,
+  ]]);
+  assertEquals((await call("POST", "/app/voice", { on: true }))[0], 200);
+  assertEquals([...fake.loaded.keys()].sort(), ["lfm3-audio", "new:4b", "phonon:es"]);
+  await astral.voice.close();
+
+  // It is still so the next time, and it does not have to be measured again.
+  const next = await boot();
+  assertEquals(next.astral.family.bases[next.astral.family.models["astral-lupus"].base].ollama, "new:4b");
+  const before = fake.events.filter((e) => e === "load new:4b").length;
+  await next.put("lupus", null);
+  assertEquals((await next.call("GET", "/app/state"))[1].models[1].ollama, "gemma4:26b");
+  await next.put("draco", "new:4b");
+  assertEquals(fake.events.filter((e) => e === "load new:4b").length, before);
+});
+
+test("two names can share a model, and each one says its effort in the words of that model", async ({ fake, put, ask }) => {
+  await put("draco", "gemma4:26b");
+  assertEquals(fake.events, ["load lfm3"], "what is already known does not have to be measured");
+  await ask({ model: "astral-lupus" });
+  await ask({ model: "astral-draco" });
+  await ask({ model: "astral-draco", reasoning_effort: "low" });
+  assertEquals(fake.events.filter((e) => e.startsWith("load")), ["load lfm3", "load gemma4:26b"]);
+  assertEquals(fake.chats.map((c) => [c.model, c.think]), [["gemma4:26b", true], ["gemma4:26b", true], [
+    "gemma4:26b",
+    false,
+  ]]);
+});
+
+test("a big one for Corvus: nobody stays for ever, and the small things are still done", async (a) => {
+  const { fake, put, ask, astral, call } = a;
+  await put("corvus", "new:4b");
+  assertEquals(Object.values(astral.family.bases).some((b) => b.resident), false);
+  await ask({ model: "astral-corvus" });
+  assertEquals(fake.chats.at(-1).keep_alive, "30m");
+  await ask({ model: "astral-draco" });
+  assertEquals([...fake.loaded.keys()].includes("new:4b"), false, "it leaves like any other");
+  await call("POST", "/app/voice", { on: true });
+  await astral.voice.close();
+  assertEquals(fake.events.filter((e) => e.startsWith("evict")), []);
+
+  await put("corvus", null);
+  assertEquals([astral.family.bases.lfm3.resident, fake.loaded.has("lfm3")], [true, true]);
+});
+
+test("what cannot be is said, and nothing changes", async ({ fake, put, call, ask }) => {
+  const error = async (id: string, name: string) => {
+    const [status, { error }] = await put(id, name);
+    return [status, error.code, error.message];
+  };
+  assertEquals((await error("lupus", "huge")).slice(0, 2), [409, "does_not_fit"]);
+  assertMatch((await error("lupus", "huge"))[2] as string, /^Lupus would have no room: huge takes 31\.7 GB/);
+  assertEquals((await error("lupus", "phonon:es")).slice(0, 2), [409, "cannot_chat"]);
+  assertEquals((await error("lupus", "lfm3-audio")).slice(0, 2), [409, "cannot_chat"]);
+  assertEquals((await error("lupus", "nadie")).slice(0, 2), [409, "model_not_installed"]);
+  assertEquals((await put("nadie", "lfm3"))[0], 404);
+  assertEquals(
+    (await call("GET", "/app/state"))[1].models.every((m: Any) => m.ollama === m.factoryOllama),
+    true,
+  );
+  assertEquals(fake.events, []);
+  assertEquals((await ask({ model: "astral-lupus" })).choices[0].message.content, "¡Hola señor!");
+});
+
+test("without tools or thinking it only talks", async ({ fake, put, ask }) => {
+  await put("lupus", "plain");
+  const r = await ask({ model: "astral-lupus", reasoning_effort: "high", astral: { tools: "all" } });
+  assertEquals(r.choices[0].message.content, "¡Hola señor!");
+  assertEquals([fake.chats.at(-1).tools, fake.chats.at(-1).think], [undefined, false]);
+});
+
+test("if it is not installed any more, the one it came with is back, and it is said", async ({ fake, boot, put }) => {
+  await put("lupus", "new:4b");
+  fake.missing.add("new:4b");
+  const { call, ask } = await boot();
+  assertEquals((await ask({ model: "astral-lupus" })).model, "astral-lupus");
+  assertEquals(fake.chats.at(-1).model, "gemma4:26b");
+  const [, { problems }] = await call("GET", "/app/status");
+  assertEquals(problems, ["new:4b is not installed any more: astral-lupus is back to gemma4:26b"]);
+  fake.missing.clear();
+  assertEquals(
+    (await (await boot()).call("GET", "/app/state"))[1].models[1].ollama,
+    "new:4b",
+    "in case it returns",
+  );
+});
+
+Deno.test("the same efforts in other words", () => {
+  const said = (id: string, values: Any[]) =>
+    Object.values(suited(family.models[id].efforts, values)).map((e) => e.think);
+  assertEquals(said("astral-lupus", ["low", "medium", "high", "xhigh"]), [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "xhigh",
+  ]);
+  assertEquals(said("astral-lupus", ["low", "high"]), ["low", "high", "high", "high", "high"]);
+  assertEquals(said("astral-draco", [true, false]), [false, true, true, true, true]);
+  assertEquals(said("astral-cetus", [false, true]), [true, true, true, true, true]);
+  assertEquals(said("astral-lupus", [true]), [true, true, true, true, true]);
+  assertEquals(said("astral-draco", []), [false, false, false, false, false]);
+});

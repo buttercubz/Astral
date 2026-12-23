@@ -1,0 +1,599 @@
+/** What the page knows and does. The components only show it. */
+
+import {
+  api,
+  chat,
+  type ChatRequest,
+  type Extra,
+  Failure,
+  type Make,
+  type Message,
+  type ModelInfo,
+  type Note,
+  type Notice,
+  type Params,
+  type StoredFile,
+} from "./api.ts";
+import type { Settings, Status, Talk } from "./api.ts";
+
+export const AUTO = "astral-auto";
+
+export interface Choice {
+  model: string;
+  /** An effort, or `auto`, which only exists with Auto. */
+  effort: string;
+}
+
+/** An answer on its way. */
+export interface Live {
+  message: string;
+  stop: AbortController;
+  /** What has happened so far, in order. */
+  notices: Notice[];
+  phase:
+    | "choosing"
+    | "waiting"
+    | "compacting"
+    | "loading"
+    | "reading"
+    | "thinking"
+    | "tool"
+    | "painting"
+    | "filming"
+    | "answering";
+  start: number;
+}
+
+/** A question that is said and an answer that is heard. */
+export interface Spoken {
+  question: string;
+  answer: string;
+  language: string;
+  /** With everything there is so far, as soon as it arrives. */
+  onText: (content: string) => void;
+  /** What happens meanwhile. */
+  onNotice: (notice: Notice) => void;
+}
+
+export interface State {
+  ready: boolean;
+  /** Astral itself does not answer. */
+  lost: boolean;
+  models: ModelInfo[];
+  settings: Settings;
+  talks: Talk[];
+  status: Status | null;
+  /** The conversation on screen. Null is a new one. */
+  open: string | null;
+  messages: Record<string, Record<string, Message>>;
+  live: Record<string, Live>;
+  choice: Choice;
+  /** An image of the conversation that is going to be changed: the box takes it. */
+  picked: StoredFile | null;
+  /** The models that are going in or out of memory because the user has said so. */
+  moving: Record<string, "in" | "out">;
+}
+
+const uuid = () => crypto.randomUUID();
+/** The tools that do not leave this machine. */
+const AT_HOME = [
+  "list_files",
+  "read_file",
+  "search_files",
+  "view_image",
+  "create_file",
+  "edit_file",
+  "create_image",
+  "edit_image",
+  "create_video",
+];
+
+/** The conversation that the address says. */
+const addressed = () => location.hash.match(/^#\/c\/([0-9a-f-]{36})$/)?.[1] ?? null;
+/*
+ * The server has the settings, but it answers after the first frame. What there was last time is kept here, so that
+ * the page starts as it was left: in its language, with its model and without moving.
+ */
+const KEPT = "astral-settings";
+const kept: Settings = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT) ?? "{}");
+  } catch {
+    return {};
+  }
+})();
+const keepHere = (settings: Settings) => localStorage.setItem(KEPT, JSON.stringify(settings));
+
+class Desk {
+  #state: State = {
+    ready: false,
+    lost: false,
+    models: [],
+    settings: kept,
+    talks: [],
+    status: null,
+    open: addressed(),
+    messages: {},
+    live: {},
+    choice: { model: kept.model ?? AUTO, effort: kept.effort ?? "auto" },
+    picked: null,
+    moving: {},
+  };
+  #listeners = new Set<() => void>();
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  /** The conversations that began aloud and still have no name. */
+  #unnamed = new Map<string, string>();
+
+  get = () => this.#state;
+  subscribe = (listener: () => void) => {
+    this.#listeners.add(listener);
+    return () => void this.#listeners.delete(listener);
+  };
+  #set(change: Partial<State>) {
+    this.#state = { ...this.#state, ...change };
+    this.#listeners.forEach((l) => l());
+  }
+
+  async start() {
+    addEventListener("hashchange", () => this.#follow());
+    addEventListener("pagehide", () => this.#rescue());
+    document.addEventListener(
+      "visibilitychange",
+      () => document.visibilityState === "visible" && this.refresh(),
+    );
+    try {
+      const { models, settings, conversations, status } = await api.state();
+      const model = models.some((m) => m.id === settings.model) ? settings.model! : AUTO;
+      const choice = { model, effort: settings.effort ?? this.#defaultEffort(model, models) };
+      keepHere(settings);
+      this.#set({ settings });
+      this.#set({ models, talks: this.#sorted(conversations), status, choice, ready: true });
+      await this.#follow();
+    } catch {
+      this.#set({ lost: true });
+    }
+    this.#poll();
+  }
+
+  /** What is in memory changes by itself, so it is asked now and then while the page is in sight. */
+  #poll() {
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(async () => {
+      if (document.visibilityState === "visible") await this.refresh();
+      this.#poll();
+    }, 5_000);
+  }
+  async refresh() {
+    try {
+      const status = await api.status();
+      const appeared = !this.#state.ready || !this.#state.status?.running && status.running;
+      this.#set({ status, lost: false });
+      if (appeared) {
+        const { models, conversations } = await api.state();
+        this.#set({ models, talks: this.#sorted(conversations), ready: true });
+      }
+    } catch {
+      this.#set({ lost: true });
+    }
+  }
+
+  async lookForSession(): Promise<boolean> {
+    const web = await api.session();
+    if (this.#state.status) this.#set({ status: { ...this.#state.status, web } });
+    const ready = web.signedIn && web.credit;
+    if (ready) this.configure({ web: true });
+    return ready;
+  }
+
+  /** The address says which conversation is open, so that it is still there after reloading. */
+  async #follow() {
+    const id = addressed();
+    if (id && !this.#state.messages[id]) {
+      const found = await api.open(id).catch(() => null);
+      if (!found) return this.show(null);
+      const messages = Object.fromEntries(found.messages.map((m) => [m.id, m]));
+      this.#set({ messages: { ...this.#state.messages, [id]: messages } });
+    }
+    this.#set({ open: id });
+  }
+  show(id: string | null) {
+    const hash = id ? `#/c/${id}` : "";
+    if (location.hash === hash) this.#set({ open: id });
+    else if (id) location.hash = hash;
+    else {
+      history.pushState(null, "", location.pathname);
+      this.#set({ open: null });
+    }
+  }
+
+  #defaultEffort = (model: string, models = this.#state.models) =>
+    model === AUTO ? "auto" : models.find((m) => m.id === model)?.defaultEffort ?? "medium";
+  choose(change: Partial<Choice>) {
+    const choice = { ...this.#state.choice, ...change };
+    if (change.model && !change.effort) choice.effort = this.#defaultEffort(change.model);
+    this.#set({ choice });
+    this.configure(choice);
+  }
+  /** Which real model is behind one of the family. Null is the one that comes with Astral. */
+  async assign(model: string, ollama: string | null) {
+    const { models, status, settings } = await api.assign(model, ollama);
+    keepHere(settings);
+    this.#set({ models, status, settings });
+  }
+  /** Undefined puts it back as it comes. Without `change`, all of them. */
+  tune(model: string, change?: Params) {
+    const all = this.#state.settings.params ?? {};
+    const own = change ? { ...all[model], ...change } : {};
+    const set = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined && v !== ""));
+    this.configure({ params: { ...all, [model]: set } });
+  }
+  configure(settings: Settings) {
+    this.#set({ settings: { ...this.#state.settings, ...settings } });
+    keepHere(this.#state.settings);
+    api.settings(settings).catch(() => {});
+  }
+
+  pick(picked: StoredFile | null) {
+    this.#set({ picked });
+  }
+
+  // Memory
+
+  /** It may have to wait for an answer to finish. */
+  async keep(base: string, loaded: boolean) {
+    if (this.#state.moving[base]) return;
+    this.#set({ moving: { ...this.#state.moving, [base]: loaded ? "in" : "out" } });
+    try {
+      this.#set({ status: await api.memory(base, loaded) });
+    } finally {
+      const { [base]: _, ...moving } = this.#state.moving;
+      this.#set({ moving });
+    }
+  }
+
+  // Conversations
+
+  /** The pinned ones are always as the user has put them. What has never been moved goes first. */
+  #sorted(talks: Talk[]): Talk[] {
+    const manual = this.#state.settings.order === "manual";
+    const place = (t: Talk) => (manual || t.pinned) && t.place !== null ? t.place : Number.MAX_VALUE;
+    return talks.toSorted((a, b) =>
+      b.pinned - a.pinned || (manual || a.pinned ? place(b) - place(a) : 0) || b.updated - a.updated
+    );
+  }
+  /** `ids` are all the pinned ones or all the others, in their new order. */
+  arrange(ids: string[]) {
+    const place = new Map(ids.map((id, i) => [id, ids.length - i]));
+    if (!this.talk(ids[0])?.pinned && this.#state.settings.order !== "manual") {
+      this.configure({ order: "manual" });
+    }
+    const talks = this.#state.talks.map((t) => ({ ...t, place: place.get(t.id) ?? t.place }));
+    this.#set({ talks: this.#sorted(talks) });
+    api.order(ids).catch(() => {});
+  }
+  /** One step, for whoever does not drag. */
+  move(id: string, by: 1 | -1) {
+    const { pinned } = this.talk(id)!;
+    const ids = this.#state.talks.filter((t) => t.pinned === pinned).map((t) => t.id);
+    const from = ids.indexOf(id), to = from + by;
+    if (to < 0 || to >= ids.length) return;
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    this.arrange(ids);
+  }
+  order(order: "date" | "manual") {
+    if (order === "manual") return this.arrange(this.#state.talks.filter((t) => !t.pinned).map((t) => t.id));
+    this.configure({ order });
+    this.#set({ talks: this.#sorted(this.#state.talks) });
+  }
+
+  talk = (id: string) => this.#state.talks.find((t) => t.id === id);
+  #saveTalk(talk: Talk): Promise<unknown> {
+    const others = this.#state.talks.filter((t) => t.id !== talk.id);
+    this.#set({ talks: this.#sorted([talk, ...others]) });
+    return api.saveTalk(talk);
+  }
+  rename(id: string, title: string) {
+    const talk = this.talk(id);
+    if (talk && title.trim()) this.#saveTalk({ ...talk, title: title.trim().slice(0, 200) });
+  }
+  /** It goes on top of the ones it joins. */
+  pin(id: string) {
+    const talk = this.talk(id);
+    if (!talk) return;
+    const pinned = talk.pinned ? 0 : 1;
+    const joins = this.#state.talks.filter((t) => t.pinned === pinned).map((t) => t.id);
+    this.#saveTalk({ ...talk, pinned });
+    if (pinned || this.#state.settings.order === "manual") this.arrange([id, ...joins]);
+  }
+  async remove(id: string) {
+    this.stop(id);
+    await api.remove(id);
+    const { [id]: _, ...messages } = this.#state.messages;
+    this.#set({ talks: this.#state.talks.filter((t) => t.id !== id), messages });
+    if (this.#state.open === id) this.show(null);
+  }
+
+  #put(talk: string, message: Message) {
+    const messages = {
+      ...this.#state.messages,
+      [talk]: { ...this.#state.messages[talk], [message.id]: message },
+    };
+    this.#set({ messages });
+  }
+
+  /** Shows another branch, down to its end. */
+  goTo(talk: string, message: string) {
+    const all = Object.values(this.#state.messages[talk]);
+    let leaf = message;
+    while (true) {
+      const next = all.filter((m) => m.parent === leaf).sort((a, b) => b.at - a.at)[0];
+      if (!next) break;
+      leaf = next.id;
+    }
+    this.#saveTalk({ ...this.talk(talk)!, leaf });
+  }
+
+  // Talking
+
+  async send(text: string, files: File[], make?: Make, recorded?: Omit<Note, "file"> & { sound: Blob }) {
+    let id = this.#state.open;
+    const now = Date.now();
+    const fresh = !id;
+    id ??= uuid();
+    // First, because if one cannot be read there is still time to change it.
+    const stored = await Promise.all(files.map((f) =>
+      api.attach(id!, f, f.name).catch((e) => {
+        throw e instanceof Failure && e.code === "unreadable_file"
+          ? new Failure(f.name, e.code, e.status)
+          : e;
+      })
+    ));
+    let note: Note | undefined;
+    if (recorded) {
+      const { sound, ...rest } = recorded;
+      note = { ...rest, file: await api.attach(id, sound, "nota-de-voz.wav") };
+    }
+    if (fresh) await this.#begin(id, text, files[0]?.name);
+    const parent = this.talk(id)!.leaf;
+    await this.#ask(id, {
+      id: uuid(),
+      parent,
+      role: "user",
+      content: text,
+      extra: { files: stored, make, note },
+      at: now,
+    });
+  }
+
+  async #begin(id: string, text: string, otherwise = "…") {
+    const title = text.trim().split("\n")[0].match(/^.{1,56}(?=\s|$)|^.{1,56}/)?.[0] ?? otherwise;
+    this.#set({ messages: { ...this.#state.messages, [id]: {} } });
+    const place = this.#state.settings.order === "manual"
+      ? 1 + Math.max(0, ...this.#state.talks.filter((t) => !t.pinned).map((t) => t.place ?? 0))
+      : null;
+    await this.#saveTalk({ id, title, leaf: null, model: null, updated: Date.now(), pinned: 0, place });
+    this.show(id);
+  }
+
+  /**
+   * Something said aloud. With the identifiers of a question that they had not finished, it takes its place.
+   * Gives the answer when it is whole.
+   */
+  async say(text: string, spoken: Spoken): Promise<Message | undefined> {
+    const talk = this.#state.open ?? uuid();
+    if (!this.#state.open) await this.#begin(talk, text);
+    const before = this.#state.messages[talk]?.[spoken.question];
+    const message: Message = {
+      id: spoken.question,
+      parent: before ? before.parent : this.talk(talk)!.leaf,
+      role: "user",
+      content: text,
+      extra: { voice: true },
+      at: before?.at ?? Date.now(),
+    };
+    this.#put(talk, message);
+    await api.saveMessage(talk, message);
+    return await this.answer(talk, message.id, this.#state.choice, spoken);
+  }
+  /** They talked over it: only what was heard stays. */
+  async cut(talk: string, id: string, length: number) {
+    const message = this.#state.messages[talk]?.[id];
+    if (!message || message.content.length <= length) return;
+    // Up to the last word that was heard whole.
+    const whole = message.content.slice(0, length + 1).replace(/\S+$/, "").trimEnd();
+    const heard = { ...message, content: whole };
+    heard.extra = { ...heard.extra, end: "stopped" };
+    this.#put(talk, heard);
+    await api.saveMessage(talk, heard);
+  }
+  /** They have stopped talking, so there is room again for the one that gives names. */
+  quiet() {
+    for (const [talk, message] of this.#unnamed) this.#name(talk, message);
+    this.#unnamed.clear();
+  }
+
+  /** What was said before stays in its own branch. */
+  async edit(talk: string, message: Message, text: string) {
+    // What was recorded does not say this any more.
+    const { note: _, voice: __, ...extra } = message.extra;
+    await this.#ask(talk, { ...message, id: uuid(), content: text, extra, at: Date.now() });
+  }
+  async #ask(talk: string, message: Message) {
+    this.#put(talk, message);
+    await api.saveMessage(talk, message);
+    await this.answer(talk, message.id, this.#state.choice);
+  }
+
+  async answer(
+    talk: string,
+    parent: string,
+    choice: Choice,
+    spoken?: Spoken,
+  ): Promise<Message | undefined> {
+    if (this.#state.live[talk]) return;
+    const fresh = this.talk(talk)!.model === null;
+    const stop = new AbortController();
+    let message: Message = {
+      id: spoken?.answer ?? uuid(),
+      parent,
+      role: "assistant",
+      content: "",
+      extra: spoken ? { voice: true } : {},
+      at: Date.now(),
+    };
+    const live = { message: message.id, stop, notices: [], start: Date.now() };
+    this.#live(talk, { ...live, phase: choice.model === AUTO ? "choosing" : "reading" });
+    // In auto the server says nothing until its turn comes, and behind a video that is a whole minute.
+    api.status().then(({ turns }) => {
+      const before = ["choosing", "reading"].includes(this.#phase(talk) ?? "");
+      if (turns.busy && !turns.background && before && !this.#state.live[talk].notices.length) {
+        this.#live(talk, { phase: "waiting" });
+      }
+    }, () => {});
+    this.#put(talk, message);
+    this.#saveTalk({ ...this.talk(talk)!, leaf: message.id, updated: Date.now() });
+
+    // Words arrive faster than the screen is painted.
+    let painting = 0;
+    let thinkingAt = 0;
+    const update = (extra: Extra, content = message.content) => {
+      message = { ...message, content, extra: { ...message.extra, ...extra } };
+      painting ||= requestAnimationFrame(() => {
+        painting = 0;
+        this.#put(talk, message);
+      });
+    };
+    try {
+      const { make } = this.#state.messages[talk][parent].extra;
+      if (make && !this.#state.status?.makes?.[make]) throw new Failure(make, "cannot_make", 501);
+      const request: ChatRequest = {
+        model: choice.model,
+        reasoning_effort: choice.effort === "auto" ? undefined : choice.effort,
+        messages: this.#history(talk, parent),
+        astral: {
+          tools: this.#state.settings.web === false ? AT_HOME : "all",
+          space: talk,
+          make,
+          voice: spoken?.language,
+        },
+      };
+      for await (const piece of chat(request, stop.signal)) {
+        if (piece.type === "notice") {
+          const { notice } = piece;
+          spoken?.onNotice(notice);
+          if (notice.event === "routed") {
+            update({ model: notice.model, effort: notice.effort, why: notice.why });
+          }
+          if (notice.event === "tool") {
+            const { event: _, ...step } = notice;
+            update({ steps: [...(message.extra.steps ?? []).filter((s) => s.id !== step.id), step] });
+          }
+          // It has just come into memory, and somebody else has probably left.
+          if (["painting", "filming"].includes(notice.event) && this.#phase(talk) !== notice.event) {
+            this.refresh();
+          }
+          const phase = notice.event === "routed" ? "reading" : notice.event;
+          this.#live(talk, { phase, notices: [...this.#state.live[talk].notices, notice] });
+          if (notice.event === "loading") setTimeout(() => this.refresh(), notice.seconds * 1000 + 400);
+        } else if (piece.type === "reasoning") {
+          if (this.#phase(talk) !== "thinking") this.#live(talk, { phase: "thinking" });
+          thinkingAt ||= Date.now();
+          update({ reasoning: (message.extra.reasoning ?? "") + piece.text });
+        } else if (piece.type === "content") {
+          if (this.#phase(talk) !== "answering") this.#live(talk, { phase: "answering" });
+          if (thinkingAt && !message.content) update({ thought: Date.now() - thinkingAt });
+          update({}, message.content + piece.text);
+          spoken?.onText(message.content);
+        } else {update({
+            end: piece.reason,
+            tokens: piece.tokens,
+            compacted: piece.compacted,
+            limit: piece.limit,
+          });}
+      }
+    } catch (error) {
+      if (stop.signal.aborted) update({ end: "stopped" });
+      else if (error instanceof Failure && error.code === "cannot_make") {
+        update({ end: "stop", cannot: error.message as Make });
+      } else update({ end: "error", error: error instanceof Failure ? error.message : String(error) });
+    }
+    if (thinkingAt && !message.extra.thought) update({ thought: Date.now() - thinkingAt });
+    cancelAnimationFrame(painting);
+    if (!this.talk(talk)) return; // deleted meanwhile
+    this.#put(talk, message);
+    const { [talk]: _, ...others } = this.#state.live;
+    this.#set({ live: others });
+    await api.saveMessage(talk, message).catch(() => {});
+    await this.#saveTalk({
+      ...this.talk(talk)!,
+      model: message.extra.model ?? choice.model,
+      updated: Date.now(),
+    });
+    this.refresh();
+    if (spoken) {
+      if (fresh) this.#unnamed.set(talk, parent);
+    } else if (fresh && message.extra.end === "stop") this.#name(talk, parent);
+    return message;
+  }
+  #live(talk: string, change: Partial<Live>) {
+    this.#set({ live: { ...this.#state.live, [talk]: { ...this.#state.live[talk], ...change } as Live } });
+  }
+  #phase = (talk: string) => this.#state.live[talk]?.phase;
+  stop = (talk: string) => this.#state.live[talk]?.stop.abort();
+
+  /** The branch that ends in a message, as the API wants it. */
+  #history(talk: string, leaf: string): ChatRequest["messages"] {
+    const branch = path(this.#state.messages[talk], leaf).filter((m) => m.role === "user" || m.content);
+    return branch.map(({ role, content, extra }) => {
+      if (!extra.files?.length) return { role, content };
+      const files = extra.files.map(({ id }) => ({ type: "file" as const, file: { file_id: id } }));
+      return { role, content: [...files, ...(content ? [{ type: "text" as const, text: content }] : [])] };
+    });
+  }
+
+  /** Corvus is always awake, so it gives the conversation a name. */
+  async #name(talk: string, message: string) {
+    const said = this.#state.messages[talk][message].content.slice(0, 1_500);
+    const content =
+      `Escribe un título de dos a seis palabras para una conversación que empieza así, en su mismo idioma. Solo el título, sin comillas ni punto final.\n\n${said}`;
+    let title = "";
+    const before = this.talk(talk)?.title;
+    try {
+      const request = {
+        model: "astral-corvus-low",
+        messages: [{ role: "user", content }],
+        max_completion_tokens: 40,
+      };
+      for await (const piece of chat(request, new AbortController().signal)) {
+        if (piece.type === "content") title += piece.text;
+      }
+    } catch {
+      return; // it keeps the first words
+    }
+    title = title.trim().split("\n")[0].replace(/^["«“#*\s]+|["»”*.\s]+$/g, "");
+    if (title && title.length <= 80 && this.talk(talk)?.title === before) this.rename(talk, title);
+  }
+
+  /** The page is closing with answers half way: what there is gets saved. */
+  #rescue() {
+    for (const [talk, { message }] of Object.entries(this.#state.live)) {
+      const half = this.#state.messages[talk][message];
+      api.saveMessage(talk, { ...half, extra: { ...half.extra, end: "stopped" } }, true).catch(() => {});
+      api.saveTalk(this.talk(talk)!, true).catch(() => {});
+    }
+  }
+}
+
+/** From the first message to this one. */
+export function path(messages: Record<string, Message>, leaf: string | null): Message[] {
+  const branch: Message[] = [];
+  for (let m = leaf ? messages[leaf] : undefined; m; m = m.parent ? messages[m.parent] : undefined) {
+    branch.unshift(m);
+  }
+  return branch;
+}
+/** The other versions of a message, itself included, from the oldest. */
+export const versions = (messages: Record<string, Message>, { parent, role }: Message): Message[] =>
+  Object.values(messages).filter((m) => m.parent === parent && m.role === role).sort((a, b) => a.at - b.at);
+
+export const desk = new Desk();

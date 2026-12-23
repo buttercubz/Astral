@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.sqlite*
+eval/results/
+dist/
+.dev/
+/astral
+.claude/

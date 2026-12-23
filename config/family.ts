@@ -1,0 +1,199 @@
+/**
+ * The family: which real model is behind each name, and what each effort level does.
+ * To swap a model for a better one, change its line in `bases`. Nothing else has to know. The user can also put another
+ * one from the settings, and that does not touch this file: see `engine/lineup.ts`.
+ */
+
+export const EFFORTS = ["low", "medium", "high", "extra", "max"] as const;
+export type Effort = typeof EFFORTS[number];
+
+/** What Ollama understands: off, on, or one of the model's own levels. */
+export type Think = boolean | "low" | "medium" | "high" | "xhigh";
+
+/** A real model in Ollama. All sizes are in GB; Ollama's log and the Mac show GiB, which are 7 % bigger. */
+export interface Base {
+  ollama: string;
+  /** Just loaded, as `/api/ps` shows it. */
+  memoryGB: number;
+  /** What it takes to load, so that whoever waits knows how long. */
+  loadSeconds: number;
+  /** Always in memory. The others come and go as they are needed. Decided on starting: see `engine/lineup.ts`. */
+  resident?: boolean;
+  /**
+   * What a conversation adds, from the model's own `config.json`: layers that keep all of it x 2 (key and value)
+   * x key-value heads x head size x 2 bytes. Layers with a sliding window have a ceiling, and that is `fixedGB`.
+   */
+  cache: { bytesPerToken: number; fixedGB: number };
+}
+
+export interface Model {
+  base: string;
+  /** How it introduces itself: "Eres <name>, <role> de Astral". */
+  name: string;
+  role: string;
+  defaultEffort: Effort;
+  /** The default when there are tools, if it is another. */
+  effortWithTools?: Effort;
+  efforts: Record<Effort, { think: Think }>;
+  /** Astral's tools it can use. All of them if it does not say: small models get lost with many. */
+  tools?: string[];
+  /** When a long conversation is summarized, in tokens. Starting values: nobody has measured the best ones. */
+  compact: {
+    /** After answering, while the user reads. */
+    after: number;
+    /** Before answering. If it is not here, at 85 % of what fits in memory. */
+    before?: number;
+    /** The latest part, which stays as it is. */
+    keep: number;
+  };
+}
+
+export interface Family {
+  /** What the GPU can hold. It is not half of the Mac's memory nor a fixed share: Ollama's log says it on starting. */
+  gpuGB: number;
+  /** Left free for the work itself. */
+  marginGB: number;
+  /** Cap for thinking plus answer when the client does not ask for one. The battery used the same. */
+  outputTokens: number;
+  /**
+   * Whose model sorts requests for `astral-auto`, loaded on starting. Without one, auto only looks at what can be seen
+   * in the request.
+   */
+  sorter?: string;
+  /** Whose model does the small things: titles and orders for the painter. If it is small, it is always in memory. */
+  scribe: string;
+  bases: Record<string, Base>;
+  models: Record<string, Model>;
+  /** Who paints. It is not in Ollama, but it uses the same memory. */
+  painter: {
+    name: string;
+    /** The most it takes, which is while it paints. */
+    memoryGB: number;
+    steps: number;
+  };
+  /** Who makes videos. The same as who paints. */
+  filmer: { name: string; memoryGB: number };
+  /** How many models Ollama keeps at the same time: its `OLLAMA_MAX_LOADED_MODELS`, which is 3 unless it is changed. */
+  mostLoaded: number;
+  /** To talk out loud. They are in Ollama, but they are not models of the family: they only hear and speak. */
+  voice: {
+    hears: { ollama: string; memoryGB: number };
+    speaks: { ollama: { es: string; en: string }; memoryGB: number };
+    /** Who answers in auto: there is no time to sort. */
+    answers: string;
+    /** The longest answer. Leaving room for a long one would take the others out. */
+    outputTokens: number;
+  };
+}
+
+export const family: Family = {
+  gpuGB: 26.3, // M1 Max with 32 GB
+  marginGB: 2,
+  outputTokens: 26_000,
+  sorter: "astral-lupus",
+  scribe: "astral-corvus",
+
+  bases: {
+    lfm3: {
+      ollama: "lfm3",
+      memoryGB: 1.8,
+      loadSeconds: 1.1,
+      resident: true,
+      cache: { bytesPerToken: 6 * 2 * 4 * 128 * 2, fixedGB: 0 },
+    },
+    gemma: {
+      ollama: "gemma4:26b",
+      memoryGB: 16.7,
+      loadSeconds: 4.1,
+      cache: { bytesPerToken: 5 * 2 * 2 * 512 * 2, fixedGB: 0.21 },
+    },
+    muse: {
+      ollama: "muse-glimmer-1.5",
+      memoryGB: 19.7,
+      loadSeconds: 5.7,
+      cache: { bytesPerToken: 13 * 2 * 2 * 128 * 2, fixedGB: 0.08 },
+    },
+  },
+
+  // Pictor is the constellation of the painter's easel. FLUX.2 klein 4B in 8 bits, measured with mflux 0.25.0: 9 GB
+  // and 22 seconds to paint 1024x1024, 10.1 GB and 50 to 70 seconds to change a picture.
+  painter: { name: "astral-pictor", memoryGB: 10.1, steps: 4 },
+  // Horologium is the constellation of the clock. FastMetal-5B-QAD: a clip of 5 seconds takes one minute at
+  // 832x448, and over two at 1280x704, which is when it takes this much.
+  filmer: { name: "astral-horologium", memoryGB: 10.2 },
+
+  mostLoaded: 3,
+  // Measured in the M1 Max, once loaded and working.
+  voice: {
+    hears: { ollama: "lfm3-audio", memoryGB: 2.2 },
+    speaks: { ollama: { es: "phonon:es", en: "phonon:en" }, memoryGB: 0.14 },
+    answers: "astral-lupus",
+    outputTokens: 1_000,
+  },
+
+  /*
+   * Only what the models do by themselves. Levels that need cuts, review, several attempts or escalation
+   * are equal to the one below them until phase 5, and /v1/models says so by showing the same `think`.
+   */
+  models: {
+    "astral-corvus": {
+      base: "lfm3",
+      name: "Corvus",
+      role: "el modelo pequeño",
+      defaultEffort: "low",
+      efforts: {
+        low: { think: false },
+        medium: { think: true },
+        high: { think: true },
+        extra: { think: true },
+        max: { think: true },
+      },
+      // Choosing among three tools, 8 of 8 against 7 of 8 without thinking, and it still takes about a second.
+      effortWithTools: "medium",
+      tools: ["web_search", "list_files", "read_file", "search_files"],
+      compact: { after: 6_000, before: 8_000, keep: 2_000 },
+    },
+    "astral-lupus": {
+      base: "gemma",
+      name: "Lupus",
+      role: "el modelo mediano",
+      defaultEffort: "medium",
+      efforts: {
+        low: { think: false },
+        medium: { think: true },
+        high: { think: true },
+        extra: { think: true },
+        max: { think: true },
+      },
+      compact: { after: 60_000, keep: 8_000 },
+    },
+    "astral-draco": {
+      base: "muse",
+      name: "Draco",
+      role: "el modelo grande",
+      defaultEffort: "medium",
+      efforts: {
+        low: { think: "low" },
+        medium: { think: "medium" },
+        high: { think: "high" },
+        extra: { think: "xhigh" },
+        max: { think: "xhigh" },
+      },
+      compact: { after: 40_000, keep: 8_000 },
+    },
+    "astral-cetus": {
+      base: "muse",
+      name: "Cetus",
+      role: "el modelo más potente",
+      defaultEffort: "medium",
+      efforts: {
+        low: { think: "high" },
+        medium: { think: "xhigh" },
+        high: { think: "xhigh" },
+        extra: { think: "xhigh" },
+        max: { think: "xhigh" },
+      },
+      compact: { after: 40_000, keep: 8_000 },
+    },
+  },
+};

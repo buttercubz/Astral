@@ -1,0 +1,544 @@
+/** A conversation: what was asked, who answered, why, and what happened meanwhile. */
+
+import { ChevronLeft, ChevronRight, Globe, Pencil, RotateCcw, Shuffle, WandSparkles } from "lucide-react";
+import { memo, useMemo, useRef, useState } from "react";
+import { AgentActivity, type AgentActivityItem } from "@/components/agents/agent-activity/index.tsx";
+import type { CitationItem } from "@/components/agents/citations.tsx";
+import {
+  Message as Row,
+  MessageBubble,
+  MessageBubbleContent,
+  MessageScroller,
+} from "@/components/agents/message.tsx";
+import { StreamingResponse } from "@/components/agents/streaming-response.tsx";
+import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@/components/motion/alert.tsx";
+import { figureOf, isFilm, isPicture, type Message, type Step, type StoredFile, toneOf } from "./api.ts";
+import { FileCard } from "./files.tsx";
+import { Gallery, Thumbnail } from "./gallery.tsx";
+import { AUTO, type Choice, desk, type Live, path, versions } from "./desk.ts";
+import { Constellation } from "./figure.tsx";
+import { Inscription } from "./inscription.tsx";
+import { MAKES } from "./make.ts";
+import { NotePlayer } from "./note.tsx";
+import { Film, Filming } from "./video.tsx";
+import { Markdown } from "./markdown.tsx";
+import { ModelOptions, nameOf } from "./picks.tsx";
+import { Painting, Picture } from "./pictures.tsx";
+import type { Say, Strings } from "./strings.ts";
+import { Button, Dialog, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
+
+export function Conversation({ talk, onSummary }: { talk: string; onSummary: (file: string) => void }) {
+  const { messages, talks, live } = useDesk();
+  const all = messages[talk];
+  const leaf = talks.find((t) => t.id === talk)?.leaf ?? null;
+  const branch = useMemo(() => all ? path(all, leaf) : [], [all, leaf]);
+  const running = live[talk];
+  const pictures = useMemo(
+    () =>
+      branch.flatMap(({ extra }) => [...extra.files ?? [], ...writtenIn(extra.steps)]).filter((f, i, all) =>
+        isPicture(f.name) && all.findIndex((o) => o.id === f.id) === i
+      ),
+    [branch],
+  );
+  return (
+    <Gallery files={pictures}>
+      <MessageScroller
+        key={talk}
+        // Whoever asks wants to see the answer, wherever they were reading.
+        followKey={running?.message}
+        busy={!!running}
+        smooth={false}
+        className="min-h-0 flex-1"
+        viewportClassName="[scrollbar-width:thin]"
+        contentClassName="mx-auto flex w-full max-w-[49rem] flex-col gap-0 px-4 pt-8 pb-10 sm:px-6"
+      >
+        {branch.map((m, i) => {
+          const others = versions(all, m);
+          const turn = {
+            talk,
+            message: m,
+            count: others.length,
+            index: others.findIndex((o) => o.id === m.id),
+          };
+          const go = (by: number) => desk.goTo(talk, others[turn.index + by].id);
+          return m.role === "user"
+            ? <Asked key={m.id} {...turn} go={go} first={i === 0} busy={!!running} />
+            : (
+              <Answered
+                key={m.id}
+                {...turn}
+                go={go}
+                busy={!!running}
+                live={running?.message === m.id ? running : undefined}
+                onSummary={onSummary}
+              />
+            );
+        })}
+      </MessageScroller>
+    </Gallery>
+  );
+}
+
+interface Turn {
+  talk: string;
+  message: Message;
+  count: number;
+  index: number;
+  go: (by: number) => void;
+  /** Something is being answered in this conversation. */
+  busy: boolean;
+}
+const sameTurn = (a: Turn, b: Turn) =>
+  a.message === b.message && a.count === b.count && a.index === b.index && a.busy === b.busy;
+
+function Versions({ count, index, go }: Pick<Turn, "count" | "index" | "go">) {
+  const say = useSay();
+  if (count < 2) return null;
+  return (
+    <span className="flex items-center text-sm text-muted-foreground tabular-nums">
+      <IconButton
+        label={say("previous")}
+        disabled={!index}
+        onClick={() => go(-1)}
+        className="w-7 disabled:opacity-30"
+      >
+        <ChevronLeft />
+      </IconButton>
+      {index + 1}/{count}
+      <IconButton
+        label={say("next")}
+        disabled={index === count - 1}
+        onClick={() => go(1)}
+        className="w-7 disabled:opacity-30"
+      >
+        <ChevronRight />
+      </IconButton>
+    </span>
+  );
+}
+
+const Asked = memo(function Asked({ talk, message, first, busy, ...turn }: Turn & { first: boolean }) {
+  const say = useSay();
+  const [draft, setDraft] = useState<string | null>(null);
+  const { files = [], make } = message.extra;
+  const Asks = make && MAKES[make].icon;
+  const save = () => {
+    if (!draft?.trim()) return;
+    desk.edit(talk, message, draft.trim());
+    setDraft(null);
+  };
+  return (
+    <Row from="user" className={first ? "" : "mt-10"}>
+      <div className="group flex w-full flex-col items-end">
+        {files.length > 0 && (
+          <div className="mb-2 flex flex-wrap justify-end gap-2">
+            {files.map((f) =>
+              isPicture(f.name)
+                ? (
+                  <div key={f.id} className="group/image relative">
+                    <Thumbnail file={f} most={224} className="min-w-24" />
+                    <IconButton
+                      label={say("editThis")}
+                      onClick={() => desk.pick(f)}
+                      className="astral-menu absolute right-2 bottom-2 text-foreground opacity-100 transition-opacity group-hover/image:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0"
+                    >
+                      <WandSparkles strokeWidth={1.75} />
+                    </IconButton>
+                  </div>
+                )
+                : <FileCard key={f.id} file={f} />
+            )}
+          </div>
+        )}
+        {Asks && (
+          <p className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Asks strokeWidth={1.75} className="size-4" />
+            {say(MAKES[message.extra.make!].chip)}
+          </p>
+        )}
+        {draft === null
+          ? message.content && (
+            <MessageBubble variant="soft" className="max-w-[88%] sm:max-w-[78%]">
+              <MessageBubbleContent className="px-4 py-2.5 text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {message.extra.note && <NotePlayer note={message.extra.note} />}
+                <p className={message.extra.note && "mt-2 text-[15px] text-muted-foreground"}>
+                  {message.content}
+                </p>
+              </MessageBubbleContent>
+            </MessageBubble>
+          )
+          : (
+            <div className="w-full rounded-2xl border border-border bg-card p-3">
+              <textarea
+                autoFocus
+                value={draft}
+                aria-label={say("edit")}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setDraft(null);
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    save();
+                  }
+                }}
+                className="field-sizing-content max-h-80 min-h-12 w-full resize-none bg-transparent px-1 text-base leading-relaxed outline-none"
+              />
+              <div className="mt-2 flex justify-end gap-2">
+                <Button onClick={() => setDraft(null)}>{say("cancel")}</Button>
+                <Button kind="main" onClick={save}>{say("editSend")}</Button>
+              </div>
+            </div>
+          )}
+        {draft === null && (
+          <div className="mt-1 flex h-9 items-center opacity-100 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0">
+            <Versions {...turn} />
+            {!busy && (
+              <IconButton
+                label={say("edit")}
+                onClick={() => setDraft(message.content)}
+              >
+                <Pencil strokeWidth={1.75} className="!size-4" />
+              </IconButton>
+            )}
+          </div>
+        )}
+      </div>
+    </Row>
+  );
+}, sameTurn);
+
+/** The pages it read. If it only searched, the ones it found. */
+function sourcesOf(steps: Step[] = []): CitationItem[] {
+  const pages = (name: string) => steps.filter((s) => s.name === name).flatMap((s) => s.pages ?? []);
+  const read = pages("web_fetch");
+  const unique = new Map((read.length ? read : pages("web_search")).map((p) => [p.url, p]));
+  return [...unique.values()].filter((p) => /^https?:/i.test(p.url)).map(({ title, url }) => ({
+    id: url,
+    title: title || hostOf(url),
+    domain: hostOf(url),
+    url,
+    icon: <Globe strokeWidth={1.75} />,
+  }));
+}
+
+/** Only the last version of each file. */
+const writtenIn = (steps: Step[] = []): StoredFile[] => [
+  ...new Map(steps.flatMap((s) => s.file ? [[s.file.name, s.file]] : [])).values(),
+];
+
+/** The server says why in its own words, the same for every app. */
+function reason(say: Say, why?: string): string {
+  if (!why) return say("chosenByYou");
+  const known: Record<string, keyof Strings> = {
+    everyday: "whyEveryday",
+    code: "whyCode",
+    image: "whyImage",
+    paints: "whyPaints",
+    "long text": "whyLong",
+    "same conversation": "whySame",
+    "already in memory": "whyMemory",
+    "asked to think it through": "whyDeep",
+    document: "whyDocument",
+    browse: "whyBrowse",
+    internet: "whyInternet",
+  };
+  const [, kind, level] = why.match(/^(\w+), difficulty (\d)$/) ?? [];
+  if (kind === "code") return say("whyCode");
+  if (level) return say(+level < 2 ? "whyEasy" : +level > 2 ? "whyHard" : "whyEveryday");
+  return say(known[why] ?? "whyEveryday");
+}
+
+const seconds = (ms: number) => {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+};
+
+const Answered = memo(function Answered({ talk, message, live, busy, onSummary, ...turn }: Turn & {
+  live?: Live;
+  onSummary: (file: string) => void;
+}) {
+  const say = useSay();
+  const [repeating, setRepeating] = useState(false);
+  const { extra } = message;
+  const sources = useMemo(() => sourcesOf(extra.steps), [extra.steps]);
+  const [pictures, films, written] = useMemo(() => {
+    const all = writtenIn(extra.steps);
+    const others = all.filter((f) => !isPicture(f.name));
+    return [
+      all.filter((f) => isPicture(f.name)),
+      others.filter((f) => isFilm(f.name)),
+      others.filter((f) => !isFilm(f.name)),
+    ];
+  }, [extra.steps]);
+  const painting = live?.phase === "painting" || live?.phase === "filming" ? live.notices.at(-1) : undefined;
+  const painted = useRef(false);
+  if (painting) painted.current = true;
+  const asked = desk.get().messages[talk]?.[message.parent!]?.extra.files?.find((f) => isPicture(f.name));
+  /** What was asked to be changed. */
+  const before = (file: StoredFile) =>
+    extra.steps?.some((s) => s.name === "edit_image" && s.file?.id === file.id) ? asked : undefined;
+  const name = figureOf(extra.model);
+  const waking = live?.phase === "loading" ? live.notices.findLast((n) => n.event === "loading") : undefined;
+  const now = useClock(!!waking);
+  const [wokeAt, setWokeAt] = useState(0);
+  if (waking && !wokeAt) setWokeAt(Date.now());
+  const awake = waking ? Math.min(1, (now - wokeAt) / 1000 / waking.seconds) : 1;
+  const again = (choice: Choice) => desk.answer(talk, message.parent!, choice);
+  const same = {
+    model: extra.why || !extra.model ? AUTO : extra.model,
+    effort: extra.why ? "auto" : extra.effort ?? "auto",
+  };
+
+  return (
+    <Row from="assistant" className="mt-1" style={{ "--tone": toneOf(extra.model) } as never}>
+      <div className="grid w-full grid-cols-[minmax(0,1fr)] gap-x-4 sm:grid-cols-[2.25rem_minmax(0,1fr)]">
+        <Constellation name={name} size={36} awake={awake} className="mt-px max-sm:hidden" />
+        <div className="min-w-0">
+          <p className="flex min-h-7 flex-wrap items-center gap-x-2 text-[15px]">
+            <Constellation name={name} size={22} awake={awake} className="sm:hidden" />
+            {!extra.model && (extra.cannot || pictures.length > 0 || films.length > 0 || painting) && (
+              <span className="font-semibold">Astral</span>
+            )}
+            {extra.model && (
+              <>
+                <span className="font-semibold text-tone">
+                  {live
+                    ? <Inscription pace={55}>{nameOf(say, extra.model)}</Inscription>
+                    : nameOf(say, extra.model)}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {extra.effort}, {reason(say, extra.why)}
+                </span>
+              </>
+            )}
+          </p>
+          <Activity message={message} live={live} />
+          <StreamingResponse
+            status={live ? "streaming" : extra.end === "error" ? "error" : "complete"}
+            copyText={message.content || undefined}
+            onRetry={busy ? undefined : () => again(same)}
+            announce={false}
+            sources={sources}
+            contentClassName="mt-1"
+            actionsClassName="-ml-2.5"
+            extraActions={
+              <>
+                {!busy && extra.model && (
+                  <IconButton
+                    label={say("repeatWith")}
+                    onClick={() => setRepeating(true)}
+                  >
+                    <Shuffle strokeWidth={1.75} className="!size-4" />
+                  </IconButton>
+                )}
+                <Versions {...turn} />
+              </>
+            }
+          >
+            {message.content && <Markdown text={message.content} live={!!live} />}
+            {painting?.event === "painting" && (
+              <Painting step={painting.step} of={painting.of} like={asked} />
+            )}
+            {painting?.event === "filming" && (
+              <Filming progress={painting.progress} left={painting.left} className="mt-1" />
+            )}
+            {films.map((f) => <Film key={f.id} file={f} fresh={painted.current} />)}
+            {pictures.map((f) => <Picture key={f.id} file={f} before={before(f)} fresh={painted.current} />)}
+            {!live && written.length > 0 && (
+              <div className="mt-4 flex max-w-md flex-col gap-2">
+                {written.map((f) => <FileCard key={f.id} file={f} />)}
+              </div>
+            )}
+            {extra.cannot && (
+              <Alert className="mt-1 border border-border bg-card">
+                <AlertIcon />
+                <AlertContent>
+                  <AlertTitle>{say(MAKES[extra.cannot].cannot)}</AlertTitle>
+                  <AlertDescription className="text-muted-foreground">
+                    {say(MAKES[extra.cannot].why)}
+                  </AlertDescription>
+                </AlertContent>
+              </Alert>
+            )}
+            {extra.limit && <Note>{say("limited")}</Note>}
+            {!live && extra.steps?.some((s) =>
+              s.why
+            ) && (
+              <Note>
+                {say(
+                  extra.steps.some((s) => s.why === "no_credit")
+                    ? "noCredit"
+                    : "noSession",
+                )}
+              </Note>
+            )}
+            {extra.end === "stopped" && <Note>{say("stopped")}</Note>}
+            {extra.end === "length" && <Note>{say("cut")}</Note>}
+            {extra.end === "error" && (
+              <Alert variant="destructive" className="mt-3">
+                <AlertIcon />
+                <AlertContent>
+                  <AlertTitle>{say("failed")}</AlertTitle>
+                  <AlertDescription className="text-muted-foreground">{extra.error}</AlertDescription>
+                  {!busy && (
+                    <Button className="mt-3 text-foreground" onClick={() => again(same)}>
+                      <RotateCcw className="mr-2 inline size-4" />
+                      {say("retry")}
+                    </Button>
+                  )}
+                </AlertContent>
+              </Alert>
+            )}
+          </StreamingResponse>
+          {extra.compacted && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {say("compacted", {
+                from: number(extra.compacted.from),
+                to: number(extra.compacted.to),
+              })}
+              {". "}
+              <button
+                type="button"
+                onClick={() => onSummary(extra.compacted!.file)}
+                className="underline underline-offset-4 hover:text-foreground"
+              >
+                {say("seeSummary")}
+              </button>
+            </p>
+          )}
+        </div>
+      </div>
+      {repeating && (
+        <Dialog title={say("repeatWith")} onClose={() => setRepeating(false)}>
+          <div role="radiogroup" aria-label={say("repeatWith")} className="-mx-3">
+            <ModelOptions
+              chosen={extra.model}
+              onChoose={(model) => {
+                setRepeating(false);
+                const effort = desk.get().models.find((m) => m.id === model)?.defaultEffort ?? "auto";
+                again({ model, effort });
+              }}
+            />
+          </div>
+        </Dialog>
+      )}
+    </Row>
+  );
+}, (a, b) => sameTurn(a, b) && a.live === b.live);
+
+const Note = ({ children }: { children: string }) => (
+  <p className="mt-3 text-sm text-muted-foreground">{children}</p>
+);
+
+type Doing = [doing: keyof Strings, done: keyof Strings];
+const TOOLS: Record<string, Doing> = {
+  web_search: ["searching", "searched"],
+  web_fetch: ["opening", "opened"],
+  list_files: ["listing", "listed"],
+  read_file: ["opening", "opened"],
+  search_files: ["finding", "found"],
+  view_image: ["viewing", "viewed"],
+  create_file: ["creating", "created"],
+  edit_file: ["changing", "changed"],
+  create_image: ["creatingPicture", "createdPicture"],
+  create_video: ["creatingVideo", "createdVideo"],
+  edit_image: ["changingPicture", "changedPicture"],
+};
+function tell(say: Say, { name, target = "", status }: Step): string {
+  const [doing, done] = TOOLS[name] ?? ["reading", "answered"];
+  // An address says more without its beginning, and a page that has been read already has a title.
+  const what = say(status === "done" ? done : doing, { target: target.replace(/^https?:\/\/(www\.)?/, "") });
+  return status === "failed" ? say("didNot", { step: what[0].toLowerCase() + what.slice(1) }) : what;
+}
+export const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+/** What it is doing while there is nothing to read, and what it did and thought, folded away once it answers. */
+function Activity({ message, live }: { message: Message; live?: Live }) {
+  const say = useSay();
+  const { reasoning, thought, model, steps = [] } = message.extra;
+  const working = !!live && live.phase !== "answering";
+  if (!working && !reasoning && !steps.length) return null;
+  // The place where the image is painted, and then the image, already say it.
+  const painted = steps.every((s) =>
+    ["create_image", "edit_image", "create_video"].includes(s.name) && s.status !== "failed"
+  );
+  if (steps.length && painted && !reasoning && live?.phase !== "tool") return null;
+  const name = model ? nameOf(say, model) : "";
+  const items: AgentActivityItem[] = [];
+  if (working) {
+    live.notices.forEach((n, i) => {
+      const done = i < live.notices.length - 1 || !["waiting", "compacting", "loading"].includes(live.phase);
+      const step = (label: string) =>
+        done && items.push({ id: `${i}`, type: "step", label, status: "complete" });
+      if (n.event === "loading") step(say("awake", { name }));
+      if (n.event === "compacting") step(say("compactedStep"));
+    });
+  }
+  for (const step of steps) {
+    if (step.name === "web_search" && step.pages?.length) {
+      const results = step.pages.filter((p) => /^https?:/i.test(p.url)).map((p) => ({
+        id: p.url,
+        title: p.title || hostOf(p.url),
+        domain: hostOf(p.url),
+        url: p.url,
+        icon: <Globe strokeWidth={1.75} className="size-3.5" />,
+      }));
+      items.push({ id: step.id, type: "search", query: tell(say, step), results });
+      continue;
+    }
+    items.push({
+      id: step.id,
+      type: "step",
+      status: step.status === "running" ? "active" : "complete",
+      label: (
+        <span className={step.status === "failed" ? "text-muted-foreground" : undefined}>
+          {tell(say, step)}
+        </span>
+      ),
+    });
+  }
+  if (reasoning) {
+    // While it works, what matters is the last thing it has done, so the steps stay in sight below.
+    const thoughts = {
+      id: "reasoning",
+      type: "text" as const,
+      content: <div className="astral-thought">{reasoning}</div>,
+    };
+    if (working) items.unshift(thoughts);
+    else items.push(thoughts);
+  }
+  const wait = live?.notices.findLast((n) => n.event === "loading");
+  const current = steps.findLast((s) => s.status === "running");
+  const label = live && {
+    choosing: say("choosing"),
+    waiting: say("waiting"),
+    compacting: say("compacting"),
+    loading: say("waking", { name, seconds: Math.ceil(wait?.seconds ?? 0) }),
+    reading: say("reading"),
+    thinking: say("thinking"),
+    tool: current ? tell(say, current) : say("thinking"),
+    painting: say("creatingPicture"),
+    filming: say("creatingVideo"),
+    answering: "",
+  }[live.phase];
+  const summary = [
+    steps.length && say(steps.length === 1 ? "oneStep" : "steps", { count: steps.length }),
+    reasoning && say("thought", { time: seconds(thought ?? 0) }),
+  ].filter(Boolean).join(", ").replace(/, (.)/, (_, c) => `, ${c.toLowerCase()}`);
+  return (
+    <AgentActivity
+      items={items}
+      status={working ? "working" : "complete"}
+      activeLabel={label}
+      summary={summary}
+      maxHeight={working ? reasoning ? 210 : Math.min(260, items.length * 48 + (items.length ? 12 : 0)) : 420}
+      className="mb-2 text-[15px]"
+    />
+  );
+}

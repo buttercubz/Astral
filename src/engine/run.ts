@@ -1,0 +1,111 @@
+/** Runs a request: waits for the turn, streams the answer and always gives the turn back. */
+
+import { basename } from "node:path";
+import { type Limit, type Step, takeTurn } from "../agent/loop.ts";
+import { estimateTools } from "../compact/conversation.ts";
+import { sameModel, type ToolCall } from "../ollama/client.ts";
+import type { Progress } from "../tools/tool.ts";
+import { PAINTING } from "../tools/toolbox.ts";
+import type { Astral } from "./astral.ts";
+import { draw } from "./draw.ts";
+import { compose, type Route } from "./route.ts";
+import type { Usage } from "./usage.ts";
+
+/** What is going on, for clients that want to show it. */
+export type Notice =
+  | { event: "routed"; model: string; effort: string; why?: string }
+  | { event: "waiting" }
+  | { event: "compacting"; model: string }
+  | { event: "loading"; model: string; seconds: number }
+  /** During a `create_image`, an `edit_image` or a `create_video`. */
+  | Progress
+  | ({ event: "tool"; status: "running" | "done" | "failed" } & Omit<Step, "ok">);
+
+export type Piece =
+  | { type: "notice"; notice: Notice }
+  | { type: "reasoning" | "content"; text: string }
+  | {
+    type: "end";
+    reason: "stop" | "length" | "tool_calls";
+    usage: Usage;
+    /** For the client's tools. */
+    calls: ToolCall[];
+    /** What was done with Astral's. */
+    steps: Step[];
+    limit?: Limit;
+    compacted?: { from: number; to: number; file: string };
+  };
+
+export async function* run(
+  astral: Astral,
+  route: Route,
+  signal: AbortSignal,
+  onTurn: () => void = () => {},
+): AsyncGenerator<Piece> {
+  const { ollama, scheduler, compactor, memory, voice } = astral;
+  const usage: Usage = { promptTokens: 0, cachedTokens: 0, completionTokens: 0 };
+  let { talk } = route;
+  let answer = "";
+  let answered = false;
+  let read = 0;
+  const say = (notice: Notice): Piece => ({ type: "notice", notice });
+  yield say({ event: "routed", model: route.name, effort: route.effort, why: route.why });
+  const { busy, background } = scheduler.status();
+  if (busy && !background) yield say({ event: "waiting" });
+  const giveBack = await scheduler.turn(signal);
+  try {
+    onTurn();
+    if (route.make) return void (yield* draw(astral, route, usage, signal));
+    if (!(await ollama.loaded()).some((m) => sameModel(m.name, route.base.ollama))) {
+      yield say({ event: "loading", model: route.name, seconds: route.base.loadSeconds });
+    }
+    if (route.compact && compactor.needed(route, talk)) {
+      yield say({ event: "compacting", model: route.name });
+      talk = await compactor.before(route, talk, signal, usage);
+    }
+    const { chat, tokens } = await compose(astral, route, talk);
+    await scheduler.makeRoom(route.base, tokens, signal);
+    const turn = takeTurn(
+      astral,
+      chat,
+      {
+        tools: route.tools,
+        theirs: route.theirs,
+        desk: route.desk,
+        limit: route.limit,
+        count: (messages) => talk.tokens(messages) + estimateTools(route.specs),
+        onFirst: (exact) => {
+          read = exact.promptTokens;
+          talk.learn(chat.messages, route.specs, read);
+          memory.remember(talk, { density: talk.density, level: route.level });
+        },
+        comeBack: () => scheduler.makeRoom(route.base, tokens, signal),
+      },
+      usage,
+      signal,
+    );
+    for await (const piece of turn) {
+      if (piece.type !== "turn") {
+        if (piece.type === "content") answer += piece.text;
+        yield piece;
+        continue;
+      }
+      const { reason, calls, steps, limit } = piece;
+      const compacted = talk.summary && {
+        from: talk.tokens([...talk.instructions, ...talk.messages]),
+        to: read,
+        file: basename(talk.summary.path),
+      };
+      answered = reason !== "tool_calls";
+      if (steps.some((s) => s.ok && PAINTING.includes(s.name))) {
+        memory.remember(talk, { density: talk.density, level: route.level, painted: true });
+      }
+      yield { type: "end", reason, usage, calls, steps, limit, compacted };
+    }
+  } finally {
+    giveBack();
+    // Between two sentences there is no time to summarize. It is done when it goes on in writing.
+    if (answered && route.spoken) voice.rest(route.base, (s) => compactor.read(route, talk, answer, s));
+    else if (answered && route.compact) compactor.after(route, talk, answer);
+  }
+}
