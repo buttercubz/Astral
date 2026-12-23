@@ -1,0 +1,72 @@
+/** Astral itself, listening. Whoever starts it decides how it is seen: in its window, in the browser or only by other apps. */
+
+import { family } from "../config/family.ts";
+import { createApp } from "./api/app.ts";
+import { askMachine, thisMachine } from "./device/machine.ts";
+import { assemble } from "./engine/astral.ts";
+import { Ollama } from "./ollama/client.ts";
+import type { Store } from "./store/store.ts";
+import { Exa } from "./web/exa.ts";
+import { Keychain } from "./web/keychain.ts";
+import { Web } from "./web/web.ts";
+
+/** Always the same: other apps know it, and the page keeps its things by address. */
+export const PORT = 8787;
+export const PAGE = `http://127.0.0.1:${PORT}/`;
+
+/** Whether there is an Astral at that address already, here or at the other end of a tunnel. Only its page gives that cookie. */
+export async function running(page = PAGE): Promise<boolean> {
+  try {
+    const response = await fetch(page, { signal: AbortSignal.timeout(2_000) });
+    await response.body?.cancel();
+    return response.headers.get("set-cookie")?.startsWith(`astral_${new URL(page).port}=`) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+export async function serve(home: string, store: Store): Promise<Deno.HttpServer> {
+  const folders = { summaries: `${home}/resumenes`, files: `${home}/conversaciones` };
+  for (const folder of Object.values(folders)) await Deno.mkdir(folder, { recursive: true });
+
+  // For trying Astral on another Mac: its memory, and other names for the same models.
+  family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
+  family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
+  for (const [key, base] of Object.entries(family.bases)) {
+    base.ollama = Deno.env.get(`ASTRAL_BASE_${key.toUpperCase()}`) ?? base.ollama;
+  }
+
+  const elsewhere = Deno.env.get("ASTRAL_OLLAMA"); // in this same machine if it does not say
+  const ollama = new Ollama(elsewhere);
+  // It may not be there.
+  const painter = Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790";
+  const around = {
+    painter,
+    web: new Web(new Exa(), new Keychain(), store),
+    // If the models are in another one, only whoever paints there can tell what it is like.
+    machine: () => elsewhere ? askMachine(painter) : thisMachine(home),
+  };
+  const astral = assemble(family, ollama, store, folders, around);
+  // Once compiled the page is inside the program, in the same place.
+  const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist` });
+
+  await Promise.all([astral.lineup.check(), astral.device.look()]);
+  for (const problem of await astral.catalog.problems()) {
+    console.warn(JSON.stringify({ level: "warning", problem }));
+  }
+  {
+    const { bases, models, scribe, sorter } = astral.family;
+    const first = [scribe, sorter].flatMap((id) => id ? [bases[models[id].base]] : []);
+    for (const base of new Set(first.filter((b) => b.resident || b === first[1]))) {
+      ollama.load(base.ollama, astral.scheduler.keep(base)).catch(() => {}); // `problems` has already told why it would fail
+    }
+  }
+
+  return Deno.serve({
+    // Only this machine. With 0.0.0.0 other devices can use the API with a key, but the interface stays here.
+    hostname: Deno.env.get("ASTRAL_HOST") ?? "127.0.0.1",
+    port: PORT,
+    onListen: ({ hostname, port }) =>
+      console.log(JSON.stringify({ level: "info", listening: `${hostname}:${port}` })),
+  }, app.fetch);
+}

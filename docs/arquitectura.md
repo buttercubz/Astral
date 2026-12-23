@@ -22,6 +22,7 @@ flowchart LR
 | `src/main.ts`, `src/keys.ts` | el arranque y las claves |
 | `src/api/` | las rutas de OpenAI: qué se acepta (`schema.ts`), cómo se contesta (`answer.ts`) y los errores |
 | `src/app/` | la interfaz: sus rutas, lo que guarda (`library.ts`), las respuestas que se están escribiendo (`answers.ts`) y cómo entra sin clave (`session.ts`) |
+| `src/main.ts`, `serve.ts`, `window.ts` | cómo se abre: el servidor, y su ventana o el navegador |
 | `src/engine/` | el centro: de la petición a lo que se envía (`route.ts`), hacerla (`run.ts`), solo una imagen (`draw.ts`), qué es cada modelo (`catalog.ts`), quién hace de quién (`lineup.ts`), los parámetros (`tuning.ts`) |
 | `src/router/` | el modo auto |
 | `src/scheduler/` | la cola y la memoria |
@@ -83,7 +84,7 @@ En los chats de antes puede faltar algún mensaje que nunca llegó a guardarse: 
 
 ## Seguridad
 
-**El programa solo puede lo que se decidió al compilarlo:** hablar con Ollama y Pictor en este equipo, salir a `api.exa.ai`, leer y escribir en `~/Astral`, abrir el navegador, usar el Llavero y leer cómo está el equipo (`sysctl`, `ioreg` y `pmset`). Aunque alguien engañe a un modelo, Astral no puede conectarse a ningún otro sitio de internet ni a la red de casa.
+**El programa solo puede lo que se decidió al compilarlo:** hablar con Ollama y Pictor en este equipo, salir a `api.exa.ai`, leer y escribir en `~/Astral`, guardar en Descargas, abrir el navegador y Ollama, usar el Llavero y leer cómo está el equipo (`sysctl`, `ioreg` y `pmset`). Aunque alguien engañe a un modelo, Astral no puede conectarse a ningún otro sitio de internet ni a la red de casa.
 
 **La clave de Exa está en el Llavero de macOS y en ningún otro sitio** ([keychain.ts](../src/web/keychain.ts)): ni en la base de datos, ni en archivos, ni en el registro, ni en los errores. Se le pasa a `/usr/bin/security` por la entrada estándar, porque los argumentos de un programa los ve cualquier otro. La página puede cambiarla o quitarla, pero nunca leerla: solo recibe sus cuatro últimos caracteres. Otro programa del mismo usuario sí podría pedírsela al Llavero.
 

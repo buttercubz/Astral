@@ -42,6 +42,7 @@ En Windows y Linux, Ctrl en vez de ⌘.
 | `guess.ts`, `make.ts` | entender que se pide una imagen o audio, y cómo se enseña |
 | `voice.tsx`, `voice/` | [hablar](imagen-voz.md#cómo-escucha-la-página): oír, trocear, decir y llevar el turno |
 | `universe.tsx`, `universe/`, `stars.ts` | el cielo |
+| `window.tsx` | lo que solo pasa en la ventana de la app: guardar, moverla y el clic derecho |
 | `inscription.tsx`, `sounds.tsx` | la escritura y los sonidos |
 
 - **React 19, Tailwind 4 y `deno bundle`.** Sin Node ni Vite. La página compilada son un script, una hoja de estilos y tres letras: nada se carga de fuera.

@@ -3,4 +3,6 @@
   const chosen = localStorage.getItem("astral-theme");
   const dark = chosen === "dark" || chosen !== "light" && matchMedia("(prefers-color-scheme: dark)").matches;
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  // In a window of its own, the three buttons of the Mac are on top of the page, and it leaves them their place.
+  if ("bindings" in globalThis) document.documentElement.dataset.window = "";
 })();

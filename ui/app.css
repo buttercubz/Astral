@@ -480,3 +480,11 @@
     display: none;
   }
 }
+
+/* In a window of its own the three buttons of the Mac float over the corner, and the strip next to them moves it. */
+[data-window] aside {
+  padding-top: 2.25rem;
+}
+[data-window] .astral-page header {
+  margin-top: 2.125rem;
+}

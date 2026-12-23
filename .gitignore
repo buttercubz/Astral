@@ -6,4 +6,6 @@ eval/results/
 dist/
 .dev/
 /astral
+/Astral.app/
+/Astral.dmg
 .claude/

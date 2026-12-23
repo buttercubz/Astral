@@ -17,12 +17,14 @@ import { cn } from "@/lib/utils.ts";
 import { type StoredFile, urlOf } from "./api.ts";
 import { desk } from "./desk.ts";
 import { useSay } from "./ui.tsx";
+import { inWindow, keep } from "./window.tsx";
 
 /**
  * On a computer it goes to the downloads. On a phone, the system asks what to do with it, which is how it gets to the
  * photos.
  */
 export async function save(file: StoredFile) {
+  if (inWindow) return await keep(file.name, urlOf(file));
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare) {
     try {
       const blob = await (await fetch(urlOf(file))).blob();

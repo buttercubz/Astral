@@ -1,76 +1,62 @@
-/** astral [--no-open] | astral key create <name> | list | revoke <name> */
+/**
+ * astral [--browser | --no-open] | astral key create <name> | list | revoke <name>
+ *
+ * The same program is for the window and for the browser. Astral.app opens its window, and the browser can come in at the
+ * same time. With `--browser` there is only the browser, and with `--no-open` nothing is opened: it is for other apps.
+ */
 
-import { family } from "../config/family.ts";
-import { createApp } from "./api/app.ts";
-import { askMachine, thisMachine } from "./device/machine.ts";
-import { assemble } from "./engine/astral.ts";
 import { keys } from "./keys.ts";
 import { Ollama } from "./ollama/client.ts";
+import { PAGE, running, serve } from "./serve.ts";
 import { Store } from "./store/store.ts";
-import { Exa } from "./web/exa.ts";
-import { Keychain } from "./web/keychain.ts";
-import { Web } from "./web/web.ts";
+import { canBeWindow, holdFirst, openWindow } from "./window.ts";
 
-const PORT = 8787;
+const quiet = Deno.args.includes("--no-open");
+const windowed = canBeWindow() && !quiet && !Deno.args.includes("--browser");
 
 // Everything is in one folder and there is nothing to configure.
 const home = Deno.env.get("ASTRAL_HOME") ?? `${Deno.env.get("HOME")}/Astral`;
-const folders = { summaries: `${home}/resumenes`, files: `${home}/conversaciones` };
-for (const folder of Object.values(folders)) await Deno.mkdir(folder, { recursive: true });
-const store = new Store(`${home}/astral.sqlite`);
-if (Deno.args[0] === "key") Deno.exit(await keys(store, Deno.args.slice(1)));
+await Deno.mkdir(home, { recursive: true });
+if (Deno.args[0] === "key") {
+  Deno.exit(await keys(new Store(`${home}/astral.sqlite`), Deno.args.slice(1)));
+}
+if (canBeWindow()) holdFirst(windowed);
 
-// For trying Astral on another Mac: its memory, and other names for the same models.
-family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
-family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
-for (const [key, base] of Object.entries(family.bases)) {
-  base.ollama = Deno.env.get(`ASTRAL_BASE_${key.toUpperCase()}`) ?? base.ollama;
+if (await running()) {
+  // Two at once would share out the same memory without knowing about each other.
+  console.log(JSON.stringify({ level: "info", already: PAGE }));
+  if (windowed) openWindow(home);
+  else {
+    if (!quiet) await open(PAGE);
+    Deno.exit(0);
+  }
+} else {
+  if (windowed) await wakeOllama();
+  const store = new Store(`${home}/astral.sqlite`);
+  const server = await serve(home, store);
+  const close = () => server.shutdown();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) Deno.addSignalListener(signal, close);
+  if (windowed) openWindow(home, close);
+  else if (!quiet) open(PAGE);
+  await server.finished;
+  store.close();
+  Deno.exit(0);
 }
 
-const elsewhere = Deno.env.get("ASTRAL_OLLAMA"); // in this same machine if it does not say
-const ollama = new Ollama(elsewhere);
-// It may not be there.
-const painter = Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790";
-const around = {
-  painter,
-  web: new Web(new Exa(), new Keychain(), store),
-  // If the models are in another one, only whoever paints there can tell what it is like.
-  machine: () => elsewhere ? askMachine(painter) : thisMachine(home),
-};
-const astral = assemble(family, ollama, store, folders, around);
-// `deno compile` keeps the page inside the program, in the same place.
-const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist` });
-
-await Promise.all([astral.lineup.check(), astral.device.look()]);
-for (const problem of await astral.catalog.problems()) {
-  console.warn(JSON.stringify({ level: "warning", problem }));
-}
-{
-  const { bases, models, scribe, sorter } = astral.family;
-  const first = [scribe, sorter].flatMap((id) => id ? [bases[models[id].base]] : []);
-  for (const base of new Set(first.filter((b) => b.resident || b === first[1]))) {
-    ollama.load(base.ollama, astral.scheduler.keep(base)).catch(() => {}); // `problems` has already told why it would fail
+/** Only on the Mac for now. If it cannot, the address is on the line above. */
+async function open(...what: string[]): Promise<boolean> {
+  if (Deno.build.os !== "darwin") return false;
+  try {
+    return (await new Deno.Command("/usr/bin/open", { args: what, stderr: "null" }).output()).success;
+  } catch {
+    return false; // it is opened by hand
   }
 }
 
-const server = Deno.serve({
-  // Only this machine. With 0.0.0.0 other devices can use the API with a key, but the interface stays here.
-  hostname: Deno.env.get("ASTRAL_HOST") ?? "127.0.0.1",
-  port: PORT,
-  onListen: ({ hostname, port }) => {
-    console.log(JSON.stringify({ level: "info", listening: `${hostname}:${port}` }));
-    if (!Deno.args.includes("--no-open")) openPage(`http://127.0.0.1:${port}`);
-  },
-}, app.fetch);
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) Deno.addSignalListener(signal, () => server.shutdown());
-await server.finished;
-store.close();
-
-/** Only on the Mac for now. If it cannot, the address is on the line above. */
-function openPage(url: string) {
-  if (Deno.build.os !== "darwin") return;
-  try {
-    new Deno.Command("/usr/bin/open", { args: [url] }).spawn().unref();
-  } catch { /* it is opened by hand */ }
+/** Whoever opens an app expects it to work. Without Ollama it opens too, and the page says what is missing. */
+async function wakeOllama() {
+  if (Deno.env.get("ASTRAL_OLLAMA")) return;
+  const answers = () => new Ollama().version().then(() => true, () => false);
+  if (await answers() || !await open("-g", "-j", "-a", "Ollama")) return;
+  for (let i = 0; i < 40 && !await answers(); i++) await new Promise((next) => setTimeout(next, 250));
 }

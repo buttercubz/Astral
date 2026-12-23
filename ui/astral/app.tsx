@@ -24,6 +24,7 @@ import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { Sounds } from "./sounds.tsx";
 import { Place, UniverseView } from "./universe.tsx";
+import { Kept } from "./window.tsx";
 import { Voice } from "./voice.tsx";
 import { languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
 import { IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
@@ -385,6 +386,7 @@ function Page() {
         </main>
       </div>
 
+      <Kept />
       <AnimatePresence>
         {voice && <Voice model={choice.model} onClose={() => setVoice(false)} />}
       </AnimatePresence>

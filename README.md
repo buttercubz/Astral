@@ -1,6 +1,6 @@
 # Astral
 
-Una familia de modelos propia que vive en tu ordenador. Cuatro nombres, una API compatible con OpenAI y su propia interfaz, todo en un ejecutable que se pone delante de [Ollama](https://ollama.com).
+Una familia de modelos propia que vive en tu ordenador. Cuatro nombres, una API compatible con OpenAI y su propia interfaz, todo en una app que se pone delante de [Ollama](https://ollama.com).
 
 | | Para qué |
 |---|---|
@@ -25,10 +25,10 @@ Con Ollama en marcha y [los modelos](docs/instalacion.md#los-modelos) descargado
 deno task compile
 ```
 ```bash
-./astral
+open Astral.app
 ```
 
-Se abre en `http://127.0.0.1:8787`. Para usarlo desde otra app hace falta una clave, que se enseña una sola vez:
+Se abre en su ventana, y a la vez en `http://127.0.0.1:8787` para el navegador y otras apps. [Las dos maneras de usarlo](docs/instalacion.md#compilar-y-abrir) salen del mismo programa. Para usarlo desde otra app hace falta una clave, que se enseña una sola vez:
 
 ```bash
 ./astral key create movil

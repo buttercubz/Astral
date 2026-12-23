@@ -22,6 +22,7 @@ import { Gallery, save } from "./gallery.tsx";
 import { Clip } from "./video.tsx";
 import { Markdown } from "./markdown.tsx";
 import { Button, Dialog, focus, IconButton, number, useSay } from "./ui.tsx";
+import { inWindow } from "./window.tsx";
 
 const extension = (name: string) => name.split(".").pop()!.toLowerCase();
 const sizeOf = (bytes: number) =>
@@ -76,6 +77,11 @@ export function FileCard({ file, note }: { file: StoredFile; note?: string }) {
       <a
         href={urlOf(file, true)}
         download={file.name}
+        onClick={(e) => {
+          if (!inWindow) return;
+          e.preventDefault();
+          save(file);
+        }}
         aria-label={say("download", { name: file.name })}
         title={say("download", { name: file.name })}
         className={cn(

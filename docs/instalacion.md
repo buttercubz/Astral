@@ -38,11 +38,28 @@ Se arranca con `ASTRAL_GPU_GB=19.1` y `ASTRAL_MARGIN_GB=1`, y los modelos se eli
 ```bash
 deno task compile
 ```
+Salen `Astral.app`, de unos 74 MB, con el servidor y la página dentro, y `./astral`, que es la misma app desde el terminal:
+
+| | |
+|---|---|
+| Abrir `Astral.app` | su ventana. El navegador puede entrar a la vez en `http://127.0.0.1:8787`: son las mismas conversaciones |
+| `./astral --browser` | sin ventana: abre el navegador |
+| `./astral --no-open` | no abre nada, para que lo usen otras apps |
+
+- **Al cerrar la ventana Astral sigue**, y su icono la trae de vuelta. Para salir del todo, ⌘Q.
+- **Si ya hay un Astral en marcha**, la app solo abre una ventana sobre él. También vale el de otro Mac, [por un túnel](#la-ventana-aquí-y-astral-en-otro-equipo).
+- **Si Ollama está cerrado, la app lo abre.** Pictor no: se arranca aparte.
+- Lo que se guarda desde la ventana va a Descargas, sin pisar nada.
+
+**Solo puede escribir en la carpeta personal de quien lo compiló.** Actualizar es cambiar la app.
+
+### Instalarla
+
 ```bash
-./astral
+deno task dmg
 ```
 
-Sale un solo archivo de unos 73 MB, con el servidor y la página dentro. Abre `http://127.0.0.1:8787` en el navegador; con `--no-open`, no. Se puede llevar a otra carpeta, pero **solo puede escribir en la carpeta personal de quien lo compiló**. Actualizar es cambiar ese archivo.
+Hace `Astral.dmg`, con la app y un acceso a Aplicaciones para arrastrarla. Está firmada sin cuenta de desarrollador de Apple: en el Mac que la compila se abre sin más; en otro, la primera vez hay que permitirla en Ajustes del Sistema → Privacidad y seguridad. Después de cada actualización es posible que macOS vuelva a pedir permiso para el micrófono.
 
 Para llevarlo a otro Mac con otro usuario hay que compilarlo con la carpeta de allí en `--allow-read` y `--allow-write`. Así se probó en un M1 Max sin Deno instalado: página, documentos, equipo, Exa e imágenes funcionan.
 
@@ -93,6 +110,14 @@ ssh -N -L 11435:127.0.0.1:11434 -L 8790:127.0.0.1:8790 usuario@otro-mac
 Y Astral se arranca con `ASTRAL_OLLAMA=http://127.0.0.1:11435` y permiso para ese puerto. Si el túnel se corta, Astral sigue abierto y dice que Ollama no contesta; al volver, funciona sin reiniciarlo.
 
 **`ASTRAL_GPU_GB` es la del equipo de los modelos**, no la del que ejecuta Astral.
+
+### La ventana aquí y Astral en otro equipo
+
+```bash
+ssh -N -L 8787:127.0.0.1:8787 usuario@otro-mac
+```
+
+Con el túnel abierto, `Astral.app` encuentra ese Astral y solo pone la ventana. Las conversaciones están en el otro, y lo que se guarda va a las Descargas de este. No hace falta ningún túnel público.
 
 ## Entrar desde fuera
 

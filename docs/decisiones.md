@@ -38,6 +38,19 @@ Visto en su código o ejecutándolo, en la versión 0.40.25:
 - **Los modelos de voz no se cargan hasta que tienen algo que decir**, y al transcribir un silencio se inventan un «Gracias».
 - **El motor MLX aplica** `temperature`, `top_p`, `top_k`, `min_p`, las penalizaciones, `repeat_last_n`, `seed` y `stop`.
 
+## Lo que hay que saber de `deno desktop`
+
+La app se hace con [deno desktop](https://docs.deno.com/runtime/desktop/), probado con Deno 2.9.8 en macOS 27.3. Es nuevo, y no todo es como dice su documentación:
+
+- **El primer servidor va a un puerto al azar**, y con otro puerto la página olvida todo. El segundo respeta el suyo: por eso el primero es uno que no contesta nunca.
+- **El motor es el de Safari.** Con el de Chromium, dar permiso al micrófono congela la app ([#36635](https://github.com/denoland/deno/issues/36635)).
+- **La página no puede descargar nada** ([#37021](https://github.com/denoland/deno/issues/37021)). Le da el archivo a la app, que lo guarda.
+- **La barra transparente no vale en la primera ventana**, y la página se queda con el ratón antes que ella: la mueve la propia página, por arriba.
+- **Cerrar una ventana no se puede impedir**, y con la última termina el programa. Hay otra de un píxel, fuera de la pantalla, que lo evita.
+- **El menú es de cada ventana**, así que lo tienen las dos.
+- `window.close()` desde el código se ha visto fallar ([#36119](https://github.com/denoland/deno/issues/36119)): no se usa.
+- **Los permisos sí se respetan**, y la app no necesita ninguno que no tuviera el ejecutable, salvo escribir en Descargas.
+
 ## Lo que falló y ya no
 
 - **Un turno que no volvía.** Si el cliente se iba justo al llegar un trozo, la respuesta quedaba a medias y Astral no contestaba a nadie más. Ahora la respuesta siempre se cierra.
@@ -56,7 +69,7 @@ Visto en su código o ejecutándolo, en la versión 0.40.25:
 **Para publicarlo:**
 
 - proponer modelos según la memoria de cada equipo, y un instalador que pida permiso antes de descargar;
-- que el ejecutable no lleve grabada la carpeta de quien lo compila, y firmarlo para macOS;
+- que el ejecutable no lleve grabada la carpeta de quien lo compila, y firmar la app con una cuenta de Apple;
 - esta documentación en inglés;
 - probarlo en otro equipo.
 

@@ -5,7 +5,8 @@
 | `deno task dev` | la interfaz en `http://127.0.0.1:8788`, con un Ollama simulado. Se recarga sola. Con `python3 painter/pictor.py --pretend` al lado, también pinta y descarga de mentira |
 | `deno task start` | Astral de verdad, sin compilar |
 | `deno task build` | solo la página, en `dist/` |
-| `deno task compile` | el ejecutable |
+| `deno task compile` | `Astral.app`, y `./astral` para el terminal |
+| `deno task dmg` | lo mismo, en una imagen para instalarla |
 | `deno task test` | las pruebas, en segundos |
 | `deno task check` | formato, errores comunes y tipos |
 | `python3 painter/test_pictor.py` | el servicio de las imágenes |
@@ -32,6 +33,7 @@ No necesitan modelos ni red. En lugar de Ollama, Pictor y Exa hay otros simulado
 | `device_test.ts` | lo que saben los modelos del equipo, y lo que no se les dice |
 | `web_test.ts` | la búsqueda, y que la clave no salga por ningún sitio |
 | `lineup_test.ts`, `tuning_test.ts` | cambiar de modelo y de parámetros |
+| `window_test.ts` | lo que hay detrás de la ventana: guardar, su tamaño y encontrar otro Astral |
 | `interface_test.ts`, `library_test.ts` | las rutas de la página y lo que guarda |
 | `talk_test.ts`, `guess_test.ts`, `math_test.ts` | en la página: cuándo se habla y se calla, qué se pide, y las fórmulas |
 
