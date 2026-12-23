@@ -1,7 +1,7 @@
 /** Turns the pieces of an answer into what OpenAI's clients expect, whole or as a stream. */
 
 import type { Piece } from "../engine/run.ts";
-import type { Usage } from "../engine/usage.ts";
+import { speedOf, type Usage } from "../engine/usage.ts";
 import { toApiError } from "./errors.ts";
 
 interface About {
@@ -140,7 +140,9 @@ export async function eventStream(
           if (piece.calls.length) {
             delta({ tool_calls: callsOf(piece).map((call, index) => ({ index, ...call })) });
           }
-          delta({}, piece.reason, notice(piece));
+          const speed = notices ? speedOf(piece.usage) : undefined;
+          const said = notice(piece);
+          delta({}, piece.reason, speed ? { astral: { ...said?.astral, speed } } : said);
           if (includeUsage) chunk([], usageOf(piece.usage));
         }
         write("data: [DONE]\n\n");

@@ -204,6 +204,7 @@ export function demoOllama() {
             done_reason: "stop",
             prompt_eval_count: Math.ceil(size) + 90,
             eval_count: pieces(thinking + answer).length,
+            eval_duration: pieces(thinking + answer).length / speed * 1e9,
           });
           controller.close();
         },

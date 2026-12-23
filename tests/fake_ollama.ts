@@ -202,7 +202,7 @@ export class FakeOllama {
             const tool_calls = scene.calls?.map(([name, args]) => ({ function: { name, arguments: args } }));
             line({ message: { content: "", tool_calls }, done: false });
             const done_reason = scene.cut ? "length" : "stop";
-            line({ done: true, done_reason, prompt_eval_count: read, eval_count: 7 });
+            line({ done: true, done_reason, prompt_eval_count: read, eval_count: 7, eval_duration: 14e7 });
             closed = true;
             free();
             return controller.close();
@@ -229,6 +229,7 @@ export class FakeOllama {
               prompt_eval_count: read,
               prompt_eval_cached_count: 5,
               eval_count: 7,
+              eval_duration: 14e7,
             };
             controller.enqueue(encoder.encode(JSON.stringify(last) + "\n"));
           }

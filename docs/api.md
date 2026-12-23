@@ -61,6 +61,8 @@ Con `events`, entre los trozos de la respuesta llegan otros con `choices` vacío
 | `painting` | `step` y `of`. El paso 0 es hacer sitio y cargar |
 | `filming` | `progress` de 0 a 1 y `left`, los segundos que faltan |
 
+El último trozo trae además `speed` en `astral`: los tokens por segundo a los que escribió, contando lo que pensó.
+
 En auto, si hay algo por delante, el primer aviso no llega hasta que le toca el turno.
 
 ## Errores

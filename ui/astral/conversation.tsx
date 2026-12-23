@@ -357,6 +357,8 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                 <span className="text-sm text-muted-foreground">
                   {extra.effort}, {reason(say, extra.why)}
                 </span>
+                {/* On a phone it could need one line more, and push down what is being read. There it goes below. */}
+                <Speed of={message} className="before:mr-2 before:content-['·'] max-sm:hidden" />
               </>
             )}
           </p>
@@ -380,6 +382,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                   </IconButton>
                 )}
                 <Versions {...turn} />
+                <Speed of={message} className="ml-1 sm:hidden" />
               </>
             }
           >
@@ -494,6 +497,21 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
     </Row>
   );
 }, (a, b) => sameTurn(a, b) && a.live === b.live);
+
+/** Of what is written. The one of a picture would only be that of the words that go with it. */
+function Speed({ of: { content, extra }, className }: { of: Message; className: string }) {
+  const say = useSay();
+  if (!extra.speed || !content || ["paints", "films"].includes(extra.why ?? "")) return null;
+  const speed = number(extra.speed, extra.speed < 10 ? 1 : 0);
+  return (
+    <span
+      title={say("speedText")}
+      className={cn("text-sm whitespace-nowrap text-muted-foreground tabular-nums", className)}
+    >
+      {say("speed", { speed })}
+    </span>
+  );
+}
 
 const Note = ({ children }: { children: string }) => (
   <p className="mt-3 text-sm text-muted-foreground">{children}</p>

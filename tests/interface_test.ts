@@ -368,7 +368,7 @@ test("an answer goes on and is kept although the page leaves", async ({ fake, se
   const { id: kept, parent, content, extra } = await last();
   assertEquals([kept, parent, content], [answer, order.parent, "¡Hola señor!"]);
   assertEquals([extra.end, extra.model, extra.effort, extra.tokens], ["stop", "astral-lupus", "medium", 27]);
-  assertEquals(extra.reasoning, "Pienso. ");
+  assertEquals([extra.reasoning, extra.speed], ["Pienso. ", 50], "7 tokens in 140 ms");
   assertEquals((await get(`/app/answers/${answer}`)).status, 404, "it is over");
   const { conversation } = await (await get(`/app/conversations/${talk}`)).json();
   assertEquals(conversation.model, "astral-lupus");
@@ -384,6 +384,7 @@ test("coming back to an answer gives what there was and what is to come, once", 
   const rest = chunks.map((c) => c.choices[0]?.delta.content ?? "").join("");
   assertEquals(message.content + rest, "¡Hola señor!");
   assertEquals(message.extra.end, undefined);
+  assertEquals(chunks.find((c) => c.choices[0]?.finish_reason).astral.speed, 50);
 });
 
 test("only the user stops an answer, and what there was stays", async ({ fake, astral, send, get }) => {

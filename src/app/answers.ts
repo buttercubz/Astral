@@ -6,6 +6,7 @@
 
 import { toApiError } from "../api/errors.ts";
 import type { Piece } from "../engine/run.ts";
+import { speedOf } from "../engine/usage.ts";
 import type { Library, MessageRow } from "./library.ts";
 
 /** If Astral itself is closed half way, no more than this is lost. */
@@ -149,6 +150,7 @@ export class Answers {
           Object.assign(extra, {
             end: reason,
             tokens: usage.promptTokens + usage.completionTokens,
+            speed: speedOf(usage),
             compacted,
             limit,
             read: read?.length ? read : undefined,

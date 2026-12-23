@@ -124,6 +124,8 @@ export interface Extra {
   thought?: number;
   /** The conversation, with this answer. */
   tokens?: number;
+  /** How fast it wrote, in tokens per second, with what it thought. */
+  speed?: number;
   /** The words of the message, as they were said. */
   note?: Note;
   /** It was said aloud. */
@@ -308,6 +310,7 @@ export type Piece =
     type: "end";
     reason: "stop" | "length";
     tokens?: number;
+    speed?: number;
     compacted?: Extra["compacted"];
     limit?: Extra["limit"];
     read?: Extra["read"];
@@ -372,8 +375,8 @@ async function* pieces(response: Response): AsyncGenerator<Piece> {
       if (choice?.delta.reasoning) yield { type: "reasoning", text: choice.delta.reasoning };
       if (choice?.delta.content) yield { type: "content", text: choice.delta.content };
       if (choice?.finish_reason) {
-        const { compacted, limit, read } = chunk.astral ?? {};
-        end = { type: "end", reason: choice.finish_reason, compacted, limit, read };
+        const { compacted, limit, read, speed } = chunk.astral ?? {};
+        end = { type: "end", reason: choice.finish_reason, compacted, limit, read, speed };
       }
       if (chunk.usage && end) end.tokens = chunk.usage.total_tokens;
     }

@@ -317,7 +317,7 @@ test("what goes wrong in Ollama has its own error", async ({ post, fake, client 
 
 Deno.test("a silent model does not leave the client without news", async () => {
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  const usage = { promptTokens: 1, cachedTokens: 0, completionTokens: 1 };
+  const usage = { promptTokens: 1, cachedTokens: 0, completionTokens: 1, writingMs: 1 };
   const read = async (pieces: Parameters<typeof eventStream>[0]) =>
     await new Response(
       await eventStream(

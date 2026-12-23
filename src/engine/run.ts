@@ -48,7 +48,7 @@ export async function* run(
   onTurn: () => void = () => {},
 ): AsyncGenerator<Piece> {
   const { ollama, scheduler, compactor, memory, voice } = astral;
-  const usage: Usage = { promptTokens: 0, cachedTokens: 0, completionTokens: 0 };
+  const usage: Usage = { promptTokens: 0, cachedTokens: 0, completionTokens: 0, writingMs: 0 };
   let { talk } = route;
   let answer = "";
   let answered = false;
