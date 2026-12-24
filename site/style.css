@@ -404,6 +404,11 @@ dd {
 .tongues li:is(:lang(ar), :lang(hi)) {
   letter-spacing: 0;
 }
+/* Its letters are not in the font of the page, and the question mark would look as if it were of another text. */
+.tongues li:lang(he) {
+  font-family: system-ui, sans-serif;
+  letter-spacing: 0;
+}
 .tongues li:is(.now, :hover) {
   opacity: 1;
 }
