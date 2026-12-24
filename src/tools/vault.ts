@@ -48,10 +48,12 @@ export function vaultTools(vault: Vault): Tool[] {
         const found = await vault.search(query, 8, only);
         // The first time, also what they ask for that the model has not thought of looking for. The best of each goes first.
         const others: Found[][] = [];
-        const asks = document ? [] : desk.asks.splice(0);
+        // Also if it only looks in one document: the rest of what they ask for may be in another one.
+        const places = document && !given.length || !own.length ? [[]] : own.map((l) => [l]);
+        const asks = desk.asks.splice(0);
         const about = subjectOf(asks.join(" "), vault.list().map((i) => i.name));
         for (const ask of asks) {
-          for (const place of own.length ? own.map((l) => [l]) : [[]]) {
+          for (const place of places) {
             others.push(await vault.search(`${about}: ${ask}`, 2, place));
           }
         }

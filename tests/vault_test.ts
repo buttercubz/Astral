@@ -449,19 +449,20 @@ test("what a model forgets to look for is looked for", async ({ astral, clerk, f
   await vault.add("codigos.md", bytes("# Junta\n\nCódigo junta: 93830036000.\n"), two.id);
   await vault.add("holguras.md", bytes("# Holgura\n\nHolgura válvulas: 0.10 mm.\n"), one.id);
   await clerk.work();
-  fake.script = [{ calls: [["search_vault", { query: "código junta", library: "Piezas sueltas" }]] }, {
-    content: "Ya.",
-  }];
-  const r = await post({
-    model: "astral-lupus",
-    messages: says(
-      "dime el código de la junta, con qué apriete van los tornillos de la culata y qué holgura llevan las válvulas",
-    ),
-    astral: { tools: "all", vault: ["Taller mecánico", "Piezas sueltas"] },
-  });
-  const [step] = (await r.json()).astral.tools;
-  assertEquals(
-    new Set(step.found.map((f: { name: string }) => f.name)),
-    new Set(["pares.md", "codigos.md", "holguras.md"]),
-  );
+  // It may look only in one library, or only in one document.
+  for (const only of [{ library: "Piezas sueltas" }, { document: "codigos.md" }]) {
+    fake.script = [{ calls: [["search_vault", { query: "código junta", ...only }]] }, { content: "Ya." }];
+    const r = await post({
+      model: "astral-lupus",
+      messages: says(
+        "dime el código de la junta, con qué apriete van los tornillos de la culata y qué holgura llevan las válvulas",
+      ),
+      astral: { tools: "all", vault: ["Taller mecánico", "Piezas sueltas"] },
+    });
+    const [step] = (await r.json()).astral.tools;
+    assertEquals(
+      new Set(step.found.map((f: { name: string }) => f.name)),
+      new Set(["pares.md", "codigos.md", "holguras.md"]),
+    );
+  }
 });
