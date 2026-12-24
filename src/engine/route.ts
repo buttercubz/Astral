@@ -11,6 +11,7 @@ import {
   asksForVideo,
   AUTO,
   choose,
+  isPolite,
   LEVELS,
   mayBeToMake,
   sort,
@@ -137,7 +138,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   }
   if (asksVault) names.add("search_vault").add("open_vault");
   const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
-    (asksVault || !searches && !!(await vault.near(about, libraries)).length);
+    (asksVault || !searches && !isPolite(question) && !!(await vault.near(about, libraries)).length);
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
   const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);

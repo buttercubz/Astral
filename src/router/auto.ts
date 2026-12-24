@@ -81,6 +81,9 @@ const chatting = new RegExp(`(?<!\\p{L})(?:${CHATTING})(?!\\p{L})`, "giu");
 const ASKING =
   "cu[aá]nt[oa]s?|qu[eé]|qui[eé]n(?:es)?|c[oó]mo|cu[aá]l(?:es)?|d[oó]nde|cu[aá]ndo|por qu[eé]|(?:en|a|de|con) (?:qu[eé]|qui[eé]n|cu[aá]l)|dime|capital|pasa|convierte|calcula|how|what|who|when|where|which|why|tell me|convert|calculate";
 const asking = new RegExp(`^[^\\p{L}\\p{N}]*(?:${ASKING})(?!\\p{L})`, "iu");
+/** Only being polite: there is nothing to look for. */
+export const isPolite = (text: string) =>
+  text.trim().split(/\s+/).length <= 4 && text.replace(chatting, "") !== text;
 /** Whether something this short asks for a fact, and is not a greeting. The small one gets more right if it thinks. */
 export function asksForFact(text: string): boolean {
   const rest = text.replace(chatting, " ");

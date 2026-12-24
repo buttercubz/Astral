@@ -88,7 +88,7 @@ En el M4 Pro de 24 GB, el 23 de diciembre de 2026.
 | Mitad y mitad, sumando puestos | 17 | 12 |
 | **6 por significado y 2 por palabras**, que es lo que hace | **32**, entre los 8 | **12**, entre los 8 |
 
-**Saber si la pregunta tiene que ver con la bóveda.** Con el listón en 0,3 mira en 32 de las 36, y de más en 2 de 30 preguntas de cualquier otra cosa. Cuando no salta, el modelo todavía puede buscar por su cuenta.
+**Saber si la pregunta tiene que ver con la bóveda.** Con el listón en 0,27 mira en 54 de 56 preguntas sobre lo que hay, y de más en 3 de 58 de cualquier otra cosa. Con 0,3 eran 48 y 2, y en el M1 Max se vio lo que cuesta: Lupus no buscó por su cuenta y dijo que no lo sabía.
 
 **Preparar.** Con Lupus en `gemma4-lite:e4b`:
 

@@ -1,9 +1,10 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import {
   asksForCode,
   asksForFact,
   asksForVideo,
   choose,
+  isPolite,
   mayBeToMake,
   type Sorted,
 } from "../src/router/auto.ts";
@@ -266,4 +267,13 @@ Deno.test("looking something up in the vault is not difficult, and working on it
   }
   assertEquals(who("compara los dos contratos y dime cuál me conviene", "chat", 3), "astral-draco");
   assertEquals([who(torque, "code", 3), who(torque, "chat", 3, 3)], ["astral-draco", "astral-draco"]);
+});
+
+Deno.test("being polite is not asking for anything", () => {
+  for (const text of ["hola", "gracias, muy amable", "vale, perfecto", "thanks!"]) {
+    assert(isPolite(text), text);
+  }
+  for (const text of ["¿a qué taller voy?", "gracias, ¿y el del piso de Leganés?", "torque culata 390"]) {
+    assert(!isPolite(text), text);
+  }
 });

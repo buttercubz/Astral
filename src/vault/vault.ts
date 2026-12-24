@@ -63,8 +63,11 @@ export const kindOf = (name: string): Kind =>
 
 /** Of every eight, these are found by their words. Measured: half and half finds a lot less than meaning alone. */
 const BY_WORDS = 2;
-/** From here on it is worth looking: with 36 questions about the vault it does in 32, and with 30 of any other thing, in 2. */
-const NEAR = .3;
+/**
+ * From here on it is worth looking: with 56 questions about what there is, it does in 54, and with 58 of any other thing,
+ * in 3. With .3 it was 48 and 2, and a model that does not look says that it does not know.
+ */
+const NEAR = .27;
 const LETTERS = 16_000;
 
 export class Vault {
