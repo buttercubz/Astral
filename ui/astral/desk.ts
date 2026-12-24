@@ -74,6 +74,21 @@ export interface Live {
   start: number;
 }
 
+/** What goes with a message besides its words. */
+export interface Sent {
+  make?: Make;
+  search?: boolean;
+  vault?: string[];
+  recorded?: Omit<Note, "file"> & { sound: Blob };
+}
+/** Written while another one was being answered. It is sent when that one ends, to whom they had chosen by then. */
+export interface Queued extends Sent {
+  id: string;
+  text: string;
+  files: File[];
+  choice: Choice;
+}
+
 /** A question that is said and an answer that is heard. */
 export interface Spoken {
   question: string;
@@ -97,6 +112,8 @@ export interface State {
   open: string | null;
   messages: Record<string, Record<string, Message>>;
   live: Record<string, Live>;
+  /** The messages that wait for their turn in each conversation. Only this page knows them. */
+  queue: Record<string, Queued[]>;
   choice: Choice;
   /** An image of the conversation that is going to be changed: the box takes it. */
   picked: StoredFile | null;
@@ -162,6 +179,7 @@ class Desk {
     open: addressed(),
     messages: {},
     live: {},
+    queue: {},
     choice: { model: kept.model ?? AUTO, effort: kept.effort ?? "auto" },
     picked: null,
     moving: {},
@@ -382,6 +400,7 @@ class Desk {
     this.stop(id);
     await api.remove(id);
     const { [id]: _, ...messages } = this.#state.messages;
+    this.#line(id, () => []);
     this.#set({ talks: this.#state.talks.filter((t) => t.id !== id), messages });
     if (this.#state.open === id) this.show(null);
   }
@@ -408,13 +427,48 @@ class Desk {
 
   // Talking
 
-  async send(text: string, files: File[], { make, search, vault, recorded }: {
-    make?: Make;
-    search?: boolean;
-    vault?: string[];
-    recorded?: Omit<Note, "file"> & { sound: Blob };
-  } = {}) {
-    let id = this.#state.open;
+  /** It ends when the question is there, not when it is answered. */
+  async send(text: string, files: File[], sent: Sent = {}) {
+    const { open, choice } = this.#state;
+    if (open && (this.#state.live[open] || this.#handing.has(open) || this.#state.queue[open]?.length)) {
+      this.#line(open, (all) => [...all, { ...sent, id: uuid(), text, files, choice }]);
+      this.next(open);
+    } else await this.#hand(open, text, files, sent, choice);
+  }
+  #handing = new Set<string>();
+  #line(talk: string, change: (all: Queued[]) => Queued[]) {
+    const { [talk]: all = [], ...others } = this.#state.queue, now = change(all);
+    this.#set({ queue: now.length ? { ...others, [talk]: now } : others });
+  }
+  /** Out of the queue, to be changed or because they do not want it any more. */
+  unqueue(talk: string, id: string): Queued | undefined {
+    const found = this.#state.queue[talk]?.find((q) => q.id === id);
+    this.#line(talk, (all) => all.filter((q) => q.id !== id));
+    return found;
+  }
+  /** Sends the first one that waits, if nobody is answering. */
+  async next(talk: string) {
+    const [first] = this.#state.queue[talk] ?? [];
+    if (!first || this.#state.live[talk] || this.#handing.has(talk) || !this.talk(talk)) return;
+    this.unqueue(talk, first.id);
+    this.#handing.add(talk);
+    try {
+      await this.#hand(talk, first.text, first.files, first, first.choice);
+    } catch {
+      this.#line(talk, (all) => [first, ...all]); // it waits there for them to try again
+    } finally {
+      this.#handing.delete(talk);
+    }
+  }
+
+  async #hand(
+    open: string | null,
+    text: string,
+    files: File[],
+    { make, search, vault, recorded }: Sent,
+    choice: Choice,
+  ) {
+    let id = open;
     const now = Date.now();
     const fresh = !id;
     id ??= uuid();
@@ -432,15 +486,17 @@ class Desk {
       note = { ...rest, file: await api.attach(id, sound, "nota-de-voz.wav") };
     }
     if (fresh) await this.#begin(id, text, files[0]?.name);
-    const parent = this.talk(id)!.leaf;
-    await this.#ask(id, {
+    const message: Message = {
       id: uuid(),
-      parent,
+      parent: this.talk(id)!.leaf,
       role: "user",
       content: text,
       extra: { files: stored, make, search, vault, note },
       at: now,
-    });
+    };
+    this.#put(id, message);
+    await api.saveMessage(id, message);
+    this.answer(id, message.id, choice).catch((error) => console.error(error));
   }
 
   async #begin(id: string, text: string, otherwise = "…") {
@@ -538,6 +594,7 @@ class Desk {
       message = { ...message, extra: { ...message.extra, end: "stop", cannot: make } };
       this.#put(talk, message);
       await api.saveMessage(talk, message).catch(() => {});
+      this.next(talk);
       return message;
     }
     const request: ChatRequest = {
@@ -568,6 +625,8 @@ class Desk {
     if (!talk) return;
     await this.#saveTalk({ ...talk, model: extra.model ?? model, updated: Date.now() });
     this.refresh();
+    // If something went wrong, the next one would probably go wrong too: it waits until they say so.
+    if (extra.end !== "error") this.next(id);
     if (talk.model !== null || !parent) return;
     if (spoken) this.#unnamed.set(id, parent);
     else if (extra.end === "stop") this.#name(id, parent);

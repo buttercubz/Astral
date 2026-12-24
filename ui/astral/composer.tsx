@@ -4,11 +4,13 @@ import {
   Archive,
   ArrowUp,
   AudioLines,
+  Clock3,
   Globe,
   Library as Books,
   type LucideIcon,
   Mic,
   Paperclip,
+  Pencil,
   Plus,
   Square,
   X,
@@ -29,7 +31,7 @@ import {
 import { SPRING_SWAP } from "@/lib/ease.ts";
 import { cn } from "@/lib/utils.ts";
 import { type Failure, figureOf, type Make, urlOf } from "./api.ts";
-import { AUTO, desk } from "./desk.ts";
+import { AUTO, desk, type Queued } from "./desk.ts";
 import { FileIcon } from "./files.tsx";
 import { asksToSearch, guess } from "./guess.ts";
 import { shrink } from "./image.ts";
@@ -56,7 +58,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
 }) {
   const say = useSay();
   const reduce = useReducedMotion();
-  const { choice, open, live, models, status, lost, picked } = useDesk();
+  const { choice, open, live, queue, models, status, lost, picked } = useDesk();
   // What was half written in each conversation stays there.
   const drafts = useRef(new Map<string | null, string>());
   const [text, setText] = useState("");
@@ -76,6 +78,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
   const area = useRef<HTMLTextAreaElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const busy = !!(open && live[open]);
+  const waiting = open && queue[open] || [];
   const pictures = added.some((a) => a.url);
   const guessed = guess(text, pictures);
   const wanted = chosen ?? (guessed === refused ? null : guessed);
@@ -86,8 +89,10 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
     !models.find((m) => m.id === choice.model)?.sees;
   const reachable = !!status?.web.key && status.web.credit;
   const looks = !make && reachable && (search ?? asksToSearch(text));
-  const able = !busy && !sending && !blind && !lost && status?.running !== false;
-  const ready = (text.trim() || added.length > 0) && able;
+  const able = !sending && !blind && !lost && status?.running !== false;
+  const written = !!text.trim() || added.length > 0;
+  // With nothing written, it sends the ones that were left waiting when something went wrong.
+  const ready = (written || !busy && waiting.length > 0) && able;
 
   const lookIn = (libraries: string[] | null) => {
     if (!items.length) return onVault();
@@ -169,6 +174,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
   /** What was written, and what was said after it if there is a voice note. */
   const send = async (note?: { text: string; recorded: Recorded }) => {
     if (note ? !able : !ready) return;
+    if (!note && !written) return void desk.next(open!);
     const words = [text.trim(), note?.text].filter(Boolean).join("\n\n");
     const said = note && !chosen ? guess(note.text, pictures) : make;
     setProblem("");
@@ -210,6 +216,25 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
       setSending(false);
     }
   };
+  /** One that was waiting comes back to the box, before what is being written. */
+  const change = ({ id }: Queued) => {
+    const back = desk.unqueue(open!, id);
+    if (!back) return;
+    setText((now) => [back.text, now].filter((t) => t.trim()).join("\n\n"));
+    setAdded((all) => [
+      ...back.files.map((file) => ({
+        file,
+        url: file.type.startsWith("image/") && file.type !== "image/svg+xml"
+          ? URL.createObjectURL(file)
+          : undefined,
+      })),
+      ...all,
+    ]);
+    setChosen(back.make ?? null);
+    setSearch(back.search ?? null);
+    setVault(back.vault ?? null);
+    toWrite();
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
     // On a phone, Enter is a new line: the button is right there.
@@ -248,6 +273,8 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
   ];
 
   const notice = blind ? say("blind") : problem;
+  // While it answers the button stops it, unless there is something to send after.
+  const stops = busy && !written;
   return (
     <div
       className={cn(
@@ -266,6 +293,36 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
           dragging && "ring-1 ring-tone",
         )}
       >
+        {waiting.length > 0 && (
+          <ul aria-label={say("queued")} className="max-h-40 overflow-y-auto border-b border-border py-1.5">
+            {waiting.map((q) => (
+              <li key={q.id} className="flex items-center gap-2.5 py-0.5 pr-2.5 pl-5 text-[15px]">
+                <Clock3 aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-muted-foreground" />
+                <span title={q.text} className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {q.text.trim() || q.files.map((f) =>
+                    f.name
+                  ).join(", ")}
+                </span>
+                {!q.recorded && (
+                  <IconButton
+                    label={say("changeQueued")}
+                    onClick={() => change(q)}
+                    className="size-8"
+                  >
+                    <Pencil strokeWidth={1.75} className="!size-4" />
+                  </IconButton>
+                )}
+                <IconButton
+                  label={say("removeImage", { name: q.text.trim().slice(0, 40) || q.files[0]?.name || "" })}
+                  onClick={() => desk.unqueue(open!, q.id)}
+                  className="size-8"
+                >
+                  <X strokeWidth={1.75} className="!size-4" />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+        )}
         {dragging && <p className="px-5 pt-4 text-sm text-tone">{say("dropHere")}</p>}
         {(added.length > 0 || vault) && (
           <ul className="flex flex-wrap gap-2 px-4 pt-4">
@@ -302,7 +359,8 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
                 <button
                   type="button"
                   aria-label={say("removeImage", { name: a.file.name })}
-                  onClick={() => setAdded(added.filter((o) => o !== a))}
+                  onClick={() =>
+                    setAdded(added.filter((o) => o !== a))}
                   className={cn(
                     "absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-foreground text-background after:absolute after:-inset-2",
                     focus,
@@ -502,15 +560,24 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
               <AudioLines strokeWidth={1.75} />
             </IconButton>
           )}
+          {busy && written && (
+            <IconButton
+              label={say("stop")}
+              onClick={() => desk.stop(open!)}
+              className="size-10 rounded-xl"
+            >
+              <Square strokeWidth={1.75} className="!size-3.5 fill-current" />
+            </IconButton>
+          )}
           <button
-            type={busy ? "button" : "submit"}
-            disabled={!busy && !ready}
-            aria-label={say(busy ? "stop" : "send")}
-            title={say(busy ? "stop" : "send")}
-            onClick={busy ? () => desk.stop(open!) : undefined}
+            type={stops ? "button" : "submit"}
+            disabled={!stops && !ready}
+            aria-label={say(stops ? "stop" : busy ? "sendLater" : "send")}
+            title={say(stops ? "stop" : busy ? "sendLater" : "send")}
+            onClick={stops ? () => desk.stop(open!) : undefined}
             className={cn(
               "ml-1 grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 max-sm:size-11",
-              busy || ready ? "bg-tone text-background" : "bg-foreground/[0.07] text-muted-foreground",
+              stops || ready ? "bg-tone text-background" : "bg-foreground/[0.07] text-muted-foreground",
               ready && choice.model === AUTO && "astral-all",
               focus,
               "focus-visible:ring-offset-2 focus-visible:ring-offset-popover",
@@ -518,13 +585,13 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
           >
             <AnimatePresence initial={false} mode="popLayout">
               <motion.span
-                key={busy ? "stop" : "send"}
+                key={stops ? "stop" : "send"}
                 initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4, scale: .8 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4, scale: .8 }}
                 transition={SPRING_SWAP}
               >
-                {busy ? <Square className="size-3.5 fill-current" /> : <ArrowUp className="size-5" />}
+                {stops ? <Square className="size-3.5 fill-current" /> : <ArrowUp className="size-5" />}
               </motion.span>
             </AnimatePresence>
           </button>
