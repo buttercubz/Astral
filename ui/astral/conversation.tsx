@@ -630,7 +630,11 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
       type: "step",
       status: step.status === "running" ? "active" : "complete",
       label: (
-        <span className={step.status === "failed" ? "text-muted-foreground" : undefined}>
+        // What is looked for in the vault may be a whole sentence.
+        <span
+          title={tell(say, step)}
+          className={cn("line-clamp-2", step.status === "failed" && "text-muted-foreground")}
+        >
           {tell(say, step)}
         </span>
       ),
@@ -657,7 +661,12 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
     loading: say("waking", { name, seconds: Math.ceil(wait?.seconds ?? 0) }),
     reading: say("reading"),
     thinking: say("thinking"),
-    tool: current ? tell(say, current) : say("thinking"),
+    // Here there is only room for one line, and what it looks for is already said in the step below.
+    tool: !current
+      ? say("thinking")
+      : current.name === "search_vault"
+      ? say("lookingInVault")
+      : tell(say, current),
     painting: say("creatingPicture"),
     answering: "",
   }[live.phase];
@@ -682,7 +691,7 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
               focus,
             )}
           >
-            <ThinkingShimmer>{label}</ThinkingShimmer>
+            <ThinkingShimmer className="min-w-0 truncate">{label}</ThinkingShimmer>
             <ChevronDown
               aria-hidden
               className={cn("size-3.5 shrink-0 opacity-70 transition-transform", open && "rotate-180")}
@@ -693,9 +702,7 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
       // If they were reading it, it does not close in front of them.
       collapseOnComplete={!open}
       summary={summary}
-      maxHeight={working
-        ? reasoning && open ? 210 : Math.min(260, items.length * 48 + (items.length ? 12 : 0))
-        : 420}
+      maxHeight={working ? reasoning && open ? 210 : items.length ? 260 : 0 : 420}
       className="mb-2 text-[15px]"
     />
   );

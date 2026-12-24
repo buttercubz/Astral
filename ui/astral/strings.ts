@@ -64,6 +64,7 @@ const es = {
   vaultFrom: "Sale de la bóveda",
   vaultRemoveOne: "Quitar {name} de la bóveda",
   vaultRemove: "Se borra de la bóveda y los modelos dejan de saber lo que dice. No se puede deshacer.",
+  lookingInVault: "Buscando en la bóveda",
   searchingVault: "Buscando «{target}» en la bóveda",
   searchedVault: "Buscó «{target}» en la bóveda",
   searchedLibrary: "Buscó «{target}» en {library}",
@@ -550,6 +551,7 @@ const en: Strings = {
   vaultRemoveOne: "Take {name} out of the vault",
   vaultRemove:
     "It is deleted from the vault, and the models no longer know what it says. This cannot be undone.",
+  lookingInVault: "Searching the vault",
   searchingVault: "Searching “{target}” in the vault",
   searchedVault: "Searched “{target}” in the vault",
   searchedLibrary: "Searched “{target}” in {library}",

@@ -86,6 +86,13 @@ const LIST = `# Mudanza
 - [ ] Limpiar el piso viejo
 `;
 
+/** As long as the ones that the models write. */
+const VAULT = [
+  "par de apriete de los tornillos de culata M10 y holgura de válvulas en frío del motor de 373 cc de la moto del 2020",
+  "código de la junta de culata y de las pastillas de reglaje de válvulas",
+  "límite de deformación de la culata, altura mínima después de planear y volumen de la cámara de combustión",
+];
+
 const THOUGHTS = [
   "Primero, qué me piden exactamente y qué dan por hecho.",
   "Hay dos caminos. El primero es más corto, pero falla si el cliente se va a mitad.",
@@ -139,6 +146,8 @@ export function demoOllama() {
         ? [["web_search", { query: "Deno 3 novedades" }], ["web_fetch", { url: "https://deno.com/blog/v3" }]]
         : /crea|haz(me)? una lista|archivo con/.test(asked) && offers("create_file")
         ? [["create_file", { file: "mudanza.md", content: LIST }]]
+        : /b[oó]veda|biblioteca/.test(asked) && offers("search_vault")
+        ? VAULT.map((query) => ["search_vault", { query }])
         : asked.includes("[esto es solo el principio") && offers("read_file")
         ? [["search_files", { words: "código almacén" }], ["read_file", {
           file: asked.match(/adjunto: ([^,]+),/)![1],
