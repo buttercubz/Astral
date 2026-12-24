@@ -68,6 +68,11 @@ const animates = making("animaci[oó]n(?:es)?|animations?");
  */
 export const asksForVideo = (text: string) => films.test(text) || animates.test(text) && !asksForCode(text);
 
+const WORKING =
+  /(?<!\p{L})(?:compar|anali[zc]|expl[ií]ca|res[uú]m|redact|escrib|recom[ie]+nd|aconsej|propon|planifi|dise[ñn]|calcul|por qu[eé]|analy|explain|summar|write|recommend|suggest|plan|design|why)/iu;
+/** Whether it only wants a fact that is written somewhere, and nobody has to think about it. */
+const looksUp = (text: string) => text.length <= 300 && !WORKING.test(text);
+
 const CHATTING =
   "hola|buen[oa]s(?: (?:d[ií]as|tardes|noches))?|hey|gracias|muchas gracias|de nada|ok|okay|vale|dale|listo|perfecto|genial|adi[oó]s|chao|hasta (?:luego|ma[ñn]ana|pronto)|qu[eé] tal|c[oó]mo (?:est[aá]s|va|te va)|est[aá]s ah[ií]|(?:qu[eé]|qui[eé]n) eres|qu[eé] puedes hacer|c[oó]mo te llamas|hello|hi|thanks|thank you|good (?:morning|afternoon|evening|night)|bye|how are you|what'?s up|are you there|who are you|what can you do";
 const chatting = new RegExp(`(?<!\\p{L})(?:${CHATTING})(?!\\p{L})`, "giu");
@@ -256,6 +261,8 @@ export function choose(
   if (request?.todays_internet) atLeast(2, "internet");
   if (files) atLeast(2, "document");
   if (vault) atLeast(2, "vault");
+  // What is difficult is to know it, and it is written there.
+  if (vault && level === 3 && request?.main === "chat" && looksUp(last)) [level, why] = [2, "vault"];
   if (messages.some((m) => m.images)) atLeast(2, "image");
   if (tokens > LONG_TOKENS) atLeast(2, "long text");
   atLeast(before, "same conversation");

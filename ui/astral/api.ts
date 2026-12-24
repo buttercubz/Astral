@@ -254,6 +254,8 @@ export interface Status {
   bases: Base[];
   loaded: Base[];
   othersGB: number;
+  /** Who searches the vault by meaning, while it is in memory. It does not take the one of the graphics card. */
+  oracle?: { name: string; sizeGB: number };
   problems: string[];
   /** Searching is done by Exa, with a key of the user. It never comes back here, only how it ends. */
   web: { key: boolean; credit: boolean; hint?: string; usage?: Usage };

@@ -16,7 +16,7 @@ Una página en React que se sirve desde el propio Astral. Usa `/v1` para convers
 - **Ver los archivos** de la conversación, ordenados por tipo, y las imágenes en grande.
 - **Títulos:** los pone Corvus a partir del primer mensaje.
 - **Buscar** en todas las conversaciones, fijarlas y ordenarlas por fecha o a mano.
-- **Ver la memoria** y cargar o descargar modelos.
+- **Ver la memoria** y cargar o descargar modelos. El **Oráculo**, que es quien busca en la bóveda por significado, sale solo mientras está cargado y no cuenta en el total, porque no usa la gráfica.
 - **Ajustes:** claro u oscuro, español o inglés, qué modelos se ven, sonidos, el viaje al abrir, la búsqueda en internet con su clave y lo gastado en el mes, y quién pinta las imágenes, para elegirlo, descargarlo o borrarlo.
 - **Ocultar modelos:** el que se quita en Ajustes no sale al elegir, ni en las órdenes, ni su constelación en el cielo; en la memoria, solo mientras esté cargado. Auto sigue contando con los cuatro, y la API también.
 - **Ajustes avanzados:** una página por constelación, con el modelo que usa y todos sus [parámetros](modelos.md#parámetros-de-cada-modelo).

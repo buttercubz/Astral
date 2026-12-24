@@ -2,7 +2,8 @@
 
 import type { Reply } from "../../pdf.ts";
 import { shrink } from "../image.ts";
-import { loudness, wav } from "../voice/ear.ts";
+import { wav } from "../voice/ear.ts";
+import { cuts, RATE } from "./cuts.ts";
 
 /** Measured: with 900 by 1273 it reads well tables, charts and small print. With twice as many it only takes longer. */
 export const TO_LOOK = 900 * 1273;
@@ -48,27 +49,6 @@ export class Pdf {
 
 export const picture = (file: Blob, name: string): Promise<Blob> =>
   shrink(new File([file], name, { type: file.type }));
-
-const RATE = 16_000, STEP = RATE / 5;
-/** Whoever hears takes half a minute at a time. */
-const LEAST = 15 * RATE, MOST = 28 * RATE;
-
-/** Where to cut a recording so that no word is cut: in the quietest moment of each half minute. */
-export function cuts(sound: Float32Array): [from: number, to: number][] {
-  const all: [number, number][] = [];
-  for (let from = 0; from < sound.length;) {
-    let to = sound.length, least = Infinity;
-    if (to - from > MOST) {
-      for (let at = from + LEAST; at + STEP <= from + MOST; at += STEP) {
-        const loud = loudness(sound.subarray(at, at + STEP));
-        if (loud <= least) [least, to] = [loud, at + STEP / 2];
-      }
-    }
-    all.push([from, to]);
-    from = to;
-  }
-  return all;
-}
 
 export async function fragments(bytes: ArrayBuffer): Promise<{ start: number; sound: () => Blob }[]> {
   const heard = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);

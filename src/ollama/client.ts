@@ -77,6 +77,8 @@ export interface LoadedModel {
   name: string;
   /** Right now, with the conversations it keeps. */
   sizeGB: number;
+  /** What it takes of the memory that is not of the graphics card. */
+  apartGB?: number;
 }
 
 export class Ollama {
@@ -126,7 +128,11 @@ export class Ollama {
       models: { name: string; size: number; size_vram?: number }[];
     };
     // Whoever works without the graphics card does not take its memory.
-    return models.map((m) => ({ name: m.name, sizeGB: (m.size_vram ?? m.size) / 1e9 }));
+    return models.map(({ name, size, size_vram = size }) => ({
+      name,
+      sizeGB: size_vram / 1e9,
+      apartGB: (size - size_vram) / 1e9,
+    }));
   }
 
   /** The ones that are on disk, with the name that people use. */

@@ -13,6 +13,7 @@ import { inWindow, keep } from "../window.tsx";
 import { keeper, useVault } from "./keeper.ts";
 import { Libraries, Place } from "./libraries.tsx";
 import { Pdf } from "./parts.ts";
+import { foundIn } from "./sources.ts";
 
 /** What the server takes at once, in megabytes. The same as in `src/app/vault.ts`. */
 const MOST = 300;
@@ -404,24 +405,6 @@ function Sound({ url, texts, from = 0 }: { url: string; texts: Understood[]; fro
       </ul>
     </>
   );
-}
-
-/** What the answer says it comes from. Looking somewhere is not taking anything from there. */
-export function foundIn(steps: Step[] = [], answer: string): Found[] {
-  const plain = answer.normalize("NFC").toLowerCase();
-  const all = new Map<string, Found[]>();
-  for (const f of steps.flatMap((s) => s.status === "done" && s.found || [])) {
-    all.set(f.id, [...all.get(f.id) ?? [], f]);
-  }
-  return [...all.values()].flatMap((places) => {
-    const name = places[0].name.normalize("NFC").toLowerCase();
-    const at = [name, name.replace(/\.[^.]+$/, "")].map((n) => plain.indexOf(n)).find((i) => i >= 0);
-    if (at === undefined) return [];
-    // The page or the minute it says, if it is one of those it was given.
-    const said = plain.slice(at).match(/(?:páginas?|pages?|p\.|pág\.)\s*(\d+)|(\d+):(\d\d)/);
-    const place = said && (said[1] ? +said[1] : +said[2] * 60 + +said[3]);
-    return [places.find((p) => p.place === place) ?? places[0]];
-  });
 }
 
 export function FromVault({ steps, answer }: { steps?: Step[]; answer: string }) {

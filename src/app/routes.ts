@@ -172,6 +172,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const others = (loaded ?? []).filter((m) =>
       !Object.values(family.bases).some((b) => sameModel(m.name, b.ollama))
     );
+    const oracle = loaded?.find((m) => sameModel(m.name, family.vault.embeds.ollama));
     return {
       running: !!loaded,
       gpuGB: family.gpuGB,
@@ -179,6 +180,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
       bases: known,
       loaded: known.filter((k) => k.sizeGB),
       othersGB: others.reduce((sum, m) => sum + m.sizeGB, 0),
+      oracle: oracle && { name: oracle.name, sizeGB: oracle.apartGB ?? 0 },
       turns,
       web: await web.status(),
       painter: about.painter,

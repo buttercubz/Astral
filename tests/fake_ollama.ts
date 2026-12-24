@@ -117,7 +117,9 @@ export class FakeOllama {
     if (path === "/api/ps") {
       const models = [...this.loaded].map(([name, gb]) => ({
         name: name.includes(":") ? name : `${name}:latest`,
-        size: gb * 1e9,
+        // The one of the vault works without the graphics card.
+        size: (name === "embeddinggemma" ? .7 : gb) * 1e9,
+        size_vram: gb * 1e9,
       }));
       return Response.json({ models });
     }
@@ -155,6 +157,7 @@ export class FakeOllama {
     }
     if (path === "/api/embed") {
       this.events.push(`embed ${body.input.length}`);
+      this.loaded.set("embeddinggemma", 0);
       return Response.json({ embeddings: body.input.map(meaning) });
     }
     if (path === "/api/show") {

@@ -256,3 +256,12 @@ Deno.test("if the small one runs out of room thinking, Lupus answers and nobody 
   assertEquals([none.model, none.choices[0].finish_reason], ["astral-lupus", "length"]);
   await astral.close();
 });
+
+Deno.test("looking something up in the vault is not difficult, and working on it may be", () => {
+  const who = (text: string, main: Sorted["main"], difficulty: number, before = 0) =>
+    choose(sorted(main, difficulty), { messages: user(text), tokens: 10, before, vault: true }).name;
+  const torque = "usando la biblioteca de mecánica de motos, busca cual es el torque de los tornillos";
+  assertEquals([who(torque, "chat", 0), who(torque, "chat", 3)], ["astral-lupus", "astral-lupus"]);
+  assertEquals(who("compara los dos contratos y dime cuál me conviene", "chat", 3), "astral-draco");
+  assertEquals([who(torque, "code", 3), who(torque, "chat", 3, 3)], ["astral-draco", "astral-draco"]);
+});

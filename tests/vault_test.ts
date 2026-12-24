@@ -6,6 +6,8 @@ import { Clerk } from "../src/vault/clerk.ts";
 import { named } from "../src/vault/named.ts";
 import { cut } from "../src/vault/pieces.ts";
 import { header } from "../src/voice/wav.ts";
+import { cuts } from "../ui/astral/vault/cuts.ts";
+import { foundIn } from "../ui/astral/vault/sources.ts";
 import { says, start } from "./helpers.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -235,6 +237,15 @@ test("the page keeps, brings the parts and deletes, and nobody else can", async 
   );
   const all = await (await send("GET", "")).json();
   assertEquals([all.libraries[0].name, all.items[1].library], ["Mis fotos", library.id]);
+  const oracle = async () => {
+    const status = await app.request(`${origin}/app/status`, { headers: { ...host, cookie } });
+    const { oracle, othersGB } = await status.json();
+    return [oracle?.sizeGB, othersGB];
+  };
+  assertEquals(await oracle(), [undefined, 0]);
+  await astral.vault.add("coche.md", bytes(CAR));
+  await astral.vault.index();
+  assertEquals(await oracle(), [.7, 0], "it is told apart, while it is in memory");
   assertEquals((await send("DELETE", `/libraries/${library.id}`)).status, 204);
   assertEquals((await send("DELETE", `/${photo.id}`)).status, 204);
   assertEquals((await send("GET", `/${photo.id}/file`)).status, 404);
@@ -304,4 +315,42 @@ test("it searches only in the library they say, and goes on in it", async ({ ast
   assertEquals((await vault.search("tornillos", 8, [bikes])).length, 2);
   vault.removeLibrary(bikes.id);
   assertEquals(vault.list().map((i) => i.library), [null, null], "what was in it stays");
+});
+
+Deno.test("a recording is cut where nobody speaks, and nothing of it is lost", () => {
+  const rate = 16_000, sound = new Float32Array(70 * rate).map((_, i) => Math.sin(i / 5) / 2);
+  sound.fill(0, 20 * rate, 21 * rate);
+  sound.fill(0, 45 * rate, 45.5 * rate);
+  const all = cuts(sound), seconds = all.map(([from]) => from / rate);
+  assertEquals(all.length, 3);
+  assert(seconds[1] > 20 && seconds[1] < 21 && seconds[2] > 45 && seconds[2] < 45.5, `${seconds}`);
+  assertEquals([all[0][0], all.at(-1)![1]], [0, sound.length]);
+  assert(all.every(([, to], i) => i === all.length - 1 || to === all[i + 1][0]));
+  assertEquals(cuts(new Float32Array(rate)), [[0, rate]]);
+});
+
+Deno.test("under the answer goes what it says it comes from, by its page", () => {
+  const found = [
+    { id: "a", name: "390-manual.pdf", place: 4 },
+    { id: "b", name: "Reunión.m4a", place: 28 },
+    { id: "a", name: "390-manual.pdf", place: 12 },
+    { id: "c", name: "notas.md", place: 3 },
+  ];
+  const steps = [{ id: "1", name: "search_vault", status: "done" as const, found }];
+  const from = (answer: string) => foundIn(steps, answer).map((f) => `${f.id}${f.place}`);
+  assertEquals(from("Son 11 Nm (390-manual.pdf, página 12)."), ["a12"]);
+  assertEquals(from("Lo dice el manual 390-manual, y en la reunión, minuto 0:28, también."), ["a4", "b28"]);
+  assertEquals(from("Página 12 de `390-manual.pdf`."), ["a12"]);
+  assertEquals(from("Está en la página 12 del manual de la 390."), ["a12"]);
+  assertEquals(from("No está en la bóveda."), []);
+  const manuals = ["390-duke-2020-manual.pdf", "125-duke-2017-manual.pdf"];
+  const both = [{ ...steps[0], found: manuals.map((name, i) => ({ id: `${i}`, name, place: 12 })) }];
+  for (
+    const answer of [
+      "11 Nm (390-duke-2020-manual.pdf, página 12)",
+      "Lo dice el manual de la Duke 390 de 2020.",
+    ]
+  ) {
+    assertEquals(foundIn(both, answer).map((f) => f.name), [manuals[0]]);
+  }
 });
