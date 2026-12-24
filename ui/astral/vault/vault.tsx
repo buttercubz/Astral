@@ -28,7 +28,12 @@ export function Vault({ onClose }: { onClose: () => void }) {
   /** Where what is dropped goes. */
   const place = useRef<string>(undefined);
   place.current = library?.id;
-  const shown = library ? items.filter((i) => i.library === library.id) : items;
+  // In all of it, the last ones first. In a library, by name, as they would be on a shelf.
+  const shown = library
+    ? items.filter((i) => i.library === library.id).sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true })
+    )
+    : items;
   const [closing, setClosing] = useState<Library | null>(null);
   const [over, setOver] = useState(false);
   const [open, setOpen] = useState<Kept | null>(null);
