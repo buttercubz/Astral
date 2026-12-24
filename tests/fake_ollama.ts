@@ -14,6 +14,7 @@ const SIZES: Record<string, number> = {
   "phonon:en": 0.14,
   "embeddinggemma": 0,
   "new:4b": 9.5,
+  "someone/text:4b": 6,
   "plain": 5,
   "huge": 30,
 };
@@ -42,6 +43,12 @@ const INFO: Record<string, { window: number; values: unknown[]; capabilities: st
     window: 131_072,
     values: [false, true],
     capabilities: ["completion", "vision", "tools", "thinking"],
+  },
+  // One that somebody has published, only for text.
+  "someone/text:4b": {
+    window: 131_072,
+    values: [false, true],
+    capabilities: ["completion", "tools", "thinking"],
   },
   "plain": { window: 32_768, values: [], capabilities: ["completion"] },
   "huge": { window: 262_144, values: ["low", "high"], capabilities: ["completion", "tools", "thinking"] },

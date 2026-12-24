@@ -33,6 +33,15 @@ export class Catalog {
     };
   }
 
+  /** This one if it sees. Otherwise the first of the family that does, because the user may have put one that only reads. */
+  async whoSees(name: string): Promise<string | undefined> {
+    const { models, bases } = this.family;
+    for (const id of new Set([name, "astral-lupus", ...Object.keys(models)])) {
+      const { sees, limit } = await this.about(bases[models[id].base]);
+      if (sees && limit) return id;
+    }
+  }
+
   /** What would make requests fail, in words, for the start-up log and /health. */
   async problems(): Promise<string[]> {
     const found = [...this.notes];

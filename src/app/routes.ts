@@ -194,7 +194,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
    * What the user wants in memory. It waits for its turn, like everything else: taking a model out in the middle of
    * an answer would break it. Whoever is missing later comes back by itself.
    */
-  app.put("/app/memory/:base", async (c) => {
+  // The name of a model may have a slash, and a tunnel on the way writes it as it is.
+  app.put("/app/memory/:base{.+}", async (c) => {
     const base = family.bases[c.req.param("base")];
     if (!base) throw missing();
     const { loaded } = await read(c, z.strictObject({ loaded: z.boolean() }));

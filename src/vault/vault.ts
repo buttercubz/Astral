@@ -236,15 +236,21 @@ export class Vault {
   #part = (id: string, n: number) => `${this.folder}/${id}/.partes/${n}`;
   partBytes = ({ item, n }: Part) => Deno.readFile(this.#part(item, n));
 
-  /** The next one to look at or to listen to: the last file first, because it is what they are waiting for. */
-  next(): Part | undefined {
-    return this.db.prepare(`
+  /**
+   * The next one to look at or to listen to: the last file first, because it is what they are waiting for. If nobody
+   * sees, only to listen to.
+   */
+  next(blind = false): Part | undefined {
+    const all = this.db.prepare(`
       select p.item, p.n, p.start, (
         select coalesce(sum(length(text)), 0) from vault_pieces
         where item = p.item and place = p.n and source = 'text'
       ) as written
-      from vault_parts p join vault v on v.id = p.item where p.state = 'waiting' order by v.at desc, p.n limit 1
-    `).get() as unknown as Part | undefined;
+      from vault_parts p join vault v on v.id = p.item where p.state = 'waiting' order by v.at desc, p.n ${
+      blind ? "" : "limit 1"
+    }
+    `).all() as unknown as Part[];
+    return blind ? all.find((p) => kindOf(this.get(p.item)!.name) === "sound") : all[0];
   }
   /** What it says, or null if nobody has managed to understand it. */
   async done({ item, n }: Part, source: Source, found: Piece[] | null) {

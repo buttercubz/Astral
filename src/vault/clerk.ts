@@ -76,18 +76,19 @@ export class Clerk {
     }
   }
 
-  get #base(): Base {
-    return this.family.bases[this.family.models[this.family.vault.looks].base];
-  }
+  #baseOf = (name: string): Base => this.family.bases[this.family.models[name].base];
+  /** It may be one that only reads. */
+  #whoSees = () => this.catalog.whoSees(this.family.vault.looks);
 
   async #free(): Promise<boolean> {
-    if (!this.vault.next() && !this.#nameless()) return false;
+    const sees = await this.#whoSees(), own = this.#baseOf(sees ?? this.family.vault.looks);
+    if (!this.vault.next(!sees) && !this.#nameless()) return false;
     const { quietMs, held } = this.scheduler;
     if (held.length || this.scheduler.status().busy || quietMs() < this.quiet.usual) return false;
     if (quietMs() >= this.quiet.another) return true;
     const loaded = await this.ollama.loaded().catch(() => []);
     // The small one does not have to leave.
-    const others = Object.values(this.family.bases).filter((b) => b.memoryGB > this.#base.memoryGB);
+    const others = Object.values(this.family.bases).filter((b) => b.memoryGB > own.memoryGB);
     return !loaded.some((m) => others.some((b) => sameModel(m.name, b.ollama)));
   }
 
@@ -125,7 +126,8 @@ export class Clerk {
   }
 
   async #understandAll(signal: AbortSignal) {
-    for (let part; !signal.aborted && (part = this.vault.next());) {
+    const sees = await this.#whoSees();
+    for (let part; !signal.aborted && (part = this.vault.next(!sees));) {
       this.#listening = kindOf(this.vault.get(part.item)!.name) === "sound";
       await this.#understand(part, signal);
     }
@@ -183,12 +185,13 @@ export class Clerk {
   }
 
   async #ask(content: string, images: string[], signal: AbortSignal): Promise<string> {
-    const base = this.#base, { limit } = await this.catalog.about(base);
+    const { looks } = this.family.vault, name = images.length ? await this.#whoSees() ?? looks : looks;
+    const base = this.#baseOf(name), { limit } = await this.catalog.about(base);
     await this.scheduler.makeRoom(base, PICTURE_TOKENS + OUTPUT_TOKENS, signal);
     const chat = {
       model: base.ollama,
       messages: [{ role: "user" as const, content, ...(images.length && { images }) }],
-      think: this.family.models[this.family.vault.looks].efforts.low.think,
+      think: this.family.models[name].efforts.low.think,
       keep_alive: this.scheduler.keep(base),
       // The same room as when it talks: with another, Ollama would load it again.
       options: { temperature: 0, num_ctx: limit, num_predict: OUTPUT_TOKENS },

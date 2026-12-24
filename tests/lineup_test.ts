@@ -5,6 +5,7 @@ import { assemble } from "../src/engine/astral.ts";
 import { suited } from "../src/engine/lineup.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
+import { Clerk } from "../src/vault/clerk.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { says, until } from "./helpers.ts";
 
@@ -73,6 +74,7 @@ test("who can be chosen: the ones that talk, with what they take and whether the
     ["lfm3", true, true, 1],
     ["small", false, true, 0],
     ["plain", false, true, 0],
+    ["someone/text:4b", false, true, 0],
     ["new:4b", false, true, 0],
     ["gemma4:26b", true, true, 1],
     ["muse-glimmer-1.5", true, true, 2],
@@ -235,4 +237,45 @@ test("in a smaller Mac, where the big ones do not fit, they are changed one by o
   } finally {
     Object.assign(astral.family, { gpuGB, marginGB });
   }
+});
+
+test("one with a slash in its name, that only reads, does not leave the family blind", async (all) => {
+  const { astral, call, put, ask, fake } = all;
+  await put("lupus", "someone/text:4b");
+  const base = astral.family.models["astral-lupus"].base;
+  assertEquals(base, "someone/text:4b");
+  // As the page sends it, and as it comes out of a tunnel.
+  for (const path of [encodeURIComponent(base), base, base.replace(":", "%3A")]) {
+    for (const loaded of [true, false]) {
+      const [status, now] = await call("PUT", `/app/memory/${path}`, { loaded });
+      assertEquals([status, now.loaded.some((b: Any) => b.base === base)], [200, loaded], path);
+    }
+  }
+
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const picture = [{
+    role: "user",
+    content: [{ type: "text", text: "¿qué es?" }, { type: "image_url", image_url: { url: png } }],
+  }];
+  assertEquals((await ask({ model: "astral-auto", messages: picture })).model, "astral-draco");
+  assertEquals((await ask({ model: "astral-lupus", messages: picture })).error.code, "cannot_see");
+  assertEquals((await ask({ model: "astral-lupus" })).model, "astral-lupus");
+
+  // The vault is looked at by whoever can.
+  const { vault, ollama, scheduler, catalog, family } = astral;
+  const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+  await until(() => !scheduler.status().busy);
+  const photo = await vault.add("foto.png", new TextEncoder().encode("png"));
+  await vault.bring(photo, 1, 1, 0, new TextEncoder().encode("jpeg"));
+  fake.script = [{ content: "Un perro." }, { content: "Una foto" }];
+  await clerk.work();
+  assertEquals(vault.texts(photo).map((t) => t.text), ["Un perro."]);
+  assertEquals(fake.chats.findLast((c: Any) => c.messages[0].images).model, "muse-glimmer-1.5");
+
+  // And if nobody can, it waits: it is not that it could not be read.
+  for (const id of ["draco", "cetus"]) await put(id, "someone/text:4b");
+  await vault.bring(photo, 1, 1, 0, new TextEncoder().encode("jpeg"));
+  await clerk.work();
+  const { waiting, failed } = vault.progress(photo);
+  assertEquals([waiting, failed], [1, 0]);
 });

@@ -165,7 +165,10 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     : undefined;
   const auto = asked === AUTO || sorted?.make ? sorted : undefined;
   const make = chosen ?? auto?.make;
-  const name = make && family.scribe || (auto?.name ?? (asked === AUTO ? family.voice.answers : asked));
+  const at = talk.current.findLastIndex((m) => m.role === "user");
+  const looks = !make && talk.current.slice(at).some((m) => m.images);
+  const first = make && family.scribe || (auto?.name ?? (asked === AUTO ? family.voice.answers : asked));
+  const name = looks && asked === AUTO ? await catalog.whoSees(first) ?? first : first;
   const own = tuning.of(name);
   const comes = family.models[name];
   const model = {
@@ -188,8 +191,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (!limit) {
     throw new ApiError(503, "model_does_not_fit", `${name} does not fit in the memory of this machine.`);
   }
-  const at = talk.current.findLastIndex((m) => m.role === "user");
-  if (!sees && !make && talk.current.slice(at).some((m) => m.images)) {
+  if (!sees && looks) {
     const image = request.messages.findLastIndex((m) =>
       Array.isArray(m.content) && m.content.some((p) => p.type === "image_url" || p.type === "file")
     );
