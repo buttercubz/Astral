@@ -185,6 +185,24 @@ export async function sort(
   }
 }
 
+/** They ask it to take its time, in the languages of the page. Whole orders: "I think hard drives…" is not one. */
+const DEEPLY = new RegExp(
+  [
+    "pi[eé]nsa(?:te)?lo(?: muy| bien)? a fondo",
+    "\\bthink (?:(?:it|this|that) through|(?:long and )?hard about (?:it|this|that)|deeply about (?:it|this|that))\\b",
+    "\\br[eé]fl[eé]chis(?:sez)?[- ]y (?:bien|à fond|en profondeur|longuement)",
+    "\\bpens[ea](?:r)? (?:nisso |bem )?a fundo",
+    "\\bdenk(?:e|en sie)? (?:gründlich|gut|genau|in ruhe) (?:darüber )?nach",
+    "(?:хорошенько|глубоко|тщательно) (?:подумай|обдумай)|(?:подумай|обдумай)(?: это)? (?:хорошенько|как следует|глубоко)",
+    "(?:仔细|仔細|深入|好好)(?:地)?(?:思考|想)(?:一下|想)",
+    "(?:じっくり|よく|深く)考えて(?:ください|から|ね|$)",
+    "فك[ّ]?ر(?:ي)? (?:في (?:الأمر|هذا) )?(?:جيد|بعمق|مليّ?ا)",
+    "(?:गहराई से|अच्छी तरह) सोच",
+    "(?:תחשוב|תחשבי|חשוב|חשבו) (?:על זה )?(?:לעומק|היטב)",
+  ].join("|"),
+  "iu",
+);
+
 export interface Seen {
   messages: OllamaMessage[];
   tokens: number;
@@ -238,7 +256,7 @@ export function choose(
     if (level < minimum) [level, why] = [minimum, reason];
   };
 
-  if (/pi[eé]nsa(te)?lo( muy| bien)? a fondo/i.test(last)) {
+  if (DEEPLY.test(last)) {
     return { name: "astral-cetus", effort: "medium", level: 4, why: "asked to think it through" };
   }
   // The level of the conversation stays as it was: a picture says nothing about it.

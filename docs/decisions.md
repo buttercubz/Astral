@@ -66,6 +66,16 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 - **Pictor took almost twice what it said.** MLX held on to the memory that it was releasing: 16 GB when creating and 18 when editing, with 10.1 reserved. Now it has a cap, and keeps nothing when it finishes.
 - **When choosing several files at once, only the first one got in.** The browser's list was emptied while it was being read. When they were dragged in, all of them got in.
 
+- **Ollama hanging or dying took Astral with it.** Asking how things were waited for ever, and an error in work that nobody was waiting for closed the whole program. Now what Ollama has to answer at once has ten seconds, and what fails in the background is written in the log.
+- **Opening Astral before Ollama** left whoever has their own models without anybody to answer until it was started again. Now it looks at what is installed every few seconds, so a model that is downloaded or deleted is noticed too.
+- **An answer cut at 200 letters.** If a model had to read something and went round in circles, its last answer was still being held back in case it had not looked, and only its beginning came out.
+- **Conversations in Chinese or Japanese that did not fit.** The size was worked out with four letters for each token, and there it is less than two: Astral saw half of what there was. Now it depends on how a text is written, measured in eleven languages.
+- **A recording kept the vault waiting.** Without the model that listens, everything that had been added before it was never looked at.
+- **What was being written disappeared.** When Astral was started again the page loaded itself again, and the draft, its files and any recording were gone. Now it gets in again without loading, and drafts are kept.
+- **Half-written messages sent in Japanese and Chinese.** In the window of the Mac, the Enter that accepts a word also sent the message.
+- **A deleted conversation that came back empty**, if it was deleted while it was being answered.
+- **Long code made the page heavy.** The whole block was highlighted again for each frame. Now it takes a tenth of the time at most.
+
 ## What is missing
 
 **To do more:** creating audio from the chat; animating a photo; browsing pages that need clicks; creating Word, Excel and PDF files; connecting tools through MCP; exporting conversations; consulting the original text after summarizing.
@@ -76,7 +86,6 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 
 - trying it on Windows and Linux, where so far it has only been compiled;
 - signing the installers, so that macOS and Windows do not warn about them;
-- an installer that suggests models according to the memory of each machine and downloads them with permission;
 - repeating the measurements in English, and with the instructions as they are now;
 - painting on machines that are not a Mac.
 

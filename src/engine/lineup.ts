@@ -50,6 +50,13 @@ export class Lineup {
   #standing: Record<string, Chosen> = {};
   /** Nobody can answer: there is not a single model to talk to. */
   empty = false;
+  /** How often it is worth asking what there is. */
+  everyMs = 5_000;
+  /** What there was the last time. Nothing if Ollama has never answered. */
+  #seen: string | undefined;
+  #names: string[] = [];
+  #lookedAt = -Infinity;
+  #looking: Promise<void> | undefined;
 
   constructor(
     readonly family: Family,
@@ -65,20 +72,33 @@ export class Lineup {
   /** The one that is suggested for a name. */
   factoryOf = (id: string) => this.#factory.bases[this.#factory.models[id].base].ollama;
 
+  /** Whether it was installed the last time that it was looked at. */
+  has = (name: string) => this.#names.some((n) => sameModel(n, name));
+
   /** The user has put another one. */
   isChosen = (id: string) => id in this.#saved().chosen;
 
-  /** On starting: whoever is not installed any more gives its place back. What was chosen is kept, in case it returns. */
+  /**
+   * Ollama may have been started after Astral, and models come and go while it is open. Nobody has to start it again
+   * for that. While somebody is answering it is left for later, so that nobody changes in the middle.
+   */
+  look(now = false): Promise<void> {
+    if (now) this.#lookedAt = -Infinity;
+    return this.#looking ??= this.#lookAgain().finally(() => this.#looking = undefined);
+  }
+  async #lookAgain(): Promise<void> {
+    if (!this.empty && Date.now() - this.#lookedAt < this.everyMs) return;
+    this.#lookedAt = Date.now();
+    const there = await this.ollama.installed().catch(() => null);
+    this.#names = there?.map((m) => m.name) ?? [];
+    if (!there || printOf(there) === this.#seen || this.scheduler.status().busy) return;
+    this.catalog.forget();
+    await this.check();
+  }
+
+  /** Whoever is not installed any more gives its place back. What was chosen is kept, in case it returns. */
   async check(): Promise<void> {
-    const { chosen } = this.#saved();
-    const gone: [ollama: string, id: string][] = [];
-    for (const [id, { base }] of Object.entries(chosen)) {
-      const missing = await this.ollama.info(base.ollama)
-        .then(() => false, (error) => error instanceof OllamaError && error.kind === "missing");
-      if (!missing) continue;
-      delete chosen[id];
-      gone.push([base.ollama, id]);
-    }
+    const { chosen, gone } = await this.#present(this.#saved().chosen);
     await this.#shareOut(chosen);
     const { bases, models } = this.family;
     this.catalog.notes = gone.map(([ollama, id]) =>
@@ -86,11 +106,26 @@ export class Lineup {
     );
   }
 
+  async #present(all: Saved["chosen"]) {
+    const chosen = { ...all };
+    const gone: [ollama: string, id: string][] = [];
+    for (const [id, { base }] of Object.entries(all)) {
+      const missing = await this.ollama.info(base.ollama)
+        .then(() => false, (error) => error instanceof OllamaError && error.kind === "missing");
+      if (!missing) continue;
+      delete chosen[id];
+      gone.push([base.ollama, id]);
+    }
+    return { chosen, gone };
+  }
+
   /** The family with what the user has chosen, and somebody for each of the others. */
   async #shareOut(chosen: Saved["chosen"]): Promise<void> {
     this.#standing = {};
     const { family } = this;
     const installed = await this.ollama.installed().catch(() => null);
+    this.#seen = installed ? printOf(installed) : undefined;
+    this.#names = installed?.map((m) => m.name) ?? [];
     const there = (name: string) => installed?.some((m) => sameModel(m.name, name));
     const alone = Object.keys(family.models).filter((id) => !chosen[id] && !there(this.factoryOf(id)));
     Object.assign(family, this.#team(chosen));
@@ -128,7 +163,8 @@ export class Lineup {
       if (!info || !talks(info) || sameModel(name, family.voice.hears.ollama)) return [];
       const known = this.#known(name);
       const base = known ?? guess(name, sizeGB, info, measured[name]);
-      const team = { ...family, bases: { ...family.bases, [name]: base } };
+      // By itself: if the small one is in the way, it stops staying in memory all the time.
+      const team = { ...family, bases: { [name]: base } };
       return [{
         ollama: known?.ollama ?? name,
         sizeGB,
@@ -151,8 +187,9 @@ export class Lineup {
   async assign(id: string, name: string | null, signal: AbortSignal): Promise<void> {
     const giveBack = await this.scheduler.turn(signal);
     try {
-      const { chosen, measured } = this.#saved();
-      delete chosen[id];
+      const { chosen: kept, measured } = this.#saved();
+      delete kept[id];
+      const { chosen } = await this.#present(kept);
       if (name !== null && !sameModel(name, this.factoryOf(id))) {
         chosen[id] = await this.#describe(name, measured);
         this.#mustFit(chosen, id);
@@ -162,9 +199,8 @@ export class Lineup {
           this.#mustFit(chosen, id);
         }
       }
-      this.store.saveSetting("lineup", { chosen, measured } satisfies Saved);
-      await this.#shareOut(chosen);
-      this.catalog.notes = [];
+      this.store.saveSetting("lineup", { chosen: { ...kept, ...chosen }, measured } satisfies Saved);
+      await this.check();
       const small = this.family.bases[this.family.models[this.family.scribe].base];
       if (small.resident) await this.ollama.load(small.ollama, this.scheduler.keep(small)).catch(() => {});
     } finally {
@@ -245,6 +281,9 @@ export class Lineup {
     return { bases, models };
   }
 }
+
+const printOf = (all: { name: string; sizeGB: number; print?: string }[]) =>
+  all.map(({ name, sizeGB, print }) => `${name} ${print ?? sizeGB}`).sort().join("\n");
 
 const talks = (info: OllamaInfo) => info.capabilities.includes("completion");
 const valuesOf = (info: OllamaInfo): Think[] => info.thinking?.values ?? [];

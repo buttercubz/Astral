@@ -5,12 +5,35 @@
  */
 
 import type { Token, Tokens } from "marked";
-import { Fragment, memo, type ReactNode, useMemo } from "react";
+import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { CodeBlock } from "@/components/agents/code-block.tsx";
 import { Formula } from "./formula.tsx";
 import { type Formulated, read } from "./math.ts";
 
-export const Markdown = memo(function Markdown({ text, live = false }: { text: string; live?: boolean }) {
+/** Longer than this, reading it all again with each word is noticed. */
+const LONG = 12_000;
+/** The same text, but while it grows not more often than so many milliseconds. */
+function useSlower(text: string, everyMs: number): string {
+  const shown = useRef({ text, at: 0 });
+  const [, again] = useState(0);
+  const now = performance.now();
+  if (!everyMs || now - shown.current.at >= everyMs || !text.startsWith(shown.current.text)) {
+    shown.current = { text, at: now };
+  }
+  // If nothing else comes, what was left behind.
+  useEffect(() => {
+    if (shown.current.text === text) return;
+    const timer = setTimeout(() => again((n) => n + 1), everyMs);
+    return () => clearTimeout(timer);
+  }, [text, everyMs]);
+  return shown.current.text;
+}
+
+export const Markdown = memo(function Markdown({ text: whole, live = false }: {
+  text: string;
+  live?: boolean;
+}) {
+  const text = useSlower(whole, live && whole.length > LONG ? Math.min(400, whole.length / 200) : 0);
   const blocks = useMemo(() => read(text), [text]);
   return (
     <div className="astral-text" data-live={live || undefined}>

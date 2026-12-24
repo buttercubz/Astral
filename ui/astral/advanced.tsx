@@ -1,7 +1,7 @@
 /** Everything that can be set in each model. Only what Ollama's engine for these models really uses. */
 
 import { ChevronDown, RotateCcw } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import {
   api,
@@ -15,7 +15,9 @@ import {
   toneOf,
 } from "./api.ts";
 import { desk } from "./desk.ts";
+import { told } from "./failures.ts";
 import { Constellation } from "./figure.tsx";
+import { Remove } from "./settings.tsx";
 import type { Strings } from "./strings.ts";
 import { Button, Dialog, focus, number, tongue, useDesk, useSay } from "./ui.tsx";
 
@@ -62,8 +64,9 @@ const field =
 
 export function Advanced({ onClose }: { onClose: () => void }) {
   const say = useSay();
-  const { models, settings, choice } = useDesk();
+  const { models, settings, choice } = useDesk("models", "settings", "choice");
   const [model, setModel] = useState(() => figureOf(choice.model) ? choice.model : models[0]?.id);
+  const [resetting, setResetting] = useState(false);
   const info = models.find((m) => m.id === model);
   if (!info) return null;
   const own = settings.params?.[model] ?? {};
@@ -105,7 +108,8 @@ export function Advanced({ onClose }: { onClose: () => void }) {
         <div className="mt-8 flex justify-end">
           <Button
             disabled={!Object.keys(own).length}
-            onClick={() => desk.tune(model)}
+            // Their own instructions go too, and they may be long.
+            onClick={() => own.instructions ? setResetting(true) : desk.tune(model)}
             className="disabled:opacity-40"
           >
             <RotateCcw className="me-2 inline size-4" />
@@ -113,6 +117,14 @@ export function Advanced({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </div>
+      {resetting && (
+        <Remove
+          name={say("p_instructions")}
+          text={say("p_factoryAsk", { name: info.name })}
+          onClose={() => setResetting(false)}
+          onConfirm={() => desk.tune(model)}
+        />
+      )}
     </Dialog>
   );
 }
@@ -130,12 +142,12 @@ const REFUSED: Record<string, keyof Strings> = {
 /** Which of the installed ones is behind this constellation. */
 function Engines({ info }: { info: ModelInfo }) {
   const say = useSay();
-  const { models } = useDesk();
+  const { models } = useDesk("models");
   const [all, setAll] = useState<Engine[]>([]);
   const [moving, setMoving] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   // Who uses each one changes with the models.
-  useEffect(() => void api.engines().then(setAll).catch(() => {}), [models]);
+  useEffect(() => void api.engines().then(setAll, () => {}), [models]);
   useEffect(() => setProblem(""), [info.id]);
   if (!info.ollama || !all.length) return null;
   const nameOf = (id: string) => models.find((m) => m.id === id)?.name ?? id;
@@ -148,7 +160,9 @@ function Engines({ info }: { info: ModelInfo }) {
     } catch (error) {
       // The server speaks English, to any app.
       const why = error instanceof Failure ? REFUSED[error.code] : undefined;
-      setProblem(why ? say(why, { model: engine.ollama, name: info.name }) : (error as Error).message);
+      setProblem(
+        why ? say(why, { model: engine.ollama, name: info.name }) : told(say, error as Failure),
+      );
     } finally {
       setMoving(null);
     }
@@ -284,7 +298,8 @@ function Fields({ info, own }: { info: ModelInfo; own: Params }) {
             placeholder={say("p_noneSet")}
             rows={2}
             onChange={(v) => {
-              const all = v.split("\n").filter(Boolean).slice(0, 8);
+              // What the server takes. One that is longer would keep anything else from being saved.
+              const all = v.split("\n").filter(Boolean).slice(0, 8).map((line) => line.slice(0, 100));
               set("stop", all.length ? all : undefined);
             }}
           />,
@@ -352,6 +367,8 @@ function Row({ name, changed, factory, onReset, tall, values, children }: {
   );
 }
 
+const MARKS = /[\u200e\u200f\u061c]/g;
+
 function Amount({ range: { key, min, max, step, slider }, value, factory, onChange }: {
   range: Range;
   value?: number;
@@ -362,12 +379,15 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
   const shown = value ?? factory;
   /** As it is written here: with a comma in Spanish, and without separating thousands, to be able to change it. */
   const written = (n?: number) =>
-    n === undefined ? "" : n.toLocaleString(tongue(), { useGrouping: false, maximumFractionDigits: 3 });
+    n === undefined
+      ? ""
+      // In Arabic the minus sign goes with a mark that is not seen, and then it is not a number.
+      : n.toLocaleString(tongue(), { useGrouping: false, maximumFractionDigits: 3 }).replace(MARKS, "");
   const [text, setText] = useState(written(shown));
   useEffect(() => setText(written(shown)), [shown]);
   const label = say(`p_${key}` as keyof Strings);
   const accept = () => {
-    const given = text.trim().replace(",", ".");
+    const given = text.trim().replace(MARKS, "").replace(/[,٫]/, ".").replace("−", "-");
     if (!given) return onChange(undefined);
     const n = Number(given);
     if (Number.isNaN(n)) return setText(written(shown));
@@ -384,7 +404,7 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
           min={min}
           max={max}
           step={step}
-          value={Number(text.replace(",", ".")) || 0}
+          value={Number(text.replace(/[,٫]/, ".")) || 0}
           // While it moves, only here. It is kept when it is let go.
           onChange={(e) => setText(written(Number(e.target.value)))}
           onPointerUp={accept}
@@ -416,6 +436,13 @@ function Words({ label, value, placeholder, rows, onChange }: {
   const id = useId();
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
+  // Closing with Escape does not take the focus away before, and what was written would be lost.
+  const latest = useRef({ text, value, onChange });
+  latest.current = { text, value, onChange };
+  useEffect(() => () => {
+    const { text, value, onChange } = latest.current;
+    if (text !== value) onChange(text);
+  }, []);
   return (
     <textarea
       id={id}

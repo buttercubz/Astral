@@ -15,6 +15,9 @@ import { type LoadedModel, type Ollama, sameModel } from "../ollama/client.ts";
 import type { Painter } from "../painter/client.ts";
 import { needGB } from "./memory.ts";
 
+/** Its message could quote the conversation. */
+const whatIs = (error: unknown) => error instanceof Error ? error.name : typeof error;
+
 /** Loading a model again costs 1 to 6 seconds, so it has to give back at least this. */
 const WORTH_GB = 0.5;
 
@@ -67,7 +70,10 @@ export class Scheduler {
     this.#busy = true;
     const end = this.#ending();
     const stop = new AbortController();
-    const done = work(stop.signal).finally(() => {
+    // Nobody is waiting for it, so nobody would hear that it has failed, and that would take the program with it.
+    const done = work(stop.signal).catch((error) => {
+      if (!stop.signal.aborted) console.error(JSON.stringify({ level: "error", background: whatIs(error) }));
+    }).finally(() => {
       this.#background = undefined;
       end();
     });

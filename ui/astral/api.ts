@@ -248,6 +248,12 @@ export interface Status {
   turns: { busy: boolean; background: boolean; waiting: number };
   gpuGB: number;
   marginGB: number;
+  /** Where the page is for a browser of that machine. */
+  port?: number;
+  /** Which models that some things need are installed. Nobody knows while Ollama does not answer. */
+  has?: Record<"means" | "hears" | "en" | "es", boolean>;
+  /** Images can be made in this machine. */
+  paints?: boolean;
   /** What can be made right now. */
   makes?: Partial<Record<Make | "voice", boolean>>;
   /** The one that paints is not in Ollama, but takes the same memory. It comes and goes with each image. */
@@ -268,6 +274,22 @@ export interface Status {
   problems: string[];
   /** Searching is done by Exa, with a key of the user. It never comes back here, only how it ends. */
   web: { key: boolean; credit: boolean; hint?: string; usage?: Usage };
+}
+
+/** What something needs, and how bringing it goes. Sizes in bytes. */
+export interface Supply {
+  installed: boolean;
+  downloading: boolean;
+  size: number;
+  got: number;
+  problem: "no_internet" | "no_space" | "old_ollama" | "not_found" | "failed" | null;
+}
+export type Role = "answers" | "sees" | "means" | "hears" | "en" | "es";
+export interface Supplies {
+  /** Which model does each thing. Nothing if Ollama does not answer. */
+  parts?: Record<"chat" | "vault" | "voice", Partial<Record<Role, string>>>;
+  models?: Record<string, Supply>;
+  pictor: { possible: boolean; running: boolean; ready: boolean };
 }
 
 export interface Settings {
@@ -305,23 +327,34 @@ export class Failure extends Error {
   }
 }
 
+/** Astral has been started again since the page was loaded. The page itself is what lets it in: asking for it is enough. */
+let entering: Promise<unknown> | undefined;
+const enter = () =>
+  entering ??= fetch("/", { cache: "no-store" }).then((r) => r.body?.cancel(), () => {})
+    .finally(() => entering = undefined);
+
 async function ask(method: string, path: string, body?: unknown, init: RequestInit = {}): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      method,
-      body: body instanceof Blob || body instanceof FormData || body === undefined
-        ? body
-        : JSON.stringify(body),
-      ...init,
-    });
-  } catch (error) {
-    if (init.signal?.aborted) throw error;
-    throw new Failure("Astral does not answer", "unreachable", 0);
+  const send = async () => {
+    try {
+      return await fetch(path, {
+        method,
+        body: body instanceof Blob || body instanceof FormData || body === undefined
+          ? body
+          : JSON.stringify(body),
+        ...init,
+      });
+    } catch (error) {
+      if (init.signal?.aborted) throw error;
+      throw new Failure("Astral does not answer", "unreachable", 0);
+    }
+  };
+  let response = await send();
+  // Without loading the page again: what is half written would be lost.
+  if (response.status === 401) {
+    await enter();
+    response = await send();
   }
   if (response.ok) return response;
-  // Astral has been started again since the page was loaded: a new page gets in.
-  if (response.status === 401) location.reload();
   const { error } = await response.json().catch(() => ({
     error: { message: response.statusText, code: "" },
   }));
@@ -350,9 +383,12 @@ export const api = {
     const plain = (t = "") => t.replace(/[\u0001\u0002]/g, "");
     return found.map((t) => plain(t.snippet) === t.title ? { ...t, snippet: undefined } : t);
   },
+  talks: () => read<Talk[]>("/app/conversations"),
   open: (id: string) => read<{ conversation: Talk; messages: Message[] }>(`/app/conversations/${id}`),
   saveTalk: ({ id, ...rest }: Talk, keepalive = false) =>
     ask("PUT", `/app/conversations/${id}`, rest, { keepalive }),
+  /** Only what is said here: the rest may have been changed from another window. */
+  changeTalk: (id: string, change: Partial<Talk>) => ask("PATCH", `/app/conversations/${id}`, change),
   saveMessage: (talk: string, { id, ...rest }: Message, keepalive = false) =>
     ask("PUT", `/app/conversations/${talk}/messages/${id}`, rest, { keepalive }),
   remove: (id: string) => ask("DELETE", `/app/conversations/${id}`),
@@ -375,6 +411,14 @@ export const api = {
     await (await ask("DELETE", `/app/painter/${name}/download`)).json(),
   removePainter: async (name: PainterName): Promise<Painters> =>
     await (await ask("DELETE", `/app/painter/${name}`)).json(),
+  supplies: () => read<Supplies>("/app/supplies"),
+  /** It goes on by itself, also with the page closed. */
+  bring: async (model: string): Promise<Supplies> =>
+    await (await ask("POST", `/app/supplies/${encodeURIComponent(model)}`)).json(),
+  pause: async (model: string): Promise<Supplies> =>
+    await (await ask("DELETE", `/app/supplies/${encodeURIComponent(model)}`)).json(),
+  /** Leaves the program that paints ready to be started, and says where. */
+  pictor: async (): Promise<{ path: string }> => await (await ask("POST", "/app/pictor")).json(),
   settings: (settings: Settings) => ask("PUT", "/app/settings", settings),
   memory: async (base: string, loaded: boolean): Promise<Status> =>
     await (await ask("PUT", `/app/memory/${encodeURIComponent(base)}`, { loaded })).json(),
@@ -483,12 +527,33 @@ export async function* follow(id: string, signal: AbortSignal): AsyncGenerator<P
 export const isAway = (error: unknown) =>
   !(error instanceof Failure) || !error.code || ["unreachable", "cut"].includes(error.code);
 
+/** Astral says that it is still there every ten seconds. A connection may die without anybody saying so. */
+const SILENCE_MS = 30_000;
+async function heard<T>(reading: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silence = new Promise<never>((_, reject) =>
+    timer = setTimeout(() => reject(new Failure("The answer was cut", "cut", 200)), SILENCE_MS)
+  );
+  try {
+    return await Promise.race([reading, silence]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function* pieces(response: Response): AsyncGenerator<Piece> {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  try {
+    yield* piecesIn(reader);
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+async function* piecesIn(reader: ReadableStreamDefaultReader<string>): AsyncGenerator<Piece> {
   let rest = "";
   let end: Extract<Piece, { type: "end" }> | undefined;
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await heard(reader.read());
     if (done) break;
     const events = (rest + value).split("\n\n");
     rest = events.pop()!;

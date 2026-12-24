@@ -102,11 +102,7 @@ The figures come from their own pages and were taken on an M4 Pro with 24 GB. Th
 
 ## Getting started
 
-**1. Install [Ollama](https://ollama.com) and download a model.** One is enough to begin with. This one sees images and uses tools:
-
-```bash
-ollama pull gemma4:e4b
-```
+**1. Install [Ollama](https://ollama.com)** and open it.
 
 **2. Download Astral** from [the latest release](https://github.com/buttercubz/Astral/releases/latest):
 
@@ -118,15 +114,16 @@ ollama pull gemma4:e4b
 
 The installers are not signed yet. On a Mac, the first time you have to allow it in *System Settings → Privacy & Security*; on Windows, in *More info → Run anyway*.
 
-**3. Open it.** It opens in a window of its own, and at the same time at `http://127.0.0.1:8787`, for the browser.
+**3. Open it.** If you have no models yet, it offers you one to begin with and downloads it when you say so. It opens in a window of its own, and at the same time at `http://127.0.0.1:8787`, for the browser: the address is in Settings.
 
-Some things need more models, and Astral says so when one is missing:
+Some things need more models. Whatever is missing is marked where it is used, and is installed from *Settings → What is installed*, or by hand:
 
-| For | Run |
+| For | What it needs |
 |---|---|
+| chatting | any model that can hold a conversation. To begin with, `ollama pull gemma4:e4b`, which sees images and uses tools |
 | searching the vault by meaning | `ollama pull embeddinggemma` |
-| listening and talking | `ollama pull lfm3-audio`, and `phonon:en` or `phonon:es` |
-| pictures | [Pictor](docs/images-and-voice.md), a separate program for Macs with Apple silicon |
+| dictating, talking, and recordings in the vault | `ollama pull lfm3-audio`, and `phonon:en` or `phonon:es` to answer aloud |
+| pictures | [Pictor](docs/images-and-voice.md), a separate program for Macs with Apple silicon. Astral leaves it ready and says how to start it |
 
 ## Use it from your own apps
 
@@ -153,7 +150,7 @@ Streaming, tools, images, files, transcription and speech also work. What it acc
 
 ## Languages
 
-The interface is in English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Japanese. It starts in the language of your system, and you can change it in Settings.
+The interface is in English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German, Japanese and Hebrew. It starts in the language of your system, and you can change it in Settings.
 
 **The models answer in the language you choose, unless you write to them in another one.** Out loud, there are voices for English and Spanish only.
 

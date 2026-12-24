@@ -8,6 +8,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,12 +16,26 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
-import { desk } from "./desk.ts";
+import { desk, type State } from "./desk.ts";
 import { type Say, speaker } from "./strings.ts";
 
-export const SayContext = createContext<Say>(speaker("es"));
+export const SayContext = createContext<Say>(speaker("en"));
 export const useSay = () => useContext(SayContext);
-export const useDesk = () => useSyncExternalStore(desk.subscribe, desk.get);
+/**
+ * What the page knows. Saying which parts, it is only drawn again when one of them changes: `messages` does with every word
+ * that is written, and drawing all of the page each time is what makes it slow.
+ */
+export function useDesk<K extends keyof State>(...parts: K[]): Pick<State, K> {
+  const last = useRef<Pick<State, K>>(undefined);
+  return useSyncExternalStore(desk.subscribe, () => {
+    const now = desk.get(), before = last.current;
+    if (before && parts.every((k) => before[k] === now[k])) return before;
+    return last.current = Object.fromEntries(parts.map((k) => [k, now[k]])) as Pick<State, K>;
+  });
+}
+
+/** Enter while a word is being composed, as in Japanese or Chinese, is for the keyboard. In Safari only the code tells. */
+export const composing = (e: KeyboardEvent) => e.nativeEvent.isComposing || e.keyCode === 229;
 
 /** In the language of the page, which may not be the one of the browser. */
 export const number = (n: number, decimals = 0) =>
@@ -186,7 +201,8 @@ export function Dialog({ title, onClose, children, wide }: {
 }) {
   const say = useSay();
   const element = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Before it goes from the page: only then does the browser give the focus back to who opened it.
+  useLayoutEffect(() => {
     const dialog = element.current!;
     if (!dialog.open) dialog.showModal();
     // Not on the button to close, which is what the browser would choose.
@@ -199,6 +215,7 @@ export function Dialog({ title, onClose, children, wide }: {
       tabIndex={-1}
       aria-label={title}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return; // the one of the system to choose files says it too
         e.preventDefault();
         onClose();
       }}

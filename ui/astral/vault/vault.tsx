@@ -8,7 +8,7 @@ import { FileIcon, sizeOf } from "../files.tsx";
 import { Markdown } from "../markdown.tsx";
 import { Remove } from "../settings.tsx";
 import type { Say } from "../strings.ts";
-import { Button, Dialog, focus, IconButton, useSay } from "../ui.tsx";
+import { Button, Dialog, focus, IconButton, useDesk, useSay } from "../ui.tsx";
 import { inWindow, keep } from "../window.tsx";
 import { keeper, useVault } from "./keeper.ts";
 import { Libraries, Place } from "./libraries.tsx";
@@ -20,8 +20,13 @@ const MOST = 300;
 const ACCEPT =
   ".pdf,.docx,.xlsx,.md,.txt,.csv,.tsv,.json,.html,.rtf,.tex,image/*,audio/*,.m4a,.opus,.mp4,.mov,text/*";
 
-export function Vault({ onClose }: { onClose: () => void }) {
+export function Vault({ onClose, onNeed }: {
+  onClose: () => void;
+  /** To install what is missing. */
+  onNeed: () => void;
+}) {
   const say = useSay();
+  const { status } = useDesk("status");
   const { items, libraries, sent, lacks } = useVault();
   const [shelf, setShelf] = useState<string | null>(null);
   const library = libraries.find((l) => l.id === shelf);
@@ -63,7 +68,13 @@ export function Vault({ onClose }: { onClose: () => void }) {
     return () => over.abort();
   }, []);
 
-  const waits = items.some((i) => !i.ready && i.kind !== "text");
+  const deaf = status?.has?.hears === false;
+  const waits = items.some((i) => !i.ready && i.kind !== "text" && !(deaf && i.kind === "sound"));
+  // Without anything in it too: it is better known before.
+  const lacking: ("vaultWords" | "vaultDeaf")[] = [
+    ...(lacks || status?.has?.means === false ? ["vaultWords" as const] : []),
+    ...(deaf && items.some((i) => i.kind === "sound") ? ["vaultDeaf" as const] : []),
+  ];
   return (
     <>
       <Dialog title={say("vault")} onClose={onClose} wide>
@@ -102,10 +113,13 @@ export function Vault({ onClose }: { onClose: () => void }) {
             e.target.value = "";
           }}
         />
-        {lacks && items.length > 0 && (
-          <p className="mt-4 text-sm text-muted-foreground">
-            {say("vaultWords")} <code className="text-foreground select-all">ollama pull {lacks}</code>
-          </p>
+        {lacking.length > 0 && (
+          <div className="mt-4 flex items-center gap-4 rounded-2xl border border-border py-3 pe-3 ps-4 max-sm:flex-col max-sm:items-stretch">
+            <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
+              {lacking.map((why) => <p key={why}>{say(why)}</p>)}
+            </div>
+            <Button kind="main" onClick={onNeed} className="shrink-0">{say("needInstallIt")}</Button>
+          </div>
         )}
         {(shown.length > 0 || sent.length > 0) && (
           <ul className="mt-5 divide-y divide-border rounded-2xl border border-border">
@@ -144,6 +158,7 @@ export function Vault({ onClose }: { onClose: () => void }) {
                 key={item.id}
                 item={item}
                 libraries={libraries}
+                deaf={deaf}
                 onOpen={() => setOpen(item)}
                 onRemove={() => setRemoving(item)}
               />
@@ -176,8 +191,10 @@ export function Vault({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Row({ item, libraries, onOpen, onRemove }: {
+function Row({ item, libraries, deaf, onOpen, onRemove }: {
   item: Kept;
+  /** Nobody can listen to it yet. */
+  deaf: boolean;
   libraries: Library[];
   onOpen: () => void;
   onRemove: () => void;
@@ -202,13 +219,15 @@ function Row({ item, libraries, onOpen, onRemove }: {
               ? say("vaultUnreadable")
               : ready
               ? item.about ?? say("vaultReady")
+              : deaf && item.kind === "sound"
+              ? say("vaultDeaf")
               : doing(say, item)}
           </span>
           {!ready && parts > 1 && (
             <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-foreground/10">
               <span
                 style={{ transform: `scaleX(${looked / parts})` }}
-                className="block h-full origin-left bg-foreground/60 transition-transform duration-700 motion-reduce:transition-none"
+                className="block h-full origin-left rtl:origin-right bg-foreground/60 transition-transform duration-700 motion-reduce:transition-none"
               />
             </span>
           )}
@@ -329,7 +348,7 @@ function Pages({ item, texts, first = 1 }: { item: Kept; texts: Understood[]; fi
     pdf.current!.then((p) => p.page(n, TO_READ)).then((blob) => {
       if (late) return;
       setPicture(url = URL.createObjectURL(blob));
-    }, () => {});
+    }, () => late || setPicture(undefined)); // the one before would pass for this one
     return () => {
       late = true;
       if (url) URL.revokeObjectURL(url);

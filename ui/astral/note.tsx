@@ -4,7 +4,8 @@ import { ArrowUp, Check, Pause, Play, Trash2 } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { TextShimmer } from "@/components/motion/text-shimmer.tsx";
 import { cn } from "@/lib/utils.ts";
-import { api, type Note, urlOf } from "./api.ts";
+import { api, type Failure, type Note, urlOf } from "./api.ts";
+import { told } from "./failures.ts";
 import { focus, IconButton, useSay } from "./ui.tsx";
 import { LONGEST_MS, type Recorded, Recorder } from "./voice/recorder.ts";
 
@@ -26,12 +27,15 @@ export function Recording(props: {
   on.current = props;
   const [recorder] = useState(() => new Recorder());
   const [hearing] = useState(() => new AbortController());
-  const [state, setState] = useState<"opening" | "recording" | "writing">("opening");
+  const [state, setState] = useState<"opening" | "recording" | "writing" | "failed">("opening");
+  /** What was said, until it is known what it says: it may have been ten minutes. */
+  const kept = useRef<Recorded | null>(null);
+  const [problem, setProblem] = useState("");
   const [seconds, setSeconds] = useState(0);
   const main = useRef<HTMLButtonElement>(null);
 
   const finish = async (send: boolean) => {
-    const recorded = recorder.stop();
+    const recorded = kept.current ??= recorder.stop() ?? null;
     if (!recorded) return on.current.onClose(say("nothingHeard"));
     setState("writing");
     try {
@@ -41,7 +45,9 @@ export function Recording(props: {
       if (send) on.current.onSend(text, recorded);
       else on.current.onText(text);
     } catch (error) {
-      if (!hearing.signal.aborted) on.current.onClose((error as Error).message);
+      if (hearing.signal.aborted) return;
+      setProblem(told(say, error as Failure));
+      setState("failed");
     }
   };
   const latest = useRef(finish);
@@ -49,7 +55,7 @@ export function Recording(props: {
 
   useEffect(() => {
     let gone = false;
-    recorder.start().then(
+    recorder.start(() => latest.current(false)).then(
       () => gone || setState("recording"),
       () => gone || on.current.onClose(say("noMicrophoneText")),
     );
@@ -69,7 +75,7 @@ export function Recording(props: {
     return () => clearInterval(timer);
   }, [state]);
 
-  const recording = state === "recording";
+  const recording = state === "recording", ready = recording || state === "failed";
   return (
     <div
       onKeyDown={(e) => {
@@ -87,7 +93,9 @@ export function Recording(props: {
         <Trash2 strokeWidth={1.75} />
       </IconButton>
       <span role="status" className="sr-only">
-        {say(recording ? "recording" : state === "writing" ? "writingNote" : "openingMicrophone")}
+        {state === "failed"
+          ? problem
+          : say(recording ? "recording" : state === "writing" ? "writingNote" : "openingMicrophone")}
       </span>
       {recording
         ? (
@@ -101,13 +109,17 @@ export function Recording(props: {
         )
         : (
           <span aria-hidden className="flex-1 truncate px-2 text-[15px] text-muted-foreground">
-            {state === "writing" ? <TextShimmer>{say("writingNote")}</TextShimmer> : say("openingMicrophone")}
+            {state === "writing"
+              ? <TextShimmer>{say("writingNote")}</TextShimmer>
+              : state === "failed"
+              ? problem
+              : say("openingMicrophone")}
           </span>
         )}
       <button
         ref={main}
         type="button"
-        disabled={!recording}
+        disabled={!ready}
         aria-label={say("noteToText")}
         title={say("noteToText")}
         onClick={() => finish(false)}
@@ -121,7 +133,7 @@ export function Recording(props: {
       </button>
       <button
         type="button"
-        disabled={!recording || !props.canSend}
+        disabled={!ready || !props.canSend}
         aria-label={say("sendNote")}
         title={say("sendNote")}
         onClick={() => finish(true)}
@@ -173,6 +185,9 @@ function Waves({ recorder }: { recorder: Recorder }) {
   return <canvas ref={canvas} aria-hidden className="mx-2 h-7 min-w-0 flex-1" />;
 }
 
+/** In Arabic time goes from right to left too. */
+const toTheLeft = () => document.documentElement.dir === "rtl";
+
 /** Only one at a time, like in a conversation. */
 let quietOther: (() => void) | null = null;
 
@@ -183,29 +198,37 @@ export function NotePlayer({ note }: { note: Note }) {
   const [at, setAt] = useState(0);
   const sound = useRef<{ context: AudioContext; buffer: AudioBuffer } | null>(null);
   const running = useRef<{ source: AudioBufferSourceNode; frame: number } | null>(null);
+  /** Each time it is played or stopped. It takes a while to come, and they may have thought better of it. */
+  const turn = useRef(0);
 
   const stop = () => {
+    turn.current++;
+    setPlaying(false);
     if (!running.current) return;
     running.current.source.onended = null;
     running.current.source.stop();
     cancelAnimationFrame(running.current.frame);
     running.current = null;
-    if (quietOther === stop) quietOther = null;
-    setPlaying(false);
+    quietOther = null;
   };
   const play = async (from: number) => {
     stop();
     quietOther?.();
+    const own = ++turn.current;
     setPlaying(true);
-    try {
-      if (!sound.current) {
-        const context = new AudioContext();
+    if (!sound.current) {
+      const context = new AudioContext();
+      try {
         const bytes = await (await fetch(urlOf(note.file))).arrayBuffer();
-        sound.current = { context, buffer: await context.decodeAudioData(bytes) };
+        const buffer = await context.decodeAudioData(bytes);
+        if (own !== turn.current) return void context.close();
+        sound.current = { context, buffer };
+      } catch {
+        context.close();
+        if (own !== turn.current) return;
+        setPlaying(false);
+        return setBroken(true);
       }
-    } catch {
-      setPlaying(false);
-      return setBroken(true);
     }
     const { context, buffer } = sound.current;
     context.resume();
@@ -214,12 +237,12 @@ export function NotePlayer({ note }: { note: Note }) {
     source.connect(context.destination);
     const begun = context.currentTime - from * buffer.duration;
     source.start(0, from * buffer.duration);
-    const own = { source, frame: 0 };
-    running.current = own;
+    const now = { source, frame: 0 };
+    running.current = now;
     quietOther = stop;
     const follow = () => {
       setAt(Math.min(1, (context.currentTime - begun) / buffer.duration));
-      own.frame = requestAnimationFrame(follow);
+      now.frame = requestAnimationFrame(follow);
     };
     follow();
     source.onended = () => {
@@ -238,14 +261,14 @@ export function NotePlayer({ note }: { note: Note }) {
     if (running.current) play(place);
   };
   const onPointer = (e: PointerEvent<HTMLDivElement>) => {
-    const { left, width } = e.currentTarget.getBoundingClientRect();
-    go((e.clientX - left) / width);
+    const { left, width } = e.currentTarget.getBoundingClientRect(), x = (e.clientX - left) / width;
+    go(toTheLeft() ? 1 - x : x);
   };
   const onKey = (e: KeyboardEvent) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!by) return;
     e.preventDefault();
-    go(at + by * 5 / Math.max(5, note.seconds));
+    go(at + (toTheLeft() ? -by : by) * 5 / Math.max(5, note.seconds));
   };
   const bars = [...note.wave];
   return (

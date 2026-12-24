@@ -20,7 +20,7 @@ const MAX_BODY = 40 * 1024 * 1024;
 type Env = { Variables: { key: Key; request: string } };
 
 export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env> {
-  const { family, catalog, ollama, scheduler, store, shelf, painter, tuning } = astral;
+  const { family, catalog, ollama, scheduler, store, shelf, painter, tuning, closing } = astral;
   const app = new Hono<Env>();
   /** Chooses who answers, and leaves the answer ready to be read. */
   const begin = async (request: ChatRequest, key: Key, id: string, signal: AbortSignal) => {
@@ -139,7 +139,7 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
 
     // Whatever ends the request, this is what stops the model: the client leaving or the stream being cancelled.
     const stop = new AbortController();
-    const signal = AbortSignal.any([c.req.raw.signal, stop.signal]);
+    const signal = AbortSignal.any([c.req.raw.signal, stop.signal, closing.signal]);
     const { chosen, pieces } = await begin(request, c.get("key"), c.get("request"), signal);
     const about = { id: `chatcmpl-${c.get("request")}`, model: chosen.name };
 

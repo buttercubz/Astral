@@ -5,9 +5,13 @@ const MOST = 1568;
 export async function shrink(file: File): Promise<File> {
   const image = await createImageBitmap(file);
   const scale = Math.min(1, MOST / Math.max(image.width, image.height));
-  if (scale === 1 && /^image\/(png|jpeg|webp)$/.test(file.type) && file.size < 2_000_000) return file;
+  if (scale === 1 && /^image\/(png|jpeg|webp)$/.test(file.type) && file.size < 2_000_000) {
+    image.close();
+    return file;
+  }
   const canvas = new OffscreenCanvas(Math.round(image.width * scale), Math.round(image.height * scale));
   canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close(); // several photos of a phone, without shrinking, are hundreds of megabytes
   const png = file.type === "image/png";
   const small = await canvas.convertToBlob(png ? { type: "image/png" } : { type: "image/jpeg", quality: .9 });
   return new File([small], file.name.replace(/(\.[^.]*)?$/, png ? ".png" : ".jpg"), { type: small.type });

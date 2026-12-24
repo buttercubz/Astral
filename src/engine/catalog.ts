@@ -69,6 +69,9 @@ export class Catalog {
     return found;
   }
 
+  /** They have changed, and the same name may be another model. */
+  forget = () => this.#known.clear();
+
   async info(name: string): Promise<OllamaInfo> {
     const known = this.#known.get(name) ?? await this.ollama.info(name);
     this.#known.set(name, known);

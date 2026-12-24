@@ -29,6 +29,7 @@ import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
 import { nameOf, useShown } from "./picks.tsx";
 import { Files } from "./files.tsx";
+import { Needs, type Part } from "./needs.tsx";
 import { Painters } from "./painters.tsx";
 import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
@@ -40,10 +41,10 @@ import { keeper } from "./vault/keeper.ts";
 import { Vault } from "./vault/vault.tsx";
 import { Voice } from "./voice.tsx";
 import { directionOf, languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
-import { IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
+import { Button, IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
 
 export function App() {
-  const { settings } = useDesk();
+  const { settings } = useDesk("settings");
   const language = languageOf(settings.language);
   const say = useMemo(() => {
     document.documentElement.lang = language; // before anything is drawn: numbers look at it
@@ -148,7 +149,15 @@ const comes = () => {
 
 function Page() {
   const say = useSay();
-  const { choice, open, talks, live, lost, status, models, messages, settings: chosen } = useDesk();
+  const { choice, open, talks, live, lost, status, settings: chosen } = useDesk(
+    "choice",
+    "open",
+    "talks",
+    "live",
+    "lost",
+    "status",
+    "settings",
+  );
   const reduce = useReducedMotion();
   const night = useNight();
   const [arriving, setArriving] = useState(comes);
@@ -181,9 +190,12 @@ function Page() {
   const [summary, setSummary] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Talk | null>(null);
   const talk = talks.find((t) => t.id === open);
+  /** What is missing, and what they wanted to do with it. Null is that it is closed. */
+  const [needs, setNeeds] = useState<{ about?: Part } | null>(null);
+  const need = useCallback((about?: Part) => setNeeds({ about }), []);
   const quiet = voice || advanced || settings || palette || internet || painters || files || vault ||
-    !!summary ||
-    !!removing;
+    !!needs ||
+    !!summary || !!removing;
 
   // Something may have been left half way.
   useEffect(() => void keeper.refresh(), []);
@@ -192,11 +204,14 @@ function Page() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
-        desk.show(null);
+        if (!quiet) desk.show(null);
       }
-      if (e.key === "Escape" && !e.defaultPrevented && !quiet) {
-        menu ? setMenu(false) : open && desk.stop(open);
-      }
+      if (e.key !== "Escape" || e.defaultPrevented || quiet) return;
+      // It was for something else: a dialog, a name that is being written or a word that is being composed.
+      const writing = e.target instanceof Element && e.target.closest("input, textarea, select");
+      const other = e.isComposing || e.keyCode === 229 || document.querySelector("dialog[open]") ||
+        writing && !("composer" in (writing as HTMLElement).dataset);
+      if (!other) menu ? setMenu(false) : open && desk.stop(open);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
@@ -258,9 +273,6 @@ function Page() {
     })),
   ];
 
-  const branch = open && messages[open] ? path(messages[open], talk?.leaf ?? null) : [];
-  const last = branch.findLast((m) => m.extra.tokens && m.extra.model);
-  const limit = models.find((m) => m.id === last?.extra.model)?.limit;
   const down = lost ? "lost" : status && !status.running ? "ollamaDown" : status?.empty ? "empty" : null;
 
   const answering = !!Object.keys(live).length;
@@ -291,7 +303,8 @@ function Page() {
         inert={arriving}
         data-arriving={arriving}
         className={cn(
-          "astral-page pointer-events-none relative grid h-full grid-cols-[minmax(0,1fr)] transition-[grid-template-columns] duration-500 ease-out",
+          // The row never grows: with many conversations, the list would push the box to write in out of the window.
+          "astral-page pointer-events-none relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] transition-[grid-template-columns] duration-500 ease-out",
           hidden ? "md:grid-cols-[0rem_minmax(0,1fr)]" : "md:grid-cols-[17rem_minmax(0,1fr)]",
         )}
       >
@@ -337,24 +350,7 @@ function Page() {
             <h1 className="min-w-0 flex-1 truncate font-medium">{talk?.title}</h1>
             {talk && (
               <>
-                {last && !!limit && (
-                  <ContextMeter
-                    side="bottom"
-                    align="end"
-                    limit={limit}
-                    formatTokens={(n) => number(n)}
-                    segments={[{ key: "talk", label: say("conversation"), tokens: last.extra.tokens! }]}
-                    className="max-sm:hidden"
-                  />
-                )}
-                {branch.some((m) => m.extra.files?.length || m.extra.steps?.some((s) => s.file)) && (
-                  <IconButton
-                    label={say("files")}
-                    onClick={() => setFiles(true)}
-                  >
-                    <Folder strokeWidth={1.75} />
-                  </IconButton>
-                )}
+                <About talk={talk} onFiles={() => setFiles(true)} />
                 <PinButton
                   pinned={!!talk.pinned}
                   onPinnedChange={() => desk.pin(talk.id)}
@@ -376,7 +372,12 @@ function Page() {
           {open
             ? (
               <div className="pointer-events-auto flex min-h-0 flex-1 flex-col">
-                <Conversation talk={open} onSummary={setSummary} onPainter={() => setPainters(true)} />
+                <Conversation
+                  talk={open}
+                  onSummary={setSummary}
+                  onPainter={() => setPainters(true)}
+                  onNeed={need}
+                />
               </div>
             )
             : (
@@ -397,12 +398,16 @@ function Page() {
                 <AlertTitle>{down && say(down)}</AlertTitle>
                 <AlertDescription className="text-muted-foreground">
                   {down && say(`${down}Text`)}
-                  {down === "empty" && (
-                    <code dir="ltr" className="mt-1.5 block font-mono text-[13px] text-foreground select-all">
-                      ollama pull gemma4:e4b
-                    </code>
-                  )}
                 </AlertDescription>
+                {(down === "empty" || down === "ollamaDown") && (
+                  <Button
+                    kind={down === "empty" ? "main" : "quiet"}
+                    className="mt-3 h-9 px-3 text-sm max-sm:h-11"
+                    onClick={() => need("chat")}
+                  >
+                    {say(down === "empty" ? "needChoose" : "needNoOllama")}
+                  </Button>
+                )}
               </AlertContent>
             </Alert>
           </div>
@@ -411,6 +416,7 @@ function Page() {
             onPainter={() => setPainters(true)}
             onVoice={() => setVoice(true)}
             onVault={() => setVault(true)}
+            onNeed={need}
             ready={!arriving}
           />
           {!open && (
@@ -422,10 +428,28 @@ function Page() {
       </div>
 
       <Kept />
-      {vault && <Vault onClose={() => setVault(false)} />}
+      {vault && (
+        <Vault
+          onClose={() => setVault(false)}
+          onNeed={() => {
+            setVault(false);
+            need("vault");
+          }}
+        />
+      )}
       <AnimatePresence>
-        {voice && <Voice model={choice.model} onClose={() => setVoice(false)} />}
+        {voice && <Voice model={choice.model} onClose={() => setVoice(false)} onNeed={() => need("voice")} />}
       </AnimatePresence>
+      {needs && (
+        <Needs
+          about={needs.about}
+          onClose={() => setNeeds(null)}
+          onPainter={() => {
+            setNeeds(null);
+            setPainters(true);
+          }}
+        />
+      )}
       <CommandPalette
         items={commands}
         open={palette}
@@ -447,6 +471,10 @@ function Page() {
             setSettings(false);
             setAdvanced(true);
           }}
+          onNeeds={() => {
+            setSettings(false);
+            need();
+          }}
         />
       )}
       {advanced && <Advanced onClose={() => setAdvanced(false)} />}
@@ -463,6 +491,36 @@ function Page() {
       )}
       <span className="sr-only" aria-live="polite">{open && live[open] ? say("thinking") : ""}</span>
     </div>
+  );
+}
+
+/** What only the whole conversation says: how full it is, and whether it has files. It changes with every word. */
+function About({ talk, onFiles }: { talk: Talk; onFiles: () => void }) {
+  const say = useSay();
+  const { messages, models } = useDesk("messages", "models");
+  const all = messages[talk.id];
+  const branch = useMemo(() => all ? path(all, talk.leaf) : [], [all, talk.leaf]);
+  const last = branch.findLast((m) => m.extra.tokens && m.extra.model);
+  const limit = models.find((m) => m.id === last?.extra.model)?.limit;
+  const files = branch.some((m) => m.extra.files?.length || m.extra.steps?.some((s) => s.file));
+  return (
+    <>
+      {last && !!limit && (
+        <ContextMeter
+          side="bottom"
+          align="end"
+          limit={limit}
+          formatTokens={(n) => number(n)}
+          segments={[{ key: "talk", label: say("conversation"), tokens: last.extra.tokens! }]}
+          className="max-sm:hidden"
+        />
+      )}
+      {files && (
+        <IconButton label={say("files")} onClick={onFiles}>
+          <Folder strokeWidth={1.75} />
+        </IconButton>
+      )}
+    </>
   );
 }
 

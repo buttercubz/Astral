@@ -138,7 +138,12 @@ export class Talk {
   }
 
   async #open(signal: AbortSignal) {
-    this.#microphone = await openMicrophone((piece) => this.#piece(piece), signal);
+    const lost = () => {
+      this.#hearing?.abort();
+      this.#mouth.close();
+      this.#set({ phase: "denied" });
+    };
+    this.#microphone = await openMicrophone((piece) => this.#piece(piece), signal, lost);
     this.#set({ analyser: this.#microphone });
   }
 

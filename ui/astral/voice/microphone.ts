@@ -1,11 +1,16 @@
-/** Opens the microphone until the signal says so. It gives pieces of 20 ms at 16 kHz. */
+/**
+ * Opens the microphone until the signal says so. It gives pieces of 20 ms at 16 kHz. `onLost` is for when it goes away by
+ * itself, like the one of some headphones that are taken off: nothing else would say it.
+ */
 export async function openMicrophone(
   onPiece: (piece: Float32Array) => void,
   signal: AbortSignal,
+  onLost: () => void = () => {},
 ): Promise<AnalyserNode> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
+  stream.getAudioTracks()[0].addEventListener("ended", () => signal.aborted || onLost());
   const context = new AudioContext();
   const close = () => {
     stream.getTracks().forEach((t) => t.stop());

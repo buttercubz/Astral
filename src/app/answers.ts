@@ -12,6 +12,8 @@ import type { Library, MessageRow } from "./library.ts";
 /** If Astral itself is closed half way, no more than this is lost. */
 const SAVE_MS = 5_000;
 
+const CLOSING = new DOMException("Astral is being closed", "AbortError");
+
 export interface Ordered {
   talk: string;
   id: string;
@@ -102,6 +104,11 @@ export class Answers {
     );
   }
 
+  /** Astral is being closed. What there is so far is kept, as what it is: an answer that was never finished. */
+  close() {
+    for (const live of this.#live.values()) live.stop.abort(CLOSING);
+  }
+
   /** The conversation may have just been deleted, or Astral may be closing. The answer goes on for whoever reads it. */
   #keep(work: () => void) {
     try {
@@ -174,7 +181,7 @@ export class Answers {
     }
     clearInterval(timer);
     thought();
-    save(extra.end ?? "stopped");
+    save(extra.end ?? (signal.reason === CLOSING ? "lost" : "stopped"));
     this.#keep(() => this.library.answered(live.talk, extra.model as string | undefined));
     this.#live.delete(message.id);
     live.followers.forEach((f) => f.end(failure));

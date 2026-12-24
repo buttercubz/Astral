@@ -30,6 +30,35 @@ const pick = (
   return `${name.replace("astral-", "")} ${effort}: ${why}`;
 };
 
+Deno.test("it can be asked to take its time in any of the languages", () => {
+  const deep = "cetus medium: asked to think it through";
+  for (
+    const text of [
+      "Think it through: should I move?",
+      "Please think hard about this before answering",
+      "Réfléchis-y bien : je déménage ?",
+      "Pensa bem a fundo antes de responder",
+      "Denk gründlich darüber nach, bevor du antwortest",
+      "Подумай хорошенько, прежде чем ответить",
+      "请仔细思考一下再回答",
+      "じっくり考えてから答えて",
+      "فكر جيدا قبل أن تجيب",
+      "गहराई से सोचकर बताओ",
+      "תחשוב על זה לעומק לפני שאתה עונה",
+    ]
+  ) assertEquals(pick(null, user(text)), deep, text);
+  for (
+    const text of [
+      "I think hard drives are cheaper",
+      "je pense que oui",
+      "What do people think about this?",
+      "我想一下吃什么",
+    ]
+  ) {
+    assertEquals(pick(null, user(text)), "lupus medium: everyday", text);
+  }
+});
+
 Deno.test("what is seen in the request, without asking anybody", () => {
   assertEquals(pick(null), "lupus medium: everyday");
   assertEquals(pick(null, user("arregla:\n```ts\nx\n```")), "draco medium: code");

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import { api, type Failure, type PainterName, type Painters as All, type Weights } from "./api.ts";
 import { desk } from "./desk.ts";
+import { told } from "./failures.ts";
 import { Remove } from "./settings.tsx";
 import type { Strings } from "./strings.ts";
 import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
@@ -20,7 +21,7 @@ const gb = (bytes: number) => number(bytes / 1e9, 1);
 
 export function Painters({ onClose }: { onClose: () => void }) {
   const say = useSay();
-  const { settings, status } = useDesk();
+  const { settings, status } = useDesk("settings", "status");
   const [all, setAll] = useState<All | null>();
   const [problem, setProblem] = useState("");
   const [asking, setAsking] = useState<{ what: "license" | "delete"; of: PainterName }>();
@@ -51,7 +52,7 @@ export function Painters({ onClose }: { onClose: () => void }) {
     try {
       setAll(await what());
     } catch (error) {
-      const { code, message } = error as Failure;
+      const { code } = error as Failure;
       const { size, got } = all![of];
       setProblem(
         code === "no_space"
@@ -60,7 +61,7 @@ export function Painters({ onClose }: { onClose: () => void }) {
           ? say("notDeleted")
           : code === "painter_failed" || code === "unreachable"
           ? say("painterAway")
-          : message,
+          : told(say, error as Failure),
       );
       load();
     } finally {
@@ -193,7 +194,7 @@ function Row({ name, weights, chosen, waits, deleting, onChoose, onStart, onCanc
             <div
               style={{ transform: `scaleX(${part})` }}
               className={cn(
-                "h-full origin-left transition-transform duration-1000 ease-linear motion-reduce:transition-none",
+                "h-full origin-left rtl:origin-right transition-transform duration-1000 ease-linear motion-reduce:transition-none",
                 downloading ? "bg-foreground/70" : "bg-foreground/30",
               )}
             />

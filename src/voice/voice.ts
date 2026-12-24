@@ -37,12 +37,18 @@ export class Voice {
     readonly expiresMs = EXPIRES_MS,
   ) {}
 
-  /** Whether the models are installed. They are optional. */
+  /** One of its models has just come. */
+  lookAgain = () => void (this.#installed = { yes: false, at: 0 });
+
+  /** Whether the models are installed. They are optional. It is enough with one of the voices. */
   async ready(): Promise<boolean> {
     if (!this.#installed.yes && Date.now() - this.#installed.at > ASK_AGAIN_MS) {
       const { hears, speaks } = this.family.voice;
-      const yes = await Promise.all([hears.ollama, speaks.ollama.es].map((m) => this.ollama.info(m)))
-        .then(() => true, () => false);
+      const there = (name: string) => this.ollama.info(name).then(() => true, () => false);
+      const [listens, ...voices] = await Promise.all(
+        [hears.ollama, ...Object.values(speaks.ollama)].map(there),
+      );
+      const yes = listens && voices.includes(true);
       this.#installed = { yes, at: Date.now() };
     }
     return this.#installed.yes;

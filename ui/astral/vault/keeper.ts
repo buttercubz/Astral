@@ -1,7 +1,7 @@
 /** What the page knows of the vault, and what it does for it while it is open: see `parts.ts`. */
 
 import { useSyncExternalStore } from "react";
-import { api, Failure, type Kept, type Library } from "../api.ts";
+import { api, Failure, isAway, type Kept, type Library } from "../api.ts";
 import { fragments, Pdf, picture, TO_LOOK } from "./parts.ts";
 
 /** One on its way there, or that could not get there. */
@@ -115,9 +115,13 @@ class Keeper {
           await bring(item, () => this.#state.items.some((i) => i.id === item!.id));
         } catch (error) {
           // If it has been Astral who has gone, it goes on when it comes back.
-          if (error instanceof Failure) this.#given.delete(item.id);
-          if (error instanceof Failure && error.code !== "not_found") break;
-          if (!(error instanceof Failure)) await api.vault.fail(item.id, "unreadable").catch(() => {});
+          if (error instanceof Failure && isAway(error)) {
+            this.#given.delete(item.id);
+            break;
+          }
+          // If it is this one that cannot be, the ones that come after do not have to wait for it.
+          const gone = error instanceof Failure && error.code === "not_found";
+          if (!gone) await api.vault.fail(item.id, "unreadable").catch(() => {});
         }
         await this.#look();
       }

@@ -28,7 +28,8 @@ Deno.test("the page is in the chosen one, in the first of the browser that there
   assertEquals(languageOf("system", ["ca-ES", "pt-BR", "en"]), "pt");
   assertEquals(languageOf(undefined, ["zh-Hant-TW"]), "zh");
   assertEquals([languageOf(undefined, ["eo"]), languageOf(undefined, [])], ["en", "en"]);
-  assertEquals([directionOf("ar"), directionOf("hi")], ["rtl", "ltr"]);
+  assertEquals(["ar", "he", "hi"].map((l) => directionOf(l as "ar")), ["rtl", "rtl", "ltr"]);
+  assertEquals([languageOf(undefined, ["he-IL"]), languageOf(undefined, ["iw-IL"])], ["he", "he"]);
   assertEquals(speaker("fr")("writeTo", { name: "Lupus" }).includes("Lupus"), true);
 });
 

@@ -7,10 +7,21 @@
 
 import { keys } from "./keys.ts";
 import { Ollama } from "./ollama/client.ts";
-import { PAGE, running, serve } from "./serve.ts";
+import { PAGE, PORT, running, serve } from "./serve.ts";
 import { Store } from "./store/store.ts";
 import { onMac, open, os, userHome } from "./system.ts";
-import { canBeWindow, holdFirst, openWindow } from "./window.ts";
+import { canBeWindow, holdFirst, openWindow, sayTaken } from "./window.ts";
+
+// Something nobody thought of, in a work that nobody waits for, is not a reason to leave everybody without Astral.
+addEventListener("unhandledrejection", (e) => {
+  e.preventDefault();
+  const { reason } = e;
+  const error = reason instanceof Error ? reason.name : typeof reason; // the message could quote a conversation
+  const place = reason instanceof Error
+    ? reason.stack?.split("\n").filter((l) => /^\s+at /.test(l)).slice(0, 5)
+    : [];
+  console.error(JSON.stringify({ level: "error", unexpected: error, place }));
+});
 
 const quiet = Deno.args.includes("--no-open");
 const windowed = canBeWindow() && !quiet && !Deno.args.includes("--browser");
@@ -34,16 +45,24 @@ if (await running()) {
 } else {
   if (windowed) await wakeOllama();
   const store = new Store(`${home}/astral.sqlite`);
-  const server = await serve(home, store);
-  const close = () => server.shutdown();
+  const { finished, close } = await serve(home, store).catch(cannotOpen);
   for (const signal of os === "windows" ? ["SIGINT"] as const : ["SIGINT", "SIGTERM"] as const) {
     Deno.addSignalListener(signal, close);
   }
   if (windowed) openWindow(home, close);
   else if (!quiet) open(PAGE);
-  await server.finished;
+  await finished;
   store.close();
   Deno.exit(0);
+}
+
+/** Another program may have the port, and it is one that many developers use. An app that does not open says nothing. */
+async function cannotOpen(error: unknown): Promise<never> {
+  if (!(error instanceof Deno.errors.AddrInUse)) throw error;
+  const why = `Another program is using port ${PORT}, which Astral needs. Close it and open Astral again.`;
+  console.error(JSON.stringify({ level: "error", why }));
+  if (windowed) await sayTaken();
+  Deno.exit(1);
 }
 
 /** Whoever opens an app expects it to work. In the other systems Ollama starts by itself. Without it it opens too, and the page says what is missing. */

@@ -102,8 +102,13 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
   const readable = !["images", "videos", "audio"].includes(kindOf(file.name)) &&
     !/^(pdf|docx|xlsx)$/.test(kind);
   const [text, setText] = useState<string>();
+  const [broken, setBroken] = useState(false);
   useEffect(() => {
-    if (readable) fetch(urlOf(file)).then((r) => r.text()).then(setText, () => {});
+    if (!readable) return;
+    fetch(urlOf(file)).then((r) => {
+      if (!r.ok) throw new Error(r.statusText);
+      return r.text();
+    }).then(setText, () => setBroken(true));
   }, [file.id]);
   return (
     <Dialog title={file.name} onClose={onClose} wide>
@@ -111,6 +116,7 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
         <img src={urlOf(file)} alt={file.name} className="mx-auto max-h-[70dvh] rounded-xl" />
       )}
       {isFilm(file.name) && <Clip file={file} />}
+      {broken && <p role="alert" className="text-destructive">{say("unreadable", { name: file.name })}</p>}
       {text !== undefined && (kind === "md"
         ? <Markdown text={text} />
         : <CodeBlock code={text.slice(0, 200_000)} language={kind} maxHeight={560} wrap={kind === "txt"} />)}
@@ -166,6 +172,8 @@ export function Files({ talk, open, onOpenChange }: {
       <Drawer
         open={open}
         onOpenChange={onOpenChange}
+        // At the end of the line, which in Arabic is on the left.
+        side={document.documentElement.dir === "rtl" ? "left" : "right"}
         ariaLabel={say("files")}
         className="astral-menu w-[min(26rem,92vw)] gap-3 p-5"
       >

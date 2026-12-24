@@ -323,3 +323,15 @@ test("without a single model it is said, and the first one that comes is used", 
   assertEquals((await call("GET", "/app/status"))[1].empty, false);
   assertEquals((await ask({ model: "astral-corvus" })).choices[0].message.content, "Hello there!");
 });
+
+test("the biggest one can be put back although the small one is always in memory now", async ({ astral, put, call }) => {
+  const { family, lineup } = astral;
+  Object.assign(family, { gpuGB: 19.1, marginGB: 1 }); // a Mac with 24 GB
+  await lineup.check();
+  for (const id of ["lupus", "draco", "cetus"]) assertEquals((await put(id, "small"))[0], 200);
+  assertEquals(family.bases[family.models["astral-corvus"].base].resident, true);
+  const [, all] = await call("GET", "/app/bases");
+  assertEquals(all.find((m: Any) => m.ollama === "gemma4:26b").fits, true);
+  assertEquals(all.find((m: Any) => m.ollama === "huge").fits, false);
+  assertEquals((await put("draco", "gemma4:26b"))[0], 200);
+});

@@ -5,6 +5,7 @@ import {
   ArrowUp,
   AudioLines,
   Clock3,
+  Download,
   Globe,
   Library as Books,
   type LucideIcon,
@@ -32,24 +33,72 @@ import { SPRING_SWAP } from "@/lib/ease.ts";
 import { cn } from "@/lib/utils.ts";
 import { type Failure, figureOf, type Make, urlOf } from "./api.ts";
 import { AUTO, desk, type Queued } from "./desk.ts";
+import { told } from "./failures.ts";
 import { FileIcon } from "./files.tsx";
 import { asksToSearch, guess } from "./guess.ts";
 import { shrink } from "./image.ts";
+import type { Part } from "./needs.tsx";
 import { MAKES } from "./make.ts";
+import { languageOf } from "./strings.ts";
 import { Recording } from "./note.tsx";
 import { EffortPicker, ModelPicker, nameOf, QualityPicker } from "./picks.tsx";
-import { focus, IconButton, useDesk, useSay } from "./ui.tsx";
+import { composing, focus, IconButton, useDesk, useSay } from "./ui.tsx";
 import { useVault } from "./vault/keeper.ts";
 import type { Recorded } from "./voice/recorder.ts";
 
 interface Added {
+  /** Two may have the same name. */
+  key: string;
   file: File;
   /** Only for images, to show them. */
   url?: string;
 }
 
-export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here }: {
+/** For one message. */
+const MOST = 10;
+const isImage = (file: File) => file.type.startsWith("image/") && file.type !== "image/svg+xml";
+const adding = (file: File): Added => ({
+  key: crypto.randomUUID(),
+  file,
+  url: isImage(file) ? URL.createObjectURL(file) : undefined,
+});
+
+/** What is half written in a conversation. */
+interface Draft {
+  text: string;
+  added: Added[];
+  chosen: Make | null;
+  refused: Make | null;
+  search: boolean | null;
+  vault: string[] | null;
+}
+interface Said {
+  text: string;
+  recorded: Recorded;
+}
+const EMPTY: Draft = { text: "", added: [], chosen: null, refused: null, search: null, vault: null };
+
+const KEPT = "astral-drafts";
+/** Only the words. The files would have to be chosen again. */
+function keptDrafts(): Map<string | null, Draft> {
+  try {
+    const all = JSON.parse(localStorage.getItem(KEPT) ?? "[]") as [string | null, string][];
+    return new Map(all.map(([talk, text]) => [talk, { ...EMPTY, text: String(text) }]));
+  } catch {
+    return new Map();
+  }
+}
+function keepDrafts(drafts: Map<string | null, Draft>) {
+  const all = [...drafts].filter(([, d]) => d.text.trim()).slice(-20).map(([talk, d]) => [talk, d.text]);
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(all));
+  } catch { /* there is no room, or the browser does not let */ }
+}
+
+export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, ready: here }: {
   onVault: () => void;
+  /** Something is missing for this, and it can be installed. */
+  onNeed: (part: Part) => void;
   onInternet: () => void;
   onPainter: () => void;
   onVoice: () => void;
@@ -58,12 +107,27 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
 }) {
   const say = useSay();
   const reduce = useReducedMotion();
-  const { choice, open, live, queue, models, status, lost, picked } = useDesk();
-  // What was half written in each conversation stays there.
-  const drafts = useRef(new Map<string | null, string>());
-  const [text, setText] = useState("");
+  const { choice, open, live, handing, queue, models, status, lost, picked, settings } = useDesk(
+    "choice",
+    "open",
+    "live",
+    "handing",
+    "queue",
+    "models",
+    "status",
+    "lost",
+    "picked",
+    "settings",
+  );
+  // What was half written in each conversation stays there, with everything that goes with it.
+  const [kept] = useState(keptDrafts);
+  const drafts = useRef(kept);
+  const [text, setText] = useState(() => kept.get(open)?.text ?? "");
   const [added, setAdded] = useState<Added[]>([]);
   const [sending, setSending] = useState(false);
+  /** The pictures that are still being made smaller, and whether they have said to send it meanwhile. */
+  const [shrinking, setShrinking] = useState(0);
+  const wanted = useRef<{ note?: Said } | null>(null);
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState("");
   // What has been chosen in the menu, and what was understood and is not it.
@@ -77,20 +141,20 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
   const [dragging, setDragging] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const busy = !!(open && live[open]);
+  const busy = !!(open && (live[open] || handing[open]));
   const waiting = open && queue[open] || [];
   const pictures = added.some((a) => a.url);
   const guessed = guess(text, pictures);
-  const wanted = chosen ?? (guessed === refused ? null : guessed);
+  const kind = chosen ?? (guessed === refused ? null : guessed);
   // To create one from another is to change it.
-  const make = wanted === "image" && pictures ? "edit" : wanted;
+  const make = kind === "image" && pictures ? "edit" : kind;
   const Icon = make && MAKES[make].icon;
   const blind = !make && pictures && choice.model !== AUTO &&
     !models.find((m) => m.id === choice.model)?.sees;
   const reachable = !!status?.web.key && status.web.credit;
   const looks = !make && reachable && (search ?? asksToSearch(text));
   const able = !sending && !blind && !lost && status?.running !== false;
-  const written = !!text.trim() || added.length > 0;
+  const written = !!text.trim() || added.length > 0 || shrinking > 0;
   // With nothing written, it sends the ones that were left waiting when something went wrong.
   const ready = (written || !busy && waiting.length > 0) && able;
 
@@ -104,11 +168,33 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
   };
   const toWrite = () => requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
 
+  const draft: Draft = { text, added, chosen, refused, search, vault };
+  const latest = useRef(draft);
+  latest.current = draft;
+  const put = (draft: Draft) => {
+    setText(draft.text);
+    setAdded(draft.added);
+    setChosen(draft.chosen);
+    setRefused(draft.refused);
+    setSearch(draft.search);
+    setVault(draft.vault);
+  };
+  // Closing the page, or its window, does not lose what was half written.
+  useEffect(() => {
+    const timer = setTimeout(() => keepDrafts(new Map(drafts.current).set(open, latest.current)), 400);
+    return () => clearTimeout(timer);
+  }, [text, open]);
   const last = useRef(open);
+  /** The conversation that begins with what is being sent. What is written meanwhile goes with it. */
+  const beginning = useRef(false);
   useEffect(() => {
     if (last.current !== open) {
-      drafts.current.set(last.current, text);
-      setText(drafts.current.get(open) ?? "");
+      if (beginning.current && last.current === null) beginning.current = false;
+      else {
+        drafts.current.set(last.current, latest.current);
+        put(drafts.current.get(open) ?? EMPTY);
+        setProblem("");
+      }
       last.current = open;
     }
     // On a touch screen the keyboard would cover half of the page.
@@ -125,20 +211,36 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
   }, [text]);
 
   const add = async (files: Iterable<File>) => {
-    setProblem("");
-    for (const file of files) {
+    const all = [...files], fit = all.slice(0, Math.max(0, MOST - latest.current.added.length - shrinking));
+    setProblem(fit.length < all.length ? say("mostFiles", { count: MOST }) : "");
+    const where = last.current;
+    setShrinking((n) => n + fit.length);
+    for (const file of fit) {
       try {
-        const picture = file.type.startsWith("image/") && file.type !== "image/svg+xml";
-        const own = picture ? await shrink(file) : file;
-        setAdded((all) =>
-          [...all, { file: own, url: picture ? URL.createObjectURL(own) : undefined }].slice(0, 10)
-        );
+        const own = adding(isImage(file) ? await shrink(file) : file);
+        // They may have gone to another conversation while it was made smaller.
+        if (last.current === where) setAdded((all) => [...all, own]);
+        else {
+          const there = drafts.current.get(where) ?? EMPTY;
+          drafts.current.set(where, { ...there, added: [...there.added, own] });
+        }
       } catch {
+        wanted.current = null;
         setProblem(say("unreadable", { name: file.name }));
+      } finally {
+        setShrinking((n) => n - 1);
       }
     }
   };
+  useEffect(() => {
+    if (shrinking || !wanted.current) return;
+    const { note } = wanted.current;
+    wanted.current = null;
+    send(note);
+  }, [shrinking]);
 
+  const adds = useRef(add);
+  adds.current = add;
   // Files can be dropped anywhere on the page.
   useEffect(() => {
     let inside = 0;
@@ -152,7 +254,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
         e.preventDefault();
         inside = 0;
         setDragging(false);
-        add(e.dataTransfer!.files);
+        adds.current(e.dataTransfer!.files);
       },
     };
     const all = Object.entries(on) as [keyof typeof on, (e: DragEvent) => void][];
@@ -172,22 +274,20 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
   }, [picked]);
 
   /** What was written, and what was said after it if there is a voice note. */
-  const send = async (note?: { text: string; recorded: Recorded }) => {
+  const send = async (note?: Said) => {
     if (note ? !able : !ready) return;
     if (!note && !written) return void desk.next(open!);
+    if (shrinking) return void (wanted.current = { note });
     const words = [text.trim(), note?.text].filter(Boolean).join("\n\n");
     const said = note && !chosen ? guess(note.text, pictures) : make;
     setProblem("");
     setSending(true);
-    const sent = { text: note ? words : text, added, chosen, search, vault };
+    const sent: Draft = { ...draft, text: note ? words : text };
     const asked = !said && reachable && (search ?? asksToSearch(words));
-    setChosen(null);
-    setRefused(null);
-    setSearch(null);
-    setVault(null);
-    setText("");
-    setAdded([]);
+    put(EMPTY);
     drafts.current.delete(open);
+    const from = open;
+    beginning.current = !from;
     try {
       const kind = said === "image" && pictures ? "edit" : said ?? undefined;
       await desk.send(words, added.map((a) => a.file), {
@@ -198,21 +298,17 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
       });
       added.forEach((a) => a.url && URL.revokeObjectURL(a.url));
     } catch (error) {
-      // It goes back to the box, to be changed and sent again.
-      setText(sent.text);
-      setAdded(sent.added);
-      setChosen(sent.chosen);
-      setSearch(sent.search);
-      setVault(sent.vault);
-      const { code, message } = error as Failure;
-      setProblem(
-        code === "unreadable_file"
-          ? say("unreadable", { name: message })
-          : code === "unreachable"
-          ? say("unreachable")
-          : message,
-      );
+      // It goes back to its box, before what has been written since, to be changed and sent again.
+      const back = (now: Draft): Draft => ({
+        ...sent,
+        text: [sent.text, now.text].filter((t) => t.trim()).join("\n\n"),
+        added: [...sent.added, ...now.added],
+      });
+      if (last.current === from) put(back(latest.current));
+      else drafts.current.set(from, back(drafts.current.get(from) ?? EMPTY));
+      setProblem(told(say, error as Failure));
     } finally {
+      beginning.current = false;
       setSending(false);
     }
   };
@@ -221,22 +317,14 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
     const back = desk.unqueue(open!, id);
     if (!back) return;
     setText((now) => [back.text, now].filter((t) => t.trim()).join("\n\n"));
-    setAdded((all) => [
-      ...back.files.map((file) => ({
-        file,
-        url: file.type.startsWith("image/") && file.type !== "image/svg+xml"
-          ? URL.createObjectURL(file)
-          : undefined,
-      })),
-      ...all,
-    ]);
+    setAdded((all) => [...back.files.map(adding), ...all]);
     setChosen(back.make ?? null);
     setSearch(back.search ?? null);
     setVault(back.vault ?? null);
     toWrite();
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (e.key !== "Enter" || e.shiftKey || composing(e)) return;
     // On a phone, Enter is a new line: the button is right there.
     if (matchMedia("(pointer: coarse)").matches) return;
     e.preventDefault();
@@ -256,20 +344,28 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
     });
   };
 
-  /** Only what is installed: each one is a model or a service that may not be there. */
-  const installed = [
-    ...(["image", "audio"] as const).filter((kind) => status?.makes?.[kind]).map((kind) => ({
-      name: say(MAKES[kind].chip),
-      icon: MAKES[kind].icon,
-      on: chosen === kind,
-      run: () => {
-        setChosen(chosen === kind ? null : kind);
-        area.current?.focus({ preventScroll: true });
-      },
-    })),
-    ...(status?.makes?.voice
-      ? [{ name: say("voiceChip"), icon: AudioLines, on: undefined, run: onVoice }]
+  /** Without who paints there may be a model to download, or everything to install. */
+  const needsPainter = () => status?.painter ? onPainter() : onNeed("images");
+  // Nobody knows what is installed while Ollama does not answer: then it is tried, and it says what is wrong.
+  const deaf = status?.has?.hears === false;
+  const mute = !!status?.has && (deaf || !status.has[languageOf(settings.language) === "es" ? "es" : "en"]);
+  const talk = () => mute ? onNeed("voice") : onVoice();
+  /** What can be done besides writing, also if something has to be installed before. Never what this machine cannot do. */
+  const abilities = !status?.makes ? [] : [
+    ...(status.makes.image || status.painter || status.paints
+      ? [{
+        name: say("imageChip"),
+        icon: MAKES.image.icon,
+        on: chosen === "image",
+        there: !!status.makes.image,
+        run: () => {
+          if (!status.makes?.image) return needsPainter();
+          setChosen(chosen === "image" ? null : "image");
+          area.current?.focus({ preventScroll: true });
+        },
+      }]
       : []),
+    { name: say("voiceChip"), icon: AudioLines, on: undefined, there: !mute, run: talk },
   ];
 
   const notice = blind ? say("blind") : problem;
@@ -298,10 +394,17 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
             {waiting.map((q) => (
               <li key={q.id} className="flex items-center gap-2.5 py-0.5 pe-2.5 ps-5 text-[15px]">
                 <Clock3 aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-muted-foreground" />
-                <span title={q.text} className="min-w-0 flex-1 truncate text-muted-foreground">
-                  {q.text.trim() || q.files.map((f) =>
-                    f.name
-                  ).join(", ")}
+                <span className="min-w-0 flex-1">
+                  <span title={q.text} className="block truncate text-muted-foreground">
+                    {q.text.trim() || q.files.map((f) =>
+                      f.name
+                    ).join(", ")}
+                  </span>
+                  {q.problem && (
+                    <span role="alert" className="block text-sm text-destructive">
+                      {told(say, q.problem)}
+                    </span>
+                  )}
                 </span>
                 {!q.recorded && (
                   <IconButton
@@ -347,7 +450,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
               </li>
             ))}
             {added.map((a) => (
-              <li key={a.url ?? a.file.name} className="relative max-w-full">
+              <li key={a.key} className="relative max-w-full">
                 {a.url
                   ? <img src={a.url} alt={a.file.name} className="size-16 rounded-xl object-cover" />
                   : (
@@ -359,8 +462,12 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
                 <button
                   type="button"
                   aria-label={say("removeImage", { name: a.file.name })}
-                  onClick={() =>
-                    setAdded(added.filter((o) => o !== a))}
+                  onClick={() => {
+                    if (a.url) URL.revokeObjectURL(a.url);
+                    setAdded((all) =>
+                      all.filter((o) => o !== a)
+                    );
+                  }}
                   className={cn(
                     "absolute -top-1.5 -end-1.5 grid size-6 place-items-center rounded-full bg-foreground text-background after:absolute after:-inset-2",
                     focus,
@@ -374,8 +481,10 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
         )}
         <textarea
           ref={area}
+          data-composer
           rows={1}
-          dir="auto"
+          // Empty, `auto` would be from left to right, also for what it says in Arabic.
+          dir={text ? "auto" : undefined}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
@@ -418,24 +527,22 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
                 {say("attachFile")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {(Object.keys(MAKES) as Make[]).filter((kind) =>
-                // There is nothing to install for it yet, and next to the voice it would confuse.
-                kind !== "audio" || status?.makes?.audio
-              ).map((kind) => {
+              {(Object.keys(MAKES) as Make[]).filter((kind) => // There is nothing to install for it yet, and next to the voice it would confuse.
+              kind !== "audio" || status?.makes?.audio).map((kind) => {
                 const { icon: Icon, menu } = MAKES[kind], there = status?.makes?.[kind];
                 return (
                   <DropdownMenuItem
                     key={kind}
                     onSelect={() => {
-                      // There is who paints, but nothing to paint with.
-                      if (
-                        !there && status?.painter && (kind === "image" || kind === "edit")
-                      ) return onPainter();
+                      if (!there && status && (kind === "image" || kind === "edit")) return needsPainter();
                       setChosen(kind);
                       setSearch(false);
                       // There is nothing to change without one.
-                      if (kind === "edit" && !pictures) input.current?.click();
-                      else requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
+                      if (kind === "edit" && !pictures) {
+                        input.current?.click();
+                      } else {requestAnimationFrame(() =>
+                          area.current?.focus({ preventScroll: true })
+                        );}
                     }}
                   >
                     <Icon strokeWidth={1.75} className="size-4" />
@@ -549,6 +656,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
           <IconButton
             label={say("record")}
             onClick={() => {
+              if (deaf) return onNeed("voice");
               setProblem("");
               setRecording(true);
             }}
@@ -557,7 +665,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
             <Mic strokeWidth={1.75} />
           </IconButton>
           {!busy && !text && !added.length && (
-            <IconButton label={say("voice")} onClick={onVoice} className="size-10 rounded-xl">
+            <IconButton label={say("voice")} onClick={talk} className="size-10 rounded-xl">
               <AudioLines strokeWidth={1.75} />
             </IconButton>
           )}
@@ -601,19 +709,22 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
       {!open && (
         // Its place is kept while it is not known, so that nothing jumps.
         <ul aria-label={say("canDo")} className="mt-3 flex min-h-9 justify-center gap-2 max-sm:min-h-11">
-          {installed.map(({ name, icon: Icon, on, run }) => (
+          {abilities.map(({ name, icon: Icon, on, there, run }) => (
             <li key={name}>
               <button
                 type="button"
                 aria-pressed={on}
+                aria-label={there ? undefined : `${name}: ${say("notInstalled")}`}
+                title={there ? undefined : say("notInstalled")}
                 onClick={run}
                 className={cn(
                   "flex h-9 items-center gap-2 rounded-full border border-border px-3.5 text-[15px] text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground aria-pressed:border-foreground/40 aria-pressed:text-foreground max-sm:h-11",
                   focus,
                 )}
               >
-                <Icon strokeWidth={1.75} className="size-4" />
+                <Icon strokeWidth={1.75} className={cn("size-4", !there && "opacity-60")} />
                 {name}
+                {!there && <Download strokeWidth={1.75} aria-hidden className="size-3.5 opacity-60" />}
               </button>
             </li>
           ))}

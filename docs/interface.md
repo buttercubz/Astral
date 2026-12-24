@@ -9,15 +9,17 @@ A React page served by Astral itself. It uses `/v1` to chat, like any other app,
 - **Chat**, with a streamed answer that you can stop. Editing a message, regenerating an answer or regenerating it with another model opens a branch; what came before is not lost. **If you close the page, lock your phone or lose the connection, the answer goes on** and is saved: when you come back you see it as far as it has got, or whole. Only the "Stop" button, or deleting the chat, stops it.
 - **Choose who answers and how much it thinks**, or leave it in Auto. You always see who answered and why, and at how many tokens per second it wrote: that counts what it thought, and not the time spent loading, reading or searching. The reasoning is folded, also while it thinks, and opens with a tap; the steps (searching, reading, creating) stay in sight.
 - **Attach** images, PDF, Word, Excel, text and code, also by dragging. If a file was not read whole, the answer says at the foot which part was read.
-- **Create and change images:** from the start screen, from "+" or by writing it. The start screen shows only what is installed; in "+", what is missing appears dimmed. If the beginning of the message makes it clear, a tag appears in the box, and a tap removes it. If FLUX 3 paints, the [quality](images-and-voice.md#who-paints) is chosen next to it.
+- **Create and change images:** from the start screen, from "+" or by writing it. What is not installed is marked, on the start screen and in "+", and pressing it takes you to where it is installed. If the beginning of the message makes it clear, a tag appears in the box, and a tap removes it. If FLUX 3 paints, the [quality](images-and-voice.md#who-paints) is chosen next to it.
 - **Search the internet:** from "+", or by writing it ("search the internet for…"), the "Internet" tag appears and that message always searches. In Settings → Internet you choose whether it also searches on its own.
 - **[Vault](tools.md#the-vault):** you drag files in and see how each one is going. They are divided into libraries, and what you add while a library is chosen goes to it. Each document opens with what Astral has understood from it: PDFs by page, and recordings with their text, which takes you to the moment when it is said. To ask about them, in "+" you choose one library, several or the whole vault, and they stay in the message like attachments.
 - **Dictate, send voice notes and hold a spoken conversation.** It recognizes whether you speak to it in Spanish or in English, and answers in the same language.
 - **See the files** of the conversation, sorted by type, and the images in large size.
 - **Titles:** Corvus writes them from the first message.
+- **Install what is missing**, in Settings → What is installed: for the vault, for the voice and for the images, what each one needs, how much it takes and a button to download it. Whatever depends on something that is not there says so in its place and takes you there: the microphone, the voice, the images, and the vault with its recordings. Pictor is another program and Astral does not run others, so there it gives you the two steps.
+- **Go on where you were.** What is half written is kept for each conversation, with its attachments while the page is open and its words also after closing it. If Astral is started again, the page notices and goes on without being loaded again. With two windows open, each one shows what was done in the other when you come back to it.
 - **Search** in all the conversations, pin them and sort them by date or by hand.
 - **See the memory** and load or unload models. The **Oracle**, which is the one that searches the vault by meaning, only appears while it is loaded and does not count in the total, because it does not use the GPU.
-- **Settings:** light or dark, [the language](#languages), which models are shown, sounds, the journey on opening, internet search with its key and what has been spent in the month, and who paints the images, where you choose, download or delete the model.
+- **Settings:** light or dark, [the language](#languages), which models are shown, sounds, the journey on opening, what is installed, the address and the port for the browser, internet search with its key and what has been spent in the month, and who paints the images, where you choose, download or delete the model.
 - **Hide models:** one that you take away in Settings does not appear when choosing, nor in the commands, nor does its constellation in the sky; in the memory, it appears only while it is loaded. Auto still uses all four, and so does the API.
 - **Advanced settings:** one page per constellation, with the model it uses and all its [parameters](models.md#parameters-of-each-model).
 
@@ -63,11 +65,11 @@ The arrival journey lasts 9.5 seconds. It plays once a day, always or never, acc
 
 ## Languages
 
-English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Japanese. The page takes the first one of the system that it has, until you choose another in Settings.
+English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German, Japanese and Hebrew. The page takes the first one of the system that it has, until you choose another in Settings.
 
 - **English is the base** ([en.ts](../ui/astral/languages/en.ts)), and the others are translations of it. [How to correct one or add another](../CONTRIBUTING.md#translating).
 - **The models answer in the language of the page, unless you write to them in another.** The page sends it in each request and it goes in the instructions. What you write in is worked out from its letters and its commonest words ([language.ts](../src/engine/language.ts)), and only when it is clear: "42*18" says nothing, so the answer comes in the chosen one.
-- **Arabic is laid out from right to left.** Each paragraph of a conversation also takes the direction of its own text, whatever the language of the page is.
+- **Arabic and Hebrew are laid out from right to left.** Each paragraph of a conversation also takes the direction of its own text, whatever the language of the page is.
 - **Out loud there are only two**, English and Spanish, one voice for each. With the page in another language, it starts in English and changes to Spanish if it hears it.
 - **In English and Spanish, the page also understands on its own** that a message asks for an image or for the internet, and puts a tag in the box. In the others the model decides, once the message is sent.
 
@@ -77,5 +79,5 @@ English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German an
 - **Motion explains something** and is short. "Reduce motion" is respected.
 - **Transparency always comes with blur.**
 - **The page says what is happening:** whether a model is loading, whether there is something ahead in the queue, or which step an image is on.
-- **Every text, in the ten languages**, in `languages/`. A test fails if one is missing.
-- **Nothing depends on left and right:** `ms-2` and not `ml-2`, so that Arabic is laid out the other way round.
+- **Every text, in the eleven languages**, in `languages/`. A test fails if one is missing.
+- **Nothing depends on left and right:** `ms-2` and not `ml-2`, so that Arabic and Hebrew are laid out the other way round.

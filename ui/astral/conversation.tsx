@@ -34,38 +34,61 @@ import {
   type StoredFile,
   toneOf,
 } from "./api.ts";
+import { told } from "./failures.ts";
 import { FileCard } from "./files.tsx";
 import { Gallery, Thumbnail } from "./gallery.tsx";
-import { AUTO, type Choice, desk, type Live, path, versions } from "./desk.ts";
+import { AUTO, type Choice, desk, type Live, path } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
 import { lookOf } from "./make.ts";
 import { NotePlayer } from "./note.tsx";
 import { Film } from "./video.tsx";
 import { Markdown } from "./markdown.tsx";
+import type { Part } from "./needs.tsx";
 import { ModelOptions, nameOf } from "./picks.tsx";
 import { Painting, Picture } from "./pictures.tsx";
 import type { Say, Strings } from "./strings.ts";
-import { Button, Dialog, duration, focus, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
+import {
+  Button,
+  composing,
+  Dialog,
+  duration,
+  focus,
+  IconButton,
+  number,
+  useClock,
+  useDesk,
+  useSay,
+} from "./ui.tsx";
 import { FromVault } from "./vault/vault.tsx";
 
-export function Conversation({ talk, onSummary, onPainter }: {
+export function Conversation({ talk, onSummary, onPainter, onNeed }: {
   talk: string;
   onSummary: (file: string) => void;
   onPainter: () => void;
+  onNeed: (part: Part) => void;
 }) {
-  const { messages, talks, live } = useDesk();
+  const { messages, talks, live, handing } = useDesk("messages", "talks", "live", "handing");
   const all = messages[talk];
   const leaf = talks.find((t) => t.id === talk)?.leaf ?? null;
   const branch = useMemo(() => all ? path(all, leaf) : [], [all, leaf]);
-  const running = live[talk];
-  const pictures = useMemo(
-    () =>
-      branch.flatMap(({ extra }) => [...extra.files ?? [], ...writtenIn(extra.steps)]).filter((f, i, all) =>
-        isPicture(f.name) && all.findIndex((o) => o.id === f.id) === i
-      ),
-    [branch],
-  );
+  const running = live[talk], busy = !!running || !!handing[talk];
+  const now = branch.flatMap(({ extra }) => [...extra.files ?? [], ...writtenIn(extra.steps)]).filter((
+    f,
+    i,
+    all,
+  ) => isPicture(f.name) && all.findIndex((o) => o.id === f.id) === i);
+  // The same ones while no other comes: with each word that is written there would be another list, and they would be drawn again.
+  const pictures = useMemo(() => now, [now.map((f) => f.id).join()]);
+  // Once for all of them, and not looking at all the messages for each one.
+  const siblings = useMemo(() => {
+    const groups = new Map<string, Message[]>();
+    for (const m of Object.values(all ?? {}).sort((a, b) => a.at - b.at)) {
+      const key = `${m.parent} ${m.role}`;
+      groups.get(key)?.push(m) ?? groups.set(key, [m]);
+    }
+    return groups;
+  }, [all]);
   return (
     <Gallery files={pictures}>
       <MessageScroller
@@ -79,7 +102,7 @@ export function Conversation({ talk, onSummary, onPainter }: {
         contentClassName="mx-auto flex w-full max-w-[49rem] flex-col gap-0 px-4 pt-8 pb-10 sm:px-6"
       >
         {branch.map((m, i) => {
-          const others = versions(all, m);
+          const others = siblings.get(`${m.parent} ${m.role}`) ?? [m];
           const turn = {
             talk,
             message: m,
@@ -96,7 +119,7 @@ export function Conversation({ talk, onSummary, onPainter }: {
                 first={i === 0}
                 last={i === branch.length - 1}
                 skipped={branch[i + 1]?.role === "user"}
-                busy={!!running}
+                busy={busy}
               />
             )
             : (
@@ -104,10 +127,11 @@ export function Conversation({ talk, onSummary, onPainter }: {
                 key={m.id}
                 {...turn}
                 go={go}
-                busy={!!running}
+                busy={busy}
                 live={running?.message === m.id ? running : undefined}
                 onSummary={onSummary}
                 onPainter={onPainter}
+                onNeed={onNeed}
               />
             );
         })}
@@ -165,10 +189,13 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
   const [draft, setDraft] = useState<string | null>(null);
   const { files = [], make, search, vault } = message.extra;
   const Asks = make ? lookOf(make).icon : search ? Globe : undefined;
-  const save = () => {
-    if (!draft?.trim()) return;
-    desk.edit(talk, message, draft.trim());
-    setDraft(null);
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!draft?.trim() || busy || saving) return;
+    setSaving(true);
+    // If it could not be kept, what they have written is still there.
+    if (await desk.edit(talk, message, draft.trim())) setDraft(null);
+    setSaving(false);
   };
   return (
     <Row from="user" className={first ? "" : "mt-10"}>
@@ -210,7 +237,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
             <MessageBubble variant="soft" className="max-w-[88%] sm:max-w-[78%]">
               <MessageBubbleContent className="px-4 py-2.5 text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {message.extra.note && <NotePlayer note={message.extra.note} />}
-                <p className={message.extra.note && "mt-2 text-[15px] text-muted-foreground"}>
+                <p dir="auto" className={message.extra.note && "mt-2 text-[15px] text-muted-foreground"}>
                   {message.content}
                 </p>
               </MessageBubbleContent>
@@ -220,12 +247,17 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
             <div className="w-full rounded-2xl border border-border bg-card p-3">
               <textarea
                 autoFocus
+                dir="auto"
                 value={draft}
                 aria-label={say("edit")}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") setDraft(null);
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  if (composing(e)) return;
+                  if (e.key === "Escape") {
+                    e.preventDefault(); // it is not to stop the answer
+                    setDraft(null);
+                  }
+                  if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) {
                     e.preventDefault();
                     save();
                   }
@@ -234,7 +266,14 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
               />
               <div className="mt-2 flex justify-end gap-2">
                 <Button onClick={() => setDraft(null)}>{say("cancel")}</Button>
-                <Button kind="main" onClick={save}>{say("editSend")}</Button>
+                <Button
+                  kind="main"
+                  onClick={save}
+                  disabled={busy || saving || !draft.trim()}
+                  className="disabled:opacity-40"
+                >
+                  {say("editSend")}
+                </Button>
               </div>
             </div>
           )}
@@ -289,10 +328,10 @@ const writtenIn = (steps: Step[] = []): StoredFile[] => [
 ];
 
 /** What went wrong, in the language of the page if it is known. */
-function wrong(say: Say, { error = "", code }: Message["extra"]): string {
-  if (code === "unreachable") return say("unreachable");
+function wrong(say: Say, { error = "", code = "" }: Message["extra"]): string {
   const blind = error.match(/^(astral-\w+) cannot see images/)?.[1];
-  return blind || code === "cannot_see" ? say("cannotSee", { name: nameOf(say, blind ?? AUTO) }) : error;
+  if (blind || code === "cannot_see") return say("cannotSee", { name: nameOf(say, blind ?? AUTO) });
+  return told(say, { code, message: error });
 }
 
 /** The server says why in its own words, the same for every app. */
@@ -319,10 +358,20 @@ function reason(say: Say, why?: string): string {
   return say(known[why] ?? "whyEveryday");
 }
 
-const Answered = memo(function Answered({ talk, message, live, busy, onSummary, onPainter, ...turn }: Turn & {
+const Answered = memo(function Answered({
+  talk,
+  message,
+  live,
+  busy,
+  onSummary,
+  onPainter,
+  onNeed,
+  ...turn
+}: Turn & {
   live?: Live;
   onSummary: (file: string) => void;
   onPainter: () => void;
+  onNeed: (part: Part) => void;
 }) {
   const say = useSay();
   const [repeating, setRepeating] = useState(false);
@@ -424,7 +473,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
               </div>
             )}
             {!live && <FromVault steps={extra.steps} answer={message.content} />}
-            {extra.cannot && <Cannot make={extra.cannot} onPainter={onPainter} />}
+            {extra.cannot && <Cannot make={extra.cannot} onPainter={onPainter} onNeed={onNeed} />}
             {extra.limit && <Note>{say("limited")}</Note>}
             {extra.read?.map(({ name, part, searched }) => (
               <Note key={name}>
@@ -511,9 +560,13 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
   );
 }, (a, b) => sameTurn(a, b) && a.live === b.live);
 
-function Cannot({ make, onPainter }: { make: Made; onPainter: () => void }) {
+function Cannot({ make, onPainter, onNeed }: {
+  make: Made;
+  onPainter: () => void;
+  onNeed: (part: Part) => void;
+}) {
   const say = useSay();
-  const { painter } = useDesk().status ?? {};
+  const { painter, paints, makes } = useDesk("status").status ?? {};
   const { cannot, why } = lookOf(make);
   // There is who paints, but nothing to paint with.
   const empty = why === "cannotPaint" && painter && !painter.model;
@@ -526,6 +579,14 @@ function Cannot({ make, onPainter }: { make: Made; onPainter: () => void }) {
           {say(empty ? "noPainterYet" : why)}
         </AlertDescription>
         {empty && <Button className="mt-3 text-foreground" onClick={onPainter}>{say("chooseOne")}</Button>}
+        {why === "cannotPaint" && !painter && !makes?.image && paints && (
+          <Button
+            className="mt-3 text-foreground"
+            onClick={() => onNeed("images")}
+          >
+            {say("needHow")}
+          </Button>
+        )}
       </AlertContent>
     </Alert>
   );

@@ -2,6 +2,7 @@
 
 import { family } from "../config/family.ts";
 import { createApp } from "./api/app.ts";
+import { ApiError } from "./api/errors.ts";
 import { askMachine, cardMemory, limitByHand, roomIn, thisMachine } from "./device/machine.ts";
 import { assemble } from "./engine/astral.ts";
 import { Ollama } from "./ollama/client.ts";
@@ -44,7 +45,16 @@ const isThere = (path: string) => {
   }
 };
 
-export async function serve(home: string, store: Store): Promise<Deno.HttpServer> {
+/** What it waits for whoever is being answered when it is closed. */
+const LEAVING_MS = 2_000;
+
+export interface Serving {
+  finished: Promise<void>;
+  /** What was half way is kept. */
+  close(): Promise<void>;
+}
+
+export async function serve(home: string, store: Store): Promise<Serving> {
   renameFolders(home, store);
   const folders = {
     summaries: `${home}/summaries`,
@@ -73,7 +83,7 @@ export async function serve(home: string, store: Store): Promise<Deno.HttpServer
   const around = { painter, web: new Web(new Exa(), keychain(home), store), machine };
   const astral = assemble(family, ollama, store, folders, around);
   // Once compiled the page is inside the program, in the same place.
-  const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist` });
+  const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist`, home });
 
   await Promise.all([astral.lineup.check(), astral.device.look()]);
   for (const problem of await astral.catalog.problems()) {
@@ -89,11 +99,19 @@ export async function serve(home: string, store: Store): Promise<Deno.HttpServer
 
   astral.clerk.start();
 
-  return Deno.serve({
+  const server = Deno.serve({
     // Only this machine. With 0.0.0.0 other devices can use the API with a key, but the interface stays here.
     hostname: Deno.env.get("ASTRAL_HOST") ?? "127.0.0.1",
     port: PORT,
     onListen: ({ hostname, port }) =>
       console.log(JSON.stringify({ level: "info", listening: `${hostname}:${port}` })),
   }, app.fetch);
+  const { promise: finished, resolve: finish } = Promise.withResolvers<void>();
+  server.finished.then(finish);
+  const close = async () => {
+    astral.closing.abort(new ApiError(503, "closing", "Astral is being closed."));
+    await Promise.race([server.shutdown(), new Promise((next) => setTimeout(next, LEAVING_MS))]);
+    finish();
+  };
+  return { finished, close };
 }

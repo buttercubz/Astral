@@ -179,7 +179,10 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
   let room: Room = { x: 0, y: 0, width: 1, height: 1 }, shown: Room | null = null;
   /** When the free part changed. If it does again right away it is sliding, as with the menu, and it is not left behind. */
   let changed = -Infinity, sliding = false;
-  let trip: ReturnType<typeof journey> | null = null, second = 0, landed: (() => void) | null = null;
+  let trip: ReturnType<typeof journey> | null = null,
+    second = 0,
+    waited = 0,
+    landed: (() => void) | null = null;
   let last = 0, clock = 0, pending = 4, frame = 0;
 
   /** Where the camera has to be now. */
@@ -228,6 +231,8 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
         shown[k] += (room[k] - shown[k]) * Math.min(1, passed * 5);
       }}
 
+    // There are graphics cards that never get it ready. The page cannot be used until it arrives, so it arrives.
+    if (trip && !trip.ready() && (waited += passed) > 6) land();
     let arrived = 1, seconds: number | null = null;
     if (trip) {
       if (trip.ready()) second += passed;
@@ -406,11 +411,12 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
     journey(): Promise<void> {
       shown = { ...room };
       trip = journey(scene, aim(0).eye);
-      second = 0;
+      second = waited = 0;
       return new Promise((resolve) => landed = resolve);
     },
     skip() {
-      if (trip) second = Math.max(second, SECONDS - 1.5);
+      if (trip && !trip.ready()) land();
+      else if (trip) second = Math.max(second, SECONDS - 1.5);
     },
     grab(e: { clientX: number; clientY: number } | null) {
       grabbed = e && [e.clientX, e.clientY];

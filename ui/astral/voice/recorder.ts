@@ -22,12 +22,16 @@ export class Recorder {
   get ms() {
     return this.#pieces.length * PIECE;
   }
-  start = () =>
-    openMicrophone((piece) => {
-      this.#pieces.push(piece);
-      this.level = loudness(piece);
-      if (this.#ear.hear(piece) === "start") this.#spoke = true;
-    }, this.#over.signal);
+  start = (onLost: () => void) =>
+    openMicrophone(
+      (piece) => {
+        this.#pieces.push(piece);
+        this.level = loudness(piece);
+        if (this.#ear.hear(piece) === "start") this.#spoke = true;
+      },
+      this.#over.signal,
+      onLost,
+    );
 
   /** Null if nobody has said anything: the model would make words up. */
   stop(): Recorded | null {

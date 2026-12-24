@@ -89,7 +89,7 @@ In the same shape as OpenAI's: `{"error": {"message", "type", "param", "code"}}`
 | 499 | `client_closed`: whoever was asking has left. It is only seen in the log |
 | 500 | `internal_error`: the log says where. When changing the Exa key, `not_kept` and `not_removed`, if the system does not allow it |
 | 502 | `model_failed`, `painter_failed` |
-| 503 | `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, if Pictor is not running or has no model |
+| 503 | `closing`, `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, if Pictor is not running or has no model |
 
 In a streamed response that has already started, the error arrives as one more chunk.
 
@@ -100,7 +100,10 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | Route | What it does |
 |---|---|
 | `GET /app/state` | models, settings, conversations and status, to start up |
-| `GET /app/status` | memory, queue, internet, what can be created (`makes`), who paints and with which levels, and any problems |
+| `GET /app/status` | memory, queue, internet, the `port`, what can be created (`makes`), which optional models are installed (`has`: `means`, `hears`, `en` and `es`), who paints and with which levels, and any problems |
+| `GET /app/supplies` | what each thing needs: `parts` says which model does what in `chat`, `vault` and `voice`, and `models` how each one is: `installed`, `downloading`, `size`, `got` and `problem` (`no_internet`, `no_space`, `old_ollama`, `not_found` or `failed`). Also `pictor`: whether it is `possible` on this machine, `running` and `ready`. Without Ollama, only `pictor` |
+| `POST`, `DELETE /app/supplies/<model>` | download one of those, or resume where it was, and stop. Any other model, 404 |
+| `POST /app/pictor` | leave the program that paints in the folder of Astral. It answers with its `path` |
 | `PUT /app/settings` | save settings |
 | `PUT /app/memory/<base>` | load or unload a model: `{"loaded": true}` |
 | `GET /app/painter` | the models that paint. For each one: `installed`, `size`, `license`, `terms`, `accept`, `downloading`, `got` and `problem` (`no_internet`, `no_space` or `damaged`). `null` if Pictor does not answer |
@@ -109,7 +112,8 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | `GET /app/bases`, `PUT /app/models/<id>/base` | which models can be chosen, and choosing one: `{"ollama": "gemma4:e4b"}`, or `null` for the suggested one |
 | `POST /app/voice` | open (`{"on": true, "model", "language"}`), keep alive or close a spoken conversation |
 | `PUT`, `DELETE /app/web/key` | set (`{"key": "..."}`) or remove the Exa key. It answers with `key`, `credit`, `hint`, which is its last four characters, and `usage`: `searches`, `pages` and `dollars` of the month, counted from `since`. If the key is not valid, 400 `bad_key`; if Exa does not answer, 502 `unreachable`, and the previous key stays |
-| `GET`, `PUT`, `DELETE /app/conversations/<id>` | a conversation |
+| `GET /app/conversations` | the list of conversations |
+| `GET`, `PUT`, `PATCH`, `DELETE /app/conversations/<id>` | a conversation. `PATCH` only changes what it is given, and does not bring back one that has been deleted |
 | `PUT /app/conversations/<id>/messages/<id>` | a message |
 | `POST /app/answers` | ask for an answer that is saved and goes on by itself: `{"talk", "id", "parent", "at", "request"}`, with the same as `/v1/chat/completions` in `request`. It is streamed |
 | `GET`, `DELETE /app/answers/<id>` | follow one that has already started, from the beginning, or stop it. 404 if it has already ended |

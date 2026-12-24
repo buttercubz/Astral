@@ -506,3 +506,11 @@ test("what a model forgets to look for is looked for", async ({ astral, clerk, f
     );
   }
 });
+
+test("without anybody to search by meaning, what is written without spaces is found by its signs", async ({ astral, fake }) => {
+  const { vault } = astral;
+  fake.missing.add("embeddinggemma");
+  await vault.add("锅炉.txt", bytes("锅炉是容克斯牌的，保修到四月。"));
+  await vault.add("房租.txt", bytes("押金是两个月的房租。"));
+  assertEquals((await vault.search("锅炉的保修到什么时候？")).map((f) => f.name)[0], "锅炉.txt");
+});

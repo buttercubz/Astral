@@ -24,7 +24,7 @@ flowchart LR
 | `src/api/` | the OpenAI routes: what is accepted (`schema.ts`), how it is answered (`answer.ts`) and the errors |
 | `src/app/` | the interface: its routes, what it stores (`library.ts`), the answers being written (`answers.ts`) and how it gets in without a key (`session.ts`) |
 | `src/main.ts`, `serve.ts`, `window.ts` | how it opens: the server, and its window or the browser |
-| `src/engine/` | the center: from the request to what is sent (`route.ts`), carrying it out (`run.ts`), only an image (`draw.ts`), what each model is (`catalog.ts`), who plays whom (`lineup.ts`), the parameters (`tuning.ts`) |
+| `src/engine/` | the center: from the request to what is sent (`route.ts`), carrying it out (`run.ts`), only an image (`draw.ts`), what each model is (`catalog.ts`), who plays whom (`lineup.ts`), the parameters (`tuning.ts`), and what is missing and how it is downloaded (`supplies.ts`) |
 | `src/router/` | Auto |
 | `src/scheduler/` | the queue and the memory |
 | `src/agent/` | the loop of a model with tools |

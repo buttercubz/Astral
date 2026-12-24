@@ -6,7 +6,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
  * them: that is why the Hindi and the Japanese ones look wrong. In Chinese and Japanese the number may go before.
  */
 const PLACES =
-  /(?:(?<!\p{L})(?:pages?|paginas?|pags?\.|p\.|seiten?|s\.|страниц\p{L}*|стр\.)|पषठ|第|页|頁|ヘーシ|صفحة)\s*(\d+)|(\d+)\s*(?:页|頁|ヘーシ)|(\d+):(\d\d)/gu;
+  /(?:(?<!\p{L})(?:pages?|paginas?|pags?\.|p\.|seiten?|s\.|страниц\p{L}*|стр\.)|पषठ|第|页|頁|ヘーシ|صفحة|עמוד|עמ['׳])\s*(\d+)|(\d+)\s*(?:页|頁|ヘーシ)|(\d+):(\d\d)/gu;
 const placesIn = (text: string) =>
   [...text.matchAll(PLACES)].map((m) => m[1] || m[2] ? +(m[1] ?? m[2]) : +m[3] * 60 + +m[4]);
 

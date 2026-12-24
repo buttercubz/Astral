@@ -6,9 +6,12 @@ import { cn } from "@/lib/utils.ts";
 import { api, type Failure, figureOf, type Settings as All, toneOf, type Usage } from "./api.ts";
 import { desk } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
+import { told } from "./failures.ts";
 import { Markdown } from "./markdown.tsx";
+import { Command, Out, partsIn, useMissing } from "./needs.tsx";
 import { PAINTERS } from "./painters.tsx";
 import { LANGUAGES } from "./strings.ts";
+import { inWindow } from "./window.tsx";
 import { Button, Dialog, focus, number, tongue, useDesk, useSay } from "./ui.tsx";
 
 const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -47,7 +50,7 @@ function Choice<T extends string>({ label, value, options, onChoose }: {
 /** Too many to be one next to the other. */
 function Tongue() {
   const say = useSay();
-  const { settings } = useDesk();
+  const { settings } = useDesk("settings");
   const id = useId();
   return (
     <div className="mt-5">
@@ -76,7 +79,7 @@ function Tongue() {
 /** Which models are in the page. Any of them, or none: Auto is always there. */
 function Shown() {
   const say = useSay();
-  const { models, settings: { hidden = [] } } = useDesk();
+  const { models, settings: { hidden = [] } } = useDesk("models", "settings");
   return (
     <fieldset className="mt-5">
       <legend className="mb-2 text-sm text-muted-foreground">{say("shownModels")}</legend>
@@ -107,14 +110,44 @@ function Shown() {
   );
 }
 
-export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
+/** Where the page is, for whoever prefers it in the browser. It is always the same. */
+function Address() {
+  const say = useSay();
+  const { port } = useDesk("status").status ?? {};
+  if (!port) return null;
+  const address = `http://127.0.0.1:${port}`;
+  return (
+    <section className="mt-6">
+      <h3 className="flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
+        {say("inBrowser")}
+        <span className="tabular-nums">{say("port", { port })}</span>
+      </h3>
+      <Command>{address}</Command>
+      <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 text-sm text-muted-foreground">
+        {say("inBrowserNote")}
+        {/* From the browser itself there is nothing to open. */}
+        {inWindow && <Out href={address} className="text-sm">{say("open")}</Out>}
+      </p>
+    </section>
+  );
+}
+
+const line = cn(
+  "mt-3 flex min-h-11 w-full items-center justify-between gap-4 rounded-xl border border-border px-4 py-2 text-start transition-colors hover:bg-foreground/[0.04] sm:[&>span]:text-end",
+  focus,
+);
+
+export function Settings({ onClose, onInternet, onPainter, onAdvanced, onNeeds }: {
   onClose: () => void;
+  /** What is installed and what is missing. */
+  onNeeds: () => void;
   onInternet: () => void;
   onPainter: () => void;
   onAdvanced: () => void;
 }) {
   const say = useSay();
-  const { settings, status } = useDesk();
+  const { settings, status } = useDesk("settings", "status");
+  const missing = useMissing();
   const shortcuts: [string, string[]][] = [
     [say("shortcutSearch"), [command, "K"]],
     [say("shortcutNew"), [command, mac ? "⇧" : "Shift", "O"]],
@@ -143,14 +176,17 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
         options={[["always", say("always")], ["daily", say("daily")], ["never", say("never")]]}
         onChoose={(arrival) => desk.configure({ arrival })}
       />
-      <button
-        type="button"
-        onClick={onInternet}
-        className={cn(
-          "mt-6 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-start transition-colors hover:bg-foreground/[0.04]",
-          focus,
-        )}
-      >
+      <button type="button" onClick={onNeeds} className={cn(line, "mt-6")}>
+        {say("needs")}
+        <span className="text-end text-sm text-muted-foreground">
+          {!status?.running
+            ? say("ollamaDown")
+            : missing.length
+            ? say("needMissing", { names: partsIn(say, missing) })
+            : say("needAllThere")}
+        </span>
+      </button>
+      <button type="button" onClick={onInternet} className={line}>
         {say("internet")}
         <span className="text-sm text-muted-foreground">
           {!status?.web.key
@@ -163,14 +199,7 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
         </span>
       </button>
       {status?.painter && (
-        <button
-          type="button"
-          onClick={onPainter}
-          className={cn(
-            "mt-3 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-start transition-colors hover:bg-foreground/[0.04]",
-            focus,
-          )}
-        >
+        <button type="button" onClick={onPainter} className={line}>
           {say("whoPaints")}
           <span className="text-sm text-muted-foreground">
             {status.painter.model ? PAINTERS[status.painter.model].name : say("notDownloaded")}
@@ -180,14 +209,12 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
       <button
         type="button"
         onClick={onAdvanced}
-        className={cn(
-          "mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-4 py-2 text-start transition-colors hover:bg-foreground/[0.04] max-sm:flex-col max-sm:items-start",
-          focus,
-        )}
+        className={cn(line, "max-sm:flex-col max-sm:items-start max-sm:gap-0")}
       >
         {say("p_advanced")}
         <span className="text-sm text-muted-foreground">{say("p_advancedNote")}</span>
       </button>
+      <Address />
       <h3 className="mt-7 text-sm text-muted-foreground max-sm:hidden">{say("shortcuts")}</h3>
       <ul className="mt-1 max-sm:hidden">
         {shortcuts.map(([label, keys]) => (
@@ -238,9 +265,10 @@ const BILLING = "https://dashboard.exa.ai/billing";
 /** The key is of the user, who gets it from Exa. It is written once and never shown again. */
 export function Internet({ onClose }: { onClose: () => void }) {
   const say = useSay();
-  const { status, settings } = useDesk();
+  const { status, settings } = useDesk("settings", "status");
   const web = status?.web;
   const [changing, setChanging] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -253,9 +281,13 @@ export function Internet({ onClose }: { onClose: () => void }) {
       setKey("");
       setChanging(false);
     } catch (error) {
-      const { code, message } = error as Failure;
+      const failure = error as Failure;
       setProblem(
-        code === "bad_key" ? say("keyWrong") : code === "unreachable" ? say("keyUnreachable") : message,
+        failure.code === "bad_key"
+          ? say("keyWrong")
+          : failure.code === "unreachable"
+          ? say("keyUnreachable")
+          : told(say, failure),
       );
     } finally {
       setBusy(false);
@@ -327,7 +359,7 @@ export function Internet({ onClose }: { onClose: () => void }) {
             </span>
             <span className="flex gap-2">
               <Button onClick={() => setChanging(true)}>{say("changeKey")}</Button>
-              <Button onClick={() => act()} disabled={busy}>{say("removeKey")}</Button>
+              <Button onClick={() => setRemoving(true)} disabled={busy}>{say("removeKey")}</Button>
             </span>
           </div>
         )}
@@ -339,6 +371,14 @@ export function Internet({ onClose }: { onClose: () => void }) {
           value={settings.web === false ? "asked" : "itself"}
           options={[["itself", say("webItself")], ["asked", say("webAsked")]]}
           onChoose={(when) => desk.configure({ web: when === "itself" })}
+        />
+      )}
+      {removing && (
+        <Remove
+          name={say("exaKey")}
+          text={say("removeKeyText")}
+          onClose={() => setRemoving(false)}
+          onConfirm={() => act()}
         />
       )}
     </Dialog>

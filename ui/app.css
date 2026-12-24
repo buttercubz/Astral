@@ -117,6 +117,12 @@
     font-weight: 240;
     letter-spacing: -0.028em;
   }
+  /* Hebrew is not in that font, and shares its signs with it: a question mark would look as if it were of another text. */
+  .font-display:lang(he) {
+    font-family: system-ui, sans-serif;
+    font-weight: 300;
+    letter-spacing: normal;
+  }
   ::selection {
     background: color-mix(in oklab, var(--tone) 26%, transparent);
   }

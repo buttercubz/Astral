@@ -42,15 +42,21 @@ export async function save(file: StoredFile) {
 
 /** The viewer has to know their shape, and it is only known once they are here. A file never changes, so it is kept. */
 const shapes = new Map<string, { width: number; height: number }>();
+/** The ones that did not come. They are tried again when the page is loaded again. */
+const broken = new Set<string>();
 function useShapes(files: StoredFile[]) {
   const [, arrived] = useState(0);
   useEffect(() => {
     let gone = false;
     for (const file of files) {
-      if (shapes.has(file.id)) continue;
+      if (shapes.has(file.id) || broken.has(file.id)) continue;
       const image = new Image();
       image.onload = () => {
         shapes.set(file.id, { width: image.naturalWidth, height: image.naturalHeight });
+        if (!gone) arrived((n) => n + 1);
+      };
+      image.onerror = () => {
+        broken.add(file.id);
         if (!gone) arrived((n) => n + 1);
       };
       image.src = urlOf(file);
@@ -130,13 +136,25 @@ export function Thumbnail({ file, className, most }: {
   /** The tallest it can be, in pixels. */
   most?: number;
 }) {
+  const say = useSay();
   const { images } = useImageViewer();
   const image = images.find((i) => i.id === file.id);
   const style = useMemo(
     () => image && most ? { width: Math.min(384, most * image.width / image.height) } : undefined,
     [image?.width, image?.height, most],
   );
-  if (!image) return <div className={cn("h-48 w-full rounded-2xl bg-foreground/[0.05]", className)} />;
+  if (!image) {
+    return (
+      <div
+        className={cn(
+          "grid h-48 w-full place-items-center rounded-2xl bg-foreground/[0.05] px-4 text-center text-sm text-muted-foreground",
+          className,
+        )}
+      >
+        {broken.has(file.id) && say("brokenPicture")}
+      </div>
+    );
+  }
   return (
     <ImageViewerThumbnail
       imageId={file.id}

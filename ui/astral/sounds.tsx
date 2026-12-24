@@ -8,6 +8,7 @@ import { sendSound } from "@/lib/sounds/send.ts";
 import { starSound } from "@/lib/sounds/star.ts";
 import { whisperSound } from "@/lib/sounds/whisper.ts";
 import { figureOf } from "./api.ts";
+import { desk } from "./desk.ts";
 import type { Name } from "./stars.ts";
 import { useDesk } from "./ui.tsx";
 
@@ -17,7 +18,7 @@ const noteOf = (model?: string | null) => NOTE[figureOf(model) ?? "auto"];
 
 /** Watches what happens, so that nothing else has to think of the sound. */
 export function Sounds() {
-  const { choice, live, messages } = useDesk();
+  const { choice, live } = useDesk("choice", "live");
   const star = useSound(starSound), send = useSound(sendSound), chime = useSound(chimeSound, { volume: .8 });
   const error = useSound(errorSound), wake = useSound(whisperSound);
   const chosen = useRef(choice.model), before = useRef(live);
@@ -38,10 +39,10 @@ export function Sounds() {
     }
     for (const talk of Object.keys(old)) {
       if (live[talk]) continue;
-      const extra = messages[talk]?.[old[talk].message]?.extra;
+      const extra = desk.get().messages[talk]?.[old[talk].message]?.extra;
       if (extra?.end === "error") error();
       else if (extra?.end && extra.end !== "stopped") chime({ pitch: noteOf(extra.model) });
     }
-  }, [live, messages]);
+  }, [live]);
   return null;
 }

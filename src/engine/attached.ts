@@ -5,9 +5,13 @@ import { ApiError } from "../api/errors.ts";
 import type { Seen } from "../files/coverage.ts";
 import type { Document } from "../files/reader.ts";
 import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
+import { tokensIn } from "../compact/conversation.ts";
 import { describe } from "../tools/files.ts";
 
-/** In letters. A document that fits goes whole inside the message: with only the beginning, models answered as if it were all. */
+/** What a text takes, in letters of English: one in Chinese takes more than twice as much. */
+const sizeOf = (text: string) => Math.ceil(4 * tokensIn(text));
+
+/** In those letters. A document that fits goes whole inside the message: with only the beginning, models answered as if it were all. */
 const WHOLE = 24_000;
 /** Longer ones too, while there is room for them among all those of the conversation. Lupus reads this in 40 seconds. */
 export const ROOM = 100_000;
@@ -57,7 +61,8 @@ export async function attach(
   const text = lines.join("\n");
   const images = await Promise.all(scanned.slice(0, MOST_SCANNED).map((page) => shelf.picture(file, page)))
     .catch(() => []);
-  const whole = text.length <= Math.max(WHOLE, room);
+  const size = sizeOf(text);
+  const whole = size <= Math.max(WHOLE, room);
   const sheets = kindOf(file.name) === "xlsx" && document.sections.length > 0;
   const start = whole ? { text, ranges: [], next: 1 } : begin(document, sheets);
   const seen = start.ranges.map(([from, to]) => ({ name: file.name, lines, from, to }));
@@ -75,7 +80,7 @@ export async function attach(
     text: `${head}${looked}\n${start.text}${rest}`,
     images,
     partial: !whole || scanned.length > images.length,
-    took: whole ? text.length : start.text.length,
+    took: whole ? size : sizeOf(start.text),
     seen,
     next: sheets || whole ? undefined : start.next,
     asked,
@@ -92,7 +97,7 @@ export function begin({ lines, sections }: Document, sheets: boolean) {
     let at = from;
     for (; at < to && size < most; at++) {
       text.push(lines[at].slice(0, most));
-      size += lines[at].length + 1;
+      size += sizeOf(lines[at]) + 1;
     }
     if (at > from) ranges.push([from, at]);
     return at;
@@ -110,7 +115,7 @@ export function begin({ lines, sections }: Document, sheets: boolean) {
     text.push(
       `[Sheet ${name}: ${to - from} rows, from line=${line}${same ? ", with the same columns" : ""}]`,
     );
-    size += text.at(-1)!.length + 1;
+    size += sizeOf(text.at(-1)!) + 1;
     before = columns(lines[from]);
     if (!same) add(from, i ? Math.min(to, from + 3) : to, OUTLINE);
   }

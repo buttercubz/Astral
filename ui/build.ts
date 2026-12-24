@@ -23,6 +23,7 @@ export async function build({ minify = true, dist = `${root}dist` } = {}) {
       Deno.copyFile(`${root}ui/public/${f}`, `${dist}/${f}`)
     ),
     Deno.copyFile(`${root}THIRD_PARTY.md`, `${dist}/licenses.txt`),
+    Deno.copyFile(`${root}painter/pictor.py`, `${dist}/pictor.py`),
     Deno.copyFile(
       `${fonts}/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2`,
       `${dist}/sans.woff2`,

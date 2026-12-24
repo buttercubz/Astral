@@ -2,14 +2,15 @@
 
 import { Mic, MicOff, Square, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ImageGeneration } from "@/components/agents/image-generation.tsx";
 import { VoiceOrb } from "@/components/agents/voice-orb.tsx";
 import { figureOf, urlOf } from "./api.ts";
+import { useFocusTrap } from "@/lib/hooks/use-focus-trap.ts";
 import { cn } from "@/lib/utils.ts";
 import { desk } from "./desk.ts";
 import { Inscription } from "./inscription.tsx";
-import { IconButton, useSay } from "./ui.tsx";
+import { Button, IconButton, useSay } from "./ui.tsx";
 import { languageOf, type Strings } from "./strings.ts";
 import type { Name } from "./stars.ts";
 import { type Phase, Talk } from "./voice/talk.ts";
@@ -36,7 +37,12 @@ const DOING: Record<Exclude<Phase, "speaking" | "painting">, keyof Strings> = {
 /** How alive the light is when there is no voice to follow. */
 const CALM: Partial<Record<Phase, number>> = { understanding: .3, thinking: .4, preparing: .2 };
 
-export function Voice({ model, onClose }: { model: string; onClose: () => void }) {
+export function Voice({ model, onClose, onNeed }: {
+  model: string;
+  onClose: () => void;
+  /** To install what is missing. */
+  onNeed: () => void;
+}) {
   const say = useSay();
   const reduce = useReducedMotion();
   const [talk] = useState(() => new Talk(languageOf(desk.get().settings.language) === "es" ? "es" : "en"));
@@ -44,6 +50,9 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
     talk.subscribe,
     talk.get,
   );
+
+  const root = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, root);
 
   // Quiet at once, not when it has finished fading.
   const leave = () => {
@@ -86,6 +95,7 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
       : "");
   return (
     <motion.div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label={say("voice")}
@@ -145,7 +155,19 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
           </p>
           {note && <p className="mx-auto mt-3 max-w-md text-balance text-muted-foreground">{note}</p>}
         </div>
-        <div className="flex gap-4">
+        <div className="flex items-center gap-4">
+          {phase === "missing" && (
+            <Button
+              kind="main"
+              className="h-14 rounded-full px-6"
+              onClick={() => {
+                leave();
+                onNeed();
+              }}
+            >
+              {say("needInstallIt")}
+            </Button>
+          )}
           {painting && (
             <IconButton
               label={say("stop")}

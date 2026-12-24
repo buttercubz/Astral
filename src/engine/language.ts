@@ -12,6 +12,7 @@ export const LANGUAGES = {
   ru: "Russian",
   de: "German",
   ja: "Japanese",
+  he: "Hebrew",
 } as const;
 export type Language = keyof typeof LANGUAGES;
 
@@ -75,9 +76,10 @@ const SCRIPTS: [Language, RegExp][] = [
   ["ru", /\p{Script=Cyrillic}/gu],
   ["hi", /\p{Script=Devanagari}/gu],
   ["ar", /\p{Script=Arabic}/gu],
+  ["he", /\p{Script=Hebrew}/gu],
 ];
 /** Languages that share those letters and are not those. */
-const NEIGHBORS = /[іїєґўђћџјљњ]|[ٹڈڑںےپچژگ]/iu;
+const NEIGHBORS = /[іїєґўђћџјљњ]|[ٹڈڑںےپچژگ]|[װױײ]/iu;
 
 const count = (text: string, what?: RegExp) => what ? text.match(what)?.length ?? 0 : 0;
 
@@ -100,7 +102,7 @@ export function languageOf(text: string): Language | "other" | undefined {
 
 /** What they say when they talk about languages: translate, or the name of one. */
 const ABOUT_LANGUAGES = new RegExp(
-  `(?<!\\p{L})(?:ingl[eéê]s|anglais|espa[nñ]h?ol|castellano|fran[cç][eéê]s|français|allemand|alem[aá]n(?!\\p{L})|alemão|italian|portugu[eê]|catal[aá]n(?!\\p{L})|chin(?:o(?!\\p{L})|[eê]s|ois)|japon[eéê]s|japonais|idioma|l[ií]ngua|langue|english|spanish|french|german(?!\\p{L})|japanese|russian|arabic|hindi|language|tradu|transla|[uü]berset|sprache|englisch|spanisch|französisch|deutsch|перевед|перевод|язык|английск)|翻[译譯訳]|[英中日法德俄]语|[英中日独仏露]語|言語|语言|अनुवाद|भाषा|अंग्रेज़ी|ترجم|لغة|الإنجليزية`,
+  `(?<!\\p{L})(?:ingl[eéê]s|anglais|espa[nñ]h?ol|castellano|fran[cç][eéê]s|français|allemand|alem[aá]n(?!\\p{L})|alemão|italian|portugu[eê]|catal[aá]n(?!\\p{L})|chin(?:o(?!\\p{L})|[eê]s|ois)|japon[eéê]s|japonais|idioma|l[ií]ngua|langue|h[eé]br[aeéä]|english|spanish|french|german(?!\\p{L})|japanese|russian|arabic|hindi|language|tradu|transla|[uü]berset|sprache|englisch|spanisch|französisch|deutsch|перевед|перевод|язык|английск)|翻[译譯訳]|[英中日法德俄]语|[英中日独仏露]語|言語|语言|अनुवाद|भाषा|अंग्रेज़ी|ترجم|لغة|الإنجليزية|العبرية|иврит|希伯来|ヘブライ|תרג(?:ם|מ|ום)|שפה|(?:אנגל|ספרד|עבר)ית`,
   "iu",
 );
 

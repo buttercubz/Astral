@@ -21,8 +21,74 @@ const MENU: Record<Language, [browser: string, quit: string, edit: string, windo
   pt: ["Abrir no navegador", "Encerrar Astral", "Editar", "Janela", "Mostrar Astral"],
   ru: ["Открыть в браузере", "Завершить Astral", "Правка", "Окно", "Показать Astral"],
   de: ["Im Browser öffnen", "Astral beenden", "Bearbeiten", "Fenster", "Astral anzeigen"],
+  he: ["פתיחה בדפדפן", "יציאה מ־Astral", "עריכה", "חלון", "הצגת Astral"],
   ja: ["ブラウザで開く", "Astral を終了", "編集", "ウインドウ", "Astral を表示"],
 };
+
+/** What is said when another program has the port, which is one that many developers use. */
+const TAKEN: Record<Language, [title: string, text: string]> = {
+  en: [
+    "Astral cannot open",
+    "Another program is using port {port}, which Astral needs. Close it and open Astral again.",
+  ],
+  zh: ["无法打开 Astral", "另一个程序正在使用 Astral 需要的端口 {port}。请关闭它，然后重新打开 Astral。"],
+  hi: [
+    "Astral नहीं खुल सकता",
+    "कोई और प्रोग्राम पोर्ट {port} इस्तेमाल कर रहा है, जो Astral को चाहिए। उसे बंद करके Astral फिर से खोलें।",
+  ],
+  es: [
+    "Astral no se puede abrir",
+    "Otro programa está usando el puerto {port}, que Astral necesita. Ciérralo y vuelve a abrir Astral.",
+  ],
+  ar: [
+    "تعذّر فتح Astral",
+    "يستخدم برنامج آخر المنفذ {port} الذي يحتاج إليه Astral. أغلقه ثم افتح Astral من جديد.",
+  ],
+  fr: [
+    "Impossible d’ouvrir Astral",
+    "Un autre programme utilise le port {port}, dont Astral a besoin. Fermez-le et rouvrez Astral.",
+  ],
+  pt: [
+    "Não é possível abrir o Astral",
+    "Outro programa está usando a porta {port}, de que o Astral precisa. Feche-o e abra o Astral de novo.",
+  ],
+  ru: [
+    "Astral не открывается",
+    "Другая программа занимает порт {port}, который нужен Astral. Закройте её и снова откройте Astral.",
+  ],
+  de: [
+    "Astral lässt sich nicht öffnen",
+    "Ein anderes Programm benutzt Port {port}, den Astral braucht. Schließe es und öffne Astral noch einmal.",
+  ],
+  he: [
+    "אי אפשר לפתוח את Astral",
+    "תוכנה אחרת משתמשת ביציאה {port}, ש־Astral צריך. סגרו אותה ופתחו את Astral שוב.",
+  ],
+  ja: [
+    "Astral を開けません",
+    "Astral が使うポート {port} を別のプログラムが使っています。それを終了してから、もう一度 Astral を開いてください。",
+  ],
+};
+const ofTheSystem = (): Language => {
+  const own = navigator.language.split("-")[0];
+  return own in MENU ? own as Language : "en";
+};
+
+/** In a window, because an app that does not open and says nothing seems broken. It ends when it is closed. */
+export function sayTaken(): Promise<void> {
+  const language = ofTheSystem(), [title, text] = TAKEN[language];
+  const turned = ["ar", "he"].includes(language) ? "rtl" : "ltr";
+  const page =
+    `<!doctype html><html lang="${language}" dir="${turned}"><meta charset="utf-8"><title>Astral</title>
+<style>:root{color-scheme:light dark}body{font:15px/1.5 system-ui;margin:0;padding:44px 32px 28px;cursor:default}
+h1{font-size:19px;font-weight:600;margin:0 0 8px}p{margin:0;opacity:.75}</style>
+<h1>${title}</h1><p>${text.replace("{port}", String(PORT))}</p>`;
+  const window = new Deno.BrowserWindow({ title: "Astral", width: 440, height: 210 });
+  window.navigate(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
+  window.show();
+  window.focus();
+  return new Promise((closed) => window.addEventListener("close", () => closed()));
+}
 
 /** Not with `deno run`. */
 export const canBeWindow = () => "BrowserWindow" in Deno;
@@ -113,8 +179,7 @@ function create(home: string, closed: () => void): Deno.BrowserWindow {
 }
 
 function menu(): Deno.MenuItem[] {
-  const own = navigator.language.split("-")[0];
-  const [browser, quit, edit, window, show] = MENU[own in MENU ? own as Language : "en"];
+  const [browser, quit, edit, window, show] = MENU[ofTheSystem()];
   const role = (role: string) => ({ role: { role } });
   const item = (id: string, label: string, accelerator?: string) => ({
     item: { id, label, accelerator, enabled: true },

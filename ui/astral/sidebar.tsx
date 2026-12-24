@@ -45,7 +45,7 @@ import { desk } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import { Memory } from "./memory.tsx";
 import type { Say } from "./strings.ts";
-import { focus, IconButton, useDesk, useMedia, useSay } from "./ui.tsx";
+import { composing, focus, IconButton, useDesk, useMedia, useSay } from "./ui.tsx";
 
 const row = cn(
   "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-start text-[15px] transition-colors hover:bg-foreground/[0.05] max-sm:h-11",
@@ -63,19 +63,22 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
   onRemove: (talk: Talk) => void;
 }) {
   const say = useSay();
-  const { talks, open, ready, settings } = useDesk();
+  const { talks, open, ready, settings } = useDesk("talks", "open", "ready", "settings");
   const loud = settings.sound !== false, manual = settings.order === "manual";
   const pinned = talks.filter((t) => t.pinned), others = talks.filter((t) => !t.pinned);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
 
   useEffect(() => {
     if (!query.trim()) return setFound(null);
     let late = false;
     const timer = setTimeout(async () => {
-      const results = await api.search(query).catch(() => []);
-      if (!late) setFound(results);
+      const results = await api.search(query).catch(() => null);
+      if (late) return;
+      setFailed(!results);
+      setFound(results ?? []);
     }, 120);
     return () => {
       late = true;
@@ -83,6 +86,11 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
     };
   }, [query]);
 
+  /** With its name of now, and without the ones that have been deleted since. */
+  const here = (found ?? []).flatMap(({ id, snippet }) => {
+    const talk = talks.find((t) => t.id === id);
+    return talk ? [{ ...talk, snippet }] : [];
+  });
   const go = (id: string | null) => {
     desk.show(id);
     onClose();
@@ -101,6 +109,7 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
             setNaming(null);
           }}
           onKeyDown={(e) => {
+            if (composing(e)) return;
             if (e.key === "Escape") e.currentTarget.value = talk.title;
             if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
           }}
@@ -125,7 +134,7 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
     >
       <div className="flex h-15 shrink-0 items-center gap-2.5 pe-2 ps-5">
         <Constellation name={null} size={19} />
-        <span className="font-display flex-1 text-[1.375rem]">Astral</span>
+        <span lang="en" className="font-display flex-1 text-[1.375rem]">Astral</span>
         <IconButton label={say("hideMenu")} onClick={onHide} className="max-md:hidden">
           <PanelLeftClose strokeWidth={1.75} />
         </IconButton>
@@ -149,7 +158,11 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape" || !query || composing(e)) return;
+              e.preventDefault(); // it is not to stop the answer
+              setQuery("");
+            }}
             placeholder={say("search")}
             aria-label={say("search")}
             className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-foreground [&::-webkit-search-cancel-button]:hidden"
@@ -166,9 +179,11 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
         className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 [scrollbar-width:thin]"
       >
         {found
-          ? found.length
-            ? found.map(item)
-            : <p className="px-2.5 py-2 text-sm text-muted-foreground">{say("searchEmpty")}</p>
+          ? here.length ? here.map(item) : (
+            <p className="px-2.5 py-2 text-sm text-muted-foreground">
+              {say(failed ? "searchFailed" : "searchEmpty")}
+            </p>
+          )
           : (
             <>
               {pinned.length > 0 && (
@@ -228,7 +243,7 @@ function Item({ talk, current, onOpen, onRename, onRemove }: {
   onRemove: () => void;
 }) {
   const say = useSay();
-  const { live } = useDesk();
+  const { live } = useDesk("live");
   // A long press moves it there, and the same menu is behind the dots.
   const touch = useMedia("(pointer: coarse)");
   const actions = [
@@ -340,6 +355,7 @@ function Movable({ talks, item, titleOf, aside }: {
     const title = titleOf?.(t);
     return i && title === titleOf?.(talks[i - 1]) ? undefined : title;
   });
+  const byId = new Map(talks.map((t) => [t.id, t]));
   const own = talks.map((t) => t.id), ids = air?.ids.filter((id) => own.includes(id)) ?? own;
   const latest = useRef(ids);
   latest.current = ids;
@@ -351,7 +367,7 @@ function Movable({ talks, item, titleOf, aside }: {
       onReorder={(next: string[]) => setAir((a) => ({ ids: next, titles: a?.titles ?? titles }))}
     >
       {ids.map((id, i) => {
-        const title = (air?.titles ?? titles)[i], talk = talks.find((t) => t.id === id)!;
+        const title = (air?.titles ?? titles)[i], talk = byId.get(id)!;
         return (
           <div key={id} className="contents">
             {title && (

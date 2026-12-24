@@ -10,7 +10,7 @@ import { useDesk, useMedia, useSay } from "./ui.tsx";
 
 export function ModelDock() {
   const say = useSay();
-  const { choice, status } = useDesk();
+  const { choice, status } = useDesk("choice", "status");
   const shown = useShown();
   const wide = useMedia("(min-width: 26rem)");
   const awake = new Set(status?.loaded.flatMap((l) => l.models));

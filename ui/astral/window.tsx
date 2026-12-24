@@ -1,7 +1,7 @@
 /** What only happens in the window of Astral, which is this same page with something behind. In the browser, nothing of it. */
 
-import { useEffect, useState } from "react";
-import { useSay } from "./ui.tsx";
+import { useEffect, useRef, useState } from "react";
+import { useDesk, useSay } from "./ui.tsx";
 
 interface Bindings {
   /** To the downloads. Returns the name it got there. */
@@ -16,7 +16,7 @@ declare global {
 
 export const inWindow = "bindings" in globalThis;
 
-type News = { name: string } | { failed: true };
+type News = { name: string } | { failed: true } | { trouble: "notSaved" | "notDeleted" };
 let tell: (news: News) => void = () => {};
 
 /** The window cannot download by itself. */
@@ -95,24 +95,41 @@ export function withoutBrowserMenu() {
   });
 }
 
-/** Says where it has gone, because here nobody else does. */
+/**
+ * Says where it has gone, because here nobody else does. Also what could not be kept, whoever asked for it. In a layer
+ * over everything: under a dialog it would not be seen.
+ */
 export function Kept() {
   const say = useSay();
+  const { trouble } = useDesk("trouble");
+  const layer = useRef<HTMLDivElement>(null);
   const [news, setNews] = useState<News>();
+  useEffect(() => void (trouble && setNews({ trouble: trouble.why })), [trouble]);
   useEffect(() => {
     tell = setNews;
     return () => void (tell = () => {});
   }, []);
   useEffect(() => {
     if (!news) return;
-    const timer = setTimeout(() => setNews(undefined), 4_000);
-    return () => clearTimeout(timer);
+    layer.current?.showPopover();
+    const timer = setTimeout(() => setNews(undefined), 5_000);
+    return () => {
+      clearTimeout(timer);
+      if (layer.current?.matches(":popover-open")) layer.current.hidePopover();
+    };
   }, [news]);
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4">
+    <div
+      ref={layer}
+      popover="manual"
+      role="status"
+      className="pointer-events-none fixed inset-x-0 top-4 bottom-auto m-0 h-auto w-auto max-w-none justify-center bg-transparent px-4 [&:popover-open]:flex"
+    >
       {news && (
         <p className="astral-reveal max-w-full truncate rounded-full border border-border bg-popover px-4 py-2 text-sm shadow-lg">
-          {"failed" in news ? say("notKept") : say("kept", { name: news.name })}
+          {"trouble" in news ? say(news.trouble) : "failed" in news ? say("notKept") : say("kept", {
+            name: news.name,
+          })}
         </p>
       )}
     </div>

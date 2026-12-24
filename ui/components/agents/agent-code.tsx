@@ -4,6 +4,7 @@ import {
   type CSSProperties,
   Fragment,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { createHighlighter, type Highlighter, languageOf } from "shiki";
@@ -91,16 +92,31 @@ export function useAgentCodeTokens(
     lines: AgentCodeTokenLines;
   } | null>(cached ? { key, code, language, lines: cached } : null);
 
+  // The whole block is highlighted each time, so while it grows it takes longer and longer. Not more than a tenth of the
+  // time goes to it: meanwhile the new characters are shown plain, after the ones that have their colour.
+  const latest = useRef({ code, key, language });
+  latest.current = { code, key, language };
+  const pace = useRef<{ timer?: ReturnType<typeof setTimeout>; at: number; cost: number; gone: boolean }>({
+    at: -Infinity,
+    cost: 0,
+    gone: false,
+  });
   useEffect(() => {
     const current = readTokens(key);
     if (current) {
       setResult({ key, code, language, lines: current });
       return;
     }
-
-    let cancelled = false;
-    getAgentCodeHighlighter().then((highlighter) => {
-      if (cancelled) return;
+    const own = pace.current;
+    if (own.timer !== undefined) return; // it takes whatever there is by then
+    const wait = Math.max(0, own.at + Math.min(1_000, own.cost * 10) - performance.now());
+    own.timer = setTimeout(async () => {
+      // Highlighting is decoration: without it the code still renders as plain text.
+      const highlighter = await getAgentCodeHighlighter().catch(() => null);
+      own.timer = undefined;
+      if (own.gone || !highlighter) return;
+      const { code, key, language } = latest.current;
+      const start = performance.now();
       const lines = highlighter
         .codeToTokensWithThemes(code, {
           lang: languageOf(language),
@@ -115,17 +131,23 @@ export function useAgentCodeTokens(
             offset: token.offset,
             light: token.variants.light?.color,
             dark: token.variants.dark?.color,
-          })),
-      );
+          }))
+        );
+      own.at = performance.now();
+      own.cost = own.at - start;
       storeTokens(key, lines);
       setResult({ key, code, language, lines });
-    }, () => {
-      // Highlighting is decoration: the code still renders as plain text.
-    });
-    return () => {
-      cancelled = true;
-    };
+    }, wait);
   }, [code, key, language]);
+  useEffect(() => {
+    const own = pace.current;
+    own.gone = false;
+    return () => {
+      own.gone = true;
+      clearTimeout(own.timer);
+      own.timer = undefined;
+    };
+  }, []);
 
   if (result?.key === key) return result.lines;
   if (result?.language === language && code.startsWith(result.code)) {

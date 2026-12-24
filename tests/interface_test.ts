@@ -463,3 +463,53 @@ test("the models that paint are brought and thrown away from the settings, and o
   const outside = await call("/app/painter/flux3", { method: "DELETE" }, { authorization: `Bearer ${key}` });
   assertEquals([outside.status, painter.models], [401, ["flux3"]]);
 });
+
+test("only what changes is changed, and what has been deleted does not come back", async ({ send, get }) => {
+  const talk = id(), row = { title: "Boats", leaf: null, model: null, updated: 1, pinned: 0 };
+  await send("PUT", `/app/conversations/${talk}`, row);
+  // Another window gives it a name while this one is being answered.
+  assertEquals((await send("PATCH", `/app/conversations/${talk}`, { title: "Ships" })).status, 204);
+  assertEquals(
+    (await send("PATCH", `/app/conversations/${talk}`, { model: "astral-lupus", updated: 2 })).status,
+    204,
+  );
+  const [kept] = await (await get("/app/conversations")).json();
+  assertEquals([kept.title, kept.model, kept.updated], ["Ships", "astral-lupus", 2]);
+  assertEquals((await (await get("/app/search?q=ships")).json()).length, 1);
+  assertEquals((await send("PATCH", `/app/conversations/${talk}`, { owner: "x" })).status, 400);
+  await send("DELETE", `/app/conversations/${talk}`);
+  assertEquals((await send("PATCH", `/app/conversations/${talk}`, { updated: 3 })).status, 404);
+  assertEquals(await (await get("/app/conversations")).json(), []);
+});
+
+test("what is written without spaces is found too", async ({ send, get }) => {
+  const talk = id(), row = { title: "黑洞的解释", leaf: null, model: null, updated: 1, pinned: 0 };
+  await send("PUT", `/app/conversations/${talk}`, row);
+  await send("PUT", `/app/conversations/${talk}/messages/${id()}`, {
+    parent: null,
+    role: "user",
+    content: "ブラックホールについて教えてください",
+    extra: {},
+    at: 1,
+  });
+  const search = async (q: string) => await (await get(`/app/search?q=${encodeURIComponent(q)}`)).json();
+  assertEquals((await search("ホール"))[0].snippet, "ブラック\u0001ホール\u0002について教えてください");
+  assertEquals((await search("解释"))[0].id, talk);
+  assertEquals(await search("月亮"), []);
+});
+
+test("the page only travels again when it has changed, and smaller if it comes from far", async ({ call, folder }) => {
+  await Deno.writeTextFile(`${folder}/app.js`, "console.log(1)");
+  const etag = (await call("/app.js")).headers.get("etag")!;
+  const again = await call("/app.js", {}, { "if-none-match": etag });
+  assertEquals([again.status, await again.text()], [304, ""]);
+  // A tunnel may have changed the mark.
+  assertEquals((await call("/app.js", {}, { "if-none-match": `W/${etag}` })).status, 304);
+  assertEquals((await call("/app.js", {}, { "if-none-match": '"other"' })).status, 200);
+  const page = await call("/", {}, { "if-none-match": (await call("/")).headers.get("etag")! });
+  assert(page.status === 200 && page.headers.get("set-cookie"), "the one that lets the page in always comes");
+  const far = await call("/app.js", {}, { "x-forwarded-for": "10.0.0.1", "accept-encoding": "gzip, br" });
+  assertEquals(far.headers.get("content-encoding"), "gzip");
+  const whole = new Response(far.body!.pipeThrough(new DecompressionStream("gzip")));
+  assertEquals(await whole.text(), "console.log(1)");
+});

@@ -21,6 +21,7 @@ import { Web } from "../web/web.ts";
 import { Catalog } from "./catalog.ts";
 import { type Language, LANGUAGES } from "./language.ts";
 import { Lineup } from "./lineup.ts";
+import { Supplies } from "./supplies.ts";
 import { Tuning } from "./tuning.ts";
 
 export interface Astral {
@@ -38,10 +39,13 @@ export interface Astral {
   tuning: Tuning;
   voice: Voice;
   lineup: Lineup;
+  supplies: Supplies;
   web: Web;
   device: Device;
   vault: Vault;
   clerk: Clerk;
+  /** Astral is being closed: whoever is answering stops. */
+  closing: AbortController;
 }
 
 export interface Folders {
@@ -85,8 +89,10 @@ export function assemble(
   const studio = new Studio(family, ollama, catalog, painter, scheduler, shelf, store);
   const device = new Device(family, ollama, studio, machine);
   const vault = new Vault(folders.vault ?? `${folders.files}-vault`, store.db, ollama, family.vault.embeds);
+  const voice = new Voice(family, ollama, scheduler);
   vault.crowded = () => scheduler.held.length > 0;
   return {
+    closing: new AbortController(),
     family,
     ollama,
     store,
@@ -99,8 +105,9 @@ export function assemble(
     painter,
     studio,
     tuning,
-    voice: new Voice(family, ollama, scheduler),
+    voice,
     lineup,
+    supplies: new Supplies(family, ollama, catalog, lineup, vault, voice),
     web,
     device,
     vault,

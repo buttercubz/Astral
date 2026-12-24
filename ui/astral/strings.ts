@@ -5,6 +5,7 @@ import { de } from "./languages/de.ts";
 import { en, type Strings } from "./languages/en.ts";
 import { es } from "./languages/es.ts";
 import { fr } from "./languages/fr.ts";
+import { he } from "./languages/he.ts";
 import { hi } from "./languages/hi.ts";
 import { ja } from "./languages/ja.ts";
 import { pt } from "./languages/pt.ts";
@@ -13,7 +14,7 @@ import { zh } from "./languages/zh.ts";
 
 export type { Strings };
 
-export const all = { en, zh, hi, es, ar, fr, pt, ru, de, ja } satisfies Record<string, Strings>;
+export const all = { en, zh, hi, es, ar, fr, pt, ru, de, ja, he } satisfies Record<string, Strings>;
 export type Language = keyof typeof all;
 
 /** Each one as its own speakers write it. In the order of how many there are. */
@@ -28,15 +29,17 @@ export const LANGUAGES: Record<Language, string> = {
   ru: "Русский",
   de: "Deutsch",
   ja: "日本語",
+  he: "עברית",
 };
 
 const isKnown = (language: string): language is Language => Object.hasOwn(all, language);
 
 /** The one that was chosen, or the first one of the browser that is here. */
 export const languageOf = (chosen?: string, own: readonly string[] = navigator.languages): Language =>
-  [chosen ?? "", ...own.map((l) => l.split("-")[0].toLowerCase())].find(isKnown) ?? "en";
+  // Some systems still call Hebrew by the name it had until 1989.
+  [chosen ?? "", ...own.map((l) => l.split("-")[0].toLowerCase().replace("iw", "he"))].find(isKnown) ?? "en";
 
-export const directionOf = (language: Language) => language === "ar" ? "rtl" : "ltr";
+export const directionOf = (language: Language) => ["ar", "he"].includes(language) ? "rtl" : "ltr";
 
 export type Say = (key: keyof Strings, values?: Record<string, string | number>) => string;
 

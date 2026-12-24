@@ -31,6 +31,8 @@ What is different there, and has not been tried on a real machine yet:
 
 ## The models
 
+**They can be installed from Astral itself**, in Settings → What is installed: it says what each thing needs, how much it takes and what is missing, and downloads it from Ollama's library when you press the button. A download goes on with the page closed, and if it is stopped it resumes where it was. By hand it is the same as always.
+
 Astral is not tied to any. Each name is meant for a kind of model, and [you choose which](models.md#which-model-each-constellation-uses). To begin with, one is enough:
 
 ```bash
@@ -49,7 +51,7 @@ ollama pull gemma4:26b
 ollama pull muse-glimmer-1.5
 ```
 
-For the [vault](tools.md#the-vault) to understand what is asked, you also need `embeddinggemma` (0.6 GB). To talk, and for the recordings in the vault, `lfm3-audio` (2.1 GB), `phonon:es` and `phonon:en` (0.1 each). Astral does not download anything on its own.
+For the [vault](tools.md#the-vault) to understand what is asked, you also need `embeddinggemma` (0.6 GB). To talk, and for the recordings in the vault, `lfm3-audio` (2.1 GB), `phonon:es` and `phonon:en` (0.1 each). Astral does not download anything until you ask for it.
 
 ### On a 24 GB Mac
 
@@ -116,7 +118,7 @@ It is shown only once. There are also `key list` and `key revoke <name>`. The in
 
 ## Images
 
-Pictor makes them, a separate and optional program. How to install it and start it is in [images and voice](images-and-voice.md). It does not start by itself: Astral looks for it on each request, so you can open it later.
+Pictor makes them, a separate and optional program. How to install it and start it is in [images and voice](images-and-voice.md), and also in Settings → What is installed, which leaves a copy of the program in `~/Astral/pictor.py` and gives you the two commands ready to copy. It does not start by itself: Astral looks for it on each request, so you can open it later.
 
 ## Searching the internet
 
@@ -169,7 +171,8 @@ The interface does not ask for a password: it trusts that whoever opens it is on
 | What you see | What to check |
 |---|---|
 | "Ollama is not running" | that Ollama is open, or the tunnel |
-| "There are no models yet" | download one with `ollama pull`. Astral uses it right away |
+| "There are no models yet" | press "Choose and install", or download one with `ollama pull`. Astral uses it right away |
+| "Astral cannot open" | another program is using port 8787. Close it and open Astral again |
 | A model "is not installed" | `ollama pull` with that name, or choose another one in the advanced settings |
 | Images are not offered | `curl http://127.0.0.1:8790/status`: `ready` has to be `true`. If Pictor answers `false`, a model has to be downloaded in Settings |
 | The first message takes a while | the model is loading: 1 to 6 seconds |

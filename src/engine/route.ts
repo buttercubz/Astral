@@ -85,6 +85,7 @@ const aliases: Record<string, Effort> = { none: "low", minimal: "low", xhigh: "e
 export async function route(astral: Astral, request: ChatRequest, signal: AbortSignal): Promise<Route> {
   const { family, catalog, compactor, device, memory, shelf, toolbox, studio, tuning, vault, voice, web } =
     astral;
+  await astral.lineup.look();
   const compact = request.astral?.compact ?? true;
   const { messages, attached, question } = await translate(shelf, request.messages);
   const talk = await compactor.open(messages, compact);

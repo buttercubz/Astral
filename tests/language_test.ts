@@ -31,6 +31,7 @@ Deno.test("the language is told only when it is clear", () => {
     ru: ["привет", "как работает Docker"],
     hi: ["चाँद का वज़न कितना है"],
     ar: ["كم يزن القمر"],
+    he: ["כמה שוקל הירח", "איך מתקינים Docker"],
     other: [
       "quanto pesa la luna e chi lo dice",
       "hoe maak ik een taart met appels",

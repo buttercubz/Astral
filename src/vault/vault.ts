@@ -12,6 +12,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Document } from "../files/reader.ts";
 import { read, safe } from "../files/shelf.ts";
 import { type Ollama, OllamaError } from "../ollama/client.ts";
+import { together } from "../store/together.ts";
 import { EMPTY, named, plain, stem } from "./named.ts";
 import { cut, type Piece } from "./pieces.ts";
 
@@ -69,6 +70,8 @@ const BY_WORDS = 1 / 4;
  */
 const NEAR = .27;
 const LETTERS = 16_000;
+/** Written without spaces between words. */
+const TOGETHER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]{2,}/gu;
 
 export class Vault {
   /** Whether there is somebody to search by meaning. It is not known until it is tried. */
@@ -238,19 +241,21 @@ export class Vault {
 
   /**
    * The next one to look at or to listen to: the last file first, because it is what they are waiting for. If nobody
-   * sees, only to listen to.
+   * sees, only to listen to, and if nobody hears, only to look at.
    */
-  next(blind = false): Part | undefined {
+  next({ blind = false, deaf = false } = {}): Part | undefined {
+    if (blind && deaf) return;
     const all = this.db.prepare(`
       select p.item, p.n, p.start, (
         select coalesce(sum(length(text)), 0) from vault_pieces
         where item = p.item and place = p.n and source = 'text'
       ) as written
       from vault_parts p join vault v on v.id = p.item where p.state = 'waiting' order by v.at desc, p.n ${
-      blind ? "" : "limit 1"
+      blind || deaf ? "" : "limit 1"
     }
     `).all() as unknown as Part[];
-    return blind ? all.find((p) => kindOf(this.get(p.item)!.name) === "sound") : all[0];
+    const sound = ({ item }: Part) => kindOf(this.get(item)!.name) === "sound";
+    return blind || deaf ? all.find((p) => sound(p) === blind) : all[0];
   }
   /** What it says, or null if nobody has managed to understand it. */
   async done({ item, n }: Part, source: Source, found: Piece[] | null) {
@@ -275,18 +280,18 @@ export class Vault {
   }
 
   write(item: string, part: number | null, source: Source, found: Piece[]) {
-    if (part !== null) this.#erase("item = ? and part = ?", item, part);
     const { name } = this.get(item)!;
     const add = this.db.prepare(
       "insert into vault_pieces (item, part, place, source, title, text) values (?, ?, ?, ?, ?, ?) returning id",
     );
     const words = this.db.prepare("insert into vault_words (rowid, text, name) values (?, ?, ?)");
-    this.db.exec("begin");
-    for (const { place, title, text } of found) {
-      const { id } = add.get(item, part, place, source, title, text) as { id: number };
-      words.run(id, `${title}\n${text}`, name);
-    }
-    this.db.exec("commit");
+    together(this.db, () => {
+      if (part !== null) this.#erase("item = ? and part = ?", item, part);
+      for (const { place, title, text } of found) {
+        const { id } = add.get(item, part, place, source, title, text) as { id: number };
+        words.run(id, `${title}\n${text}`, name);
+      }
+    });
   }
   #erase(where: string, ...values: (string | number)[]) {
     this.db.prepare(`delete from vault_words where rowid in (select id from vault_pieces where ${where})`)
@@ -324,21 +329,22 @@ export class Vault {
     const vectors = await this.#embed(
       blind.map((p) => `title: ${[p.name, p.title].filter(Boolean).join(" > ")} | text: ${p.text}`),
       "1m",
+      5 * 60_000,
     );
     if (!vectors) return false;
     const save = this.db.prepare("update vault_pieces set vector = ? where id = ?");
-    this.db.exec("begin");
-    blind.forEach(({ id }, i) => save.run(new Uint8Array(Float32Array.from(vectors[i]).buffer), id));
-    this.db.exec("commit");
+    together(this.db, () => {
+      blind.forEach(({ id }, i) => save.run(new Uint8Array(Float32Array.from(vectors[i]).buffer), id));
+    });
     this.#vectors = undefined;
     return blind.length === most;
   }
 
   /** Null if there is nobody to do it. It does not use the graphics card, so nobody has to leave to make room for it. */
-  async #embed(input: string[], keep: string): Promise<number[][] | null> {
+  async #embed(input: string[], keep: string, patienceMs: number): Promise<number[][] | null> {
     if (this.crowded()) return null;
     try {
-      const vectors = await this.ollama.embed(this.embeds.ollama, input, keep);
+      const vectors = await this.ollama.embed(this.embeds.ollama, input, keep, patienceMs);
       this.meaning = true;
       return vectors;
     } catch (error) {
@@ -366,7 +372,7 @@ export class Vault {
     if (!ids.length) return [];
     if (this.#asked?.question !== question) {
       const asks = `task: search result | query: ${question.slice(0, 2_000)}`;
-      const [vector] = await this.#embed([asks], "20s") ?? [];
+      const [vector] = await this.#embed([asks], "20s", 20_000) ?? [];
       this.#asked = vector && { question, vector };
     }
     const wanted = this.#asked?.vector;
@@ -379,6 +385,8 @@ export class Vault {
     return (own ? found.filter(([id]) => own.has(id)) : found).sort((a, b) => b[1] - a[1]).slice(0, 50);
   }
   #byWords(question: string, own: Set<number> | null): number[] {
+    const together = question.match(TOGETHER);
+    if (together) return this.#byPairs(together, own);
     const words = [...new Set(plain(question).match(/[\p{L}\p{N}_]+/gu))]
       .filter((w) => w.length > 1 && !EMPTY.has(w))
       // Without its ending, so that the plural finds the singular.
@@ -388,6 +396,18 @@ export class Vault {
       "select rowid as id from vault_words where vault_words match ? order by bm25(vault_words, 1, 2) limit 50",
     )
       .all(words.join(" OR ")).map((r) => r.id as number).filter((id) => !own || own.has(id));
+  }
+
+  /** Without spaces there are no words to look for, but two signs that go together are almost one. */
+  #byPairs(texts: string[], own: Set<number> | null): number[] {
+    const pairs = [
+      ...new Set(texts.flatMap((t) => [...t].flatMap((_, i, all) => i ? [all[i - 1] + all[i]] : []))),
+    ].slice(0, 40);
+    if (!pairs.length) return [];
+    return this.db.prepare(`
+      select id, ${pairs.map(() => "(instr(text, ?) > 0)").join(" + ")} as hits from vault_pieces
+      where hits > 0 order by hits desc, id limit 50
+    `).all(...pairs).map((r) => r.id as number).filter((id) => !own || own.has(id));
   }
 
   /** The pieces of a document or of some libraries. */

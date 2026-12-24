@@ -1,5 +1,5 @@
 /**
- * An Ollama without models. The last message says what to do: `slow`, `forever`, `break`, `fail`, `silent`. It also
+ * An Ollama without models. The last message says what to do: `slow`, `forever`, `break`, `fail`, `silent`, `die`. It also
  * summarizes conversations and sorts requests, with what `summary` and `sorted` say.
  * Like the real one, it lists what is loaded, takes time to unload, and stops when the connection is closed.
  */
@@ -95,6 +95,12 @@ export class FakeOllama {
     words: "Here it is.",
     shape: "landscape",
   };
+  /** How bringing a model ends: `true` is well, and a text is what Ollama says. Until it is known, it waits half way. */
+  brings: true | string | undefined;
+  /** The paths that never answer, as if it had hung. */
+  hangs = new Set<string>();
+  /** It is not running yet. */
+  down = false;
   mostGB = 0;
   mostAtOnce = 0;
   #now = 0;
@@ -119,6 +125,11 @@ export class FakeOllama {
 
   async #answer(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (this.hangs.has(path)) {
+      await new Promise((resolve) => request.signal.addEventListener("abort", resolve));
+      return new Response(null);
+    }
+    if (this.down) return Response.json({ error: "starting" }, { status: 503 });
     if (path === "/api/version") return Response.json({ version: "0.40.25" });
     if (path === "/api/ps") {
       const models = [...this.loaded].map(([name, gb]) => ({
@@ -141,6 +152,7 @@ export class FakeOllama {
       return Response.json({ text: ` ${this.heard} ` });
     }
     const body = await request.json();
+    if (path === "/api/pull") return this.#pull(body.model);
     if (path === "/v1/audio/speech") {
       this.#load(body.model);
       this.events.push(`say ${body.input}`);
@@ -186,6 +198,38 @@ export class FakeOllama {
     return await this.#chat(body);
   }
 
+  #pull(model: string): Response {
+    this.events.push(`pull ${model}`);
+    let gone = false;
+    const lines = async function* (this: FakeOllama) {
+      yield { status: "pulling manifest" };
+      yield { status: "pulling a", digest: "a", total: 900, completed: 300 };
+      yield { status: "pulling b", digest: "b", total: 100, completed: 100 };
+      while (!gone && this.brings === undefined) await sleep(5);
+      if (gone) return;
+      if (typeof this.brings === "string") {
+        yield { error: this.brings };
+        return;
+      }
+      yield { status: "pulling a", digest: "a", total: 900, completed: 900 };
+      this.missing.delete(model);
+      yield { status: "success" };
+    }.bind(this);
+    const encoder = new TextEncoder();
+    return new Response(
+      new ReadableStream({
+        start: async (controller) => {
+          for await (const line of lines()) controller.enqueue(encoder.encode(JSON.stringify(line) + "\n"));
+          if (!gone) controller.close();
+        },
+        cancel: () => {
+          gone = true;
+          this.events.push(`stop ${model}`);
+        },
+      }),
+    );
+  }
+
   // deno-lint-ignore no-explicit-any
   async #chat(body: any): Promise<Response> {
     this.chats.push(body);
@@ -220,6 +264,13 @@ export class FakeOllama {
             while (!closed) line({ message: { content: "a" }, done: false }), await sleep(10);
           }
           if (order === "slow") await sleep(80);
+          if (order === "die") {
+            line({ message: { content: "Half an ans" }, done: false });
+            await sleep(20);
+            closed = true;
+            free();
+            return controller.error(new Error("killed"));
+          }
           const scene = body.format || order.startsWith("Summarize this") ? undefined : this.script.shift();
           if (scene) {
             if (scene.thinking) line({ message: { thinking: scene.thinking }, done: false });

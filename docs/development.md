@@ -18,7 +18,7 @@
 
 They need no models and no network. Instead of Ollama, Pictor and Exa there are simulated ones that behave like the real ones:
 
-- [fake_ollama.ts](../tests/fake_ollama.ts) takes its time to unload, grows, stops when the connection closes, and **throws a model out on its own if a fourth one is loaded**. The last message says what to do: `slow`, `forever`, `fail`, `silent`…
+- [fake_ollama.ts](../tests/fake_ollama.ts) takes its time to unload, grows, stops when the connection closes, and **throws a model out on its own if a fourth one is loaded**. The last message says what to do: `slow`, `forever`, `fail`, `silent`, `die`… It can also hang, not be running yet, and pretend to download models.
 - [fake_painter.ts](../tests/fake_painter.ts) is Pictor. It notes who was in memory while it painted.
 - [fake_exa.ts](../tests/fake_exa.ts) is Exa, and a Keychain that is only a variable. **No test uses a real key or the real Keychain.** In the demo, the valid key is `good-key-1234`.
 
@@ -39,6 +39,8 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `window_test.ts` | what is behind the window: saving, its size and finding another Astral |
 | `interface_test.ts`, `library_test.ts` | the routes of the page and what it stores |
 | `talk_test.ts`, `guess_test.ts`, `math_test.ts`, `tags_test.ts` | in the page: when to speak and when to be quiet, what is being asked for, formulas and HTML tags |
+| `supplies_test.ts` | what is missing, downloading it, and what goes wrong meanwhile |
+| `trouble_test.ts` | what happens when something around Astral fails: Ollama dying, hanging or arriving late, two files with the same name, closing in the middle of an answer |
 | `usage_test.ts` | the tokens and the speed |
 
 **What they cannot tell is whether a model does something well.** The instructions for the models (sorting, asking for an image, speaking) were tested with the real ones, and [the measurements](measurements.md) say with how many cases. If you change them, that has to be repeated.

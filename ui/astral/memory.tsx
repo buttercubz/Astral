@@ -13,7 +13,7 @@ import { focus, number, useClock, useDesk, useSay } from "./ui.tsx";
 
 export function Memory() {
   const say = useSay();
-  const { status, models, talks, moving } = useDesk();
+  const { status, models, talks, moving } = useDesk("status", "models", "talks", "moving");
   const shown = useShown();
   const [problem, setProblem] = useState("");
   const [open, setOpen] = useState(false);
@@ -224,7 +224,7 @@ function Row({ base, names, leaves, nameOf, onKeep }: {
   onKeep: (loaded: boolean) => void;
 }) {
   const say = useSay();
-  const { moving, live } = useDesk();
+  const { moving, live } = useDesk("moving", "live");
   const way = moving[base.base], here = base.sizeGB > 0;
   const waiting = !!way && Object.keys(live).length > 0;
   const now = useClock(way === "in" && !waiting);

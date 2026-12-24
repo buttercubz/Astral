@@ -81,15 +81,48 @@ export class Conversation {
 
 /** The descriptions of the tools are read in every request too. */
 export const estimateTools = (tools: ToolSpec[]) =>
-  tools.length ? Math.ceil(JSON.stringify(tools).length / 4) : 0;
+  tools.length ? Math.ceil(tokensIn(JSON.stringify(tools))) : 0;
+
+/**
+ * From which letter on, and how many tokens each one is. Measured with lfm3 and gemma4, and of the two the one that takes
+ * more: falling short is what makes a conversation not fit. With four letters for each token, as in English, one in
+ * Chinese seemed to take less than half of what it does.
+ */
+const WEIGHTS: [from: number, tokens: number][] = [
+  [0, 1 / 4],
+  [0x370, .32], // Greek, Cyrillic, Armenian
+  [0x590, .5], // Hebrew
+  [0x600, .35], // Arabic
+  [0x900, .5], // the ones of India and Southeast Asia
+  [0x1100, .6], // Korean, by pieces
+  [0x1200, .5],
+  [0x2000, 1 / 4], // signs
+  [0x2e80, .62], // Chinese, Japanese and Korean
+  [0xd800, 1], // half an emoji, or of a letter that is seldom seen
+  [0xe000, .62],
+];
+/** Plain letters, or with accents. Almost all the texts, and there is nothing to look at in them. */
+const LATIN = /^[\0-\u036f\u2000-\u2e7f]*$/;
+
+export function tokensIn(text: string): number {
+  if (LATIN.test(text)) return text.length / 4;
+  let sum = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    let at = WEIGHTS.length - 1;
+    while (code < WEIGHTS[at][0]) at--;
+    sum += WEIGHTS[at][1];
+  }
+  return sum;
+}
 
 /** Rough: Ollama has no way to count without the model. The exact figure comes with every answer. */
 export function estimate(messages: OllamaMessage[]): number {
   return Math.ceil(
     messages.reduce(
       (n, m) =>
-        n + (m.content.length + (m.thinking?.length ?? 0)) / 4 + (m.images?.length ?? 0) * 1_000 +
-        (m.tool_calls ? JSON.stringify(m.tool_calls).length / 4 : 0),
+        n + tokensIn(m.content) + tokensIn(m.thinking ?? "") + (m.images?.length ?? 0) * 1_000 +
+        (m.tool_calls ? tokensIn(JSON.stringify(m.tool_calls)) : 0),
       0,
     ),
   );

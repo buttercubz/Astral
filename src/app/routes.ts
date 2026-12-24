@@ -2,6 +2,7 @@
 
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { eventStream } from "../api/answer.ts";
 import { ApiError } from "../api/errors.ts";
@@ -23,6 +24,7 @@ import { MAX_FILE, pictureOf, publicFile, send, tooBig } from "../api/files.ts";
 import { kindOf } from "../files/shelf.ts";
 import { Answers } from "./answers.ts";
 import { Library, type MessageRow } from "./library.ts";
+import { onMac } from "../system.ts";
 import { read } from "./read.ts";
 import { Session } from "./session.ts";
 import { vaultApi } from "./vault.ts";
@@ -31,6 +33,8 @@ export interface InterfaceOptions {
   port: number;
   /** Where the built page is. */
   page: string;
+  /** The folder of the user's things, to leave Pictor in it. */
+  home?: string;
   /** Read the page again every time, and reload it when it changes. */
   dev?: boolean;
 }
@@ -58,6 +62,9 @@ const TYPES: Record<string, string> = {
   json: "application/json",
   txt: "text/plain; charset=utf-8",
 };
+
+/** MLX, which is what Pictor uses, only runs there. */
+const canPaint = onMac && Deno.build.arch === "aarch64";
 
 const uuid = z.uuid();
 const text = z.string().max(4_000_000);
@@ -136,11 +143,16 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     tuning,
     voice,
     lineup,
+    supplies,
     web,
   } = astral;
   const session = new Session(options.port);
   const library = new Library(store.db);
   const answers = new Answers(library);
+  astral.closing.signal.addEventListener("abort", () => {
+    answers.close();
+    supplies.close();
+  });
   const app = new Hono();
 
   const idOf = (c: Context, name = "id") => {
@@ -162,8 +174,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const turns = scheduler.status(); // as it is when somebody asks, and not after looking at everything else
     const about = await studio.about();
     const loaded = await ollama.loaded().catch(() => null);
-    // One may have been downloaded since.
-    if (loaded && lineup.empty) await lineup.check();
+    if (loaded) await lineup.look();
     const all = Object.entries(family.bases).map(([key, base]) => ({
       base: key,
       models: Object.entries(family.models).filter(([, m]) => m.base === key).map(([id]) => id),
@@ -178,6 +189,10 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const oracle = loaded?.find((m) => sameModel(m.name, family.vault.embeds.ollama));
     return {
       running: !!loaded,
+      /** Where the page is for a browser of this machine. */
+      port: options.port,
+      paints: canPaint,
+      has: loaded ? supplies.has() : undefined,
       empty: !!loaded && lineup.empty,
       gpuGB: family.gpuGB,
       marginGB: family.marginGB,
@@ -288,6 +303,34 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   app.delete("/app/painter/:model/download", async (c) => c.json(await painter.manage("cancel", brush(c))));
   app.delete("/app/painter/:model", async (c) => c.json(await painter.manage("delete", brush(c))));
 
+  /**
+   * What each thing needs, and bringing it. The models come from Ollama's library, and it goes on with the page closed.
+   * Pictor is another program and Astral does not run others, but it leaves it ready to be started.
+   */
+  const needs = async () => {
+    const paints = await painter.status();
+    return {
+      ...await supplies.about(),
+      pictor: { possible: canPaint, running: !!paints, ready: !!paints?.models.length },
+    };
+  };
+  app.get("/app/supplies", async (c) => c.json(await needs()));
+  app.post("/app/supplies/:model{.+}", async (c) => {
+    if (!await supplies.bring(c.req.param("model"))) throw missing();
+    return c.json(await needs());
+  });
+  app.delete("/app/supplies/:model{.+}", async (c) => {
+    supplies.pause(c.req.param("model"));
+    return c.json(await needs());
+  });
+  app.post("/app/pictor", async (c) => {
+    const program = await page("pictor.py");
+    if (!canPaint || !options.home || !program) throw missing();
+    const path = `${options.home}/pictor.py`;
+    await Deno.writeFile(path, program);
+    return c.json({ path });
+  });
+
   /** How each model comes: what Ollama uses when nobody says anything, and what its author has changed. */
   const sampling = async (model: string) => {
     const { parameters = "" } = await ollama.info(model).catch(() => ({ parameters: "" }));
@@ -363,6 +406,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
 
   app.get("/app/search", (c) => c.json(library.search(c.req.query("q") ?? "")));
 
+  app.get("/app/conversations", (c) => c.json(library.list()));
   app.get("/app/conversations/:id", (c) => {
     const found = library.get(idOf(c));
     if (!found) throw missing();
@@ -372,9 +416,14 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     library.saveConversation({ id: idOf(c), ...await read(c, conversation) });
     return c.body(null, 204);
   });
+  app.patch("/app/conversations/:id", async (c) => {
+    const id = idOf(c), change = await read(c, conversation.omit({ place: true }).partial());
+    if (!library.changeConversation(id, change)) throw missing();
+    return c.body(null, 204);
+  });
   app.put("/app/conversations/:id/messages/:message", async (c) => {
     const id = idOf(c);
-    if (!library.get(id)) throw missing();
+    if (!library.has(id)) throw missing();
     library.saveMessage(id, { id: idOf(c, "message"), ...await read(c, message) });
     return c.body(null, 204);
   });
@@ -393,7 +442,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   app.post("/app/answers", bodyLimit({ maxSize: maxBody, onError: large }), async (c) => {
     const { request, ...ordered } = await read(c, answer);
     const chat = parseChatRequest(request);
-    if (!library.get(ordered.talk)) throw missing();
+    if (!library.has(ordered.talk)) throw missing();
     answers.begin({ ...ordered, voice: !!chat.astral?.voice }, (signal) => begin(chat, signal));
     return await follow(c, ordered.id);
   });
@@ -457,6 +506,21 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     if (bytes && !options.dev) kept.set(name, bytes);
     return bytes;
   };
+  /** What identifies each file and, for whoever comes from far, the same with a third of the size. Made once. */
+  const prints = new WeakMap<Uint8Array, string>(),
+    small = new WeakMap<Uint8Array, Uint8Array<ArrayBuffer>>();
+  const printOf = (bytes: Uint8Array) => {
+    const print = prints.get(bytes) ??
+      `"${createHash("sha256").update(bytes).digest("base64url").slice(0, 22)}"`;
+    prints.set(bytes, print);
+    return print;
+  };
+  const packed = async (bytes: Uint8Array<ArrayBuffer>) => {
+    const own = small.get(bytes) ??
+      await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).bytes();
+    small.set(bytes, own);
+    return own;
+  };
   app.get("/:file?", async (c, next) => {
     const name = c.req.param("file") || "index.html";
     const extension = name.match(/^[a-z0-9-]+\.([a-z0-9]+)$/)?.[1];
@@ -467,7 +531,18 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const bytes = await page(name);
     if (!bytes) return await next();
     if (extension === "html") session.open(c);
-    return c.body(bytes, 200, {
+    // It is asked each time, because it changes with each version, but it only travels when it has changed. The page itself
+    // always does: it is small, and it is what brings the cookie.
+    const print = printOf(bytes);
+    const same = extension !== "html" && c.req.header("if-none-match")?.replace(/^W\//, "") === print;
+    // Compressing it for this same machine would take longer than sending it. A tunnel says who it brings.
+    const far = !!(c.req.header("x-forwarded-for") ?? c.req.header("x-forwarded-host"));
+    const packs = far && extension !== "woff2" && /\bgzip\b/.test(c.req.header("accept-encoding") ?? "");
+    const body = same ? null : packs ? await packed(bytes) : bytes;
+    return c.body(body as null, (same ? 304 : 200) as 200, {
+      etag: print,
+      vary: "accept-encoding",
+      ...(packs && !same && { "content-encoding": "gzip" }),
       "content-type": TYPES[extension],
       "content-security-policy": POLICY,
       "x-content-type-options": "nosniff",

@@ -82,10 +82,15 @@ export class Clerk {
   #baseOf = (name: string): Base => this.family.bases[this.family.models[name].base];
   /** It may be one that only reads. */
   #whoSees = () => this.catalog.whoSees(this.family.vault.looks);
+  /** What nobody can do now. The one that listens is optional, and a recording cannot keep the rest waiting for it. */
+  async #cannot() {
+    const hears = () => this.catalog.info(this.family.voice.hears.ollama).then(() => true, () => false);
+    return { blind: !await this.#whoSees(), deaf: !!this.vault.next({ blind: true }) && !await hears() };
+  }
 
   async #free(): Promise<boolean> {
     const sees = await this.#whoSees(), own = this.#baseOf(sees ?? this.family.vault.looks);
-    if (!this.vault.next(!sees) && !this.#nameless()) return false;
+    if (!this.vault.next(await this.#cannot()) && !this.#nameless()) return false;
     const { quietMs, held } = this.scheduler;
     if (held.length || this.scheduler.status().busy || quietMs() < this.quiet.usual) return false;
     if (quietMs() >= this.quiet.another) return true;
@@ -129,8 +134,8 @@ export class Clerk {
   }
 
   async #understandAll(signal: AbortSignal) {
-    const sees = await this.#whoSees();
-    for (let part; !signal.aborted && (part = this.vault.next(!sees));) {
+    const cannot = await this.#cannot();
+    for (let part; !signal.aborted && (part = this.vault.next(cannot));) {
       this.#listening = kindOf(this.vault.get(part.item)!.name) === "sound";
       await this.#understand(part, signal);
     }

@@ -89,6 +89,8 @@ export interface Queued extends Sent {
   text: string;
   files: File[];
   choice: Choice;
+  /** Why it could not be sent, when its turn came. */
+  problem?: Failure;
 }
 
 /** A question that is said and an answer that is heard. */
@@ -106,6 +108,10 @@ export interface State {
   ready: boolean;
   /** Astral itself does not answer. */
   lost: boolean;
+  /** Something that they have done and could not be kept. Each one is another object, so that it is told again. */
+  trouble: { why: "notSaved" | "notDeleted" } | null;
+  /** Conversations where a question is being sent: its files may take a while. */
+  handing: Record<string, true>;
   models: ModelInfo[];
   settings: Settings;
   talks: Talk[];
@@ -174,6 +180,8 @@ class Desk {
   #state: State = {
     ready: false,
     lost: false,
+    trouble: null,
+    handing: {},
     models: [],
     settings: kept,
     talks: [],
@@ -205,22 +213,47 @@ class Desk {
     addEventListener("hashchange", () => this.#follow());
     document.addEventListener(
       "visibilitychange",
-      () => document.visibilityState === "visible" && this.refresh(),
+      () => document.visibilityState === "visible" && this.#catchUp(),
     );
     // With the window of Astral next to the browser both are always visible, and what is new was made in the other.
-    addEventListener("focus", () => this.refresh());
-    try {
-      const { models, settings, conversations, status } = await api.state();
-      const model = models.some((m) => m.id === settings.model) ? settings.model! : AUTO;
-      const choice = { model, effort: settings.effort ?? this.#defaultEffort(model, models) };
-      keepHere(settings);
-      this.#set({ settings });
-      this.#set({ models, talks: this.#sorted(conversations), status, choice, ready: true });
-      await this.#follow();
-    } catch {
-      this.#set({ lost: true });
-    }
+    addEventListener("focus", () => this.#catchUp());
+    await this.#load().catch(() => this.#set({ lost: true }));
     this.#poll();
+  }
+  async #load() {
+    const { models, settings, conversations, status } = await api.state();
+    const model = models.some((m) => m.id === settings.model) ? settings.model! : AUTO;
+    const choice = { model, effort: settings.effort ?? this.#defaultEffort(model, models) };
+    keepHere(settings);
+    this.#set({ settings });
+    this.#set({ models, talks: this.#sorted(conversations), status, choice, ready: true, lost: false });
+    await this.#follow();
+  }
+
+  /** What was done in another window meanwhile. What is going on in this one is what this one knows. */
+  async #catchUp() {
+    await this.refresh();
+    if (!this.#state.ready || this.#state.lost) return;
+    const found = await api.talks().catch(() => null);
+    if (!found) return;
+    const busy = (id: string) => !!this.#state.live[id] || !!this.#state.handing[id];
+    const before = new Map(this.#state.talks.map((t) => [t.id, t]));
+    const now = found.map((t) => busy(t.id) ? before.get(t.id) ?? t : t);
+    this.#set({ talks: this.#sorted(now) });
+    const gone = this.#state.open && !busy(this.#state.open) && !this.talk(this.#state.open);
+    if (gone && before.has(this.#state.open!)) return this.show(null);
+    // The ones that are here already may be old. The one in sight is read again, and the others when they are opened.
+    const { open } = this.#state;
+    for (const { id, updated } of now) {
+      const old = before.get(id);
+      if (busy(id) || !this.#state.messages[id] || !old || old.updated >= updated) continue;
+      if (id === open) await this.#read(id);
+      else this.#forget(id);
+    }
+  }
+  #forget(id: string) {
+    const { [id]: _, ...messages } = this.#state.messages;
+    this.#set({ messages });
   }
 
   /** What is in memory changes by itself, so it is asked now and then while the page is in sight. */
@@ -233,13 +266,19 @@ class Desk {
   }
   async refresh() {
     try {
-      const status = await api.status();
-      const appeared = !this.#state.ready || !this.#state.status?.running && status.running;
+      if (!this.#state.ready) return await this.#load();
+      const status = await api.status(), before = this.#state.status;
+      // Ollama has come, or there is another model behind some name.
+      const team = (s: Status | null) => s?.running && s.bases.map((b) => `${b.base} ${b.models}`).join();
+      const other = !!team(status) && team(status) !== team(before);
+      const { open, messages } = this.#state;
       this.#set({ status, lost: false });
-      if (appeared) {
+      if (other) {
         const { models, conversations } = await api.state();
-        this.#set({ models, talks: this.#sorted(conversations), ready: true });
+        this.#set({ models, talks: this.#sorted(conversations) });
       }
+      // It could not be read when it was opened.
+      if (open && !messages[open] && !this.#state.handing[open]) await this.#follow();
     } catch {
       this.#set({ lost: true });
     }
@@ -256,15 +295,31 @@ class Desk {
   async #follow() {
     const id = addressed();
     if (id && !this.#state.messages[id]) {
-      const found = await api.open(id).catch(() => null);
-      if (!found) return this.show(null);
-      const messages = Object.fromEntries(found.messages.map((m) => [m.id, m]));
-      this.#set({ messages: { ...this.#state.messages, [id]: messages } });
-      // The last one may still be being written, if it was asked for from another page or before closing this one.
-      const last = found.messages.findLast((m) => m.role === "assistant");
-      if (last?.extra.end === "lost") this.#comeBack(id, last);
+      const there = await this.#read(id);
+      // They may have gone to another one while this one came.
+      if (addressed() !== id) return;
+      if (there === false) return this.show(null);
+      if (there === undefined) this.#set({ lost: true });
     }
     this.#set({ open: id });
+  }
+  /** False if it is not there any more, and nothing if nobody has answered. */
+  async #read(id: string): Promise<boolean | undefined> {
+    let found;
+    try {
+      found = await api.open(id);
+    } catch (error) {
+      return isAway(error) ? undefined : false;
+    }
+    if (this.#state.live[id] || this.#state.handing[id]) return true;
+    const messages = Object.fromEntries(found.messages.map((m) => [m.id, m]));
+    const { conversation } = found;
+    const talks = this.#state.talks.map((t) => t.id === id ? conversation : t);
+    this.#set({ messages: { ...this.#state.messages, [id]: messages }, talks: this.#sorted(talks) });
+    // The last one may still be being written, if it was asked for from another page or before closing this one.
+    const last = found.messages.findLast((m) => m.role === "assistant");
+    if (last?.extra.end === "lost") this.#comeBack(id, last);
+    return true;
   }
   async #comeBack(talk: string, message: Message) {
     const stop = new AbortController();
@@ -316,10 +371,20 @@ class Desk {
     this.configure({ params: { ...all, [model]: set } });
   }
   async configure(settings: Settings) {
-    this.#set({ settings: { ...this.#state.settings, ...settings } });
+    const before = this.#state.settings;
+    this.#set({ settings: { ...before, ...settings } });
     keepHere(this.#state.settings);
-    await api.settings(settings).catch(() => {});
+    try {
+      await api.settings(settings);
+    } catch {
+      // Only what could not be kept goes back: they may have changed something else since.
+      const was = Object.fromEntries(Object.keys(settings).map((k) => [k, before[k as keyof Settings]]));
+      this.#set({ settings: { ...this.#state.settings, ...was } });
+      keepHere(this.#state.settings);
+      this.#complain();
+    }
   }
+  #complain = (why: "notSaved" | "notDeleted" = "notSaved") => this.#set({ trouble: { why } });
   /** What can be chosen in it, and the memory it takes, are its own. */
   async paintWith(painter: Settings["painter"]) {
     await this.configure({ painter });
@@ -360,9 +425,18 @@ class Desk {
     if (!this.talk(ids[0])?.pinned && this.#state.settings.order !== "manual") {
       this.configure({ order: "manual" });
     }
-    const talks = this.#state.talks.map((t) => ({ ...t, place: place.get(t.id) ?? t.place }));
-    this.#set({ talks: this.#sorted(talks) });
-    api.order(ids).catch(() => {});
+    const before = new Map(this.#state.talks.map((t) => [t.id, t.place]));
+    const put = (place: Map<string, number | null>) =>
+      this.#set({
+        talks: this.#sorted(
+          this.#state.talks.map((t) => place.has(t.id) ? { ...t, place: place.get(t.id)! } : t),
+        ),
+      });
+    put(place);
+    api.order(ids).catch(() => {
+      put(new Map(ids.map((id) => [id, before.get(id) ?? null])));
+      this.#complain();
+    });
   }
   /** One step, for whoever does not drag. */
   move(id: string, by: 1 | -1) {
@@ -380,14 +454,26 @@ class Desk {
   }
 
   talk = (id: string) => this.#state.talks.find((t) => t.id === id);
-  #saveTalk(talk: Talk): Promise<unknown> {
-    const others = this.#state.talks.filter((t) => t.id !== talk.id);
-    this.#set({ talks: this.#sorted([talk, ...others]) });
-    return api.saveTalk(talk);
+  /** Seen at once. If it cannot be kept it goes back to how it was, and it is said. */
+  async #change(id: string, change: Partial<Talk>): Promise<void> {
+    const talk = this.talk(id);
+    if (!talk) return;
+    const put = (change: Partial<Talk>) =>
+      this.#set({
+        talks: this.#sorted(this.#state.talks.map((t) => t.id === id ? { ...t, ...change } : t)),
+      });
+    put(change);
+    try {
+      await api.changeTalk(id, change);
+    } catch (error) {
+      if (!this.talk(id) || !isAway(error) && (error as Failure).code === "not_found") return; // deleted meanwhile
+      put(Object.fromEntries(Object.keys(change).map((k) => [k, talk[k as keyof Talk]])));
+      this.#complain();
+    }
   }
   rename(id: string, title: string) {
-    const talk = this.talk(id);
-    if (talk && title.trim()) this.#saveTalk({ ...talk, title: title.trim().slice(0, 200) });
+    const own = title.trim().slice(0, 200);
+    if (own && own !== this.talk(id)?.title) this.#change(id, { title: own });
   }
   /** It goes on top of the ones it joins. */
   pin(id: string) {
@@ -395,16 +481,24 @@ class Desk {
     if (!talk) return;
     const pinned = talk.pinned ? 0 : 1;
     const joins = this.#state.talks.filter((t) => t.pinned === pinned).map((t) => t.id);
-    this.#saveTalk({ ...talk, pinned });
+    this.#change(id, { pinned });
     if (pinned || this.#state.settings.order === "manual") this.arrange([id, ...joins]);
   }
+  /** It goes from the list at once: if it stayed until it is deleted, its answer would end in it and bring it back. */
   async remove(id: string) {
-    this.stop(id);
-    await api.remove(id);
-    const { [id]: _, ...messages } = this.#state.messages;
+    const talk = this.talk(id);
+    if (!talk) return;
     this.#line(id, () => []);
-    this.#set({ talks: this.#state.talks.filter((t) => t.id !== id), messages });
+    this.#set({ talks: this.#state.talks.filter((t) => t.id !== id) });
+    this.stop(id);
     if (this.#state.open === id) this.show(null);
+    try {
+      await api.remove(id);
+      this.#forget(id);
+    } catch {
+      this.#set({ talks: this.#sorted([talk, ...this.#state.talks]) });
+      this.#complain("notDeleted");
+    }
   }
 
   #put(talk: string, message: Message) {
@@ -424,7 +518,7 @@ class Desk {
       if (!next) break;
       leaf = next.id;
     }
-    this.#saveTalk({ ...this.talk(talk)!, leaf });
+    this.#change(talk, { leaf });
   }
 
   // Talking
@@ -432,12 +526,26 @@ class Desk {
   /** It ends when the question is there, not when it is answered. */
   async send(text: string, files: File[], sent: Sent = {}) {
     const { open, choice } = this.#state;
-    if (open && (this.#state.live[open] || this.#handing.has(open) || this.#state.queue[open]?.length)) {
+    if (open && (this.#busy(open) || this.#state.queue[open]?.length)) {
       this.#line(open, (all) => [...all, { ...sent, id: uuid(), text, files, choice }]);
       this.next(open);
-    } else await this.#hand(open, text, files, sent, choice);
+    } else {
+      const id = open ?? uuid();
+      await this.#alone(id, () => this.#hand(id, text, files, sent, choice, !open));
+    }
   }
-  #handing = new Set<string>();
+  /** Somebody is being answered there, or a question is on its way. */
+  #busy = (talk: string) => !!this.#state.live[talk] || !!this.#state.handing[talk];
+  /** Two questions at once in the same conversation would leave one of them without an answer. */
+  async #alone<T>(talk: string, work: () => Promise<T>): Promise<T> {
+    this.#set({ handing: { ...this.#state.handing, [talk]: true } });
+    try {
+      return await work();
+    } finally {
+      const { [talk]: _, ...handing } = this.#state.handing;
+      this.#set({ handing });
+    }
+  }
   #line(talk: string, change: (all: Queued[]) => Queued[]) {
     const { [talk]: all = [], ...others } = this.#state.queue, now = change(all);
     this.#set({ queue: now.length ? { ...others, [talk]: now } : others });
@@ -451,32 +559,29 @@ class Desk {
   /** Sends the first one that waits, if nobody is answering. */
   async next(talk: string) {
     const [first] = this.#state.queue[talk] ?? [];
-    if (!first || this.#state.live[talk] || this.#handing.has(talk) || !this.talk(talk)) return;
+    if (!first || this.#busy(talk) || !this.talk(talk)) return;
     this.unqueue(talk, first.id);
-    this.#handing.add(talk);
     try {
-      await this.#hand(talk, first.text, first.files, first, first.choice);
-    } catch {
-      this.#line(talk, (all) => [first, ...all]); // it waits there for them to try again
-    } finally {
-      this.#handing.delete(talk);
+      await this.#alone(talk, () => this.#hand(talk, first.text, first.files, first, first.choice));
+    } catch (error) {
+      if (!this.talk(talk)) return;
+      const problem = error instanceof Failure ? error : new Failure(String(error), "", 0);
+      this.#line(talk, (all) => [{ ...first, problem }, ...all]); // it waits there for them to try again
     }
   }
 
   async #hand(
-    open: string | null,
+    id: string,
     text: string,
     files: File[],
     { make, search, vault, recorded }: Sent,
     choice: Choice,
+    fresh = false,
   ) {
-    let id = open;
     const now = Date.now();
-    const fresh = !id;
-    id ??= uuid();
     // First, because if one cannot be read there is still time to change it.
     const stored = await Promise.all(files.map((f) =>
-      api.attach(id!, f, f.name).catch((e) => {
+      api.attach(id, f, f.name).catch((e) => {
         throw e instanceof Failure && e.code === "unreadable_file"
           ? new Failure(f.name, e.code, e.status)
           : e;
@@ -488,6 +593,7 @@ class Desk {
       note = { ...rest, file: await api.attach(id, sound, "voice-note.wav") };
     }
     if (fresh) await this.#begin(id, text, files[0]?.name);
+    else if (!this.talk(id)) return; // deleted while its files arrived
     const message: Message = {
       id: uuid(),
       parent: this.talk(id)!.leaf,
@@ -507,7 +613,9 @@ class Desk {
     const place = this.#state.settings.order === "manual"
       ? 1 + Math.max(0, ...this.#state.talks.filter((t) => !t.pinned).map((t) => t.place ?? 0))
       : null;
-    await this.#saveTalk({ id, title, leaf: null, model: null, updated: Date.now(), pinned: 0, place });
+    const talk = { id, title, leaf: null, model: null, updated: Date.now(), pinned: 0, place };
+    await api.saveTalk(talk);
+    this.#set({ talks: this.#sorted([talk, ...this.#state.talks]) });
     this.show(id);
   }
 
@@ -549,15 +657,20 @@ class Desk {
   }
 
   /** What was said before stays in its own branch. */
-  async edit(talk: string, message: Message, text: string) {
+  async edit(talk: string, message: Message, text: string): Promise<boolean> {
+    if (this.#busy(talk)) return false;
     // What was recorded does not say this any more.
     const { note: _, voice: __, ...extra } = message.extra;
-    await this.#ask(talk, { ...message, id: uuid(), content: text, extra, at: Date.now() });
-  }
-  async #ask(talk: string, message: Message) {
-    this.#put(talk, message);
-    await api.saveMessage(talk, message);
-    await this.answer(talk, message.id, this.#state.choice);
+    const changed = { ...message, id: uuid(), content: text, extra, at: Date.now() };
+    try {
+      await this.#alone(talk, () => api.saveMessage(talk, changed));
+    } catch {
+      this.#complain();
+      return false;
+    }
+    this.#put(talk, changed);
+    this.answer(talk, changed.id, this.#state.choice).catch((error) => console.error(error));
+    return true;
   }
 
   async answer(
@@ -586,7 +699,7 @@ class Desk {
       }
     }, () => {});
     this.#put(talk, message);
-    this.#saveTalk({ ...this.talk(talk)!, leaf: message.id, updated: Date.now() });
+    this.#change(talk, { leaf: message.id, updated: Date.now() });
 
     const { make: made, search, vault } = this.#state.messages[talk][parent].extra;
     const make = made === "video" ? undefined : made; // it was asked for when there were: now a model answers
@@ -626,7 +739,7 @@ class Desk {
   async #settle(id: string, { parent, extra }: Message, model: string | null, spoken = false) {
     const talk = this.talk(id);
     if (!talk) return;
-    await this.#saveTalk({ ...talk, model: extra.model ?? model, updated: Date.now() });
+    await this.#change(id, { model: extra.model ?? model, updated: Date.now() });
     this.refresh();
     // If something went wrong, the next one would probably go wrong too: it waits until they say so.
     if (extra.end !== "error") this.next(id);
@@ -797,8 +910,4 @@ export function path(messages: Record<string, Message>, leaf: string | null): Me
   }
   return branch;
 }
-/** The other versions of a message, itself included, from the oldest. */
-export const versions = (messages: Record<string, Message>, { parent, role }: Message): Message[] =>
-  Object.values(messages).filter((m) => m.parent === parent && m.role === role).sort((a, b) => a.at - b.at);
-
 export const desk = new Desk();

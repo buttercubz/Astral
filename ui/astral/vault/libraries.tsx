@@ -4,7 +4,7 @@ import { Library as Books, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import type { Library } from "../api.ts";
-import { focus, IconButton, useSay } from "../ui.tsx";
+import { composing, focus, IconButton, useSay } from "../ui.tsx";
 import { keeper } from "./keeper.ts";
 
 const pill = cn(
@@ -65,6 +65,7 @@ export function Libraries({ all, chosen, onChoose, onRemove }: {
             aria-label={say("libraryName")}
             onBlur={(e) => done(e.target.value)}
             onKeyDown={(e) => {
+              if (composing(e)) return;
               if (e.key === "Enter") e.currentTarget.blur();
               if (e.key !== "Escape") return;
               // Only the name is left, not the whole vault.

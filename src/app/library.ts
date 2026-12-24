@@ -6,6 +6,7 @@
  */
 
 import type { DatabaseSync } from "node:sqlite";
+import { together } from "../store/together.ts";
 
 export interface ConversationRow {
   id: string;
@@ -35,6 +36,9 @@ export interface Found extends ConversationRow {
   /** The piece of text that matches, with the matches between \u0001 and \u0002. */
   snippet: string;
 }
+
+/** Written without spaces between words. */
+const TOGETHER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
 /**
  * If the message a conversation ends in never came to be kept, because the page was closed or the connection was lost
@@ -92,6 +96,8 @@ export class Library {
       .all() as unknown as ConversationRow[];
   }
 
+  has = (id: string): boolean => !!this.db.prepare("select 1 from conversations where id = ?").get(id);
+
   get(id: string): { conversation: ConversationRow; messages: MessageRow[] } | undefined {
     const conversation = this.db.prepare(`select ${CONVERSATION} from conversations c where c.id = ?`).get(
       id,
@@ -114,7 +120,7 @@ export class Library {
   }
 
   saveConversation({ id, title, leaf, model, updated, pinned, place }: ConversationRow) {
-    this.#together(() => {
+    together(this.db, () => {
       this.db.prepare(`
         insert into conversations (id, title, leaf, model, updated, pinned, place) values (?, ?, ?, ?, ?, ?, ?)
         on conflict (id) do update set title = excluded.title, leaf = excluded.leaf, model = excluded.model,
@@ -124,14 +130,29 @@ export class Library {
     });
   }
 
+  /**
+   * Only what has changed, because the rest may have been changed from another window. Says whether it was there: one that
+   * has just been deleted does not come back because its answer ends.
+   */
+  changeConversation(id: string, change: Partial<Omit<ConversationRow, "id" | "place">>): boolean {
+    const columns = (["title", "leaf", "model", "updated", "pinned"] as const).filter((c) => c in change);
+    if (!columns.length || !this.has(id)) return this.has(id);
+    together(this.db, () => {
+      this.db.prepare(`update conversations set ${columns.map((c) => `${c} = ?`).join(", ")} where id = ?`)
+        .run(...columns.map((c) => change[c]!), id);
+      if (change.title !== undefined) this.#index(id, "", change.title);
+    });
+    return true;
+  }
+
   /** From the first to the last. The ones that are not here stay where they were. */
   arrange(ids: string[]) {
     const put = this.db.prepare("update conversations set place = ? where id = ?");
-    this.#together(() => ids.forEach((id, i) => put.run(ids.length - i, id)));
+    together(this.db, () => ids.forEach((id, i) => put.run(ids.length - i, id)));
   }
 
   saveMessage(conversation: string, { id, parent, role, content, extra, at }: MessageRow) {
-    this.#together(() => {
+    together(this.db, () => {
       this.db.prepare(`
         insert into messages (id, conversation, parent, role, content, extra, at) values (?, ?, ?, ?, ?, ?, ?)
         on conflict (id) do update set content = excluded.content, extra = excluded.extra
@@ -151,7 +172,7 @@ export class Library {
   }
 
   remove(id: string) {
-    this.#together(() => {
+    together(this.db, () => {
       this.db.prepare("delete from words where conversation = ?").run(id);
       this.db.prepare("delete from conversations where id = ?").run(id);
     });
@@ -161,6 +182,7 @@ export class Library {
   search(text: string): Found[] {
     const words = text.match(/[\p{L}\p{N}]+/gu);
     if (!words) return [];
+    if (words.some((w) => TOGETHER.test(w))) return this.#searchTogether(words);
     const query = words.map((w) => `"${w}"`).join(" ") + "*";
     const rows = this.db.prepare(`
       select ${CONVERSATION}, snippet(words, 0, char(1), char(2), '…', 14) as snippet
@@ -169,6 +191,30 @@ export class Library {
     `).all(query) as unknown as Found[];
     const seen = new Set<string>();
     return rows.filter(({ id }) => !seen.has(id) && seen.add(id)).slice(0, 30);
+  }
+
+  /** Without spaces a whole sentence is one word for the index, and only its beginning would be found. */
+  #searchTogether(words: string[]): Found[] {
+    const rows = this.db.prepare(`
+      select ${CONVERSATION}, words.text as snippet from words join conversations c on c.id = words.conversation
+      where ${words.map(() => "instr(lower(words.text), ?)").join(" and ")}
+      order by words.message != '', c.updated desc limit 100
+    `).all(...words.map((w) => w.toLowerCase())) as unknown as Found[];
+    const seen = new Set<string>();
+    return rows.filter(({ id }) => !seen.has(id) && seen.add(id)).slice(0, 30).map((row) => {
+      const [word] = words, at = row.snippet.toLowerCase().indexOf(word.toLowerCase());
+      const from = Math.max(0, at - 12), to = at + word.length;
+      const snippet = [
+        from ? "…" : "",
+        row.snippet.slice(from, at),
+        "\u0001",
+        row.snippet.slice(at, to),
+        "\u0002",
+        row.snippet.slice(to, to + 40),
+        to + 40 < row.snippet.length ? "…" : "",
+      ].join("");
+      return { ...row, snippet };
+    });
   }
 
   settings(): Record<string, unknown> {
@@ -182,7 +228,7 @@ export class Library {
 
   saveSettings(settings: Record<string, unknown>) {
     const save = this.db.prepare("insert or replace into settings (name, value) values (?, ?)");
-    this.#together(() => Object.entries(settings).forEach(([k, v]) => save.run(k, JSON.stringify(v))));
+    together(this.db, () => Object.entries(settings).forEach(([k, v]) => save.run(k, JSON.stringify(v))));
   }
 
   #index(conversation: string, message: string, text: string) {
@@ -192,16 +238,5 @@ export class Library {
       conversation,
       message,
     );
-  }
-
-  #together(work: () => void) {
-    this.db.exec("begin");
-    try {
-      work();
-      this.db.exec("commit");
-    } catch (error) {
-      this.db.exec("rollback");
-      throw error;
-    }
   }
 }

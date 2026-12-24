@@ -150,6 +150,7 @@ export async function* takeTurn(
   }
 
   for (let pass = 0;; pass++) {
+    if (brake) owes.length = 0; // there are no more tools to do it with
     const last: OllamaMessage[] = brake ? [{ role: "user", content: ENOUGH }] : [];
     const messages = lighten(
       [...chat.messages, ...said, ...last],

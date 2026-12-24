@@ -16,7 +16,7 @@ export const nameOf = (say: Say, model: string) =>
 
 /** The ones that the user wants to see, after Auto, which is always there. */
 export function useShown(): string[] {
-  const { models, settings: { hidden = [] } } = useDesk();
+  const { models, settings: { hidden = [] } } = useDesk("models", "settings");
   // The four of them are there from the first moment, before the server says so.
   const all = models.length ? models.map((m) => m.id) : Object.keys(figures).map((name) => `astral-${name}`);
   return [AUTO, ...all.filter((id) => !hidden.includes(id))];
@@ -29,7 +29,7 @@ export function ModelOptions({ chosen, pictures, onChoose }: {
   onChoose: (model: string) => void;
 }) {
   const say = useSay();
-  const { models } = useDesk();
+  const { models } = useDesk("models");
   const shown = useShown();
   const blind = (id: string) => pictures && models.find((m) => m.id === id)?.sees === false;
   return shown.map((id) => (
@@ -89,7 +89,7 @@ export function QualityPicker({ several }: {
   several: boolean;
 }) {
   const say = useSay();
-  const { settings, status } = useDesk();
+  const { settings, status } = useDesk("settings", "status");
   const levels = status?.painter?.levels ?? [];
   if (levels.length < 2) return null;
   const chosen = several ? "fast" : settings.quality ?? "normal";
@@ -198,7 +198,7 @@ function Levels({ auto, chosen, info, onChoose }: {
           <svg
             viewBox="0 0 270 22"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-2"
+            className="pointer-events-none absolute inset-x-0 top-2 rtl:-scale-x-100"
           >
             {STARS.slice(1).map(([x, y], i) => (
               <line
@@ -234,7 +234,7 @@ function Levels({ auto, chosen, info, onChoose }: {
 
 export function EffortPicker({ choice, onChoose }: { choice: Choice; onChoose: (effort: string) => void }) {
   const say = useSay();
-  const { models } = useDesk();
+  const { models } = useDesk("models");
   const auto = choice.model === AUTO;
   const wide = useMedia("(min-width: 26rem)"); // on a phone, the stars alone say it
   return (

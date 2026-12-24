@@ -39,6 +39,9 @@ export interface Canvas {
   images?: string[];
 }
 
+/** It ends the step it is in, and with the biggest pictures one takes over half a minute. */
+const UNLOADING_MS = 2 * 60_000;
+
 export class Painter {
   /** What it takes while it paints. It depends on the order, so whoever asks for it says it before. */
   peakGB = 0;
@@ -61,7 +64,8 @@ export class Painter {
 
   /** Returns when the memory is free. If it does not answer it has nothing in memory either. */
   async unload(): Promise<void> {
-    await fetch(`${this.url}/unload`, { method: "POST" }).then((r) => r.body?.cancel(), () => {});
+    const signal = AbortSignal.timeout(UNLOADING_MS);
+    await fetch(`${this.url}/unload`, { method: "POST", signal }).then((r) => r.body?.cancel(), () => {});
   }
 
   /** News line by line until the picture. Closing the connection is what stops it. */
@@ -79,15 +83,21 @@ export class Painter {
       );
     }
     let rest = "";
-    for await (const text of response.body!.pipeThrough(new TextDecoderStream())) {
-      const lines = (rest + text).split("\n");
-      rest = lines.pop()!;
-      for (const line of lines) {
-        const news = JSON.parse(line || "{}");
-        if (news.error) throw new PainterError(news.error);
-        if (news.image) return void (yield Uint8Array.fromBase64(news.image));
-        if (news.step) yield { event: "painting", step: news.step, of: news.total };
+    try {
+      for await (const text of response.body!.pipeThrough(new TextDecoderStream())) {
+        const lines = (rest + text).split("\n");
+        rest = lines.pop()!;
+        for (const line of lines) {
+          const news = JSON.parse(line || "{}");
+          if (news.error) throw new PainterError(news.error);
+          if (news.image) return void (yield Uint8Array.fromBase64(news.image));
+          if (news.step) yield { event: "painting", step: news.step, of: news.total };
+        }
       }
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof PainterError) throw error;
+      // It has been closed, or the system has stopped it: the error of the connection says nothing to anybody.
     }
     throw new PainterError(`${this.name} stopped before finishing`);
   }

@@ -94,11 +94,16 @@ export class Shelf {
     origin: StoredFile["origin"],
   ): Promise<StoredFile> {
     const clean = safe(name);
-    let own = clean;
-    for (let n = 2; this.#named(space, own); n++) {
-      own = clean.replace(/(\.[^.]*)?$/, (dot) => ` (${n})${dot}`);
+    for (let n = 1;; n++) {
+      const own = n === 1 ? clean : clean.replace(/(\.[^.]*)?$/, (dot) => ` (${n})${dot}`);
+      if (this.#named(space, own)) continue;
+      try {
+        return await this.#write(space, own, bytes, origin);
+      } catch (error) {
+        // Another one with the same name was being written: two screenshots pasted at once are both `image.png`.
+        if (!(error instanceof Deno.errors.AlreadyExists) || n > 1_000) throw error;
+      }
     }
-    return await this.#write(space, own, bytes, origin);
   }
 
   /** Writes a file, keeping what there was. */

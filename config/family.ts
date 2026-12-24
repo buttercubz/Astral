@@ -98,13 +98,15 @@ export interface Family {
     models: Record<PainterName, PaintingModel>;
   };
   /** Who gets the vault ready: `embeds` turns each text into what it means, and `looks` at pages and pictures. */
-  vault: { embeds: { ollama: string }; looks: string };
+  vault: { embeds: { ollama: string; diskGB: number }; looks: string };
+  /** What is offered to whoever has no model at all, the best first: the first one that fits. `diskGB` is what is downloaded. */
+  first: { ollama: string; diskGB: number; memoryGB: number; sees: boolean }[];
   /** How many models Ollama keeps at the same time: its `OLLAMA_MAX_LOADED_MODELS`, which is 3 unless it is changed. */
   mostLoaded: number;
   /** To talk out loud. They are in Ollama, but they are not models of the family: they only hear and speak. */
   voice: {
-    hears: { ollama: string; memoryGB: number };
-    speaks: { ollama: { es: string; en: string }; memoryGB: number };
+    hears: { ollama: string; memoryGB: number; diskGB: number };
+    speaks: { ollama: { es: string; en: string }; memoryGB: number; diskGB: number };
     /** Who answers in auto: there is no time to sort. */
     answers: string;
     /** The longest answer. Leaving room for a long one would take the others out. */
@@ -171,13 +173,18 @@ export const family: Family = {
   },
 
   // Measured with 36 questions in Spanish asked with other words than the text: it finds 32, and the words alone 12.
-  vault: { embeds: { ollama: "embeddinggemma" }, looks: "astral-lupus" },
+  vault: { embeds: { ollama: "embeddinggemma", diskGB: .62 }, looks: "astral-lupus" },
+
+  first: [
+    { ollama: "gemma4:e4b", diskGB: 9.5, memoryGB: 11, sees: true },
+    { ollama: "lfm3", diskGB: 1.7, memoryGB: 2.5, sees: false },
+  ],
 
   mostLoaded: 3,
   // Measured in the M1 Max, once loaded and working.
   voice: {
-    hears: { ollama: "lfm3-audio", memoryGB: 2.2 },
-    speaks: { ollama: { es: "phonon:es", en: "phonon:en" }, memoryGB: 0.14 },
+    hears: { ollama: "lfm3-audio", memoryGB: 2.2, diskGB: 2.1 },
+    speaks: { ollama: { es: "phonon:es", en: "phonon:en" }, memoryGB: 0.14, diskGB: .12 },
     answers: "astral-lupus",
     outputTokens: 1_000,
   },
