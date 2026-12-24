@@ -41,6 +41,25 @@ Deno.test("a document is cut by its titles and its pages, and nothing is lost", 
   assertEquals(all.map((p) => [p.place, p.title]).slice(0, 2), [[1, "Uno"], [5, "Uno > Dos"]]);
   assert(all.every((p) => p.text.length <= 1_200), "none is too long");
   assertEquals(all.map((p) => p.text).join(" ").match(/x/g)?.length, 1_500);
+  // Whatever is cut of a table or of a page still says what it is.
+  const rows = Array.from({ length: 60 }, (_, i) => `| Screw number ${i} of the engine | M${i} | ${i} |`);
+  const table = cut({
+    lines: ["## Torques", "| Screw | Thread | Nm |", "|---|---|---|", ...rows],
+    sections: [],
+    scanned: [],
+  }, false);
+  assert(
+    table.length > 2 &&
+      table.every((p) => p.title === "Torques" && p.text.includes("| Screw | Thread | Nm |")),
+  );
+  assertEquals(table.map((p) => p.text).join("\n").match(/Screw number/g)?.length, 60);
+  const long = cut({
+    lines: ["12", "390 Duke: engine case", ...rows.map((r) => r.replaceAll("|", ""))],
+    sections: [{ name: "1", line: 1 }],
+    scanned: [],
+  }, true);
+  assert(long.length > 2 && long.slice(1).every((p) => p.title === "390 Duke: engine case" && p.place === 1));
+
   const pages = cut({
     lines: ["a a a", "b b b", "c c c"],
     sections: [{ name: "1", line: 1 }, { name: "2", line: 3 }],

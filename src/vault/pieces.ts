@@ -17,12 +17,16 @@ export function cut({ lines, sections }: Document, pages: boolean): Piece[] {
   const pieces: Piece[] = [];
   const titles: string[] = [];
   let text: string[] = [], size = 0, from = 1, section = 0;
+  /** How the page begins, which is usually what it is about, and the head of the table it is in. */
+  let head = "", table: string[] = [];
   const end = (next: number) => {
     const own = text.join("\n").trim();
     if (own) {
       pieces.push({
         place: pages ? section : from,
-        title: [!pages && sections[section - 1]?.name, ...titles].filter(Boolean).join(" > "),
+        title: pages
+          ? own.startsWith(head) ? "" : head
+          : [sections[section - 1]?.name, ...titles].filter(Boolean).join(" > "),
         text: own,
       });
     }
@@ -33,7 +37,12 @@ export function cut({ lines, sections }: Document, pages: boolean): Piece[] {
     if (sections[section]?.line === i + 1) {
       end(i + 1);
       section++;
+      [head, table] = ["", []];
     }
+    // Only words: a number of page or a line of figures says nothing.
+    if (pages && !head && /\p{L}{3}/u.test(line)) head = line.trim().length <= 120 ? line.trim() : " ";
+    if (/^\s*\|?\s*:?-{3,}/.test(line) && lines[i - 1]?.includes("|")) table = [lines[i - 1], line];
+    else if (!line.includes("|")) table = [];
     if (/^\s*```/.test(line)) code = !code;
     const [, level, title] = !code && line.match(/^(#{1,6})\s+(.+)/) || [];
     if (level) {
@@ -41,7 +50,11 @@ export function cut({ lines, sections }: Document, pages: boolean): Piece[] {
       titles.length = Math.min(titles.length, level.length - 1);
       titles.push(title.trim());
     }
-    if (size >= ENOUGH && !line.trim() || size && size + line.length > MOST) end(i + 1);
+    if (size >= ENOUGH && !line.trim() || size && size + line.length > MOST) {
+      end(i + 1);
+      // A row does not say what its figures are.
+      if (table.length && line.includes("|")) [text, size] = [[...table], table.join("\n").length + 1];
+    }
     for (const part of line.match(new RegExp(`.{1,${MOST}}(?:\\s|$)|.{1,${MOST}}`, "g")) ?? [""]) {
       if (size && size + part.length > MOST) end(i + 1);
       text.push(part);
