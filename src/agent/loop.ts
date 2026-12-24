@@ -52,7 +52,7 @@ export interface Turn {
   tools: Tool[];
   /** Names of the client's tools. */
   theirs: Set<string>;
-  desk: Pick<Desk, "space" | "files" | "libraries">;
+  desk: Pick<Desk, "space" | "files" | "libraries" | "asks">;
   /** It has to look at the internet before answering, or this is why it cannot. */
   search?: true | Unavailable["why"];
   /** It has to look in the vault before answering. */

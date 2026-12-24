@@ -20,6 +20,7 @@ import {
 import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts";
 import { guide, PAINTING, READING, TOOL_NAMES, WEB } from "../tools/toolbox.ts";
 import type { Make } from "../painter/studio.ts";
+import { asksIn } from "../vault/asks.ts";
 import type { Language } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { attach, type Attached, ROOM } from "./attached.ts";
@@ -72,7 +73,7 @@ export interface Route {
   address?: string;
   /** Who goes on if this one runs out of room before saying anything. */
   relay?: () => Promise<Route>;
-  desk: Pick<Desk, "space" | "files" | "libraries">;
+  desk: Pick<Desk, "space" | "files" | "libraries" | "asks">;
   compact: boolean;
   request: ChatRequest;
 }
@@ -291,7 +292,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       "\n\n",
     ),
     own,
-    desk: { space, files, libraries },
+    desk: { space, files, libraries, asks: asksIn(about) },
     compact,
     request,
   };

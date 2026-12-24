@@ -61,8 +61,8 @@ const PICTURES = /\.(png|jpe?g|webp|heic|heif|gif|avif|bmp|tiff?)$/i;
 export const kindOf = (name: string): Kind =>
   /\.pdf$/i.test(name) ? "pdf" : PICTURES.test(name) ? "image" : SOUNDS.test(name) ? "sound" : "text";
 
-/** Of every eight, these are found by their words. Measured: half and half finds a lot less than meaning alone. */
-const BY_WORDS = 2;
+/** Of each search, this part is found by its words. Measured: half and half finds a lot less than meaning alone. */
+const BY_WORDS = 1 / 4;
 /**
  * From here on it is worth looking: with 56 questions about what there is, it does in 54, and with 58 of any other thing,
  * in 3. With .3 it was 48 and 2, and a model that does not look says that it does not know.
@@ -411,7 +411,7 @@ export class Vault {
     }
     const own = only && !(Array.isArray(only) && !only.length) ? this.#of(only) : null;
     const near = await this.#byMeaning(question, own), words = this.#byWords(question, own);
-    const chosen = new Map(near.slice(0, words.length ? most - BY_WORDS : most));
+    const chosen = new Map(near.slice(0, words.length ? most - Math.floor(most * BY_WORDS) : most));
     for (const id of words) {
       if (chosen.size >= most) break;
       if (!chosen.has(id)) chosen.set(id, near.find((n) => n[0] === id)?.[1] ?? 0);

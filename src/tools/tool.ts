@@ -20,6 +20,8 @@ export interface Desk {
   known: ReadonlySet<string>;
   /** The libraries of the vault that they are talking about. None is all of it. */
   libraries: Library[];
+  /** What they ask for, if it is several things: each one is looked for in the vault, once. */
+  asks: string[];
   /** For what takes long: how far it has got. */
   tell: (progress: Progress) => void;
   signal: AbortSignal;

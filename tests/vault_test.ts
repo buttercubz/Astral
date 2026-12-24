@@ -3,6 +3,7 @@
 import { assert, assertEquals, assertMatch, assertRejects, assertStringIncludes } from "@std/assert";
 import { createApp } from "../src/api/app.ts";
 import { Clerk } from "../src/vault/clerk.ts";
+import { asksIn, subjectOf } from "../src/vault/asks.ts";
 import { named } from "../src/vault/named.ts";
 import { cut } from "../src/vault/pieces.ts";
 import { header } from "../src/voice/wav.ts";
@@ -427,4 +428,40 @@ Deno.test("it does not take a big model from whoever may still be talking to it,
   await clerk.work();
   assertEquals(vault.progress(photo).waiting, 0);
   await all.close();
+});
+
+Deno.test("a question that asks several things is several searches", () => {
+  const asks = asksIn(
+    "mi moto saca humo blanco. ¿Qué compruebo? Y si es la junta, dime su código, qué tornillos lleva, con qué par se aprietan y qué holgura dejo",
+  );
+  assertEquals(asks.length, 7);
+  assertEquals(asks[5], "qué tornillos lleva, con qué par se aprietan");
+  const names = ["KTM 390 Duke 2020 - despiece.pdf", "KTM 200 Duke 2017 - despiece.pdf", "notas.md"];
+  assertEquals(subjectOf("la culata de mi ktm duke 390 de 2020, ¿qué lleva?", names), "ktm duke 390 2020");
+  assertEquals([asksIn("¿cuál es el par de la culata?"), asksIn("hola, ¿qué tal?")], [[], []]);
+});
+
+test("what a model forgets to look for is looked for", async ({ astral, clerk, fake, post }) => {
+  const { vault } = astral,
+    one = vault.addLibrary("Taller mecánico"),
+    two = vault.addLibrary("Piezas sueltas");
+  await vault.add("pares.md", bytes("# Culata\n\nApriete tornillos culata: 60 Nm.\n"), one.id);
+  await vault.add("codigos.md", bytes("# Junta\n\nCódigo junta: 93830036000.\n"), two.id);
+  await vault.add("holguras.md", bytes("# Holgura\n\nHolgura válvulas: 0.10 mm.\n"), one.id);
+  await clerk.work();
+  fake.script = [{ calls: [["search_vault", { query: "código junta", library: "Piezas sueltas" }]] }, {
+    content: "Ya.",
+  }];
+  const r = await post({
+    model: "astral-lupus",
+    messages: says(
+      "dime el código de la junta, con qué apriete van los tornillos de la culata y qué holgura llevan las válvulas",
+    ),
+    astral: { tools: "all", vault: ["Taller mecánico", "Piezas sueltas"] },
+  });
+  const [step] = (await r.json()).astral.tools;
+  assertEquals(
+    new Set(step.found.map((f: { name: string }) => f.name)),
+    new Set(["pares.md", "codigos.md", "holguras.md"]),
+  );
 });

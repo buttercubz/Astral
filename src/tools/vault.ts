@@ -1,8 +1,12 @@
 /** Searching the vault, and reading what is in it. */
 
+import { subjectOf } from "../vault/asks.ts";
 import { told } from "../vault/named.ts";
-import { type Library, placeOf, type Vault } from "../vault/vault.ts";
+import { type Found, type Library, placeOf, type Vault } from "../vault/vault.ts";
 import type { Tool } from "./tool.ts";
+
+/** Pieces for one answer. Some 5,000 tokens. */
+const MOST = 20;
 
 export function vaultTools(vault: Vault): Tool[] {
   const which = (name: string, only: Library[]) => {
@@ -36,24 +40,38 @@ export function vaultTools(vault: Vault): Tool[] {
       outside: true,
       timeout: 60_000,
       async run({ query, library, document }, desk) {
-        // If they have said in which ones, it is only there, whatever the model says.
-        const asked = library ? shelf(library) : undefined, given = desk.libraries;
-        const own = document
-          ? []
-          : asked && (!given.length || given.some((l) => l.id === asked.id))
-          ? [asked]
-          : given;
+        // If they have said in which ones, it is in all of those, whatever the model says.
+        const given = desk.libraries,
+          own = document || given.length ? given : library ? [shelf(library)] : [];
         const names = own.map((l) => l.name).join(", ");
-        const found = await vault.search(query, 8, document ? which(document, given) : own);
+        const only = document ? which(document, given) : own;
+        const found = await vault.search(query, 8, only);
+        // The first time, also what they ask for that the model has not thought of looking for. The best of each goes first.
+        const others: Found[][] = [];
+        const asks = document ? [] : desk.asks.splice(0);
+        const about = subjectOf(asks.join(" "), vault.list().map((i) => i.name));
+        for (const ask of asks) {
+          for (const place of own.length ? own.map((l) => [l]) : [[]]) {
+            others.push(await vault.search(`${about}: ${ask}`, 2, place));
+          }
+        }
+        const all = others.length
+          ? [
+            ...found.slice(0, 6),
+            ...[0, 1].flatMap((i) => others.flatMap((o) => o[i] ?? [])),
+            ...found.slice(6),
+          ]
+          : found;
+        const seen = [...new Map(all.map((f) => [f.name + f.place + f.text, f])).values()].slice(0, MOST);
         return {
-          library: names || undefined,
-          text: found.length
-            ? found.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") +
+          library: document ? undefined : names || undefined,
+          text: seen.length
+            ? seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") +
               "\n\n[Si aquí falta algo de lo que te han preguntado, busca otra vez solo eso antes de decir que no está. También puedes leer más con open_vault]"
             : `There is nothing about that in ${names || "the vault"}.`,
           vouched: true,
           target: query,
-          found: unique(found.map(({ id, name, place }) => ({ id, name, place }))),
+          found: unique(seen.map(({ id, name, place }) => ({ id, name, place }))),
         };
       },
     },
