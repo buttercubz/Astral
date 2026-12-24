@@ -19,6 +19,8 @@ interface State {
 }
 
 const LOOK_MS = 1_500;
+/** Something may have been added from another place, like a phone, that has gone before getting it ready. */
+const NOW_AND_THEN_MS = 30_000;
 
 class Keeper {
   #state: State = { items: [], libraries: [], sent: [] };
@@ -38,7 +40,7 @@ class Keeper {
     this.#listeners.forEach((l) => l());
   }
 
-  /** And it goes on looking while there is something to wait for. */
+  /** And it goes on looking, more often while there is something to wait for. */
   refresh = async () => {
     clearTimeout(this.#timer);
     try {
@@ -47,7 +49,8 @@ class Keeper {
     } catch { /* it is said somewhere else that Astral does not answer */ }
     this.#prepare();
     clearTimeout(this.#timer);
-    if (this.#state.items.some((i) => !i.ready)) this.#timer = setTimeout(this.refresh, LOOK_MS);
+    const waiting = this.#state.items.some((i) => !i.ready);
+    this.#timer = setTimeout(this.refresh, waiting ? LOOK_MS : NOW_AND_THEN_MS);
   };
 
   async add(files: File[], library?: string) {
