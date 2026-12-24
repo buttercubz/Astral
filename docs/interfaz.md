@@ -50,6 +50,7 @@ En Windows y Linux, Ctrl en vez de ⌘.
 - **React 19, Tailwind 4 y `deno bundle`.** Sin Node ni Vite. La página compilada son un script, una hoja de estilos y tres letras: nada se carga de fuera.
 - **Los componentes de beUI, Panelo UI y OpenSource UI están copiados** en `ui/components` y `ui/lib`, no instalados, y se han adaptado. Sus licencias, en [THIRD_PARTY.md](../THIRD_PARTY.md).
 - **Las respuestas se enseñan con [markdown.tsx](../ui/astral/markdown.tsx)**, como elementos y nunca como HTML. Las fórmulas en LaTeX (`$…$`, `\(…\)`, `$$…$$` y `\[…\]`) las convierte Temml en MathML y las dibuja el navegador, sin fuentes propias. Un importe como «$5 y $10» no es una fórmula, y lo que no se entienda se queda como estaba escrito.
+- **De las etiquetas HTML que escriben los modelos** solo se aprovechan las que dan forma ([tags.ts](../ui/astral/tags.ts)): `<b>`, `<i>`, `<sub>`, `<sup>` y `<br>` hacen lo suyo, y las de adorno, como `<span style="color:red">`, se quitan. Cualquier otra se ve como texto.
 
 ## El cielo
 

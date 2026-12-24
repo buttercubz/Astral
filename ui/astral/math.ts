@@ -4,6 +4,7 @@
  */
 
 import { Marked, type Token, type TokenizerExtension } from "marked";
+import { tidy } from "./tags.ts";
 
 export interface Formulated {
   type: "math";
@@ -50,4 +51,4 @@ const within: TokenizerExtension = {
 const marked = new Marked({ extensions: [alone, within] });
 
 /** What is written, by pieces. In code nothing is a formula. */
-export const read = (text: string): Token[] => marked.lexer(text);
+export const read = (text: string): Token[] => tidy(marked.lexer(text), read);

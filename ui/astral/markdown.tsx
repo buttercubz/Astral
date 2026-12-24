@@ -1,6 +1,6 @@
 /**
- * What the models write, as elements and never as HTML: whatever tags they produce are shown as text. Only formulas
- * are drawn in another way: see `formula.tsx`. Images from
+ * What the models write, as elements and never as HTML: of the tags they produce, the few that only give shape are read
+ * as Markdown (see `tags.ts`) and the rest are shown as text. Only formulas are drawn in another way: see `formula.tsx`. Images from
  * outside are not loaded either, only linked, because asking for one would tell somebody that it was seen.
  */
 
@@ -108,6 +108,10 @@ function span(token: Token): ReactNode {
       return <em>{inline(token.tokens)}</em>;
     case "del":
       return <del>{inline(token.tokens)}</del>;
+    case "sub":
+      return <sub>{inline((token as Tokens.Generic).tokens)}</sub>;
+    case "sup":
+      return <sup>{inline((token as Tokens.Generic).tokens)}</sup>;
     case "codespan":
       return <code>{token.text}</code>;
     case "math":
