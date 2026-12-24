@@ -18,109 +18,109 @@ const facts: Record<string, { window: number; values: unknown[]; sees: boolean; 
 };
 
 const CODE =
-  `Te falta soltar el turno cuando el cliente se va. Si nadie cancela la lectura, Ollama sigue escribiendo para nadie y la cola se queda esperando.
+  `The turn is never released when the client leaves. If nobody cancels the read, Ollama goes on writing for no one and the queue is left waiting.
 
-Hazlo en \`cancel\`, que es lo que Deno llama al cerrarse la conexión:
+Do it in \`cancel\`, which is what Deno calls when the connection closes:
 
 \`\`\`ts
 return new Response(
   new ReadableStream({
     start: (c) => pump(c, upstream),
     cancel() {
-      upstream.abort(); // para el modelo
-      slot.release(); // libera el turno
+      upstream.abort(); // stops the model
+      slot.release(); // gives the turn back
     },
   }),
 );
 \`\`\`
 
-Dos detalles que suelen fallar:
+Two details that often go wrong:
 
-1. **Suelta el turno una sola vez.** Si también lo haces al terminar bien, protégelo con una bandera.
-2. **Pasa la misma señal a \`fetch\`.** Cancelar solo tu lado no cierra la conexión con Ollama.
+1. **Release the turn only once.** If you also do it when all goes well, guard it with a flag.
+2. **Pass the same signal to \`fetch\`.** Cancelling only your side does not close the connection to Ollama.
 
-Para comprobarlo, corta una petición a medias y mira que la siguiente entra enseguida.`;
+To check it, cut a request half way and see that the next one gets in at once.`;
 
 const TABLE =
-  `Las tres sirven, pero no para lo mismo. Si imprimes piezas todas las semanas, la B sale más barata a partir del mes catorce.
+  `All three would do, but not for the same thing. If you print every week, B is the cheapest from the fourteenth month on.
 
-| Impresora | Precio | Al mes | Volumen |
+| Printer | Price | Monthly | Volume |
 |---|--:|--:|---|
-| Modelo A | 310 € | 46 € | 220 × 220 mm |
-| Modelo B | 420 € | 38 € | 256 × 256 mm |
-| Modelo C | 690 € | 41 € | 300 × 300 mm |
+| Model A | $310 | $46 | 220 × 220 mm |
+| Model B | $420 | $38 | 256 × 256 mm |
+| Model C | $690 | $41 | 300 × 300 mm |
 
-- **La A** es la más barata de entrada y la que más gasta.
-- **La B** compensa si la vas a usar de verdad.
-- **La C** solo merece la pena por el tamaño.
+- **A** is the cheapest to buy and the dearest to run.
+- **B** pays off if you are really going to use it.
+- **C** is only worth it for its size.
 
-> El gasto mensual supone unas 40 horas de impresión.
+> The monthly cost assumes about 40 hours of printing.
 
-¿Cuántas horas al mes calculas que la usarías?`;
+How many hours a month do you think you would use it?`;
 
-const PLAIN = `Claro. Lo más importante es empezar por lo que no se puede mover, y ordenar el resto alrededor.
+const PLAIN = `Of course. The main thing is to begin with what cannot move, and to arrange the rest around it.
 
-Yo lo haría así: primero la fecha y el sitio, después quién viene, y al final todo lo que depende de esas dos cosas. Si algo cambia por el camino, solo tendrás que rehacer la última parte.
+I would do it like this: first the date and the place, then who is coming, and at the end everything that depends on those two. If something changes along the way, you will only have to redo the last part.
 
-¿Quieres que te lo prepare como una lista para ir tachando?`;
+Shall I turn it into a list you can tick off?`;
 
 const IMAGE =
-  `Es una foto con buena luz y el motivo bien centrado. Lo que más llama la atención es el contraste entre el primer plano y el fondo, que está ligeramente desenfocado.
+  `It is a photo with good light and a well-centered subject. What stands out most is the contrast between the foreground and the background, which is slightly out of focus.
 
-Si me dices para qué la quieres, te digo qué recortaría.`;
+Tell me what you want it for and I will tell you what I would crop.`;
 
 const NEWS =
-  `Deno 3 se ha publicado hoy. Lo que más se nota es que arranca bastante más rápido y que \`deno bundle\` deja de ser experimental.
+  `Deno 3 came out today. What you notice most is that it starts quite a bit faster, and that \`deno bundle\` is no longer experimental.
 
-- **Arranque:** alrededor de un 30 % más rápido en proyectos con muchas dependencias.
-- **Empaquetado:** \`deno bundle\` ya se puede usar sin avisos.
-- **Permisos:** se pueden guardar por proyecto en \`deno.json\`.
+- **Startup:** around 30% faster in projects with many dependencies.
+- **Bundling:** \`deno bundle\` can be used without warnings.
+- **Permissions:** they can be kept per project in \`deno.json\`.
 
-Los detalles están en [el anuncio](https://deno.com/blog/v3).`;
+The details are in [the announcement](https://deno.com/blog/v3).`;
 
-const LIST = `# Mudanza
+const LIST = `# Moving house
 
-- [ ] Pedir cajas
-- [ ] Avisar a la luz y al agua
-- [ ] Empaquetar la cocina
-- [ ] Limpiar el piso viejo
+- [ ] Order boxes
+- [ ] Tell the power and water companies
+- [ ] Pack the kitchen
+- [ ] Clean the old flat
 `;
 
 /** As long as the ones that the models write. */
 const VAULT = [
-  "par de apriete de los tornillos de culata M10 y holgura de válvulas en frío del motor de 373 cc de la moto del 2020",
-  "código de la junta de culata y de las pastillas de reglaje de válvulas",
-  "límite de deformación de la culata, altura mínima después de planear y volumen de la cámara de combustión",
+  "tightening torque of the M10 cylinder head bolts and cold valve clearance of the 373 cc engine of the 2020 motorcycle",
+  "code of the cylinder head gasket and of the valve shims",
+  "warp limit of the cylinder head, least height after skimming and volume of the combustion chamber",
 ];
 
 const THOUGHTS = [
-  "Primero, qué me piden exactamente y qué dan por hecho.",
-  "Hay dos caminos. El primero es más corto, pero falla si el cliente se va a mitad.",
-  "Repaso el segundo con un caso límite: una petición cancelada justo antes de empezar.",
-  "Aguanta. Falta comprobar que el orden de las operaciones no importa.",
-  "Lo que no tengo claro lo digo, en vez de suponerlo.",
-  "Con eso basta. Voy con la respuesta, empezando por la conclusión.",
+  "First, what exactly I am being asked and what they take for granted.",
+  "There are two ways. The first one is shorter, but it fails if the client leaves half way.",
+  "Going over the second one with an edge case: a request cancelled right before it starts.",
+  "It holds. What is left is checking that the order of the operations does not matter.",
+  "What I am not sure about I say, instead of assuming it.",
+  "That is enough. On to the answer, with the conclusion first.",
 ];
 
-const SUMMARY = `# Backend de Astral
+const SUMMARY = `# Astral's backend
 
-## Objetivo
-Que la cola no se quede colgada cuando un cliente cancela.
+## Goal
+That the queue does not get stuck when a client cancels.
 
-## Decisiones
-- Soltar el turno en \`cancel\`, una sola vez.
+## Decisions
+- Release the turn in \`cancel\`, only once.
 
-## Datos exactos
-- Puerto 8787.
+## Exact data
+- Port 8787.
 
-## Archivos creados
-Nada
+## Files created
+Nothing
 
-## Pendiente
-- Probar a cortar una petición a medias.
+## Pending
+- Try cutting a request half way.
 
-## Preferencias
-- Respuestas directas.`;
+## Preferences
+- Direct answers.`;
 
 // deno-lint-ignore no-explicit-any
 type Body = any;
@@ -142,22 +142,24 @@ export function demoOllama() {
     const offers = (name: string) => body.tools?.some((t: Body) => t.function.name === name);
     /** What it asks for in each pass, if the question needs it. */
     const plan: [string, Record<string, unknown>][] =
-      /hoy|noticia|anunciado/.test(asked) && !asked.includes("[archivo adjunto") && offers("web_search")
-        ? [["web_search", { query: "Deno 3 novedades" }], ["web_fetch", { url: "https://deno.com/blog/v3" }]]
-        : /crea|haz(me)? una lista|archivo con/.test(asked) && offers("create_file")
-        ? [["create_file", { file: "mudanza.md", content: LIST }]]
-        : /b[oó]veda|biblioteca/.test(asked) && offers("search_vault")
+      /today|news|announced/.test(asked) && !asked.includes("[attached file") && offers("web_search")
+        ? [["web_search", { query: "Deno 3 release notes" }], ["web_fetch", {
+          url: "https://deno.com/blog/v3",
+        }]]
+        : /create|make (me )?a list|file with/.test(asked) && offers("create_file")
+        ? [["create_file", { file: "moving.md", content: LIST }]]
+        : /vault|library/.test(asked) && offers("search_vault")
         ? VAULT.map((query) => ["search_vault", { query }])
-        : asked.includes("[esto es solo el principio") && offers("read_file")
-        ? [["search_files", { words: "código almacén" }], ["read_file", {
-          file: asked.match(/adjunto: ([^,]+),/)![1],
+        : asked.includes("this is only a part of it") && offers("read_file")
+        ? [["search_files", { words: "warehouse code" }], ["read_file", {
+          file: asked.match(/attached file: ([^,]+),/)![1],
           page: 57,
         }]]
         : [];
     const step = body.format ? undefined : plan[results];
 
-    const code = /c[oó]digo|error|falla|funci[oó]n|colgad|typescript|python|```/.test(last);
-    const table = /compara|tabla|impresora|precio/.test(last);
+    const code = /code|error|fails|function|stuck|typescript|python|```/.test(last);
+    const table = /compare|table|printer|price/.test(last);
     let answer = body.messages.at(-1).images ? IMAGE : code ? CODE : table ? TABLE : PLAIN;
     let thinking = body.think
       ? THOUGHTS.slice(0, { low: 2, medium: 4 }[body.think as string] ?? 6).join("\n\n")
@@ -166,16 +168,14 @@ export function demoOllama() {
       answer = plan[0]?.[0] === "web_search"
         ? NEWS
         : plan[0]?.[0] === "create_file"
-        ? "Te he dejado la lista en un archivo, para que la vayas tachando."
-        : "El código del almacén es **TORRE-5813**. Está en la página 57.";
+        ? "I have left the list in a file, for you to tick off."
+        : "The warehouse code is **TOWER-5813**. It is on page 57.";
     }
     if (step) answer = "";
-    if (last.startsWith("resume esta conversación")) [answer, thinking] = [SUMMARY, ""];
-    if (last.startsWith("escribe un título")) {
-      [answer, thinking] = [
-        code ? "La cola se queda colgada" : table ? "Elegir impresora" : "Organizar lo pendiente",
-        "",
-      ];
+    if (last.startsWith("summarize this conversation")) [answer, thinking] = [SUMMARY, ""];
+    if (body.format?.properties?.title) {
+      const title = code ? "The queue gets stuck" : table ? "Choosing a printer" : "Arranging what is left";
+      [answer, thinking] = [JSON.stringify({ title }), ""];
     }
     if (body.format?.properties?.main) {
       const difficulty = code ? 3 : table ? 2 : last.length < 25 ? 0 : 2;

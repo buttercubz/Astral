@@ -103,7 +103,7 @@ function SearchResultRow({
     </>
   );
   const className = cn(
-    "flex min-h-7 items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none transition-colors",
+    "flex min-h-7 items-center gap-2 rounded-md px-1.5 py-1 text-start outline-none transition-colors",
     result.url && "hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring",
   );
 
@@ -135,7 +135,7 @@ function SearchRow({
         <span className="min-w-0 truncate">{item.query}</span>
       </div>
       {item.results?.length ? (
-        <div className="space-y-0.5 pl-4">
+        <div className="space-y-0.5 ps-4">
           {item.results.map((result) => (
             <motion.div key={result.id} initial={enter} animate={visible} transition={transition}>
               <SearchResultRow result={result} />
@@ -149,7 +149,7 @@ function SearchRow({
           initial={enter}
           animate={visible}
           transition={transition}
-          className="px-1.5 py-1 pl-8 text-muted-foreground/55"
+          className="px-1.5 py-1 ps-8 text-muted-foreground/55"
         >
           {t("moreResults", { count: item.moreCount })}
         </motion.div>

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils.ts";
 
 /** The row shape every menu item shares. Menus add their own gap and states. */
 export const MENU_ITEM_CLASS =
-  "relative isolate flex w-full select-none items-center rounded-lg px-3 py-1.5 text-left text-sm outline-none";
+  "relative isolate flex w-full select-none items-center rounded-lg px-3 py-1.5 text-start text-sm outline-none";
 
 export interface MenuItemHighlightProps {
   /** Shared by every row of one panel, so the highlight glides between them. */

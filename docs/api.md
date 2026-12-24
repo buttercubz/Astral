@@ -1,124 +1,126 @@
-# La API
+# The API
 
-Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Authorization: Bearer astral-...`. **Nada se ignora en silencio:** lo que no se puede cumplir responde con un error que dice el campo y el motivo.
+Compatible with OpenAI's, at `http://127.0.0.1:8787/v1`. It asks for a key: `Authorization: Bearer astral-...`. **Nothing is ignored silently:** whatever cannot be done gets an error that names the field and the reason.
 
-| Ruta | Qué hace |
+| Route | What it does |
 |---|---|
-| `GET /health` | si está vivo. Con clave, además: Ollama, modelos cargados, Pictor, la cola y los problemas |
-| `GET /v1/models`, `/v1/models/<id>` | la familia, con su ventana, su tope aquí y sus niveles |
-| `POST /v1/chat/completions` | conversar, entero o en directo |
-| `GET`, `POST /v1/files` · `GET`, `DELETE /v1/files/<id>` · `GET /v1/files/<id>/content` | archivos |
-| `POST /v1/images/generations`, `/v1/images/edits` | imágenes, siempre en `b64_json` |
-| `POST /v1/audio/transcriptions`, `/v1/audio/speech` | oír y hablar |
+| `GET /health` | whether it is alive. With a key, also: Ollama, loaded models, Pictor, the queue and any problems |
+| `GET /v1/models`, `/v1/models/<id>` | the family, with the window of each model, its limit here and its levels |
+| `POST /v1/chat/completions` | chat, all at once or streamed |
+| `GET`, `POST /v1/files` · `GET`, `DELETE /v1/files/<id>` · `GET /v1/files/<id>/content` | files |
+| `POST /v1/images/generations`, `/v1/images/edits` | images, always as `b64_json` |
+| `POST /v1/audio/transcriptions`, `/v1/audio/speech` | listening and speaking |
 
-## Conversar
+## Chat
 
 ```json
 {
   "model": "astral-auto",
-  "messages": [{ "role": "user", "content": "Hola" }],
+  "messages": [{ "role": "user", "content": "Hello" }],
   "reasoning_effort": "medium",
   "stream": true,
-  "astral": { "tools": "all", "space": "<uuid de la conversación>", "events": true }
+  "astral": { "tools": "all", "space": "<uuid of the conversation>", "events": true }
 }
 ```
 
-- **Sin `model`** se usa `astral-auto`.
-- **El nivel** va en `reasoning_effort` o pegado al nombre: `astral-draco-high`. Si van los dos, manda el nombre. `none` y `minimal` valen como `low`, y `xhigh` como `extra`.
-- **El razonamiento** llega en `reasoning`, aparte de la respuesta.
-- **Imágenes** en `image_url`, como `data:` en PNG, JPEG o WebP. Astral no descarga direcciones. Un modelo que no ve responde `cannot_see` si la imagen está en la última pregunta; de las anteriores solo sabe que las hubo.
-- **Documentos** con `{"type": "file", "file": {"file_id": "..."}}`, o el archivo mismo en `file_data` y `filename`.
-- **Formato fijo** con `response_format`: `json_object` o `json_schema`.
-- **También se respetan** `temperature`, `top_p`, `presence_penalty`, `frequency_penalty`, `seed`, `stop`, `max_tokens` y `max_completion_tokens`.
-- **No se puede:** `n` mayor que 1, `logprobs`, `logit_bias`, forzar una herramienta con `tool_choice`, ni enviar audio dentro del mensaje.
-- **La cabecera `x-astral-route`** dice quién iba a contestar, con qué razonamiento y, en auto, por qué. Si Corvus se queda sin espacio y sigue Lupus, el que contestó es el de `model`.
+- **Without `model`**, `astral-auto` is used.
+- **The level** goes in `reasoning_effort` or at the end of the name: `astral-draco-high`. If both are there, the name wins. `none` and `minimal` count as `low`, and `xhigh` as `extra`.
+- **The reasoning** arrives in `reasoning`, separate from the answer.
+- **Images** go in `image_url`, as a `data:` URL in PNG, JPEG or WebP. Astral does not download addresses. A model that cannot see answers `cannot_see` if the image is in the last question; of earlier images it only knows that they were there.
+- **Documents** go as `{"type": "file", "file": {"file_id": "..."}}`, or as the file itself in `file_data` and `filename`.
+- **A fixed format** goes in `response_format`: `json_object` or `json_schema`.
+- **Also respected:** `temperature`, `top_p`, `presence_penalty`, `frequency_penalty`, `seed`, `stop`, `max_tokens` and `max_completion_tokens`.
+- **Not possible:** `n` greater than 1, `logprobs`, `logit_bias`, forcing a tool with `tool_choice`, or sending audio inside the message.
+- **The `x-astral-route` header** says who was going to answer, with how much reasoning and, in Auto, why. If Corvus runs out of room and Lupus takes over, the one that answered is the one in `model`.
 
-### Lo propio de Astral
+### Astral's own fields
 
-| Campo en `astral` | |
+| Field in `astral` | |
 |---|---|
-| `tools` | `"all"` o una lista de nombres. Sin él no hay herramientas. Ver [herramientas](herramientas.md) |
-| `space` | de qué conversación son los archivos. El mismo uuid en todas sus peticiones |
-| `compact` | `false` para que la conversación vaya entera, sin resumir |
-| `make` | `"image"` o `"edit"`, si ya se sabe que no se piden palabras. `"audio"` responde 400: todavía no se puede |
-| `search` | `true` para que mire en internet antes de contestar, aunque `tools` no lo incluya. Si no se puede, contesta igual, y el paso `web_search` llega con `ok: false` y su `why` |
-| `vault` | `true` para que mire en la [bóveda](herramientas.md#la-bóveda) antes de contestar, o una lista de nombres de bibliotecas para que mire solo en ellas. Sin él lo hace si con `tools` puede y la pregunta tiene que ver con lo que hay |
-| `libraries` | si llega a mirar, que sea solo en estas. No le obliga |
-| `voice` | `true`, `"es"` o `"en"`: la respuesta se va a decir en voz alta |
-| `events` | en directo, cuenta también lo que pasa |
+| `tools` | `"all"` or a list of names. Without it there are no tools. See [tools](tools.md) |
+| `space` | which conversation the files belong to. The same uuid in all of its requests |
+| `compact` | `false` to send the whole conversation, without summarizing it |
+| `make` | `"image"` or `"edit"`, if you already know that the request is not for words. `"audio"` answers 400: it is not possible yet |
+| `search` | `true` to make the model look on the internet before answering, even if `tools` does not include it. If it cannot, it answers anyway, and the `web_search` step arrives with `ok: false` and its `why` |
+| `vault` | `true` to make the model look in the [vault](tools.md#the-vault) before answering, or a list of library names to make it look only in those. Without this field, it looks if `tools` allows it and the question has to do with what is there |
+| `libraries` | if the model does look in the vault, it looks only in these. This does not force it to look |
+| `voice` | `true`, `"en"` or `"es"`: the answer is going to be said out loud. `true` is English |
+| `language` | the language to answer in, unless the user writes in another: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de` or `ja`. Without it, always the one of the user |
+| `events` | when streaming, also report what is happening |
 
-La respuesta trae, si hace falta, su propio `astral`: `compacted` (`from`, `to`, `file`), `tools` (cada paso, con `file` si creó algo, y `found` y `library` si miró en la bóveda) `limit` (`steps`, `time` o `repeated`, si se topó con un freno) y `read` (de cada documento que no leyó entero, `name`, `part` de 0 a 1 y `searched` si buscó palabras en todo él).
+When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, and `found` and `library` if it looked in the vault), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, and `searched` if it searched for words in all of it).
 
-### Los avisos
+### Events
 
-Con `events`, entre los trozos de la respuesta llegan otros con `choices` vacío y uno de estos en `astral`:
+With `events`, other chunks arrive between those of the answer. They have an empty `choices` and one of these in `astral`:
 
-| `event` | Lleva |
+| `event` | Carries |
 |---|---|
-| `routed` | `model`, `effort` y `why` |
-| `waiting` | nada: hay otra respuesta delante |
-| `loading` | `model` y los `seconds` que suele tardar |
+| `routed` | `model`, `effort` and `why` |
+| `waiting` | nothing: there is another answer ahead |
+| `loading` | `model` and the `seconds` that it usually takes |
 | `compacting` | `model` |
-| `tool` | `id`, `name`, `target`, `status` (`running`, `done`, `failed`) y, al acabar, `file` o `pages` |
-| `painting` | `step` y `of`. El paso 0 es hacer sitio y cargar |
+| `tool` | `id`, `name`, `target`, `status` (`running`, `done`, `failed`) and, at the end, `file` or `pages` |
+| `painting` | `step` and `of`. Step 0 is making room and loading |
 
-El último trozo trae además `speed` en `astral`: los tokens por segundo a los que escribió, contando lo que pensó.
+The last chunk also carries `speed` in `astral`: the tokens per second at which it wrote, counting what it thought.
 
-En auto, si hay algo por delante, el primer aviso no llega hasta que le toca el turno.
+In Auto, if there is something ahead in the queue, the first event does not arrive until the request gets its turn.
 
-## Imágenes
+## Images
 
-- **`quality`** elige el [nivel de FLUX 3](imagen-voz.md#quién-pinta): `low` es rápida; `medium` o `standard`, normal; `high` o `hd`, alta. `auto`, o nada, es lo que diga la interfaz. FLUX.2 solo tiene uno.
-- **`size`** manda sobre el nivel: el tamaño es ese, y el nivel solo cambia los pasos. Cada lado, un múltiplo de 16 entre 256 y 1536.
-- **Quién pinta** se elige en la interfaz, no en la petición.
-- **Con varias imágenes de partida** siempre es rápida.
+- **`quality`** chooses the [level of FLUX 3](images-and-voice.md#who-paints): `low` is fast; `medium` or `standard`, normal; `high` or `hd`, high. `auto`, or nothing, is whatever the interface says. FLUX.2 has only one level.
+- **`size`** wins over the level: the image has that size, and the level only changes the steps. Each side must be a multiple of 16 between 256 and 1536.
+- **Who paints** is chosen in the interface, not in the request.
+- **With several starting images** it is always fast.
 
-## Errores
+## Errors
 
-Con la forma de OpenAI: `{"error": {"message", "type", "param", "code"}}`.
+In the same shape as OpenAI's: `{"error": {"message", "type", "param", "code"}}`.
 
-| Estado | `code` |
+| Status | `code` |
 |---|---|
 | 400 | `invalid_json`, `invalid_value`, `unknown_parameter`, `unsupported_parameter`, `context_length_exceeded`, `rejected_by_model`, `invalid_image_url`, `invalid_image_format`, `invalid_audio_format`, `unreadable_file`, `no_image`, `cannot_see` |
-| 401 | `invalid_api_key`; en la interfaz, `no_session` |
-| 403 | `not_here`: la interfaz solo se abre en el equipo donde está Astral |
+| 401 | `invalid_api_key`; in the interface, `no_session` |
+| 403 | `not_here`: the interface only opens on the machine where Astral is |
 | 404 | `model_not_found`, `file_not_found`, `unknown_url`, `not_found` |
-| 409 | al cambiar el modelo de una constelación: `does_not_fit`, `model_not_installed`, `cannot_chat`, `does_not_load` |
-| 413 | `request_too_large`: 40 MB por mensaje, 100 por archivo, 50 en imágenes y 25 en sonido |
-| 499 | `client_closed`: quien preguntaba se ha ido. Solo se ve en el registro |
-| 500 | `internal_error`: el registro dice dónde. Al cambiar la clave de Exa, `not_kept` y `not_removed`, si el Llavero no deja |
+| 409 | when changing the model of a constellation: `does_not_fit`, `model_not_installed`, `cannot_chat`, `does_not_load` |
+| 413 | `request_too_large`: 40 MB per message, 100 per file, 50 for images and 25 for sound |
+| 499 | `client_closed`: whoever was asking has left. It is only seen in the log |
+| 500 | `internal_error`: the log says where. When changing the Exa key, `not_kept` and `not_removed`, if the system does not allow it |
 | 502 | `model_failed`, `painter_failed` |
-| 503 | `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, si Pictor no está en marcha o no tiene ningún modelo |
+| 503 | `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, if Pictor is not running or has no model |
 
-En una respuesta en directo que ya ha empezado, el error llega como un trozo más.
+In a streamed response that has already started, the error arrives as one more chunk.
 
-## Las rutas de la interfaz
+## The routes of the interface
 
-Bajo `/app`. No llevan clave: solo las puede usar la página servida por este mismo Astral (ver [seguridad](arquitectura.md#seguridad)). No son una API estable.
+Under `/app`. They take no key: only the page served by this same Astral can use them (see [security](architecture.md#security)). They are not a stable API.
 
-| Ruta | Qué hace |
+| Route | What it does |
 |---|---|
-| `GET /app/state` | modelos, ajustes, conversaciones y estado, para arrancar |
-| `GET /app/status` | memoria, cola, internet, qué se puede crear (`makes`), quién pinta y con qué niveles, y los problemas |
-| `PUT /app/settings` | guardar ajustes |
-| `PUT /app/memory/<base>` | cargar o descargar un modelo: `{"loaded": true}` |
-| `GET /app/painter` | los modelos que pintan: de cada uno, `installed`, `size`, `license`, `terms`, `accept`, `downloading`, `got` y `problem` (`no_internet`, `no_space` o `damaged`). `null` si Pictor no contesta |
-| `POST`, `DELETE /app/painter/<modelo>/download` | descargar `flux2` o `flux3`, o seguir donde iba, y cancelar. Con `accept` en la lista hay que enviar `{"accept": true}`; si no, 400 `license`. Si no cabe, 507 `no_space`; si ya baja otro, 409 `busy` |
-| `DELETE /app/painter/<modelo>` | borrarlo, o lo que haya a medias. Espera a lo que se esté pintando |
-| `GET /app/bases`, `PUT /app/models/<id>/base` | qué modelos se pueden elegir, y elegir uno: `{"ollama": "gemma4:e4b"}`, o `null` para el de fábrica |
-| `POST /app/voice` | abrir (`{"on": true, "model", "language"}`), mantener o cerrar una conversación hablada |
-| `PUT`, `DELETE /app/web/key` | poner (`{"key": "..."}`) o quitar la clave de Exa. Responde con `key`, `credit`, `hint`, sus cuatro últimos caracteres, y `usage`: `searches`, `pages` y `dollars` del mes, desde `since`. Si no vale, 400 `bad_key`; si Exa no contesta, 502 `unreachable`, y sigue la de antes |
-| `GET`, `PUT`, `DELETE /app/conversations/<id>` | una conversación |
-| `PUT /app/conversations/<id>/messages/<id>` | un mensaje |
-| `POST /app/answers` | pedir una respuesta que se guarda y sigue sola: `{"talk", "id", "parent", "at", "request"}`, con lo mismo que `/v1/chat/completions` en `request`. Llega en directo |
-| `GET`, `DELETE /app/answers/<id>` | seguir una que ya ha empezado, desde el principio, o pararla. 404 si ya acabó |
-| `GET`, `POST /app/conversations/<id>/files` | sus archivos |
-| `GET /app/files/<id>` | un archivo. Admite `Range`, que Safari exige para reproducir un vídeo |
-| `GET`, `POST /app/vault` | lo que hay en la bóveda y cómo va cada cosa, y añadir: `?name=` y `library=` |
-| `PUT`, `DELETE /app/vault/<id>` | cambiarlo de biblioteca (`{"library": "<id>"}` o `null`), o borrarlo |
-| `PUT /app/vault/<id>/parts/<n>?of=&start=` | la imagen de una página o un trozo de una grabación. Vacío si no se pudo hacer |
-| `GET /app/vault/<id>/file`, `/text` | el original, y lo que se ha entendido de él |
-| `POST /app/vault/libraries`, `PUT`, `DELETE /app/vault/libraries/<id>` | crear una biblioteca, cambiarle el nombre (`{"name"}`) o borrarla |
-| `PUT /app/order` | el orden a mano |
-| `GET /app/search?q=` | buscar en todas |
-| `GET /app/summaries/<archivo>` | un resumen |
+| `GET /app/state` | models, settings, conversations and status, to start up |
+| `GET /app/status` | memory, queue, internet, what can be created (`makes`), who paints and with which levels, and any problems |
+| `PUT /app/settings` | save settings |
+| `PUT /app/memory/<base>` | load or unload a model: `{"loaded": true}` |
+| `GET /app/painter` | the models that paint. For each one: `installed`, `size`, `license`, `terms`, `accept`, `downloading`, `got` and `problem` (`no_internet`, `no_space` or `damaged`). `null` if Pictor does not answer |
+| `POST`, `DELETE /app/painter/<model>/download` | download `flux2` or `flux3`, or resume where it was, and cancel. If the list shows `accept`, you have to send `{"accept": true}`; otherwise, 400 `license`. If it does not fit, 507 `no_space`; if another one is already downloading, 409 `busy` |
+| `DELETE /app/painter/<model>` | delete it, or whatever has been downloaded so far. It waits for anything being painted |
+| `GET /app/bases`, `PUT /app/models/<id>/base` | which models can be chosen, and choosing one: `{"ollama": "gemma4:e4b"}`, or `null` for the suggested one |
+| `POST /app/voice` | open (`{"on": true, "model", "language"}`), keep alive or close a spoken conversation |
+| `PUT`, `DELETE /app/web/key` | set (`{"key": "..."}`) or remove the Exa key. It answers with `key`, `credit`, `hint`, which is its last four characters, and `usage`: `searches`, `pages` and `dollars` of the month, counted from `since`. If the key is not valid, 400 `bad_key`; if Exa does not answer, 502 `unreachable`, and the previous key stays |
+| `GET`, `PUT`, `DELETE /app/conversations/<id>` | a conversation |
+| `PUT /app/conversations/<id>/messages/<id>` | a message |
+| `POST /app/answers` | ask for an answer that is saved and goes on by itself: `{"talk", "id", "parent", "at", "request"}`, with the same as `/v1/chat/completions` in `request`. It is streamed |
+| `GET`, `DELETE /app/answers/<id>` | follow one that has already started, from the beginning, or stop it. 404 if it has already ended |
+| `GET`, `POST /app/conversations/<id>/files` | its files |
+| `GET /app/files/<id>` | a file. It accepts `Range`, which Safari requires to play a video |
+| `GET`, `POST /app/vault` | what is in the vault and how each item is going, and adding: `?name=` and `library=` |
+| `PUT`, `DELETE /app/vault/<id>` | move it to another library (`{"library": "<id>"}` or `null`), or delete it |
+| `PUT /app/vault/<id>/parts/<n>?of=&start=` | the image of a page or a piece of a recording. Empty if it could not be made |
+| `PUT /app/vault/<id>/problem` | say that a document could not be read, or could not be drawn |
+| `GET /app/vault/<id>/file`, `/text` | the original, and what has been understood from it |
+| `POST /app/vault/libraries`, `PUT`, `DELETE /app/vault/libraries/<id>` | create a library, rename it (`{"name"}`) or delete it |
+| `PUT /app/order` | the manual order |
+| `GET /app/search?q=` | search in all of them |
+| `GET /app/summaries/<file>` | a summary |

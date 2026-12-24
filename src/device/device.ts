@@ -35,7 +35,7 @@ export class Device {
   about(): string | undefined {
     if (!this.#last && Date.now() - this.#askedAt > ASK_AGAIN_MS) this.look().catch(() => {});
     const { model, chip, memory, system } = this.#last ?? {};
-    return [model, chip, memory && `${whole(memory)} de memoria`, system].filter(Boolean).join(", ") ||
+    return [model, chip, memory && `${whole(memory)} of memory`, system].filter(Boolean).join(", ") ||
       undefined;
   }
 

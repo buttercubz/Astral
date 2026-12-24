@@ -181,7 +181,7 @@ function Row({ name, weights, chosen, waits, deleting, onChoose, onStart, onCanc
         )}
       </div>
       {half && (
-        <div className="mt-2 pl-[30px]">
+        <div className="mt-2 ps-[30px]">
           <div
             role="progressbar"
             aria-label={say("downloadOf", { name: called })}
@@ -214,7 +214,7 @@ function Row({ name, weights, chosen, waits, deleting, onChoose, onStart, onCanc
             {downloading
               ? <Button onClick={onCancel} disabled={waits} className={small}>{say("cancel")}</Button>
               : (
-                <span className="ml-auto flex gap-2">
+                <span className="ms-auto flex gap-2">
                   <Button onClick={onDelete} disabled={waits} className={small}>{say("discard")}</Button>
                   <Button onClick={onStart} disabled={waits} className={small}>{say("goOn")}</Button>
                 </span>

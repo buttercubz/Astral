@@ -59,6 +59,7 @@ const schema = (kind: Make) => ({
  */
 const REST = `name is a title of two to five words, in the language of the user.
 words is one short sentence for the user, in their language, for when the picture is ready. Offer to change something. Do not describe it.`;
+// In several languages, so that it is seen that the picture is always ordered in English and the rest is in theirs.
 const NEW =
   `You prepare orders for a painter who has not read the conversation. Do not answer the user. Reply only with the JSON.
 
@@ -66,7 +67,9 @@ prompt is in English: one to three sentences with the picture the last message w
 ${REST}
 shape: landscape for scenery and wide scenes, portrait for people standing, posters and phone wallpapers, square for the rest. If the user asks for one, that one.
 
-Example: "dibujame un barco en una tormenta" -> {"prompt":"An old sailing ship among huge waves in a storm at sea, dark clouds, a ray of light on the sails, dramatic oil painting.","name":"Barco en la tormenta","words":"Aquí tienes tu barco. ¿Quieres que cambie algo?","shape":"landscape"}`;
+Examples:
+"draw me a ship in a storm" -> {"prompt":"An old sailing ship among huge waves in a storm at sea, dark clouds, a ray of light on the sails, dramatic oil painting.","name":"Ship in the storm","words":"Here is your ship. Shall I change anything?","shape":"landscape"}
+"hazme un retrato de una astronauta" -> {"prompt":"Portrait of a woman astronaut with her helmet under her arm, a starry sky behind her, soft side light, realistic photo.","name":"Retrato de una astronauta","words":"Aquí la tienes. ¿Quieres que cambie algo?","shape":"portrait"}`;
 const CHANGE =
   `You prepare orders for a retoucher who already has the picture and has not read the conversation. Do not answer the user. Reply only with the JSON.
 
@@ -74,14 +77,14 @@ prompt is in English: only what the last message wants changed, as an order. End
 ${REST}
 
 Examples:
-user: ponle un sombrero azul al gato
-{"prompt":"Put a blue hat on the cat. Keep everything else the same.","name":"Gato con sombrero azul","words":"Ya lleva su sombrero. ¿Cambio algo más?"}
+user: put a blue hat on the cat
+{"prompt":"Put a blue hat on the cat. Keep everything else the same.","name":"Cat with a blue hat","words":"It has its hat now. Anything else?"}
 user: ponle ruedas grandes al coche
 assistant: Listo, ya las tiene. ¿Algo más?
 user: mejor pequeñas
 {"prompt":"Make the wheels of the car small. Keep everything else the same.","name":"Coche de ruedas pequeñas","words":"Hecho, ahora son pequeñas. ¿Algo más?"}
-user: que parezca de dia
-{"prompt":"Change the scene to daytime, with bright daylight. Keep everything else the same.","name":"A plena luz del día","words":"Listo, ya es de día. ¿Quieres otro cambio?"}`;
+user: fais comme s'il faisait jour
+{"prompt":"Change the scene to daytime, with bright daylight. Keep everything else the same.","name":"En plein jour","words":"Voilà, il fait jour. Autre chose ?"}`;
 
 const RULES = { image: NEW, edit: CHANGE };
 
@@ -168,7 +171,7 @@ export class Studio {
     const base = baseOf(who);
     const { think } = models[who].efforts.low;
     const last = messages.findLast((m) => m.role === "user")?.content ?? "";
-    const own = last.replace(/^\[Archivo adjunto: .*\]$/gm, "").trim().slice(0, 2_000) || "?";
+    const own = last.replace(/^\[Attached file: .*\]$/gm, "").trim().slice(0, 2_000) || "?";
     const { limit } = await this.catalog.about(base);
     await this.scheduler.makeRoom(base, ROOM_TOKENS, signal);
     const talk = messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.content).slice(-6)
@@ -195,7 +198,7 @@ export class Studio {
     } catch {
       signal.throwIfAborted();
       const name = own.split(/\s+/).slice(0, 5).join(" ");
-      return { prompt: own, name, words: "Aquí lo tienes.", shape: "square" };
+      return { prompt: own, name, words: "Here it is.", shape: "square" };
     }
   }
 

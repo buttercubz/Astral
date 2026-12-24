@@ -48,7 +48,7 @@ import type { Say } from "./strings.ts";
 import { focus, IconButton, useDesk, useMedia, useSay } from "./ui.tsx";
 
 const row = cn(
-  "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[15px] transition-colors hover:bg-foreground/[0.05] max-sm:h-11",
+  "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-start text-[15px] transition-colors hover:bg-foreground/[0.05] max-sm:h-11",
   focus,
 );
 
@@ -121,9 +121,9 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
   return (
     <aside
       aria-label={say("conversation")}
-      className="astral-glass relative flex h-full w-full flex-col border-r border-border [--glass:color-mix(in_oklab,var(--side)_70%,transparent)] max-md:[--glass:color-mix(in_oklab,var(--side)_88%,transparent)]"
+      className="astral-glass relative flex h-full w-full flex-col border-e border-border [--glass:color-mix(in_oklab,var(--side)_70%,transparent)] max-md:[--glass:color-mix(in_oklab,var(--side)_88%,transparent)]"
     >
-      <div className="flex h-15 shrink-0 items-center gap-2.5 pr-2 pl-5">
+      <div className="flex h-15 shrink-0 items-center gap-2.5 pe-2 ps-5">
         <Constellation name={null} size={19} />
         <span className="font-display flex-1 text-[1.375rem]">Astral</span>
         <IconButton label={say("hideMenu")} onClick={onHide} className="max-md:hidden">
@@ -252,7 +252,7 @@ function Item({ talk, current, onOpen, onRename, onRemove }: {
             aria-current={current ? "page" : undefined}
             className={cn(
               row,
-              "pr-9 aria-[current=page]:bg-foreground/[0.07]",
+              "pe-9 aria-[current=page]:bg-foreground/[0.07]",
               talk.snippet && "h-auto py-2 max-sm:h-auto",
             )}
           >
@@ -262,7 +262,7 @@ function Item({ talk, current, onOpen, onRename, onRemove }: {
               className={cn("shrink-0", live[talk.id] && "animate-pulse")}
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate">{talk.title}</span>
+              <span dir="auto" className="block truncate">{talk.title}</span>
               {talk.snippet && (
                 <span className="block truncate text-sm text-muted-foreground">{marked(talk.snippet)}</span>
               )}
@@ -284,7 +284,7 @@ function Item({ talk, current, onOpen, onRename, onRemove }: {
             type="button"
             aria-label={say("more", { name: talk.title })}
             className={cn(
-              "absolute inset-y-0 right-1 my-auto grid size-7 place-items-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/[0.08] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 max-sm:right-0 max-sm:size-11 pointer-fine:opacity-0",
+              "absolute inset-y-0 end-1 my-auto grid size-7 place-items-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/[0.08] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 max-sm:end-0 max-sm:size-11 pointer-fine:opacity-0",
               focus,
             )}
           >
@@ -355,7 +355,7 @@ function Movable({ talks, item, titleOf, aside }: {
         return (
           <div key={id} className="contents">
             {title && (
-              <div className="mt-4 flex h-8 items-center justify-between pl-2.5 text-[13px] text-muted-foreground first:mt-2">
+              <div className="mt-4 flex h-8 items-center justify-between ps-2.5 text-[13px] text-muted-foreground first:mt-2">
                 <h2>{title}</h2>
                 {i === 0 && aside}
               </div>

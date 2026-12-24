@@ -212,7 +212,7 @@ export function AgentActivity({
           aria-expanded={expanded}
           aria-controls={contentId}
           onClick={toggle}
-          className="group flex h-7 max-sm:h-11 min-w-0 items-center gap-1.5 rounded-full text-left font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="group flex h-7 max-sm:h-11 min-w-0 items-center gap-1.5 rounded-full text-start font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <span className="truncate">
             {renderCompletedStatus
@@ -240,7 +240,7 @@ export function AgentActivity({
         <div
           ref={viewportRef}
           className={cn(
-            "scrollbar-hide pr-1",
+            "scrollbar-hide pe-1",
             capped && expanded && !working ? "overflow-y-auto" : "overflow-y-hidden",
           )}
           style={{ height: viewportHeight, maskImage, WebkitMaskImage: maskImage }}

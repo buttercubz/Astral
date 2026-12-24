@@ -56,7 +56,7 @@ async function open() {
   return { astral, folder, fake, painter, page, cookie, call, send, get, close };
 }
 
-const chat = { model: "astral-lupus", messages: [{ role: "user", content: "hola" }] };
+const chat = { model: "astral-lupus", messages: [{ role: "user", content: "hello" }] };
 const id = () => crypto.randomUUID();
 const user = (content: string, parent: string | null = null, at = 1) => ({
   parent,
@@ -90,39 +90,39 @@ test("the page gets in without a key, and only the page", async ({ page, cookie,
 
 test("conversations are kept with all their branches, and found by any word", async ({ send, get }) => {
   const [talk, one, two, other] = [id(), id(), id(), id()];
-  const row = { title: "Zorro en la nieve", leaf: two, model: "astral-lupus", updated: 5, pinned: 0 };
+  const row = { title: "Fox in the snow", leaf: two, model: "astral-lupus", updated: 5, pinned: 0 };
   assertEquals((await send("PUT", `/app/conversations/${talk}`, row)).status, 204);
-  await send("PUT", `/app/conversations/${talk}/messages/${one}`, user("Háblame del camión rojo"));
-  const answer = { ...user("Es rápido", one, 2), role: "assistant", extra: { model: "astral-lupus" } };
+  await send("PUT", `/app/conversations/${talk}/messages/${one}`, user("Tell me about the red truck"));
+  const answer = { ...user("It is fast", one, 2), role: "assistant", extra: { model: "astral-lupus" } };
   await send("PUT", `/app/conversations/${talk}/messages/${two}`, answer);
   await send("PUT", `/app/conversations/${talk}/messages/${other}`, {
     ...answer,
-    content: "Es lento",
+    content: "It is slow",
     at: 3,
   });
 
   const { conversation, messages } = await (await get(`/app/conversations/${talk}`)).json();
   assertEquals([conversation.title, conversation.leaf], [row.title, two]);
   assertEquals(messages.map((m: { content: string }) => m.content), [
-    "Háblame del camión rojo",
-    "Es rápido",
-    "Es lento",
+    "Tell me about the red truck",
+    "It is fast",
+    "It is slow",
   ]);
   assertEquals(messages[1].extra, { model: "astral-lupus" });
 
   const search = async (q: string) =>
     (await (await get(`/app/search?q=${encodeURIComponent(q)}`)).json()).length;
   assertEquals([
-    await search("camion"),
-    await search("rojo hab"),
-    await search("nieve"),
-    await search("azul"),
+    await search("truck"),
+    await search("red tel"),
+    await search("snow"),
+    await search("blue"),
   ], [1, 1, 1, 0]);
   assertEquals(await search(`" OR * (`), 0);
 
   assertEquals((await send("DELETE", `/app/conversations/${talk}`)).status, 204);
   assertEquals((await get(`/app/conversations/${talk}`)).status, 404);
-  assertEquals(await search("camion"), 0);
+  assertEquals(await search("truck"), 0);
 });
 
 test("deleting a conversation takes its files and its summary with it", async ({ send, get, folder, astral, fake }) => {
@@ -166,7 +166,7 @@ test("deleting a conversation takes its files and its summary with it", async ({
   const summaries = () =>
     [...Deno.readDirSync(folder)].filter((f) => f.name.endsWith(".md")).map((f) => f.name);
   assertEquals(summaries().length, 1);
-  assertMatch(await (await get(`/app/summaries/${encodeURIComponent(summaries()[0])}`)).text(), /^# Viaje/);
+  assertMatch(await (await get(`/app/summaries/${encodeURIComponent(summaries()[0])}`)).text(), /^# Trip/);
   assertEquals((await get("/app/summaries/..%2Findex.html")).status, 404);
 
   await send("DELETE", `/app/conversations/${talk}`);
@@ -291,10 +291,13 @@ test("a spoken conversation begins with everything loaded and read, and ends as 
   };
   assertEquals((await (await get("/app/status")).json()).makes.voice, true);
   assertEquals(await voice({ on: true, model: "astral-auto" }), [200, true]);
-  assertEquals([...fake.loaded.keys()].sort(), ["gemma4:26b", "lfm3-audio", "phonon:es"]);
+  assertEquals([...fake.loaded.keys()].sort(), ["gemma4:26b", "lfm3-audio", "phonon:en"]);
   assertEquals(fake.chats.map((c) => c.options.num_predict), [1]);
 
-  const chat = { messages: [{ role: "user", content: "¿qué tal?" }], astral: { voice: true, tools: "all" } };
+  const chat = {
+    messages: [{ role: "user", content: "how are you?" }],
+    astral: { voice: true, tools: "all" },
+  };
   await (await send("POST", "/v1/chat/completions", chat)).text();
   const [rehearsal, real] = fake.chats;
   assertEquals(real.messages[0], rehearsal.messages[0], "what it has read is what it needs");
@@ -313,9 +316,9 @@ test("a voice note is kept with the conversation, and the models only get what i
   const space = id();
   const wav = new Uint8Array(44 + 2_000);
   wav.set(header(16_000, 2_000));
-  const sent = await send("POST", `/app/conversations/${space}/files?name=nota.wav`, wav);
+  const sent = await send("POST", `/app/conversations/${space}/files?name=note.wav`, wav);
   const note = await sent.json();
-  assertEquals([sent.status, note.name], [200, "nota.wav"]);
+  assertEquals([sent.status, note.name], [200, "note.wav"]);
   const heard = await get(`/app/files/${note.id}`);
   assertEquals([heard.headers.get("content-type"), await heard.bytes()], ["audio/wav", wav]);
 
@@ -328,7 +331,7 @@ test("a voice note is kept with the conversation, and the models only get what i
   fake.script = [{ calls: [["list_files", {}]] }, { content: "Una lista." }];
   assertEquals((await ask()).includes("read_file"), true);
   assertMatch(fake.chats.at(-1).messages.at(-1).content, /lista\.txt/);
-  assertEquals(fake.chats.at(-1).messages.at(-1).content.includes("nota.wav"), false);
+  assertEquals(fake.chats.at(-1).messages.at(-1).content.includes("note.wav"), false);
 
   const wrong = await send("POST", `/app/conversations/${space}/files?name=otra.wav`, new Uint8Array(50));
   assertEquals([wrong.status, (await wrong.json()).error.code], [400, "unreadable_file"]);
@@ -376,9 +379,9 @@ test("an answer goes on and is kept although the page leaves", async ({ fake, se
   while ((await last()).extra.end === "lost") await new Promise((resolve) => setTimeout(resolve, 10));
   assertEquals(fake.stopped, 0);
   const { id: kept, parent, content, extra } = await last();
-  assertEquals([kept, parent, content], [answer, order.parent, "¡Hola señor!"]);
+  assertEquals([kept, parent, content], [answer, order.parent, "Hello there!"]);
   assertEquals([extra.end, extra.model, extra.effort, extra.tokens], ["stop", "astral-lupus", "medium", 27]);
-  assertEquals([extra.reasoning, extra.speed], ["Pienso. ", 50], "7 tokens in 140 ms");
+  assertEquals([extra.reasoning, extra.speed], ["I think. ", 50], "7 tokens in 140 ms");
   assertEquals((await get(`/app/answers/${answer}`)).status, 404, "it is over");
   const { conversation } = await (await get(`/app/conversations/${talk}`)).json();
   assertEquals(conversation.model, "astral-lupus");
@@ -392,7 +395,7 @@ test("coming back to an answer gives what there was and what is to come, once", 
   assertEquals(chunks.filter((c) => c.astral?.event === "so_far").length, 1);
   const { message } = chunks.find((c) => c.astral?.event === "so_far").astral;
   const rest = chunks.map((c) => c.choices[0]?.delta.content ?? "").join("");
-  assertEquals(message.content + rest, "¡Hola señor!");
+  assertEquals(message.content + rest, "Hello there!");
   assertEquals(message.extra.end, undefined);
   assertEquals(chunks.find((c) => c.choices[0]?.finish_reason).astral.speed, 50);
 });

@@ -19,7 +19,7 @@ export const shapes: Record<Name, Shape> = {
   "lupus": {
     "stars": [5420, 5521, 5731, 5654, 5666, 5596, 5891, 5657, 5828],
     "lines": [[5, 0], [0, 1], [1, 3], [3, 2], [2, 6], [2, 4], [4, 5], [3, 7], [7, 8], [8, 6]],
-    "names": ["Alfa", "Beta", "Gamma", "Delta", "Épsilon", "Zeta", "Eta", "Fi", "Ji"],
+    "names": ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Phi", "Chi"],
   },
   "draco": {
     "stars": [6629, 6457, 6478, 6612, 7182, 7424, 6797, 6317, 6047, 5903, 5678, 5224, 4751, 4409],
@@ -46,7 +46,7 @@ export const shapes: Record<Name, Shape> = {
       "Grumium",
       "Altais",
       "Tyl",
-      "Ji",
+      "Chi",
       "Aldhibah",
       "Athebyne",
       "Theta",
@@ -79,17 +79,17 @@ export const shapes: Record<Name, Shape> = {
   },
 };
 export const famous: Record<string, number> = {
-  "Sirio": 2474,
+  "Sirius": 2474,
   "Vega": 6912,
-  "Arturo": 5279,
+  "Arcturus": 5279,
   "Altair": 7444,
   "Rigel": 1727,
   "Betelgeuse": 2077,
   "Antares": 6077,
   "Deneb": 7806,
-  "Espiga": 5018,
+  "Spica": 5018,
   "Capella": 1741,
-  "Polar": 766,
+  "Polaris": 766,
   "Canopus": 2298,
   "Fomalhaut": 8618,
 };

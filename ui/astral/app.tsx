@@ -39,7 +39,7 @@ import { Kept } from "./window.tsx";
 import { keeper } from "./vault/keeper.ts";
 import { Vault } from "./vault/vault.tsx";
 import { Voice } from "./voice.tsx";
-import { languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
+import { directionOf, languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
 import { IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
 
 export function App() {
@@ -47,6 +47,7 @@ export function App() {
   const language = languageOf(settings.language);
   const say = useMemo(() => {
     document.documentElement.lang = language; // before anything is drawn: numbers look at it
+    document.documentElement.dir = directionOf(language);
     return speaker(language);
   }, [language]);
   const pieces = useMemo(() => piecesIn(say), [say]);
@@ -260,7 +261,7 @@ function Page() {
   const branch = open && messages[open] ? path(messages[open], talk?.leaf ?? null) : [];
   const last = branch.findLast((m) => m.extra.tokens && m.extra.model);
   const limit = models.find((m) => m.id === last?.extra.model)?.limit;
-  const down = lost ? "lost" : status && !status.running ? "ollamaDown" : null;
+  const down = lost ? "lost" : status && !status.running ? "ollamaDown" : status?.empty ? "empty" : null;
 
   const answering = !!Object.keys(live).length;
   return (
@@ -308,9 +309,9 @@ function Page() {
           <div
             // Out of sight it is also out of the way of the keyboard.
             className={cn(
-              "pointer-events-auto z-40 h-full w-[17rem] transition-[translate,visibility] duration-500 ease-out max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:w-[min(20rem,88vw)] max-md:duration-300",
-              !menu && "max-md:invisible max-md:-translate-x-full",
-              hidden && "md:invisible md:-translate-x-full",
+              "pointer-events-auto z-40 h-full w-[17rem] transition-[translate,visibility] duration-500 ease-out max-md:fixed max-md:inset-y-0 max-md:start-0 max-md:w-[min(20rem,88vw)] max-md:duration-300",
+              !menu && "max-md:invisible max-md:-translate-x-full max-md:rtl:translate-x-full",
+              hidden && "md:invisible md:-translate-x-full md:rtl:translate-x-full",
             )}
           >
             <Sidebar
@@ -396,6 +397,11 @@ function Page() {
                 <AlertTitle>{down && say(down)}</AlertTitle>
                 <AlertDescription className="text-muted-foreground">
                   {down && say(`${down}Text`)}
+                  {down === "empty" && (
+                    <code dir="ltr" className="mt-1.5 block font-mono text-[13px] text-foreground select-all">
+                      ollama pull gemma4:e4b
+                    </code>
+                  )}
                 </AlertDescription>
               </AlertContent>
             </Alert>
@@ -495,7 +501,7 @@ function Arriving() {
       </p>
       <button
         type="button"
-        className="pointer-events-auto absolute right-4 bottom-4 h-11 rounded-xl px-4 text-[15px] text-[#b9c6ca] transition-colors hover:text-white"
+        className="pointer-events-auto absolute end-4 bottom-4 h-11 rounded-xl px-4 text-[15px] text-[#b9c6ca] transition-colors hover:text-white"
       >
         {say("skip")}
       </button>

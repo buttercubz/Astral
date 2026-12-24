@@ -518,7 +518,7 @@ export function CommandPalette({
                               onMouseEnter={() => moveTo(it.id)}
                               onClick={() => select(it)}
                               className={cn(
-                                "absolute top-0 left-0 isolate flex w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors duration-150",
+                                "absolute top-0 left-0 isolate flex w-full items-center gap-3 rounded-lg px-3 text-start text-sm transition-colors duration-150",
                                 isActive
                                   ? "text-foreground"
                                   : "text-muted-foreground",
@@ -576,7 +576,7 @@ export function CommandPalette({
                         </span>
                       </>
                     )}
-                    <span className="ml-auto inline-flex items-center gap-4">
+                    <span className="ms-auto inline-flex items-center gap-4">
                       {recentItems.length ? (
                         <button
                           type="button"

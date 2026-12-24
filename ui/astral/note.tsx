@@ -126,7 +126,7 @@ export function Recording(props: {
         title={say("sendNote")}
         onClick={() => finish(true)}
         className={cn(
-          "ml-1 grid size-10 shrink-0 place-items-center rounded-full bg-tone text-background transition-colors disabled:bg-foreground/[0.07] disabled:text-muted-foreground max-sm:size-11",
+          "ms-1 grid size-10 shrink-0 place-items-center rounded-full bg-tone text-background transition-colors disabled:bg-foreground/[0.07] disabled:text-muted-foreground max-sm:size-11",
           focus,
         )}
       >

@@ -35,7 +35,7 @@ export class FakeExa {
   results = [{
     title: "Deno 3",
     url: "https://deno.com/blog/v3",
-    text: "Deno 3 sale hoy. Más en https://docs.deno.com/3",
+    text: "Deno 3 is out today. More at https://docs.deno.com/3",
   }];
   page = { title: "Deno 3", text: "Todo lo nuevo.", links: ["https://deno.com/install"] };
   // deno-lint-ignore no-explicit-any

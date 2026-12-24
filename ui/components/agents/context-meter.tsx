@@ -94,7 +94,7 @@ const CONTENT_OUT = { duration: 0.12, ease: EASE_OUT } as const;
 const PILL_RADIUS = 16;
 const PANEL_RADIUS = 16;
 // The pill and the panel's header share this row, so the morph is seamless.
-const ROW = "flex h-8 items-center gap-1.5 pr-3 pl-2 text-xs font-medium";
+const ROW = "flex h-8 items-center gap-1.5 pe-3 ps-2 text-xs font-medium";
 
 // Ring geometry, in px: a 16px icon with a 2px stroke.
 const RING = 16;
@@ -208,7 +208,7 @@ function MeterBar({ segments, ends, fill, springIn }: MeterBarProps) {
           animate={{ x: `${ends[index] * 100}%` }}
           transition={{ ...fill, delay: delay(index) }}
         >
-          <span className="absolute inset-y-0 -left-px w-0.5 bg-background" />
+          <span className="absolute inset-y-0 -start-px w-0.5 bg-background" />
         </motion.div>
       ))}
     </div>
@@ -317,14 +317,14 @@ export function ContextMeter({
   const anchor = cn(
     "absolute",
     side === "top" ? "bottom-0" : "top-0",
-    align === "start" ? "left-0" : "right-0",
+    align === "start" ? "start-0" : "end-0",
   );
 
   const pillContent = (
     <>
       <Ring progress={progress} level={level} />
       {/* Fixed width so 9% and 100% take the same room and nothing shifts. */}
-      <span className="w-[4ch] text-right tabular-nums">{percent}%</span>
+      <span className="w-[4ch] text-end tabular-nums">{percent}%</span>
     </>
   );
   // Points the way the panel folds back: down toward a pill below it, up otherwise.
@@ -478,7 +478,7 @@ export function ContextMeter({
                             <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", shade(index))} />
                             <span className="min-w-0 flex-1 truncate">{segment.label}</span>
                             <span className="text-muted-foreground tabular-nums">{formatTokens(tokens)}</span>
-                            <span className="w-[4ch] text-right text-muted-foreground tabular-nums">
+                            <span className="w-[4ch] text-end text-muted-foreground tabular-nums">
                               {limit > 0 ? Math.round((tokens / limit) * 100) : 0}%
                             </span>
                           </motion.li>
@@ -488,7 +488,7 @@ export function ContextMeter({
                         <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-border" />
                         <span className="min-w-0 flex-1 truncate">{t("free")}</span>
                         <span className="tabular-nums">{formatTokens(Math.max(0, limit - used))}</span>
-                        <span className="w-[4ch] text-right tabular-nums">{100 - percent}%</span>
+                        <span className="w-[4ch] text-end tabular-nums">{100 - percent}%</span>
                       </motion.li>
                     </ul>
 

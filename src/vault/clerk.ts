@@ -12,6 +12,7 @@ import type { Catalog } from "../engine/catalog.ts";
 import { type Ollama, OllamaError, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
 import { sounds } from "../voice/wav.ts";
+import { type Language, LANGUAGES } from "../engine/language.ts";
 import { pieces } from "./pieces.ts";
 import { kindOf, type Part, type Vault } from "./vault.ts";
 
@@ -23,13 +24,13 @@ const WRITTEN = 80;
 const PICTURE_TOKENS = 3_500, OUTPUT_TOKENS = 1_600;
 
 const TABLES =
-  "Esta es una página de un documento. Escribe, para que un buscador la encuentre, lo que hay en ella que no es texto corrido: tablas, con todas sus filas y cifras; gráficos, con lo que miden y sus valores; esquemas, fotos, sellos y anotaciones a mano. Copia cifras y nombres tal cual y no inventes nada. No comentes la página. Si solo hay texto corrido, contesta solo NADA.";
+  "This is a page of a document. Write, so that a search can find it, what is on it besides running text: tables, with all their rows and figures; charts, with what they measure and their values; diagrams, photos, stamps and handwritten notes. Write it in the language of the page. Copy figures and names exactly and do not make anything up. Do not comment on the page. If there is only running text, answer just NOTHING.";
 const SCAN =
-  "Copia todo el texto que se lea en esta página, tal cual y en orden, sin comentar nada ni decir que es una página. Si además hay tablas, gráficos, fotos, sellos o firmas, descríbelos al final en pocas frases. No inventes lo que no se lea.";
+  "Copy all the text that can be read on this page, exactly and in order, without commenting on anything or saying that it is a page. If there are also tables, charts, photos, stamps or signatures, describe them at the end in a few sentences, in the language of the page. Do not make up what cannot be read.";
 const PICTURE =
-  "Describe esta imagen para que un buscador la encuentre: qué es, qué se ve, quién o qué aparece, dónde y cómo. Después copia tal cual todo el texto, los nombres y las cifras que se lean. No inventes nada.";
+  "Describe this image so that a search can find it: what it is, what is seen in it, who or what appears, where and how. Then copy exactly all the text, names and figures that can be read. Do not make anything up.";
 const ABOUT =
-  "Di en una sola línea, de menos de quince palabras, qué es este documento y de qué trata. Escribe solo esa línea, en el idioma del documento, sin repetir el nombre del archivo.";
+  "Say in a single line, of under fifteen words, what this document is and what it is about. Write only that line, in the language of the document, without repeating the name of the file.";
 
 export class Clerk {
   #timer?: ReturnType<typeof setInterval>;
@@ -48,6 +49,8 @@ export class Clerk {
       usual: QUIET_MS,
       another: QUIET_WITH_ANOTHER_MS,
     },
+    /** What the user has chosen for the page. A picture has no language of its own. */
+    readonly chosen: () => Language | undefined = () => undefined,
   ) {}
 
   start() {
@@ -135,11 +138,11 @@ export class Clerk {
     for (let item; !signal.aborted && (item = this.#nameless());) {
       const { text } = this.vault.open(item, 0, 3_000);
       const line = await this.#ask(
-        `Archivo: ${item.name}\n\n${text.slice(0, 4_000)}\n\n${ABOUT}`,
+        `File: ${item.name}\n\n${text.slice(0, 4_000)}\n\n${ABOUT}`,
         [],
         signal,
       );
-      this.vault.describe(item.id, line.split("\n")[0].replace(/^["«]|["»]$/g, "").slice(0, 200));
+      this.vault.describe(item.id, line.split("\n")[0].replace(/^["«“„]|["»”]$/g, "").slice(0, 200));
     }
   }
 
@@ -170,11 +173,12 @@ export class Clerk {
   ): Promise<string> {
     const own = this.vault.texts(this.vault.get(item)!).filter((t) => t.source === "text" && t.place === n)
       .map((t) => t.text).join("\n");
-    const page = kindOf(name) === "pdf";
-    const said = await this.#ask(!page ? PICTURE : written < WRITTEN ? SCAN : TABLES, [
+    const page = kindOf(name) === "pdf", chosen = this.chosen();
+    const picture = chosen ? `${PICTURE} Write in ${LANGUAGES[chosen]}.` : PICTURE;
+    const said = await this.#ask(!page ? picture : written < WRITTEN ? SCAN : TABLES, [
       bytes.toBase64(),
     ], signal);
-    return /^\W*nada\W*$/i.test(said) || repeats(said, own) ? "" : said;
+    return /^\W*nothing\W*$/i.test(said) || repeats(said, own) ? "" : said;
   }
 
   async #hear(wav: Uint8Array<ArrayBuffer>, signal: AbortSignal): Promise<string> {

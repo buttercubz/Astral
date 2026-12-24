@@ -109,8 +109,8 @@ export class Shelf {
   ): Promise<{ file: StoredFile; replaced: boolean }> {
     const before = this.#named(space, safe(name));
     if (before) {
-      const path = `${space}/.versiones/${before.id}-${before.name}`;
-      await Deno.mkdir(`${this.folder}/${space}/.versiones`, { recursive: true });
+      const path = `${space}/.versions/${before.id}-${before.name}`;
+      await Deno.mkdir(`${this.folder}/${space}/.versions`, { recursive: true });
       await Deno.rename(`${this.folder}/${before.path}`, `${this.folder}/${path}`);
       this.db.prepare("update files set path = ?, current = 0 where id = ?").run(path, before.id);
     }
@@ -190,7 +190,7 @@ export function safe(name: string): string {
   )
     .replace(/^[. ]+/, "").trim();
   const extension = own.match(/\.[\p{L}\p{N}]{1,10}$/u)?.[0] ?? "";
-  return (own.slice(0, own.length - extension.length).slice(0, 100).trim() || "archivo") + extension;
+  return (own.slice(0, own.length - extension.length).slice(0, 100).trim() || "file") + extension;
 }
 
 /** In a worker of its own, which is thrown away at the end. */

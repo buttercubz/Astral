@@ -46,7 +46,7 @@ import { Markdown } from "./markdown.tsx";
 import { ModelOptions, nameOf } from "./picks.tsx";
 import { Painting, Picture } from "./pictures.tsx";
 import type { Say, Strings } from "./strings.ts";
-import { Button, Dialog, focus, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
+import { Button, Dialog, duration, focus, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
 import { FromVault } from "./vault/vault.tsx";
 
 export function Conversation({ talk, onSummary, onPainter }: {
@@ -183,7 +183,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
                     <IconButton
                       label={say("editThis")}
                       onClick={() => desk.pick(f)}
-                      className="astral-menu absolute right-2 bottom-2 text-foreground opacity-100 transition-opacity group-hover/image:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0"
+                      className="astral-menu absolute end-2 bottom-2 text-foreground opacity-100 transition-opacity group-hover/image:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0"
                     >
                       <WandSparkles strokeWidth={1.75} />
                     </IconButton>
@@ -259,7 +259,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
               className="text-foreground"
               onClick={() => desk.answer(talk, message.id, desk.get().choice)}
             >
-              <RotateCcw className="mr-2 inline size-4" />
+              <RotateCcw className="me-2 inline size-4" />
               {say("retry")}
             </Button>
           </div>
@@ -319,11 +319,6 @@ function reason(say: Say, why?: string): string {
   return say(known[why] ?? "whyEveryday");
 }
 
-const seconds = (ms: number) => {
-  const s = Math.max(1, Math.round(ms / 1000));
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
-};
-
 const Answered = memo(function Answered({ talk, message, live, busy, onSummary, onPainter, ...turn }: Turn & {
   live?: Live;
   onSummary: (file: string) => void;
@@ -379,10 +374,10 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                     : nameOf(say, extra.model)}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {extra.effort}, {reason(say, extra.why)}
+                  {extra.effort} · {reason(say, extra.why)}
                 </span>
                 {/* On a phone it could need one line more, and push down what is being read. There it goes below. */}
-                <Speed of={message} className="before:mr-2 before:content-['·'] max-sm:hidden" />
+                <Speed of={message} className="before:me-2 before:content-['·'] max-sm:hidden" />
               </>
             )}
           </p>
@@ -394,7 +389,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
             announce={false}
             sources={sources}
             contentClassName="mt-1"
-            actionsClassName="-ml-2.5"
+            actionsClassName="-ms-2.5"
             extraActions={
               <>
                 {!busy && extra.model && (
@@ -406,7 +401,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                   </IconButton>
                 )}
                 <Versions {...turn} />
-                <Speed of={message} className="ml-1 sm:hidden" />
+                <Speed of={message} className="ms-1 sm:hidden" />
               </>
             }
           >
@@ -471,7 +466,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                   <AlertDescription className="text-muted-foreground">{wrong(say, extra)}</AlertDescription>
                   {!busy && (
                     <Button className="mt-3 text-foreground" onClick={() => again(same)}>
-                      <RotateCcw className="mr-2 inline size-4" />
+                      <RotateCcw className="me-2 inline size-4" />
                       {say("retry")}
                     </Button>
                   )}
@@ -485,7 +480,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                 from: number(extra.compacted.from),
                 to: number(extra.compacted.to),
               })}
-              {". "}
+              {" · "}
               <button
                 type="button"
                 onClick={() => onSummary(extra.compacted!.file)}
@@ -672,8 +667,8 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
   }[live.phase];
   const summary = [
     steps.length && say(steps.length === 1 ? "oneStep" : "steps", { count: steps.length }),
-    reasoning && say("thought", { time: seconds(thought ?? 0) }),
-  ].filter(Boolean).join(", ").replace(/, (.)/, (_, c) => `, ${c.toLowerCase()}`);
+    reasoning && say("thought", { time: duration(thought ?? 0) }),
+  ].filter(Boolean).join(" · ");
   return (
     <AgentActivity
       items={items}

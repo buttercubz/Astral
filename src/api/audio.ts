@@ -4,11 +4,12 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Astral } from "../engine/astral.ts";
+import { SPOKEN, type Spoken } from "../voice/voice.ts";
 import { header, sounds } from "../voice/wav.ts";
 import { languageOf } from "../engine/language.ts";
 import { ApiError, unsupported } from "./errors.ts";
 
-export const HEARS = "astral-oido", SPEAKS = "astral-voz";
+export const HEARS = "astral-ear", SPEAKS = "astral-voice";
 const RATE = 24_000;
 /** Some 13 minutes. */
 const MOST = 25 * 1024 * 1024;
@@ -16,7 +17,7 @@ const tooBig = () => {
   throw new ApiError(413, "request_too_large", `The sound is over ${MOST / 1024 / 1024} MB.`);
 };
 
-const language = z.enum(["es", "en"]);
+const language = z.enum(SPOKEN);
 const heard = z.strictObject({
   model: z.string().default(HEARS),
   language: language.optional(),
@@ -26,7 +27,7 @@ const heard = z.strictObject({
 const said = z.strictObject({
   model: z.string().default(SPEAKS),
   input: z.string().trim().min(1).max(4_096),
-  language: language.default("es"),
+  language: language.default("en"),
   response_format: z.enum(["pcm", "wav"]).default("wav"),
   speed: z.literal(1).optional(),
   voice: z.unknown().optional(), // OpenAI's library always sends one, and here there is a single one per language
@@ -68,7 +69,8 @@ export function audioApi({ voice }: Astral) {
     }
     const text = anything ? await voice.hear(wav, language, c.req.raw.signal) : "";
     // OpenAI says it too, when it is asked for more detail. Here only if what has been heard makes it clear.
-    return c.json({ text, language: languageOf(text) });
+    const clear = languageOf(text);
+    return c.json({ text, language: SPOKEN.includes(clear as Spoken) ? clear : undefined });
   });
 
   app.post("/speech", async (c) => {

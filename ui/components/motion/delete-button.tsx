@@ -258,7 +258,7 @@ export function DeleteButton({
             key="deleted"
             ref={setFace}
             role="status"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 pr-3.5 pl-3 whitespace-nowrap text-muted-foreground"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 pe-3.5 ps-3 whitespace-nowrap text-muted-foreground"
             {...face}
           >
             <svg

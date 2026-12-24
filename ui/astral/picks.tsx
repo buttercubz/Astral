@@ -182,7 +182,7 @@ function Levels({ auto, chosen, info, onChoose }: {
       </p>
       <div className="flex">
         {auto && (
-          <div className="relative flex w-14 shrink-0 border-r border-border">
+          <div className="relative flex w-14 shrink-0 border-e border-border">
             <Constellation
               name={null}
               size={18}

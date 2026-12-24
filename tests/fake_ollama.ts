@@ -55,10 +55,10 @@ const INFO: Record<string, { window: number; values: unknown[]; capabilities: st
 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Texts with the same words mean the same. And whoever drives, has a car. */
+/** Texts with the same words mean the same. And whoever drives, has insurance. */
 function meaning(text: string): number[] {
   const own = text.replace(/^(task: search result \| query|title):|\| text:/g, "").toLowerCase()
-    .replace(/conduc\w+/g, "coche").match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+    .replace(/driv\w+/g, "insurance").match(/[\p{L}\p{N}]{4,}/gu) ?? [];
   const vector = new Array(256).fill(0);
   for (const word of own) vector[[...word].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 256, 7)]++;
   const size = Math.hypot(...vector) || 1;
@@ -74,8 +74,7 @@ export class FakeOllama {
   /** `load x`, `unload x`, `chat x`, in order. */
   events: string[] = [];
   stopped = 0;
-  summary = (n: number) =>
-    `# Viaje a ../Roma: "plan" ${n}\n\n## Objetivo\nIr.\n\n## Datos exactos\nHotel 217.`;
+  summary = (n: number) => `# Trip to ../Rome: "plan" ${n}\n\n## Goal\nGo.\n\n## Exact data\nHotel 217.`;
   summaryMs = 0;
   /** What the model says in each pass, in order. Without it, the usual greeting. */
   script: {
@@ -86,14 +85,14 @@ export class FakeOllama {
     cut?: boolean;
   }[] = [];
   sorted: unknown = null;
-  heard = "Hola, Astral.";
+  heard = "Hello, Astral.";
   /** Somebody has closed the connection while it was speaking. */
   silenced = false;
   /** What the small model writes for the painter. */
   order: unknown = {
     prompt: "A red fox in the snow.",
-    name: "Zorro en la nieve",
-    words: "Aquí está.",
+    name: "Fox in the snow",
+    words: "Here it is.",
     shape: "landscape",
   };
   mostGB = 0;
@@ -215,13 +214,13 @@ export class FakeOllama {
         const line = (x: unknown) => closed || controller.enqueue(encoder.encode(JSON.stringify(x) + "\n"));
         (async () => {
           if (body.think && !this.script.length) {
-            line({ message: { content: "", thinking: "Pienso. " }, done: false });
+            line({ message: { content: "", thinking: "I think. " }, done: false });
           }
           if (order === "forever") {
             while (!closed) line({ message: { content: "a" }, done: false }), await sleep(10);
           }
           if (order === "slow") await sleep(80);
-          const scene = body.format || order.startsWith("Resume esta") ? undefined : this.script.shift();
+          const scene = body.format || order.startsWith("Summarize this") ? undefined : this.script.shift();
           if (scene) {
             if (scene.thinking) line({ message: { thinking: scene.thinking }, done: false });
             if (scene.content) line({ message: { content: scene.content }, done: false });
@@ -233,7 +232,7 @@ export class FakeOllama {
             free();
             return controller.close();
           }
-          const summarizes = order.startsWith("Resume esta conversación");
+          const summarizes = order.startsWith("Summarize this conversation");
           if (summarizes) await sleep(this.summaryMs);
           const words = summarizes
             ? [this.summary(body.messages.length)]
@@ -241,7 +240,7 @@ export class FakeOllama {
             ? [JSON.stringify(this.sorted)]
             : body.format?.properties?.prompt
             ? [JSON.stringify(this.order)]
-            : ["¡Hola", " señor!"];
+            : ["Hello", " there!"];
           for (const word of words) line({ message: { content: word }, done: false });
           if (closed) return;
           closed = true;

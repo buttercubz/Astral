@@ -19,6 +19,7 @@ import { Voice } from "../voice/voice.ts";
 import { Exa } from "../web/exa.ts";
 import { Web } from "../web/web.ts";
 import { Catalog } from "./catalog.ts";
+import { type Language, LANGUAGES } from "./language.ts";
 import { Lineup } from "./lineup.ts";
 import { Tuning } from "./tuning.ts";
 
@@ -83,7 +84,7 @@ export function assemble(
   const lineup = new Lineup(family, ollama, catalog, scheduler, store);
   const studio = new Studio(family, ollama, catalog, painter, scheduler, shelf, store);
   const device = new Device(family, ollama, studio, machine);
-  const vault = new Vault(folders.vault ?? `${folders.files}-boveda`, store.db, ollama, family.vault.embeds);
+  const vault = new Vault(folders.vault ?? `${folders.files}-vault`, store.db, ollama, family.vault.embeds);
   vault.crowded = () => scheduler.held.length > 0;
   return {
     family,
@@ -103,6 +104,9 @@ export function assemble(
     web,
     device,
     vault,
-    clerk: new Clerk(vault, family, ollama, scheduler, catalog),
+    clerk: new Clerk(vault, family, ollama, scheduler, catalog, undefined, () => {
+      const chosen = store.setting("language") as string | undefined;
+      return chosen && chosen in LANGUAGES ? chosen as Language : undefined;
+    }),
   };
 }

@@ -1,0 +1,97 @@
+# Tools and files
+
+A request asks for them in `astral.tools`: by name, or `"all"`. Without that, Astral behaves like an ordinary model. The interface always asks for them.
+
+```json
+{ "model": "astral-auto", "messages": [...], "astral": { "tools": "all", "space": "<one uuid per conversation>" } }
+```
+
+| Tool | What it does |
+|---|---|
+| `web_search`, `web_fetch` | search and read pages, if there is an Exa key |
+| `list_files`, `read_file`, `search_files`, `view_image` | read the files of the conversation: text, code, PDF, Word, Excel and images |
+| `search_vault`, `open_vault` | search [the vault](#the-vault) and read what is in it, if there is anything |
+| `create_file`, `edit_file` | write text files. The previous version is always kept, and there is no way to delete |
+| `create_image`, `edit_image` | paint and change images, if Pictor is running and has a model |
+| `device_status` | how the machine is doing now: time, memory, loaded models and the largest that fits, disk, battery and what the conversation has used so far |
+
+- **Each request only gets the ones that make sense.** Without files there are no tools to read them, and Corvus only searches, opens pages, reads, looks in the vault and checks the machine. If it is asked for code it gets none: with them it searched, or said that it could not.
+- **If the message is only an address**, it is opened before answering, the same as when a search is requested. Corvus used to say "I just looked and it does not exist" without having opened it.
+- **Searching when you ask for it:** with `"search": true` there is always a search before the answer. If the model answers without searching, that text is not shown and it is asked again; if it still does not search, Astral searches with your words and gives it the result.
+- **Searching on its own:** the instructions ask it to look up what may have changed, such as who holds a position, prices, versions or records, and not what does not change. [It has been measured](measurements.md#searching-the-internet).
+- **Asking Corvus for an image**, which it cannot make: if the message looks like that, the model that sorts requests confirms it and Astral places the order. Corvus answers everything else.
+- **Limits:** 15 steps, 10 minutes, or the same call three times. Then it answers with what it has, and the response says so in `astral.limit`.
+- **The tools of your app** go in `tools`, as with OpenAI, and can be mixed with Astral's. You cannot force one with `tool_choice`.
+- **Attached files:** `/v1/files` and `{"type": "file", "file": {"file_id": "..."}}`. They go whole in the message as long as all those in the conversation fit in 100,000 characters together; [what does not fit](#documents-that-do-not-fit) is read in parts. The pages of a scanned PDF go as images.
+
+## Documents that do not fit
+
+A model that only receives the beginning answers as if it had read everything, so Astral does not leave it in its hands:
+
+- **From a text or a PDF** the first 24,000 characters go in, and the model cannot answer without reading more or searching in it. If it answers before that, the text is not shown and it is asked again; if it still does not read on, Astral opens the next part for it.
+- **From an Excel file** the first sheet goes in, with an index of the others: how many rows each one has, from which line, and how it begins. With that the model knows what it is missing, and it is not forced to read it.
+- **The answer says which part was read**, because Astral keeps count and not the model. It arrives in `astral.read`, and the interface puts it at the foot of the answer.
+
+## The vault
+
+What the user wants Astral to know, for every conversation: PDF, Word, Excel, Markdown, text, images and recordings. It does not leave the machine.
+
+- **It is prepared once** ([clerk.ts](../src/vault/clerk.ts)). The text is split into chunks of about 600 to 1,100 characters and can be searched right away. Each chunk says where it comes from: those from a page carry the beginning of the page, and those from a table repeat its header. Then, without hurry and only when nobody is using the models, Lupus looks at each page of the PDFs and each image, and `lfm3-audio` writes down what is said in the recordings. If a question arrives, the clerk stops and goes on later.
+- **Every page of a PDF is looked at**, including those that have text: a table comes out of the text as loose figures, and a chart does not come out at all. From scanned pages, the whole text is copied.
+- **It searches by meaning and by words** ([vault.ts](../src/vault/vault.ts)). By meaning, with `embeddinggemma`, it finds what is said in another way, or in another language. By words, it finds names, codes and figures. Of every eight chunks, six come from the first and two from the second: [it has been measured](measurements.md#the-vault). Without `embeddinggemma`, it searches only by words. That model is loaded when files are prepared and with each message, if there is anything in the vault; it takes 0.7 GB outside the GPU and leaves after 20 seconds.
+- **The models know what is there:** they receive the list of documents, with one line about each. If the question resembles something in the vault, they cannot answer without looking in it, the same as with `search`. And in Auto, Lupus or a larger model answers.
+- **Libraries:** parts of the vault for things that are about the same subject. The search stays in one of them if you choose it next to the message or if you name it: "using the motorcycle mechanics library, look for…" ([named.ts](../src/vault/named.ts)). The conversation stays in it until you choose another. The full name is enough if it has several words; if it has one, you have to say "library", because "at home" is not the library "Home".
+- **If a question asks for several things, each one is searched for** ([asks.ts](../src/vault/asks.ts)), with the words that say what it is about. The models used to search only for the first and say that the rest was not there. And if several libraries are chosen, each one contributes its share.
+- **They say where each fact comes from**, with the page or the minute. In the interface, you click on that and it opens there.
+- **If a model also searches the internet**, it is asked not to put anything from the vault in the search. That is an instruction, not a barrier.
+- **In a spoken conversation, the vault is only searched by words:** the three places that Ollama has are taken, and one more model would push out the one that listens.
+
+## What they know without asking
+
+In their instructions, the models receive the date, which real model is behind them, what Astral can create at that moment and who develops it. They also receive the machine they run on: model, chip, memory and system. What changes all the time does not go there, because the whole conversation would have to be read again: `device_status` is for that.
+
+- **All except Corvus are told that they do not make videos or music**, and that they are not only for text: when asked for a song, Lupus answered that it could only write, when it also creates images.
+- **The language to answer in goes in the instructions, and sometimes also in the message** ([language.ts](../src/engine/language.ts)). Corvus is reminded in every one: as soon as it answered once in English, because it had read something in English, it went on that way. The others, only if what the user writes in is not the language of the page: their instructions are in English, and without the reminder they did not take English for another language. Nothing is added if it is not clear, or if the message is about languages.
+- **Corvus is told less:** not the machine, which it talked about even when greeting, nor its real model, which it credited to whoever made Astral. It looks them up if it is asked.
+- **It is the machine of the models, not Astral's.** If `ASTRAL_OLLAMA` points to another one, Pictor describes it from there. Without Pictor it is not known, and nothing is said.
+- **Never included:** the name of the machine, the user, the serial number, the address or the name of the time zone. A model could write them in a search.
+
+## Security
+
+- Astral only goes out to one place on the internet, `api.exa.ai`. Exa reads the pages too: the machine never connects to the website being read.
+- The model can only open addresses that you have written or that come from a search, a page or one of your files. It cannot make one up, which is how a deceptive website would try to get information out.
+- What comes from outside arrives marked as information, not as orders.
+- Documents are opened in a process with no permissions at all and a time limit.
+- What a model writes is never executed, not even an HTML file.
+
+## The limits, in numbers
+
+| | |
+|---|---|
+| Steps per answer | 15 |
+| Time with tools | 10 minutes |
+| The same call | 3 times |
+| Each uploaded file | 100 MB |
+| Each file written by a model | 2 MB, text formats only |
+| Documents that go whole in the message | 100,000 characters among all of them; one of up to 24,000 always goes |
+| Scanned pages that go as images | 4 |
+| Results of a search | 5 |
+| Each file in the vault | 300 MB |
+| Chunks per vault search | 8, or up to 20 if the question asks for several things |
+
+## Where the files are kept
+
+Each conversation has its folder in `~/Astral/conversations/<id>/`. It holds the attachments, what the models write, the images, the videos from before and the voice notes.
+
+- **When a file changes, the previous one is kept** in `.versions/`, and whoever had its identifier still sees that one.
+- **Two files with the same name do not overwrite each other:** the second one gets a number.
+- **The models do not see voice notes or videos.** What a note says is already written in the message.
+- **Deleting a conversation deletes its folder** and its summaries.
+- **What is in the vault** is in `~/Astral/vault/<id>/`, just as it arrived. Deleting a library does not delete its files.
+
+## Adding a tool
+
+1. Write it as a `Tool` ([src/tools/tool.ts](../src/tools/tool.ts)): name, description in English, parameters, time limit and `run`. Whatever `run` throws is told to the model, which can try something else.
+2. Add it to the list in [src/tools/toolbox.ts](../src/tools/toolbox.ts), which decides when it is offered.
+3. If what it returns comes from outside, `outside: true`: it will arrive marked as information and not as orders.
+4. If it can push the model out of memory, `displaces: true`: Astral will make room for it again before going on.

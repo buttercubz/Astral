@@ -29,7 +29,7 @@ Deno.test("ten mixed requests to Lupus and Draco all finish, with one big model 
       model: i % 2 ? "astral-lupus" : "astral-draco",
       messages: says("slow"),
     })));
-  assertEquals(answers.map((a) => a.choices[0].message.content), Array(10).fill("¡Hola señor!"));
+  assertEquals(answers.map((a) => a.choices[0].message.content), Array(10).fill("Hello there!"));
   assertEquals(fake.mostAtOnce, 1);
   assert(fake.mostGB <= family.gpuGB, `${fake.mostGB} GB at the same time`);
   await close();

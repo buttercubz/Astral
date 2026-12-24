@@ -6,7 +6,7 @@
 import { EMPTY, plain } from "./named.ts";
 
 const ASKING =
-  "qu[eé]|cu[aá]l(?:es)?|cu[aá]nt[oa]s?|c[oó]mo|d[oó]nde|cu[aá]ndo|qui[eé]n(?:es)?|dime|what|which|how|where|when|who|why";
+  "qu[eé]|cu[aá]l(?:es)?|cu[aá]nt[oa]s?|c[oó]mo|d[oó]nde|cu[aá]ndo|qui[eé]n(?:es)?|dime|tell me|what|which|how|where|when|who|why";
 const BREAK = new RegExp(
   `[?¿!¡;\\n]+|\\.\\s+|:\\s+|,?\\s+(?:y|e|o|and|or)\\s+(?=(?:(?:con|en|de|a|por|para|in|with|at)\\s+)?(?:${ASKING})(?!\\p{L}))|,\\s*(?=(?:(?:con|en|de|a|por|para|in|with|at)\\s+)?(?:${ASKING})(?!\\p{L}))`,
   "iu",

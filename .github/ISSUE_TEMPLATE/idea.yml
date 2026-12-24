@@ -1,0 +1,10 @@
+name: An idea
+description: Something that Astral could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you would like to be able to do
+      description: Begin with the problem, and then how you would solve it if you know.
+    validations: { required: true }

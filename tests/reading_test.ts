@@ -32,82 +32,82 @@ type Ask = (files: [string, string][], text: string, more?: Any) => Promise<Any>
 /** As many lines of 100 letters. */
 const long = (lines: number) =>
   Array.from({ length: lines }, (_, i) => `${i + 1} `.padEnd(99, "x")).join("\n");
-const read = (line: number) => ({ calls: [["read_file", { file: "largo.txt", line }]] as [string, Any][] });
+const read = (line: number) => ({ calls: [["read_file", { file: "long.txt", line }]] as [string, Any][] });
 
 test("a document that fits goes whole, and there is nothing to warn about", async ({ ask, fake }) => {
-  const answer = await ask([["informe.txt", long(640)]], "resume lo más importante");
+  const answer = await ask([["report.txt", long(640)]], "summarize the most important things");
   const { content } = fake.chats[0].messages[1];
   assertStringIncludes(content, "\n640 xxx");
-  assert(!content.includes("Aviso de Astral"));
+  assert(!content.includes("A note from Astral"));
   assertEquals([fake.chats.length, answer.astral], [1, undefined]);
 });
 
 test("several documents share the room, in order, so what was said before never changes", async ({ ask, fake }) => {
-  await ask([["a.txt", long(600)], ["b.txt", long(600)], ["c.txt", long(200)]], "resume");
+  await ask([["a.txt", long(600)], ["b.txt", long(600)], ["c.txt", long(200)]], "summarize it");
   const { content } = fake.chats[0].messages[1];
-  const [, a, b, c] = content.split("[Archivo adjunto: ");
-  assertEquals([a, b, c].map((t) => t.includes("Aviso de Astral")), [false, true, false]);
-  assertMatch(b, /b\.txt no cabe entero.*line=241,/);
+  const [, a, b, c] = content.split("[Attached file: ");
+  assertEquals([a, b, c].map((t) => t.includes("A note from Astral")), [false, true, false]);
+  assertMatch(b, /b\.txt does not fit whole.*line=241 on,/);
 });
 
 test("without opening the rest it cannot answer, and what it says is not shown", async ({ ask, fake }) => {
-  fake.script = [{ content: "Las conclusiones son…" }, read(241), { content: "Ahora sí." }];
-  const answer = await ask([["largo.txt", long(2_000)]], "¿qué conclusiones sacas?");
-  assertEquals(answer.choices[0].message.content, "Ahora sí.");
-  assertMatch(fake.chats[1].messages.at(-1).content, /Todavía no has abierto largo\.txt.*line=241/);
-  assertEquals(answer.astral.read.map((r: Any) => r.name), ["largo.txt"]);
+  fake.script = [{ content: "The conclusions are…" }, read(241), { content: "Now I know." }];
+  const answer = await ask([["long.txt", long(2_000)]], "what do you conclude?");
+  assertEquals(answer.choices[0].message.content, "Now I know.");
+  assertMatch(fake.chats[1].messages.at(-1).content, /You have not opened long\.txt.*line=241/);
+  assertEquals(answer.astral.read.map((r: Any) => r.name), ["long.txt"]);
   const [{ part }] = answer.astral.read;
   assert(part > 0.21 && part < 0.22, `${part}`);
 });
 
 test("if it does not want to, Astral opens it, and then it answers", async ({ ask, fake }) => {
-  fake.script = [{ content: "Listo." }, { content: "Que ya está." }, { content: "Con esto, sí." }];
-  const answer = await ask([["largo.txt", long(2_000)]], "resume");
-  assertEquals(answer.choices[0].message.content, "Con esto, sí.");
+  fake.script = [{ content: "Done." }, { content: "It is done." }, { content: "With this, yes." }];
+  const answer = await ask([["long.txt", long(2_000)]], "summarize it");
+  assertEquals(answer.choices[0].message.content, "With this, yes.");
   assertEquals(answer.astral.tools.map((t: Any) => [t.name, t.target]), [[
     "read_file",
-    "largo.txt, line 241",
+    "long.txt, line 241",
   ]]);
   assertMatch(fake.chats[2].messages.at(-1).content, /\n241: 241 xxx/);
 });
 
 test("it can read only some lines", async ({ ask, fake }) => {
-  fake.script = [{ calls: [["read_file", { file: "largo.txt", line: 500, lines: 3 }]] }, { content: "Ya." }];
-  await ask([["largo.txt", long(2_000)]], "¿qué pone en la 500?");
+  fake.script = [{ calls: [["read_file", { file: "long.txt", line: 500, lines: 3 }]] }, { content: "Done." }];
+  await ask([["long.txt", long(2_000)]], "what does 500 say?");
   const { content } = fake.chats[1].messages.at(-1);
   assertEquals(content.match(/^\d+(?=: )/gm), ["500", "501", "502"]);
   assertMatch(content, /1498 more lines\. Go on with line=503/);
 });
 
 test("looking for some words is enough, and it is told apart", async ({ ask, fake }) => {
-  fake.script = [{ calls: [["search_files", { words: "1500" }]] }, { content: "En la 1500." }];
-  const answer = await ask([["largo.txt", long(2_000)]], "¿dónde está el 1500?");
-  assertEquals([answer.choices[0].message.content, answer.astral.read[0].searched], ["En la 1500.", true]);
+  fake.script = [{ calls: [["search_files", { words: "1500" }]] }, { content: "On line 1500." }];
+  const answer = await ask([["long.txt", long(2_000)]], "where is 1500?");
+  assertEquals([answer.choices[0].message.content, answer.astral.read[0].searched], ["On line 1500.", true]);
 });
 
 test("whoever reads all of it has nothing to confess, and later questions are free", async ({ ask, fake }) => {
-  fake.script = [...[241, 432, 623, 814, 1005, 1196].map(read), { content: "Entero." }];
-  const whole = await ask([["largo.txt", long(1_300)]], "resume");
-  assertEquals([whole.choices[0].message.content, whole.astral.read], ["Entero.", undefined]);
+  fake.script = [...[241, 432, 623, 814, 1005, 1196].map(read), { content: "All of it." }];
+  const whole = await ask([["long.txt", long(1_300)]], "summarize it");
+  assertEquals([whole.choices[0].message.content, whole.astral.read], ["All of it.", undefined]);
 
-  const attached = { filename: "largo.txt", file_data: new TextEncoder().encode(long(2_000)).toBase64() };
+  const attached = { filename: "long.txt", file_data: new TextEncoder().encode(long(2_000)).toBase64() };
   const before = [
-    { role: "user", content: [{ type: "file", file: attached }, { type: "text", text: "resume" }] },
-    { role: "assistant", content: "Resumen." },
+    { role: "user", content: [{ type: "file", file: attached }, { type: "text", text: "summarize it" }] },
+    { role: "assistant", content: "A summary." },
   ];
-  fake.script = [{ content: "De nada." }];
-  const thanks = await ask([], "gracias", { before });
-  assertEquals([thanks.choices[0].message.content, thanks.astral], ["De nada.", undefined]);
+  fake.script = [{ content: "You are welcome." }];
+  const thanks = await ask([], "thanks", { before });
+  assertEquals([thanks.choices[0].message.content, thanks.astral], ["You are welcome.", undefined]);
 });
 
 Deno.test("of a big spreadsheet it gets every sheet, how long they are and whole rows", () => {
-  const head = "1 | Nombre | Teléfono | Comentarios";
+  const head = "1 | Name | Phone | Comments";
   const rows = (n: number, name: string) =>
-    Array.from({ length: n }, (_, i) => `${i + 2} | ${name} ${i} | 809 | no es de la tienda`);
+    Array.from({ length: n }, (_, i) => `${i + 2} | ${name} ${i} | 809 | not from the shop`);
   const sheets: [string, string[]][] = [
-    ["Resumen", ["1 | Provincia | Tiendas", "2 | Azua | 300"]],
-    ["Azua", [head, ...rows(300, "Azua")]],
-    ["Baoruco", [head, ...rows(200, "Baoruco")]],
+    ["Totals", ["1 | Region | Shops", "2 | North | 300"]],
+    ["North", [head, ...rows(300, "North")]],
+    ["South", [head, ...rows(200, "South")]],
   ];
   const lines: string[] = [], sections: { name: string; line: number }[] = [];
   for (const [name, own] of sheets) {
@@ -116,11 +116,11 @@ Deno.test("of a big spreadsheet it gets every sheet, how long they are and whole
   }
   const { text, ranges } = begin({ lines, sections, scanned: [] }, true);
   assertEquals(text.split("\n"), [
-    "[Hoja Resumen: 2 filas, desde line=1]",
+    "[Sheet Totals: 2 rows, from line=1]",
     ...sheets[0][1],
-    "[Hoja Azua: 301 filas, desde line=3]",
+    "[Sheet North: 301 rows, from line=3]",
     ...sheets[1][1].slice(0, 3),
-    "[Hoja Baoruco: 201 filas, desde line=304, con las mismas columnas]",
+    "[Sheet South: 201 rows, from line=304, with the same columns]",
   ]);
   assertEquals(ranges, [[0, 2], [2, 5]]);
   const coverage = new Coverage();

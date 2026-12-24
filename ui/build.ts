@@ -1,6 +1,6 @@
 /** Builds the page into dist/: one script, another one that draws PDFs, one stylesheet and two fonts. Nothing is ever loaded from outside. */
 
-const root = new URL("..", import.meta.url).pathname;
+const root = `${import.meta.dirname}/../`;
 const fonts = `${root}node_modules/@fontsource-variable`;
 
 async function run(args: string[]) {

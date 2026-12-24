@@ -74,7 +74,7 @@ export function Vault({ onClose }: { onClose: () => void }) {
           data-first
           onClick={() => input.current?.click()}
           className={cn(
-            "mt-5 flex w-full items-center gap-4 rounded-2xl border border-dashed border-foreground/25 px-5 py-5 text-left transition-colors hover:bg-foreground/[0.04]",
+            "mt-5 flex w-full items-center gap-4 rounded-2xl border border-dashed border-foreground/25 px-5 py-5 text-start transition-colors hover:bg-foreground/[0.04]",
             over && "border-foreground bg-foreground/[0.06]",
             focus,
           )}
@@ -110,7 +110,7 @@ export function Vault({ onClose }: { onClose: () => void }) {
         {(shown.length > 0 || sent.length > 0) && (
           <ul className="mt-5 divide-y divide-border rounded-2xl border border-border">
             {sent.map(({ key, name, problem }) => (
-              <li key={key} className="flex min-h-16 items-center gap-3.5 py-2 pr-2 pl-4">
+              <li key={key} className="flex min-h-16 items-center gap-3.5 py-2 pe-2 ps-4">
                 <FileIcon name={name} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px]">{name}</span>
@@ -185,12 +185,12 @@ function Row({ item, libraries, onOpen, onRemove }: {
   const say = useSay();
   const { name, parts, looked, ready, problem } = item;
   return (
-    <li className="group flex items-center pr-2">
+    <li className="group flex items-center pe-2">
       <button
         type="button"
         onClick={onOpen}
         className={cn(
-          "flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2 pr-2 pl-4 text-left",
+          "flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2 pe-2 ps-4 text-start",
           focus,
         )}
       >
@@ -277,7 +277,7 @@ export function Viewer({ id, name, place, onClose }: {
                 Object.assign(link, { href: `${url}?download`, download: name }).click();
               }}
             >
-              <Download strokeWidth={1.75} className="mr-2 inline size-4" />
+              <Download strokeWidth={1.75} className="me-2 inline size-4" />
               {say("save")}
             </Button>
             <p className="text-sm text-muted-foreground">{sizeOf(all.item.size)}</p>
@@ -395,7 +395,7 @@ function Sound({ url, texts, from = 0 }: { url: string; texts: Understood[]; fro
                 audio.current!.play();
               }}
               className={cn(
-                "-mx-3 flex w-[calc(100%+1.5rem)] gap-4 rounded-xl px-3 py-2 text-left transition-colors hover:bg-foreground/[0.04]",
+                "-mx-3 flex w-[calc(100%+1.5rem)] gap-4 rounded-xl px-3 py-2 text-start transition-colors hover:bg-foreground/[0.04]",
                 t.place === at && "bg-foreground/[0.06]",
                 focus,
               )}

@@ -37,10 +37,10 @@ function block(token: Token, live = false): ReactNode {
       return null;
     case "heading": {
       const Heading = HEADINGS[token.depth - 1];
-      return <Heading>{inline(token.tokens)}</Heading>;
+      return <Heading dir="auto">{inline(token.tokens)}</Heading>;
     }
     case "paragraph":
-      return <p>{inline(token.tokens)}</p>;
+      return <p dir="auto">{inline(token.tokens)}</p>;
     case "code":
       return (
         <CodeBlock
@@ -52,7 +52,11 @@ function block(token: Token, live = false): ReactNode {
         />
       );
     case "blockquote":
-      return <blockquote>{token.tokens?.map((t, i) => <Fragment key={i}>{block(t)}</Fragment>)}</blockquote>;
+      return (
+        <blockquote dir="auto">
+          {token.tokens?.map((t, i) => <Fragment key={i}>{block(t)}</Fragment>)}
+        </blockquote>
+      );
     case "list": {
       const { ordered, start, items } = token as Tokens.List;
       const list = items.map((item, i) => (
@@ -65,14 +69,14 @@ function block(token: Token, live = false): ReactNode {
           ))}
         </li>
       ));
-      return ordered ? <ol start={start || 1}>{list}</ol> : <ul>{list}</ul>;
+      return ordered ? <ol dir="auto" start={start || 1}>{list}</ol> : <ul dir="auto">{list}</ul>;
     }
     case "table": {
       const { header, rows, align } = token as Tokens.Table;
       const side = (i: number) => ({ textAlign: align[i] ?? undefined });
       return (
         <div className="astral-table">
-          <table>
+          <table dir="auto">
             <thead>
               <tr>{header.map((c, i) => <th key={i} style={side(i)}>{inline(c.tokens)}</th>)}</tr>
             </thead>
@@ -90,7 +94,7 @@ function block(token: Token, live = false): ReactNode {
     case "hr":
       return <hr />;
     case "text":
-      return <p>{inline((token as Tokens.Text).tokens) ?? plain(token)}</p>;
+      return <p dir="auto">{inline((token as Tokens.Text).tokens) ?? plain(token)}</p>;
     default:
       return <p>{token.raw}</p>;
   }
@@ -113,7 +117,7 @@ function span(token: Token): ReactNode {
     case "sup":
       return <sup>{inline((token as Tokens.Generic).tokens)}</sup>;
     case "codespan":
-      return <code>{token.text}</code>;
+      return <code dir="ltr">{token.text}</code>;
     case "math":
       return formula(token);
     case "br":

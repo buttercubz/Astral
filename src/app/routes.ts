@@ -11,7 +11,8 @@ import { AUTO } from "../router/auto.ts";
 import { route } from "../engine/route.ts";
 import { type Piece, run } from "../engine/run.ts";
 import { TOOL_NAMES, WEB } from "../tools/toolbox.ts";
-import type { Language } from "../voice/voice.ts";
+import { SPOKEN, type Spoken } from "../voice/voice.ts";
+import { type Language, LANGUAGES } from "../engine/language.ts";
 import { sounds } from "../voice/wav.ts";
 import { ExaError } from "../web/exa.ts";
 import { LIKE_A_KEY } from "../web/keychain.ts";
@@ -77,7 +78,7 @@ const message = z.strictObject({
 });
 const settings = z.strictObject({
   theme: z.enum(["system", "light", "dark"]).optional(),
-  language: z.enum(["system", "es", "en"]).optional(),
+  language: z.enum(["system", ...Object.keys(LANGUAGES) as Language[]]).optional(),
   model: z.string().max(100).optional(),
   effort: z.string().max(20).optional(),
   /** Whether the models can go out to the internet. */
@@ -161,6 +162,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const turns = scheduler.status(); // as it is when somebody asks, and not after looking at everything else
     const about = await studio.about();
     const loaded = await ollama.loaded().catch(() => null);
+    // One may have been downloaded since.
+    if (loaded && lineup.empty) await lineup.check();
     const all = Object.entries(family.bases).map(([key, base]) => ({
       base: key,
       models: Object.entries(family.models).filter(([, m]) => m.base === key).map(([id]) => id),
@@ -175,6 +178,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const oracle = loaded?.find((m) => sameModel(m.name, family.vault.embeds.ollama));
     return {
       running: !!loaded,
+      empty: !!loaded && lineup.empty,
       gpuGB: family.gpuGB,
       marginGB: family.marginGB,
       bases: known,
@@ -216,11 +220,11 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
    * The first answer would have to read the instructions and the tools, which takes 2 seconds. Asking for a single word
    * with the same ones leaves them read before anybody speaks.
    */
-  const rehearse = async (model: string, language: Language, signal: AbortSignal) => {
+  const rehearse = async (model: string, language: Spoken, signal: AbortSignal) => {
     const tools = library.settings().web === false ? TOOL_NAMES.filter((n) => !WEB.includes(n)) : "all";
     const chosen = await route(astral, {
       model,
-      messages: [{ role: "user", content: "Hola" }],
+      messages: [{ role: "user", content: "Hello" }],
       max_completion_tokens: 1,
       astral: { voice: language, tools, compact: false },
     }, signal);
@@ -234,7 +238,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
       z.strictObject({
         on: z.boolean(),
         model: z.enum([AUTO, ...Object.keys(family.models)]).default(AUTO),
-        language: z.enum(["es", "en"]).default("es"),
+        language: z.enum(SPOKEN).default("en"),
       }),
     );
     const { signal } = c.req.raw;
@@ -256,13 +260,13 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
           ? new ApiError(400, "bad_key", "Exa does not accept that key.", "key")
           : new ApiError(502, "unreachable", `The key could not be checked: ${error.message}.`);
       }
-      throw new ApiError(500, "not_kept", "The Keychain has not kept the key.");
+      throw new ApiError(500, "not_kept", "The system has not kept the key.");
     }
     return c.json(await web.status());
   });
   app.delete("/app/web/key", async (c) => {
     await web.forget().catch(() => {
-      throw new ApiError(500, "not_removed", "The Keychain has not removed the key.");
+      throw new ApiError(500, "not_removed", "The system has not removed the key.");
     });
     return c.json(await web.status());
   });
@@ -315,6 +319,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
           name: m.name,
           ollama: base.ollama,
           factoryOllama: lineup.factoryOf(id),
+          chosen: lineup.isChosen(id),
+          size: m.size,
           defaultEffort: tuning.of(id).effort ?? effort,
           efforts,
           window,

@@ -83,7 +83,7 @@ export function Libraries({ all, chosen, onChoose, onRemove }: {
           </button>
         )}
       {chosen && !naming && (
-        <span className="ml-auto flex">
+        <span className="ms-auto flex">
           <IconButton label={say("libraryRename", { name: chosen.name })} onClick={() => setNaming("old")}>
             <Pencil strokeWidth={1.75} />
           </IconButton>

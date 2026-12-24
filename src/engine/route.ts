@@ -21,11 +21,11 @@ import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts
 import { guide, PAINTING, READING, TOOL_NAMES, WEB } from "../tools/toolbox.ts";
 import type { Make } from "../painter/studio.ts";
 import { asksIn } from "../vault/asks.ts";
-import type { Language } from "../voice/voice.ts";
+import type { Spoken } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { attach, type Attached, ROOM } from "./attached.ts";
 import { facts, introduce } from "./identity.ts";
-import { speaking } from "./language.ts";
+import { type Language, LANGUAGES, speaking } from "./language.ts";
 import type { Params } from "./tuning.ts";
 
 export interface Route {
@@ -67,7 +67,9 @@ export interface Route {
   guide: string;
   /** What the user has changed in it. */
   own: Params;
-  /** What the user writes in, for the small one, who forgets it. */
+  /** The one of the page. */
+  chosen?: Language;
+  /** The one to answer in, for the small one, who forgets it. */
   language?: Language;
   /** An address that is all there is in the question. Then what they want is to have it read. */
   address?: string;
@@ -108,7 +110,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const asks = request.astral?.tools ?? [];
   const names = new Set<string>(asks === "all" ? TOOL_NAMES : asks);
 
-  const spoken = request.astral?.voice === true ? "es" : request.astral?.voice || undefined;
+  const spoken = request.astral?.voice === true ? "en" : request.astral?.voice || undefined;
   if (spoken) {
     voice.touch();
   }
@@ -234,6 +236,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 
   const { think } = model.efforts[effort];
   const small = !!model.tools;
+  const speaks = request.astral?.language;
+  const writes = request.astral ? speaking(users, speaks) : undefined;
   const passesOn = asked === AUTO && small && !!think && !make && !request.tools?.length;
   const { name: next, effort: usually } = LEVELS[2];
   const its = wanted || inName ? effort : usually;
@@ -242,9 +246,9 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     model,
     effort,
     think,
-    language: small && request.astral
-      ? speaking(messages.filter((m) => m.role === "user").map((m) => m.content))
-      : undefined,
+    chosen: spoken ?? speaks,
+    // The others only when it is not the one of the page: the instructions are in English, so to them English is no other.
+    language: small || speaks && writes !== speaks ? writes : undefined,
     address: picked.some((t) => t.name === "web_fetch") ? onlyAddress(question) : undefined,
     relay: passesOn
       ? async () => ({
@@ -286,8 +290,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
         libraries,
       ),
       own.instructions,
-      spoken && SPOKEN[spoken],
-      spoken && picked.some((t) => PAINTING.includes(t.name)) && PAINTS[spoken],
+      spoken && spokenIn(spoken),
+      spoken && picked.some((t) => PAINTING.includes(t.name)) && PAINTS,
     ].filter(Boolean).join(
       "\n\n",
     ),
@@ -355,20 +359,20 @@ async function decide(
 async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
   const [{ makes }, speaks, offline] = await Promise.all([studio.about(), voice.ready(), web.offline()]);
   return [
-    makes.image && "crear y cambiar imágenes",
-    speaks && "hablar en voz alta",
-    !offline && "buscar en internet",
+    makes.image && "create and change images",
+    speaks && "speak out loud",
+    !offline && "search the internet",
   ].filter((a) => a !== false);
 }
 
 /** At the end and not in the instructions, or a long conversation would have to be read again. */
 function noted(messages: OllamaMessage[], { search, video, language }: Route): OllamaMessage[] {
   const notes = [
-    search === true && "[Busca en internet con web_search antes de contestar: lo ha pedido el usuario.]",
+    search === true && "[Search the internet with web_search before answering: the user has asked for it.]",
     search && search !== true &&
-    "[El usuario ha pedido buscar en internet, pero ahora no se puede. Contesta con lo que sabes y di que no lo has comprobado.]",
+    "[The user has asked to search the internet, but it is not possible now. Answer with what you know and say that you have not checked it.]",
     video && NO_VIDEOS[video],
-    language && WRITES[language],
+    language && `[Answer in ${LANGUAGES[language]}.]`,
   ].filter(Boolean);
   if (!notes.length) return messages;
   const at = messages.findLastIndex((m) => m.role === "user");
@@ -376,10 +380,10 @@ function noted(messages: OllamaMessage[], { search, video, language }: Route): O
 }
 const NO_VIDEOS = {
   picture:
-    "[Astral no hace vídeos ni animaciones. Si es lo que te piden, dilo en una frase y ofrece una imagen en su lugar, sin crearla todavía.]",
-  nothing: "[Astral no hace vídeos ni animaciones. Si es lo que te piden, dilo en una frase.]",
+    "[Astral does not make videos or animations. If that is what you are asked for, say so in one sentence and offer a picture instead, without creating it yet.]",
+  nothing:
+    "[Astral does not make videos or animations. If that is what you are asked for, say so in one sentence.]",
 };
-const WRITES = { es: "[Contesta en español.]", en: "[Answer in English.]" };
 
 /** Nothing but an address, perhaps with a word or two around it. */
 const onlyAddress = (question: string): string | undefined => {
@@ -394,20 +398,13 @@ const OFFLINE = {
   no_credit: "There is no credit left in Exa.",
 };
 
-/** The Spanish one is measured as it is with Lupus. */
-const SPOKEN = {
-  es:
-    "Esto es una conversación hablada: contesta en español, como se habla, en una a tres frases cortas. Sin listas, sin markdown, sin emojis y sin repetir la pregunta. Los números, con letras.",
-  en:
-    "This is a spoken conversation: answer in English, the way people talk, in one to three short sentences. No lists, no markdown, no emojis, and do not repeat the question. Write numbers as words.",
-};
+const spokenIn = (language: Spoken) =>
+  `This is a spoken conversation: answer in ${
+    LANGUAGES[language]
+  }, the way people talk, in one to three short sentences. No lists, no markdown, no emojis, and do not repeat the question. Write numbers as words.`;
 
-const PAINTS = {
-  es:
-    "Sí puedes crear imágenes, fotos y dibujos: si te piden uno, usa create_image enseguida, sin preguntar nada y sin decir nada antes. Para cambiar el último, edit_image.",
-  en:
-    "You can make pictures, photos and drawings: if asked for one, use create_image at once, without asking anything and without saying anything first. To change the last one, edit_image.",
-};
+const PAINTS =
+  "You can make pictures, photos and drawings: if you are asked for one, use create_image at once, without asking anything and without saying anything first. To change the last one, edit_image.";
 
 /** The final request, with the conversation as it is after compacting. `tokens` is what room has to be made for. */
 export async function compose(astral: Astral, route: Route, talk: Conversation) {

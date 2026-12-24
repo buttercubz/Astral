@@ -1,0 +1,100 @@
+# With every release, the installers of each system and processor. By hand, the same without a release: they stay with the
+# run, to be tried first.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: Pack for ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Only a Mac can make a disk for the Mac. It makes both, for Apple silicon and for Intel.
+          - { system: mac, os: macos-latest, task: dmg }
+          - { system: windows, os: ubuntu-latest, task: windows }
+          - { system: linux, os: ubuntu-latest, task: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.x
+      - name: The tag is the version in deno.json
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(deno eval 'console.log(JSON.parse(Deno.readTextFileSync("deno.json")).version)')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The release is $TAG and deno.json says $version"
+            exit 1
+          fi
+      - run: deno task ${{ matrix.task }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.system }}
+          path: releases/*
+          if-no-files-found: error
+
+  # They are installed as anybody would, and the page has to answer. There are no models there.
+  try-linux:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: linux }
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libwebkit2gtk-4.1-0 ./Astral-linux-x64.deb
+      - run: |
+          xvfb-run -a astral --no-open > astral.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors --fail --silent http://127.0.0.1:8787/ | grep "<title>Astral" \
+            || { cat astral.log; exit 1; }
+
+  try-windows:
+    needs: pack
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: windows }
+      - run: Start-Process msiexec -Wait -ArgumentList '/i', 'Astral-windows-x64.msi', '/qn', '/norestart'
+      - run: |
+          $app = Get-ChildItem "$env:ProgramFiles\Astral" -Recurse -Filter Astral.exe | Select-Object -First 1
+          Start-Process $app.FullName -ArgumentList '--no-open'
+          foreach ($i in 1..30) {
+            try {
+              if ((Invoke-WebRequest http://127.0.0.1:8787/).Content -match '<title>Astral') { exit 0 }
+            } catch { Start-Sleep 1 }
+          }
+          throw 'Astral does not answer'
+
+  attach:
+    if: github.event_name == 'release'
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: releases, merge-multiple: true }
+      - name: Attach them, with what each one has to add up to
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cd releases
+          sha256sum * > SHA256SUMS.txt
+          gh release upload "$TAG" * --clobber --repo "$GITHUB_REPOSITORY"

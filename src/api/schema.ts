@@ -1,8 +1,10 @@
 /** What /v1/chat/completions accepts. Known fields that cannot be honoured say why; unknown ones are refused. */
 
 import { z } from "zod";
+import { type Language, LANGUAGES } from "../engine/language.ts";
 import { AUTO } from "../router/auto.ts";
 import { TOOL_NAMES } from "../tools/toolbox.ts";
+import { SPOKEN } from "../voice/voice.ts";
 import { ApiError, unsupported } from "./errors.ts";
 
 const textPart = z.strictObject({ type: z.literal("text"), text: z.string() });
@@ -111,8 +113,10 @@ const chatRequest = z.strictObject({
     vault: z.union([z.boolean(), z.array(z.string().min(1).max(200)).max(50)]).optional(),
     /** If it does look, only in these libraries. */
     libraries: z.array(z.string().min(1).max(200)).max(50).optional(),
-    /** The answer is going to be said out loud, in Spanish unless it says another. */
-    voice: z.union([z.boolean(), z.enum(["es", "en"])]).optional(),
+    /** The answer is going to be said out loud, in English unless it says another. */
+    voice: z.union([z.boolean(), z.enum(SPOKEN)]).optional(),
+    /** The language to answer in, unless the user writes in another one. */
+    language: z.enum(Object.keys(LANGUAGES) as Language[]).optional(),
     /** In a stream, also say what is going on: who answers, what is being loaded... */
     events: z.boolean().optional(),
   }).nullish(),

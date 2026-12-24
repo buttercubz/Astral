@@ -55,6 +55,13 @@ export function named<T extends { name: string }>(
       if (before || after || name.length > 1) offer(1, before ? at - 1 : at, after ? end + 1 : end);
     }
     for (const call of calls) {
+      // In English it goes before, right next to it: "my motorcycle library".
+      let first = call;
+      while (first > 0 && /^ +$/.test(text.slice(full[first - 1].to, full[first].from))) {
+        if (!name.some((n) => same(n, full[first - 1].own))) break;
+        first--;
+      }
+      if (first < call) offer((call - first) / name.length, first, call);
       const next = full.slice(call + 1, call + 1 + REACH);
       const said = next.flatMap((w, i) => name.some((n) => same(n, w.own)) ? [i] : []);
       // With several of them, the others come after the first one.
@@ -79,6 +86,6 @@ export function named<T extends { name: string }>(
 
 /** As it is said to a model. */
 export const told = (libraries: { name: string }[]): string =>
-  `${libraries.length > 1 ? "las bibliotecas" : "la biblioteca"} ${
-    libraries.map((l) => `«${l.name}»`).join(" y ")
+  `${libraries.length > 1 ? "the libraries" : "the library"} ${
+    libraries.map((l) => `"${l.name}"`).join(" and ")
   }`;

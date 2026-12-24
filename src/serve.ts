@@ -2,12 +2,13 @@
 
 import { family } from "../config/family.ts";
 import { createApp } from "./api/app.ts";
-import { askMachine, limitByHand, roomIn, thisMachine } from "./device/machine.ts";
+import { askMachine, cardMemory, limitByHand, roomIn, thisMachine } from "./device/machine.ts";
 import { assemble } from "./engine/astral.ts";
 import { Ollama } from "./ollama/client.ts";
 import type { Store } from "./store/store.ts";
+import { onMac } from "./system.ts";
 import { Exa } from "./web/exa.ts";
-import { Keychain } from "./web/keychain.ts";
+import { keychain } from "./web/keychain.ts";
 import { Web } from "./web/web.ts";
 
 /** Always the same: other apps know it, and the page keeps its things by address. */
@@ -25,11 +26,30 @@ export async function running(page = PAGE): Promise<boolean> {
   }
 }
 
+/** They had Spanish names until December 2026. Whoever comes from then finds everything where it was. */
+export function renameFolders(home: string, store: Store) {
+  const names = { resumenes: "summaries", conversaciones: "conversations", boveda: "vault" };
+  for (const [before, now] of [...Object.entries(names), ["ventana.json", "window.json"]]) {
+    // With both of them, it is for the user to sort out.
+    if (!isThere(`${home}/${before}`) || isThere(`${home}/${now}`)) continue;
+    Deno.renameSync(`${home}/${before}`, `${home}/${now}`);
+    if (now === "summaries") store.moveSummaries(`${home}/${before}/`, `${home}/${now}/`);
+  }
+}
+const isThere = (path: string) => {
+  try {
+    return !!Deno.statSync(path);
+  } catch {
+    return false;
+  }
+};
+
 export async function serve(home: string, store: Store): Promise<Deno.HttpServer> {
+  renameFolders(home, store);
   const folders = {
-    summaries: `${home}/resumenes`,
-    files: `${home}/conversaciones`,
-    vault: `${home}/boveda`,
+    summaries: `${home}/summaries`,
+    files: `${home}/conversations`,
+    vault: `${home}/vault`,
   };
   for (const folder of Object.values(folders)) await Deno.mkdir(folder, { recursive: true });
 
@@ -45,10 +65,12 @@ export async function serve(home: string, store: Store): Promise<Deno.HttpServer
   // If the models are in another one, only whoever paints there can tell what it is like.
   const machine = () => elsewhere ? askMachine(painter) : thisMachine(home);
   const memory = (await machine())?.memory;
-  if (memory) Object.assign(family, roomIn(memory, elsewhere ? 0 : await limitByHand()));
+  const card = elsewhere || onMac ? 0 : await cardMemory();
+  if (card) Object.assign(family, { gpuGB: card, marginGB: 1 });
+  else if (memory) Object.assign(family, roomIn(memory, elsewhere ? 0 : await limitByHand()));
   family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
   family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
-  const around = { painter, web: new Web(new Exa(), new Keychain(), store), machine };
+  const around = { painter, web: new Web(new Exa(), keychain(home), store), machine };
   const astral = assemble(family, ollama, store, folders, around);
   // Once compiled the page is inside the program, in the same place.
   const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist` });

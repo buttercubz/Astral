@@ -1,67 +1,244 @@
-# Astral
+<p align="center">
+  <a href="https://astral.coherence-research.com/">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="site/pictures/cover.jpg">
+      <img src="site/pictures/cover-loop.webp" width="100%" alt="Astral, a family of models that lives on your own computer. A black hole bends the light of the disk that turns around it.">
+    </picture>
+  </a>
+</p>
 
-Una familia de modelos propia que vive en tu ordenador. Cuatro nombres, una API compatible con OpenAI y su propia interfaz, todo en una app que se pone delante de [Ollama](https://ollama.com).
+<p align="center">
+  <a href="https://astral.coherence-research.com/">Website</a> ·
+  <a href="https://github.com/buttercubz/Astral/releases/latest">Download</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
-| | Para qué |
-|---|---|
-| **Corvus** | lo pequeño: saludos, títulos, textos cortos |
-| **Lupus** | el día a día, documentos, imágenes, y hablar |
-| **Draco** | código y problemas de varios pasos |
-| **Cetus** | lo más difícil, sin prisa |
+Astral is a family of AI models that lives on your own computer. It has its own app, an API compatible with OpenAI's, and four names that you talk to: **Corvus**, **Lupus**, **Draco** and **Cetus**. Behind each one is an open model running in [Ollama](https://ollama.com), and you choose which.
 
-Con `astral-auto` no hay que elegir: Astral mira qué se pide y decide quién contesta.
+What you say, the files you give it and your voice stay on your machine, the way light stays inside a black hole. It is free, open source, and works without an account.
 
-- **Conversa** con herramientas: lee PDF, Word y Excel, escribe archivos y busca en internet.
-- **Recuerda lo que le des:** una [bóveda](docs/herramientas.md#la-bóveda) de documentos, imágenes y grabaciones, repartida en bibliotecas, en la que los modelos buscan y te dicen la página o el minuto.
-- **Crea y cambia imágenes**, con el modelo que elijas.
-- **Habla y escucha:** conversación continua, dictado y notas de voz.
-- **Resume lo antiguo** cuando una conversación se alarga, en archivos que puedes leer y corregir.
-- **Todo se queda en tu equipo.** Solo sale lo que se busca en internet, y solo si pones una clave de [Exa](https://exa.ai).
+![Astral answering a question about a telescope, with the pages of its manual that say so](site/pictures/vault.webp)
 
-## Empezar
+## Contents
 
-Con Ollama en marcha y [los modelos](docs/instalacion.md#los-modelos) descargados:
+- [The idea](#the-idea)
+- [What it does](#what-it-does)
+- [The family](#the-family)
+- [Getting started](#getting-started)
+- [Use it from your own apps](#use-it-from-your-own-apps)
+- [Languages](#languages)
+- [Privacy and safety](#privacy-and-safety)
+- [How it works](#how-it-works)
+- [Build it yourself](#build-it-yourself)
+- [Where it stands](#where-it-stands)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
 
-```bash
-deno task compile
-```
-```bash
-open Astral.app
-```
+## The idea
 
-Se abre en su ventana, y a la vez en `http://127.0.0.1:8787` para el navegador y otras apps. [Las dos maneras de usarlo](docs/instalacion.md#compilar-y-abrir) salen del mismo programa. Para usarlo desde otra app hace falta una clave, que se enseña una sola vez:
+Open models are good enough for most of what people ask an assistant every day. What is usually missing is everything around them. A model by itself does not know which one of its siblings should answer, what fits in your memory, what your documents say, or what to do when a conversation gets too long.
 
-```bash
-./astral key create movil
-```
+Astral is that part:
 
-```python
-from openai import OpenAI
-astral = OpenAI(base_url="http://127.0.0.1:8787/v1", api_key="astral-...")
-astral.chat.completions.create(model="astral-auto", messages=[{"role": "user", "content": "Hola"}])
-```
+- **You talk to names, not to files.** `Lupus` means the same today and in a year, even if the model behind it has changed three times.
+- **The right size for each question.** A greeting does not need the biggest model you have, and a hard bug should not go to the smallest. In Auto, Astral looks at what is being asked and decides.
+- **Your memory is limited, and Astral takes care of it.** It knows what each model really takes, makes room before loading the next one, and works out how long a conversation can get on your machine.
+- **It says what it is doing.** Who answered and why, what it searched for, which pages it read, and which part of a long document it did not get to.
 
-## Documentación
+The story it tells is that an advanced civilization from the stars left it as a gift for humankind. That is where the constellations come from, and the 8,948 real stars on its start screen.
+
+![The start screen of Astral, with the sky and the four constellations](site/pictures/home.webp)
+
+## What it does
 
 | | |
 |---|---|
-| [Instalar y usar](docs/instalacion.md) | requisitos, modelos, variables, dos equipos y qué mirar si algo falla |
-| [Los modelos](docs/modelos.md) | la familia, el modo auto, los niveles, los parámetros, la memoria y los resúmenes |
-| [Herramientas y archivos](docs/herramientas.md) | qué pueden hacer los modelos, con qué límites y dónde queda |
-| [Imagen y voz](docs/imagen-voz.md) | cómo se instalan, se piden y funcionan |
-| [La interfaz](docs/interfaz.md) | qué se puede hacer y cómo está hecha |
-| [La API](docs/api.md) | rutas, campos propios, avisos y errores |
-| [Arquitectura](docs/arquitectura.md) | las piezas, el camino de un mensaje, la memoria y la seguridad |
-| [Trabajar en Astral](docs/desarrollo.md) | tareas, pruebas y costumbres del código |
-| [Mediciones](docs/mediciones.md) | tiempos, memoria y aciertos, y lo que está sin medir |
-| [Decisiones](docs/decisiones.md) | por qué es así, lo aprendido de Ollama, lo que falta y las licencias |
+| **Chat** | Answers as they are written, which you can stop, edit, regenerate or give to another model. Each change opens a branch and nothing is lost. If you close the page, the answer goes on and is there when you come back |
+| **Vault** | Keep PDF, Word, Excel, text, pictures and recordings, in libraries if you like. The models search them by meaning and cite the page or the minute |
+| **Files** | Attach documents and ask about them, also long ones that do not fit whole. It writes and changes files of its own, keeping the previous versions |
+| **Voice** | Dictation, voice notes, and spoken conversations that you can interrupt |
+| **Pictures** | Create pictures and change the ones you have, with FLUX 3 or FLUX.2, in three levels of quality |
+| **Internet** | Search the web and read pages, with links to the sources. Only with an [Exa](https://exa.ai) key of yours, and you decide whether it searches on its own or only when you ask |
+| **Long conversations** | When one is about to stop fitting, the old part is summed up in a Markdown file that you can read and correct |
+| **Memory** | See what is loaded and what it takes, and load or unload models by hand |
+| **API** | Everything above, for your own apps, in the format of OpenAI |
 
-## Estado
+Every tool has [limits](docs/tools.md) and is safe by default: what a page or a document says is treated as information and never as orders.
 
-Funciona y se usa a diario en un M1 Max de 32 GB, que es el único equipo donde está medido. Lo que falta está en [decisiones](docs/decisiones.md#lo-que-falta).
+## The family
 
-## Licencia
+Each constellation is a kind of job, **not a fixed model**. Give each one whatever suits it best from those you have in Ollama, in *Settings → Advanced settings*.
 
-[MIT](LICENSE). Lo que incluye de otros tiene la suya, en [THIRD_PARTY.md](THIRD_PARTY.md). **Los modelos no van incluidos y no todos permiten lo mismo**: la voz en español, por ejemplo, no admite uso comercial. Están en [decisiones](docs/decisiones.md#licencias-de-los-modelos).
+| | Meant for | What it is used for | Suggested |
+|---|---|---|---|
+| **Corvus** | a small, fast model | greetings, titles and quick questions. It stays in memory | `lfm3` |
+| **Lupus** | a medium one | every day: documents, pictures and voice. In Auto, it also decides who answers | `gemma4:26b` |
+| **Draco** | a large one | code, and problems with several steps | `muse-glimmer-1.5` |
+| **Cetus** | the most powerful you can run | the hardest things, without hurry | `muse-glimmer-1.5` |
 
-No tiene relación con la empresa Astral, la de `uv` y `ruff`.
+**If you do not have the suggested ones, Astral shares out the models that you do have by their size**: the smallest for Corvus, the one in the middle for Lupus and the largest that fits for Draco and Cetus. With only one model, it plays all four. When you choose one yourself, it is loaded once to measure it, and nothing changes if it does not fit.
+
+### Sets that work well
+
+These are the ones the author uses. They are a starting point, not a requirement.
+
+| | Corvus | Lupus | Draco and Cetus |
+|---|---|---|---|
+| **M1 Max, 32 GB** | `lfm3` | `gemma4:26b` | `muse-glimmer-1.5` |
+| **M4 Pro, 24 GB** | `lfm3` | `buttercubz/gemma4-lite:e4b` | `gemma4:26b` |
+
+And these are builds of open models that the author has made smaller for Macs with Apple silicon and published in Ollama:
+
+| | What it is | Memory | Speed |
+|---|---|---|---|
+| [`buttercubz/gemma4-lite:e4b`](https://ollama.com/buttercubz/gemma4-lite) | Gemma 4 E4B with 2.5 GB less, and it still sees images | 7.0 GB | 96 tokens/s |
+| [`buttercubz/gemma4-lite:e4b-text`](https://ollama.com/buttercubz/gemma4-lite) | the same, only for text | 6.1 GB | 96 tokens/s |
+| [`buttercubz/muse-glimmer-1.5-text:fast-lite`](https://ollama.com/buttercubz/muse-glimmer-1.5-text) | Muse Glimmer 1.5 30B, only for text, with its draft model: it fits in 24 GB | 16.7 GB | 30 tokens/s |
+| [`buttercubz/muse-glimmer-1.5-text:flash`](https://ollama.com/buttercubz/muse-glimmer-1.5-text) | the same, closer to the original | 17.7 GB | 28 tokens/s |
+
+The figures come from their own pages and were taken on an M4 Pro with 24 GB. There are more in [the measurements](docs/measurements.md).
+
+## Getting started
+
+**1. Install [Ollama](https://ollama.com) and download a model.** One is enough to begin with. This one sees images and uses tools:
+
+```bash
+ollama pull gemma4:e4b
+```
+
+**2. Download Astral** from [the latest release](https://github.com/buttercubz/Astral/releases/latest):
+
+| | |
+|---|---|
+| **Mac** | `Astral-mac-arm64.dmg` for Apple silicon, `Astral-mac-x64.dmg` for Intel |
+| **Windows** | `Astral-windows-x64.msi` |
+| **Linux** | `Astral-linux-x64` or `Astral-linux-arm64`, as `.AppImage`, `.deb` or `.rpm`. The window needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` in Debian and Ubuntu, `webkit2gtk4.1` in Fedora) |
+
+The installers are not signed yet. On a Mac, the first time you have to allow it in *System Settings → Privacy & Security*; on Windows, in *More info → Run anyway*.
+
+**3. Open it.** It opens in a window of its own, and at the same time at `http://127.0.0.1:8787`, for the browser.
+
+Some things need more models, and Astral says so when one is missing:
+
+| For | Run |
+|---|---|
+| searching the vault by meaning | `ollama pull embeddinggemma` |
+| listening and talking | `ollama pull lfm3-audio`, and `phonon:en` or `phonon:es` |
+| pictures | [Pictor](docs/images-and-voice.md), a separate program for Macs with Apple silicon |
+
+## Use it from your own apps
+
+Create a key, which is shown only once:
+
+```bash
+deno task key create my-app
+```
+
+With `Astral.app` compiled by you, it is also `./astral key create my-app`. Then, with OpenAI's library or any app that lets you change the address:
+
+```python
+from openai import OpenAI
+
+astral = OpenAI(base_url="http://127.0.0.1:8787/v1", api_key="astral-...")
+answer = astral.chat.completions.create(
+    model="astral-auto",  # or astral-corvus, astral-lupus, astral-draco, astral-cetus
+    messages=[{"role": "user", "content": "Why is the night sky dark?"}],
+)
+print(answer.choices[0].message.content)
+```
+
+Streaming, tools, images, files, transcription and speech also work. What it accepts, what is its own and what it refuses is in [the API](docs/api.md).
+
+## Languages
+
+The interface is in English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Japanese. It starts in the language of your system, and you can change it in Settings.
+
+**The models answer in the language you choose, unless you write to them in another one.** Out loud, there are voices for English and Spanish only.
+
+The translations are in [`ui/astral/languages`](ui/astral/languages), one file for each. Corrections from people who speak them are very welcome.
+
+## Privacy and safety
+
+- **No account, no telemetry.** Astral only talks to Ollama and to Pictor, on your machine.
+- **What does go out:** what is searched for on the internet and the addresses that are read, to Exa, and only if you put a key; and the download of a picture model, when you ask for it.
+- **Your things are ordinary files** in `~/Astral`: conversations, vault and summaries. You can open them without Astral, copy them or delete them.
+- **The key for Exa** is kept where your system keeps passwords, and is never shown again.
+- **The program has limited permissions.** It can only connect to its own ports and to Exa, and run a few programs of the system. When you compile it yourself, it can only read and write in its own folder and in Downloads.
+- **The interface has no password.** It trusts whoever is on the machine, so do not open its port to the internet. [How to reach it from outside](docs/installation.md#access-from-outside).
+
+## How it works
+
+```mermaid
+flowchart LR
+  page["The app"] --> astral
+  apps["Your apps,<br>with a key"] --> astral
+  subgraph astral["Astral, port 8787"]
+    route["who answers"] --> queue["queue and memory"] --> run["answer and tools"]
+  end
+  run --> ollama["Ollama<br>chat, listen, speak"]
+  run --> pictor["Pictor<br>pictures"]
+  run -. "only with a key" .-> exa["Exa<br>internet"]
+  astral --> disk[("~/Astral")]
+```
+
+A single program in [Deno](https://deno.com) and TypeScript, with its page inside. It keeps one queue, because there is one user, and decides what is in memory instead of leaving it to Ollama. SQLite and ordinary files are all it needs to remember. The page is React, and the sky is drawn with Babylon.js. [Architecture](docs/architecture.md) goes through the pieces, and [decisions](docs/decisions.md) says why they are like that.
+
+## Build it yourself
+
+You need [Deno](https://deno.com) 2.9.8 or later.
+
+```bash
+git clone https://github.com/buttercubz/Astral.git && cd Astral
+```
+
+| Command | What it does |
+|---|---|
+| `deno task start` | runs Astral from the code |
+| `deno task compile` | makes the app for this machine, which can only get to your own folders |
+| `deno task dmg` | makes the disks for Mac, Apple silicon and Intel. It has to be on a Mac |
+| `deno task windows` | makes the installer for Windows |
+| `deno task linux` | makes the AppImage, `.deb` and `.rpm` for Linux, x64 and ARM |
+| `deno task dev` | the interface with a simulated Ollama, to work on it |
+| `deno task test` and `deno task check` | the tests, which need no models, and the style and types |
+
+The Windows and Linux installers can be made from any system, and end up in `releases/`. Publishing a release in GitHub makes them all and attaches them: see [release.yml](.github/workflows/release.yml).
+
+## Where it stands
+
+It is young, and it is used every day by its author on two Macs, an M1 Max with 32 GB and an M4 Pro with 24 GB. To be clear about the rest:
+
+- **On Windows and Linux it has not been used yet.** The installers are built, but opening the app there, keeping the key and measuring the memory of the graphics card still have to be tried. If you do, please [say how it went](https://github.com/buttercubz/Astral/issues).
+- **Pictures need a Mac** with Apple silicon, because Pictor uses MLX.
+- **There is one user for each installation.** No accounts, no permissions and no sharing.
+- **The measurements were made in Spanish**, before the instructions of the models were translated into English. A few have been repeated, and the rest are pending.
+
+What comes next is in [what is missing](docs/decisions.md#what-is-missing).
+
+## Documentation
+
+| | |
+|---|---|
+| [Installing and using](docs/installation.md) | requirements, models, variables, two machines, and what to look at if something fails |
+| [The models](docs/models.md) | the family, Auto, the levels of effort, parameters, memory and summaries |
+| [Tools and files](docs/tools.md) | what the models can do, with which limits, and where it ends up |
+| [Images and voice](docs/images-and-voice.md) | how they are installed, asked for, and work |
+| [The interface](docs/interface.md) | what can be done with it and how it is made |
+| [The API](docs/api.md) | routes, fields of its own, notices and errors |
+| [Architecture](docs/architecture.md) | the pieces, the path of a message, the memory and the security |
+| [Working on Astral](docs/development.md) | tasks, tests, releases and habits of the code |
+| [Measurements](docs/measurements.md) | times, memory and accuracy, and what has not been measured |
+| [Decisions](docs/decisions.md) | why it is like this, what was learned from Ollama, and what is missing |
+
+## Contributing
+
+Ideas, bugs and translations are welcome in [the issues](https://github.com/buttercubz/Astral/issues). To change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). What it includes from others has its own, in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+**The models are not included, and they do not all allow the same.** The Spanish voice, for example, cannot be used commercially. Their licenses are in [decisions](docs/decisions.md#model-licenses).
+
+Astral has no relation to the company of the same name, the one that makes `uv` and `ruff`.

@@ -1,0 +1,213 @@
+# Measurements
+
+Everything here was measured on December 22, 2026, on an M1 Max with 32 GB and Ollama 0.40.25, unless it says otherwise. **The instructions of the models were in Spanish then**, and so were the questions; since December 24 they are in English. With them, on an M4 Pro and with `lfm3` and `gemma4-lite:e4b`, the language of the answer, the introductions, refusing a video and searching the vault have been tried again, in a few cases each. The rest has not been repeated. These are measurements from few machines, and many come from few cases: the number is given so that you can judge.
+
+## The chat models
+
+| | Muse Glimmer 1.5 | Gemma 4 26B | Gemma 4 e4b | LFM3 1.7B |
+|---|---|---|---|---|
+| **In Astral** | Draco and Cetus | Lupus | – | Corvus |
+| **Score** | **98** (150/153) | **97** (132/136) | 83 (130/156) | 81 (112/138) |
+| Code | 9/10 | 2/2 | 7/10 | 5/10 |
+| Agents | 8/8 | 3/3 | 3/8 | 6/8 |
+| Vision | 10/10 | 9/10 | 8/10 | – |
+| Spanish | 9/10 | 9/10 | 4/10 | 6/10 |
+| Long text | 4/4 | 2/2 | 4/4 | 1/4 |
+| Writes, tokens/s | 31 | 58 | 102 | 115 |
+| Reads, tokens/s | 150 | 705 | 1,483 | 2,477 |
+| Memory when loaded | 19.7 GB | 16.7 GB | 9.5 GB | 1.8 GB |
+| Loads in | 5.7 s | 4.1 s | 3.8 s | 1.1 s |
+
+Up to 5 minutes per answer. Muse ran at `medium`; the others, thinking. Gemma 26B is missing 22 tests, mostly on code and agents.
+
+## Auto
+
+150 requests in Spanish: 100 to tune it and 50 new ones, written without seeing any result.
+
+| Who sorts | First 100 | 50 new | Sends something hard to Corvus | Time |
+|---|---|---|---|---|
+| **Lupus, without thinking** | 97 | 48 | 0 | 0.7 s |
+| D3 | 90 | 42 | 0 | 1.6 s |
+| Corvus | 81 | 33 | 2 | 0.4 s |
+
+With Astral's rules added, it chooses exactly the right model in 135 of 150 and falls short in 6.
+
+### Corvus, with and without thinking
+
+On December 23, 2026, on the M4 Pro. The 20 questions are open, about short facts, asked once each, with a made-up search that did not help; the messages are those of a real chat in which it had failed:
+
+| | Without thinking | Thinking |
+|---|---|---|
+| Simple facts | 14 of 20, 0.4 s | **19 of 20**, 2.6 s; the worst, 15 s |
+| Searches, in the two messages where it had failed | 3 of 20 | **12 of 12** |
+
+With everything as it is now, in four messages of that chat: it searches or opens the link 17 of 17 times, and answers in Spanish all 17. The handover to Lupus was tried once with the real models, with a cap of 40 tokens to force it: 6.9 s in total.
+
+## Searching the internet
+
+Without asking for it, only watching whether the model calls the tool. Ten questions whose answer changes (positions, prices, versions, records) and others whose answer does not:
+
+| | Searches when it should | Does not search when it should not |
+|---|---|---|
+| Lupus, before | 5 of 10 | – |
+| **Lupus, now** | **10 of 10** | **10 of 10** |
+| Corvus, before | 10 of 10 | 11 of 14 |
+| **Corvus, now** | **10 of 10** | **13 of 14** |
+
+What changed was one sentence in the instructions. Without it, Lupus said from memory who runs a company, and got it wrong. The 10 that Lupus searches for were measured with the current instructions; the rest, with almost identical sentences from a little earlier. The one thing Corvus searches for when it should not is who wrote *Don Quixote*.
+
+## What they know about the machine
+
+With the data of the M1 Max, Lupus and Corvus were asked which machine they run on, how much memory is left and whether a 30 GB model would fit: all six answers were good. Lupus did not mention the machine in the two questions that were not about it. With the current instructions, Corvus got who made Astral right in three of three, and looked up which machine it runs on in two of three.
+
+The new instructions and tools add about 250 tokens. They are only read in the first message: 0.3 s more in Lupus and, given its speed, about 1.7 s in Draco.
+
+## Long documents
+
+The same questions and the same files, with Lupus, before and after [not letting it answer with only the beginning](tools.md#documents-that-do-not-fit). Once each:
+
+| | Before | Now |
+|---|---|---|
+| Summarizing a PDF of 64,000 characters | read 9%, 35 s | whole, over 88 s |
+| Conclusions of a text of 47,000 | 13%, 48 s, without saying so | whole, 77 s |
+| A table from an Excel file of 649,000 characters and 34 sheets | the first sheet and part of another, with comments cut short, 77 s | the first sheet, exact, and it asks about the others, 36 s |
+| A specific sheet of that Excel file | – | its 6 rows, exact, 25 s |
+
+## The vault
+
+On the M4 Pro with 24 GB, on December 23, 2026.
+
+**Searching.** 197 chunks from documents in Spanish, with 36 questions asked in other words and 12 about exact terms:
+
+| | In other words, in the top 5 | Exact |
+|---|---|---|
+| Words only | 12 of 36 | 11 of 12 |
+| Words, and Lupus adds synonyms | 15 | 11 |
+| `qwen3-embedding:0.6b` | 16 | 7 |
+| `embeddinggemma` | 32 | 10 |
+| Half and half, adding up ranks | 17 | 12 |
+| **6 by meaning and 2 by words**, which is what it does | **32**, in the top 8 | **12**, in the top 8 |
+
+**Knowing whether the question has to do with the vault.** With the threshold at 0.27 it looks in 54 of 56 questions about what is there, and unnecessarily in 3 of 58 about anything else. With 0.3 it was 48 and 2, and the M1 Max showed what that costs: Lupus did not search on its own and said that it did not know.
+
+**Preparing.** With Lupus on `gemma4-lite:e4b`:
+
+| | |
+|---|---|
+| Looking at a page | 1.6 to 2.5 s. Above 900 × 1273 pixels it takes longer and does not read better |
+| Listening | 25 times faster than the recording, with 93% of the words. Almost everything it gets wrong is numbers written in digits |
+| The meanings, without the GPU | 10 to 13 chunks per second. A question, 0.15 s, and 0.7 if the model has to be loaded |
+| Comparing 20,000 chunks, about 8,000 pages | 7 ms |
+
+A manual of 400 pages, 1,200 chunks: it is saved and drawn in 5 s, it can be searched by words at once and by meaning in two minutes, and looking at all its pages takes between 12 and 20 minutes. The page does not freeze meanwhile.
+
+**Answering.** Ten questions about two motorcycle manuals in English, almost identical but with different tightening torques, the minutes of a meeting with a table inside an image, a scanned contract, a recorded meeting and some notes. Two had no answer, and one was unrelated:
+
+| | Right | Per answer |
+|---|---|---|
+| Lupus (`gemma4-lite:e4b`) | 10 of 10 | 4 to 15 s |
+| Corvus | 8 of 8; the last two were not asked | 4 to 25 s |
+
+Lupus did not mix up the manuals, gave the page, and said so when the answer was not there. Corvus got the facts right and embellished some with details that were not there, so in Auto it does not answer these questions. The ones that only ask for a fact go to Lupus even if they look hard: Draco gets them right too, but takes almost 30 s if it has to be loaded.
+
+## Titles
+
+With the current format and examples, Corvus gave good titles to 10 first messages, twice each; in two it slipped into another language. Before, it answered the message instead of giving it a title in almost all of them.
+
+## Response times in Astral
+
+Between two Macs, through a tunnel: a greeting with Corvus, 2.7 s; rewriting with Lupus without thinking, 4 s; explaining with Lupus, 10 s; code with Draco already loaded, 25 s. Stopping halfway works, and the next one starts 0.2 s later.
+
+## Memory
+
+| | |
+|---|---|
+| How much Lupus grows with each spoken answer | 0.4 GB |
+| What a conversation uses, measured with LFM3-VL | 14 KB per token; its architecture says 12.3 |
+| LFM3-VL after 24 minutes of use | from 1.8 to 4.8 GB |
+| LFM3-Audio and Phonon, working | 2.2 and 0.14 GB |
+
+## Images
+
+Both models in 8 bits, with mflux 0.25.0. **The time of FLUX 3 on the M1 Max is not measured**: it is an estimate, based on how long FLUX.2 takes on both machines.
+
+| | M4 Pro, 24 GB | M1 Max |
+|---|---|---|
+| FLUX.2, create | 35 s | 21.8 s, with the previous Pictor |
+| FLUX.2, edit | | 51 to 68 s, with the previous Pictor |
+| FLUX 3 fast, create | 40 s | about 25 s, estimated |
+| FLUX 3 normal, create | 72 s | about 50 s, estimated |
+| FLUX 3 high, create | 140 s | about 90 s, estimated |
+| FLUX 3 fast, edit | 84 s | |
+| FLUX 3 normal, edit | about 165 s, calculated at 20 s per step | |
+| FLUX 3 high, edit | about 325 s, calculated the same way | |
+
+**Memory**, at 1024×1024, measured on the M4 Pro. The MLX peak is the one that Astral counts; the process peak is what it really takes:
+
+| | MLX peak | Process peak |
+|---|---|---|
+| FLUX.2, create | 5.6 GB; before, 8.9 | 6.2 GB; before, 16.1 |
+| FLUX.2, edit | 6.4 GB; before, 9.7 | 6.9 GB; before, 18.4 |
+| FLUX 3, create | 6.4 GB | 7.3 GB |
+| FLUX 3, edit | 8.0 GB | 8.8 GB |
+| FLUX.2 and FLUX 3, with four photos | 10.8 and 10.9 GB | 9.5 and 10.3 GB |
+
+The previous Pictor took quite a lot more than Astral reserved for it, because MLX held on without limit to the memory that it was releasing. Now it has a cap of 250 MB, and each part leaves before the next one comes in. With the same seed, FLUX.2 paints exactly the same as before: 0 different pixels.
+
+**What quality to expect.** The same descriptions on both. These are very few images: they give an idea, they do not prove anything.
+
+| | FLUX.2 | FLUX 3, 8 steps |
+|---|---|---|
+| Handwriting on a blackboard | wrote "COFFE" all three times | right |
+| Hands of a watchmaker | one hand too many in 2 of 3 | two, well placed |
+| Sign of a bakery | right | wrong in 2 of 2; with 16 steps, right in 3 of 3 |
+
+In total, the texts of FLUX 3 came out right 4 of 6 times with 8 steps and 5 of 6 with 16. In everything else the two levels are very similar. In 16 bits, FLUX.2 takes a quarter less on the M1 Max (21.8 s and not 28.6). Compiling the blocks or giving it more cache does not speed up FLUX 3.
+
+They understand Spanish as well as English, tested with FLUX.2. A mistake seen in it: you ask for one wolf and two come out.
+
+**Who writes the order.** For the first thing that is asked for, the user's words are good enough. If it depends on the conversation, Corvus got it wrong ("now a wolf" gave a fox, and "better in green", a red roof) and Lupus got all six cases right.
+
+**Asking for them by voice.** Of 16 sentences, Lupus got all 16 right: 9 asked for an image or a change and 7 did not.
+
+**Asking for a video.** With the real models and a simulated Pictor: Lupus (`gemma4-lite:e4b`) said that it does not make them and offered an image in 7 of 7, one of them spoken, without painting any. When the answer was "yes, okay", it painted it. Corvus said no in 2 of 2, and once recommended looking for another program.
+
+## Voice
+
+With synthetic voices:
+
+| | |
+|---|---|
+| Transcribing a sentence | 0.14 to 0.37 s |
+| A note of 8.6 s | 0.4 s; 1.6 the first time |
+| Starting to play, from when it receives the sentence | 0.69 s median and 0.79 the worst, of five |
+| The same, counting the time the page takes to notice the silence | 1.28 to 1.55 s, five turns |
+| Phonon while Lupus writes | starts in 0.02 s; Lupus drops from 49 to 46 tokens/s |
+| With Draco at `low` | 5 s median |
+| Misheard words | 1.5 to 4.5%, almost all of them in "Ollama" |
+| A photo requested by voice | 24.6 s until the closing sentence |
+
+## On a 24 GB Mac
+
+On December 23, 2026, on an M4 Pro with other programs open and swap already in use. Each thing once, and the first two while another model was downloading:
+
+| | LFM3 1.7B | Gemma 4 e4b | Gemma 4 26B |
+|---|---|---|---|
+| Loads in | 0.9 s | 5.9 s | 8.2 s |
+| Writes, tokens/s | 116 | 42 | 50 |
+| Reads about 4,000 to 5,000 tokens, per second | 1,638 | 948 | 585 |
+| Memory | 1.7 GB | 9.5 GB | 16.6 GB |
+
+- **The 26B works, but it is tight:** 14% of the memory was left free, and 9 GB moved between memory and disk. A short function with Draco took 25 s, loading included.
+- **Sorting with e4b:** of the 50 new requests, 45 with the correct type and 46 with exactly the right model, 3 falling short and no hard one sent to Corvus, in 0.31 s.
+- **Voice:** opening it, 4.1 s; a written answer, 2.7 s. It transcribed two synthetic sentences correctly.
+
+## What is not measured
+
+- Voice with real microphones and people, echo with speakers, Safari and phones.
+- The levels `low`, `high` and `extra` of Draco, and all of Cetus.
+- Conversations that really reach the limit of Lupus or Draco.
+- Summarizing a long conversation without losing facts: there is only one short test, 10 of 10.
+- Auto and voice with a model other than the one Lupus comes with.
+- The vault with real manuals of hundreds of pages (the one in the test was made up), with long recordings and with `gemma4:26b` looking at the pages.
+- Any machine other than those two.

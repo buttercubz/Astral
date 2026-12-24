@@ -6,7 +6,9 @@
 import type { Store } from "../store/store.ts";
 import type { Conversation, Summary } from "./conversation.ts";
 
-const OLD = "## Resúmenes anteriores";
+const OLD = "## Earlier summaries";
+/** They were in Spanish until December 2026, and whoever has them keeps them. */
+const SPLIT = /\n## (?:Earlier summaries|Resúmenes anteriores)\n/;
 
 export interface Written {
   model: string;
@@ -41,14 +43,14 @@ export class SummaryFiles {
     const known = talk.summary?.path;
     const before = known ? await Deno.readTextFile(known).catch(() => "") : "";
     const old = before && [
-      `### ${before.match(/^actualizado: (.+)$/m)?.[1] ?? "Anterior"}`,
+      `### ${before.match(/^(?:updated|actualizado): (.+)$/m)?.[1] ?? "Earlier"}`,
       body(before).replace(/^(#+) /gm, "###$1 "),
-      before.split(`\n${OLD}\n`)[1]?.trim(),
+      before.split(SPLIT)[1]?.trim(),
     ].filter(Boolean).join("\n\n");
 
     const path = known ?? await this.#newPath(text, now.slice(0, 10));
     const content = [
-      `---\nmodelo: ${model}\nactualizado: ${now}\ntokens: ${from} → ${to}\nhuella: ${print}\n---`,
+      `---\nmodel: ${model}\nupdated: ${now}\ntokens: ${from} → ${to}\nprint: ${print}\n---`,
       text,
       old && `${OLD}\n\n${old}`,
     ].filter(Boolean).join("\n\n") + "\n";
@@ -63,7 +65,7 @@ export class SummaryFiles {
   async #newPath(text: string, day: string): Promise<string> {
     const title =
       (text.match(/^# (.+)$/m)?.[1] ?? "").replace(/[^\p{L}\p{N} ,_-]+/gu, " ").replace(/\s+/g, " ")
-        .trim().slice(0, 80).trim() || "Conversación";
+        .trim().slice(0, 80).trim() || "Conversation";
     for (let n = 1;; n++) {
       const path = `${this.folder}/${day} ${title}${n > 1 ? ` (${n})` : ""}.md`;
       if (!await Deno.stat(path).catch(() => null)) return path;
@@ -73,5 +75,5 @@ export class SummaryFiles {
 
 /** The latest summary: without the header, and without the previous ones, which are only for reading. */
 function body(file: string): string {
-  return file.replace(/^---\n[^]*?\n---\n/, "").split(`\n${OLD}\n`)[0].trim();
+  return file.replace(/^---\n[^]*?\n---\n/, "").split(SPLIT)[0].trim();
 }

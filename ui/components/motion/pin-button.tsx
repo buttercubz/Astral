@@ -151,7 +151,7 @@ export function PinButton({
         "inline-flex h-8 items-center rounded-full border text-sm font-medium transition-colors duration-200",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "disabled:pointer-events-none disabled:opacity-50",
-        showLabel ? "pr-2 pl-2.5" : "w-8 justify-center",
+        showLabel ? "pe-2 ps-2.5" : "w-8 justify-center",
         pinned
           ? "border-primary/30 bg-primary/10 text-primary"
           : "border-border text-muted-foreground hover:bg-muted/60 hover:text-foreground",

@@ -17,7 +17,7 @@ import {
 import { desk } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import type { Strings } from "./strings.ts";
-import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
+import { Button, Dialog, focus, number, tongue, useDesk, useSay } from "./ui.tsx";
 
 type Key = keyof Params;
 type Numeric = Exclude<Key, "stop" | "effort" | "instructions">;
@@ -92,9 +92,8 @@ export function Advanced({ onClose }: { onClose: () => void }) {
               <Constellation name={figureOf(m.id)} size={20} />
               <span className="relative">
                 {m.name}
-                {(Object.keys(settings.params?.[m.id] ?? {}).length > 0 ||
-                  !same(m.ollama, m.factoryOllama)) && (
-                  <span className="absolute -top-0.5 -right-2 size-1.5 rounded-full bg-current" />
+                {(Object.keys(settings.params?.[m.id] ?? {}).length > 0 || m.chosen) && (
+                  <span className="absolute -top-0.5 -end-2 size-1.5 rounded-full bg-current" />
                 )}
               </span>
             </button>
@@ -109,7 +108,7 @@ export function Advanced({ onClose }: { onClose: () => void }) {
             onClick={() => desk.tune(model)}
             className="disabled:opacity-40"
           >
-            <RotateCcw className="mr-2 inline size-4" />
+            <RotateCcw className="me-2 inline size-4" />
             {say("p_factoryAll", { name: info.name })}
           </Button>
         </div>
@@ -162,7 +161,11 @@ function Engines({ info }: { info: ModelInfo }) {
   return (
     <section className="mt-7">
       <h3 className="font-medium">{say("e_title")}</h3>
-      <p className="text-sm text-muted-foreground">{say("e_text", { name: info.name })}</p>
+      <p className="text-sm text-muted-foreground">
+        {say("e_text", { name: info.name })} {info.size && say(`e_${info.size}`)}{" "}
+        {!all.some((e) => same(e.ollama, info.factoryOllama)) &&
+          say("e_missing", { model: info.factoryOllama ?? "" })}
+      </p>
       <div role="radiogroup" aria-label={say("e_title")} className="mt-3 grid gap-2 sm:grid-cols-2">
         {all.map((e) => {
           const chosen = same(e.ollama, info.ollama);
@@ -179,7 +182,7 @@ function Engines({ info }: { info: ModelInfo }) {
               disabled={!e.fits || !!moving}
               onClick={() => choose(e)}
               className={cn(
-                "rounded-xl border border-border px-4 py-3 text-left transition-colors hover:bg-foreground/[0.04] disabled:hover:bg-transparent aria-checked:border-tone aria-checked:bg-tone/10",
+                "rounded-xl border border-border px-4 py-3 text-start transition-colors hover:bg-foreground/[0.04] disabled:hover:bg-transparent aria-checked:border-tone aria-checked:bg-tone/10",
                 !e.fits && "opacity-45",
                 moving && moving !== e.ollama && "opacity-60",
                 moving === e.ollama && "motion-safe:animate-pulse",
@@ -254,7 +257,7 @@ function Fields({ info, own }: { info: ModelInfo; own: Params }) {
             >
               {EFFORTS.map((e) => <option key={e} value={e}>{e}</option>)}
             </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <ChevronDown className="pointer-events-none absolute top-1/2 end-3 size-4 -translate-y-1/2 text-muted-foreground" />
           </span>,
         )}
         {row(
@@ -329,7 +332,7 @@ function Row({ name, changed, factory, onReset, tall, values, children }: {
               title={say("p_factory")}
               aria-label={`${say(`p_${name}` as keyof Strings)}: ${say("p_factory")}`}
               className={cn(
-                "flex h-6 items-center gap-1.5 rounded-full bg-foreground/[0.07] pr-2.5 pl-2 text-[13px] text-muted-foreground transition-colors hover:text-foreground",
+                "flex h-6 items-center gap-1.5 rounded-full bg-foreground/[0.07] pe-2.5 ps-2 text-[13px] text-muted-foreground transition-colors hover:text-foreground",
                 focus,
               )}
             >
@@ -359,9 +362,7 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
   const shown = value ?? factory;
   /** As it is written here: with a comma in Spanish, and without separating thousands, to be able to change it. */
   const written = (n?: number) =>
-    n === undefined
-      ? ""
-      : n.toLocaleString(document.documentElement.lang, { useGrouping: false, maximumFractionDigits: 3 });
+    n === undefined ? "" : n.toLocaleString(tongue(), { useGrouping: false, maximumFractionDigits: 3 });
   const [text, setText] = useState(written(shown));
   useEffect(() => setText(written(shown)), [shown]);
   const label = say(`p_${key}` as keyof Strings);
@@ -399,7 +400,7 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
         onChange={(e) => setText(e.target.value)}
         onBlur={accept}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className={cn(field, "h-10 px-3 text-right max-sm:h-11", slider ? "w-20" : "w-full")}
+        className={cn(field, "h-10 px-3 text-end max-sm:h-11", slider ? "w-20" : "w-full")}
       />
     </div>
   );

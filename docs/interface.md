@@ -1,0 +1,81 @@
+# The interface
+
+A React page served by Astral itself. It uses `/v1` to chat, like any other app, and `/app` for its own needs.
+
+**The idea:** an advanced civilization from the stars created Astral as a gift for humankind. That is where the arrival journey, the constellations and the script of the titles come from.
+
+## What you can do
+
+- **Chat**, with a streamed answer that you can stop. Editing a message, regenerating an answer or regenerating it with another model opens a branch; what came before is not lost. **If you close the page, lock your phone or lose the connection, the answer goes on** and is saved: when you come back you see it as far as it has got, or whole. Only the "Stop" button, or deleting the chat, stops it.
+- **Choose who answers and how much it thinks**, or leave it in Auto. You always see who answered and why, and at how many tokens per second it wrote: that counts what it thought, and not the time spent loading, reading or searching. The reasoning is folded, also while it thinks, and opens with a tap; the steps (searching, reading, creating) stay in sight.
+- **Attach** images, PDF, Word, Excel, text and code, also by dragging. If a file was not read whole, the answer says at the foot which part was read.
+- **Create and change images:** from the start screen, from "+" or by writing it. The start screen shows only what is installed; in "+", what is missing appears dimmed. If the beginning of the message makes it clear, a tag appears in the box, and a tap removes it. If FLUX 3 paints, the [quality](images-and-voice.md#who-paints) is chosen next to it.
+- **Search the internet:** from "+", or by writing it ("search the internet for…"), the "Internet" tag appears and that message always searches. In Settings → Internet you choose whether it also searches on its own.
+- **[Vault](tools.md#the-vault):** you drag files in and see how each one is going. They are divided into libraries, and what you add while a library is chosen goes to it. Each document opens with what Astral has understood from it: PDFs by page, and recordings with their text, which takes you to the moment when it is said. To ask about them, in "+" you choose one library, several or the whole vault, and they stay in the message like attachments.
+- **Dictate, send voice notes and hold a spoken conversation.** It recognizes whether you speak to it in Spanish or in English, and answers in the same language.
+- **See the files** of the conversation, sorted by type, and the images in large size.
+- **Titles:** Corvus writes them from the first message.
+- **Search** in all the conversations, pin them and sort them by date or by hand.
+- **See the memory** and load or unload models. The **Oracle**, which is the one that searches the vault by meaning, only appears while it is loaded and does not count in the total, because it does not use the GPU.
+- **Settings:** light or dark, [the language](#languages), which models are shown, sounds, the journey on opening, internet search with its key and what has been spent in the month, and who paints the images, where you choose, download or delete the model.
+- **Hide models:** one that you take away in Settings does not appear when choosing, nor in the commands, nor does its constellation in the sky; in the memory, it appears only while it is loaded. Auto still uses all four, and so does the API.
+- **Advanced settings:** one page per constellation, with the model it uses and all its [parameters](models.md#parameters-of-each-model).
+
+| Shortcut | |
+|---|---|
+| ⌘K | search and quick commands |
+| ⌘⇧O | new conversation |
+| ⇧↵ | new line |
+| Esc | stop |
+
+On Windows and Linux, Ctrl instead of ⌘.
+
+## How it is made
+
+| | |
+|---|---|
+| `desk.ts` | what the page knows and does. The components only show it |
+| `api.ts` | everything it asks Astral for |
+| `strings.ts`, `languages/` | the texts, one file for each language |
+| `app.tsx`, `sidebar.tsx`, `composer.tsx`, `conversation.tsx` | the page, the sidebar, the message box and the conversation |
+| `picks.tsx`, `dock.tsx`, `figure.tsx` | choosing model and effort, and the constellations as icons |
+| `memory.tsx`, `settings.tsx`, `painters.tsx`, `advanced.tsx`, `files.tsx` | the panels |
+| `pictures.tsx`, `gallery.tsx`, `video.tsx`, `note.tsx` | images, the viewer, the videos from before and voice notes |
+| `guess.ts`, `make.ts` | understanding that an image or audio is being asked for, and how it is shown |
+| `voice.tsx`, `voice/` | [talking](images-and-voice.md#how-the-page-listens): listening, splitting, speaking and keeping track of turns |
+| `universe.tsx`, `universe/`, `stars.ts` | the sky |
+| `window.tsx` | what only happens in the window of the app: saving, moving it and the right click |
+| `inscription.tsx`, `sounds.tsx` | the script and the sounds |
+
+- **React 19, Tailwind 4 and `deno bundle`.** No Node and no Vite. The compiled page is one script, one style sheet and three fonts: nothing is loaded from outside.
+- **The beUI, Panelo UI and OpenSource UI components are copied** into `ui/components` and `ui/lib`, not installed, and have been adapted. Their licenses are in [THIRD_PARTY.md](../THIRD_PARTY.md).
+- **Answers are shown with [markdown.tsx](../ui/astral/markdown.tsx)**, as elements and never as HTML. Temml turns LaTeX formulas (`$…$`, `\(…\)`, `$$…$$` and `\[…\]`) into MathML and the browser draws them, without fonts of their own. An amount such as "$5 and $10" is not a formula, and whatever is not understood stays as it was written.
+- **You can write while it answers.** The message waits above the box, where you can change it or remove it, and it goes out when the answer ends or is stopped, with the model that was chosen when you wrote it. If something fails, the others wait until you press send. The page keeps this queue: if you reload it, the queue is lost.
+- **Of the HTML tags that models write**, only those that give form are used ([tags.ts](../ui/astral/tags.ts)): `<b>`, `<i>`, `<sub>`, `<sup>` and `<br>` do their job, and decorative ones, such as `<span style="color:red">`, are removed. Any other is shown as text.
+
+## The sky
+
+It is real: 8,948 stars from the Hipparcos catalog, drawn with Babylon.js. On the sphere they are all at the same distance, as they are seen from here. When you choose a model the camera goes in, each star moves to its real place and the figure comes apart.
+
+**The GPU is for the models.** The sky is drawn thirty times per second, and not at all when it is still. In a conversation it is removed from the page: it uses nothing while someone is answering.
+
+The arrival journey lasts 9.5 seconds. It plays once a day, always or never, according to the settings; any key skips it, and it does not appear with "reduce motion".
+
+## Languages
+
+English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Japanese. The page takes the first one of the system that it has, until you choose another in Settings.
+
+- **English is the base** ([en.ts](../ui/astral/languages/en.ts)), and the others are translations of it. [How to correct one or add another](../CONTRIBUTING.md#translating).
+- **The models answer in the language of the page, unless you write to them in another.** The page sends it in each request and it goes in the instructions. What you write in is worked out from its letters and its commonest words ([language.ts](../src/engine/language.ts)), and only when it is clear: "42*18" says nothing, so the answer comes in the chosen one.
+- **Arabic is laid out from right to left.** Each paragraph of a conversation also takes the direction of its own text, whatever the language of the page is.
+- **Out loud there are only two**, English and Spanish, one voice for each. With the page in another language, it starts in English and changes to Spanish if it hears it.
+- **In English and Spanish, the page also understands on its own** that a message asks for an image or for the internet, and puts a tag in the box. In the others the model decides, once the message is sent.
+
+## Visual rules
+
+- **One color per constellation**, only in its name, its figure and the send button.
+- **Motion explains something** and is short. "Reduce motion" is respected.
+- **Transparency always comes with blur.**
+- **The page says what is happening:** whether a model is loading, whether there is something ahead in the queue, or which step an image is on.
+- **Every text, in the ten languages**, in `languages/`. A test fails if one is missing.
+- **Nothing depends on left and right:** `ms-2` and not `ml-2`, so that Arabic is laid out the other way round.

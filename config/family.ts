@@ -1,7 +1,8 @@
 /**
- * The family: which real model is behind each name, and what each effort level does.
- * To swap a model for a better one, change its line in `bases`. Nothing else has to know. The user can also put another
- * one from the settings, and that does not touch this file: see `engine/lineup.ts`.
+ * The family: what each name is for, what each effort level does, and which real model is suggested for each one.
+ *
+ * Astral is not tied to these models. Whoever does not have them gets the ones installed in Ollama shared out by their
+ * size, and can put any other from the settings: see `engine/lineup.ts`. To suggest others, change their line in `bases`.
  */
 
 export const EFFORTS = ["low", "medium", "high", "extra", "max"] as const;
@@ -51,9 +52,11 @@ export interface Base {
 
 export interface Model {
   base: string;
-  /** How it introduces itself: "Eres <name>, <role> de Astral". */
+  /** How it introduces itself: "You are <name>, <role> of Astral". */
   name: string;
   role: string;
+  /** What kind of model it is for. While the suggested one is not installed, it gets the most alike of those that are. */
+  size: "small" | "medium" | "large";
   defaultEffort: Effort;
   /** The default when there are tools, if it is another. */
   effortWithTools?: Effort;
@@ -116,6 +119,7 @@ export const family: Family = {
   sorter: "astral-lupus",
   scribe: "astral-corvus",
 
+  // Suggestions that have been measured with 32 GB. `docs/models.md` has others, for 24 GB too.
   bases: {
     lfm3: {
       ollama: "lfm3",
@@ -142,7 +146,7 @@ export const family: Family = {
 
   // Pictor is the constellation of the painter's easel. FLUX.2 klein 4B and FLUX 3 Image Klein in 8 bits, measured with
   // mflux 0.25.0. With 8 steps FLUX.2 makes the same mistakes in twice the time, and with 4 FLUX 3 leaves letters half
-  // done. The memory is the same in every Mac; how long it takes is in `docs/mediciones.md`.
+  // done. The memory is the same in every Mac; how long it takes is in `docs/measurements.md`.
   painter: {
     name: "astral-pictor",
     usual: "flux3",
@@ -186,7 +190,8 @@ export const family: Family = {
     "astral-corvus": {
       base: "lfm3",
       name: "Corvus",
-      role: "el modelo pequeño",
+      role: "the small model",
+      size: "small",
       defaultEffort: "low",
       efforts: {
         low: { think: false },
@@ -212,7 +217,8 @@ export const family: Family = {
     "astral-lupus": {
       base: "gemma",
       name: "Lupus",
-      role: "el modelo mediano",
+      role: "the medium model",
+      size: "medium",
       defaultEffort: "medium",
       efforts: {
         low: { think: false },
@@ -226,7 +232,8 @@ export const family: Family = {
     "astral-draco": {
       base: "muse",
       name: "Draco",
-      role: "el modelo grande",
+      role: "the large model",
+      size: "large",
       defaultEffort: "medium",
       efforts: {
         low: { think: "low" },
@@ -240,7 +247,8 @@ export const family: Family = {
     "astral-cetus": {
       base: "muse",
       name: "Cetus",
-      role: "el modelo más potente",
+      role: "the most powerful model",
+      size: "large",
       defaultEffort: "medium",
       efforts: {
         low: { think: "high" },

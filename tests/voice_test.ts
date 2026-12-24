@@ -11,7 +11,7 @@ const CORVUS = "lfm3",
   LUPUS = "gemma4:26b",
   DRACO = "muse-glimmer-1.5",
   EARS = "lfm3-audio",
-  MOUTH = "phonon:es";
+  MOUTH = "phonon:en";
 const never = new AbortController().signal;
 
 const test = (name: string, run: (a: Astral & { audio: Audio }) => Promise<void>) =>
@@ -46,9 +46,9 @@ function tone(loud: number, channels = 1): Uint8Array<ArrayBuffer> {
 test("hears what is said, but makes nothing up from a silence", async ({ client, fake, audio }) => {
   const file = async (bytes: Uint8Array<ArrayBuffer>) => await toFile(bytes, "a.wav", { type: "audio/wav" });
   const hear = async (bytes: Uint8Array<ArrayBuffer>, extra = {}) =>
-    (await client.audio.transcriptions.create({ model: "astral-oido", file: await file(bytes), ...extra }))
+    (await client.audio.transcriptions.create({ model: "astral-ear", file: await file(bytes), ...extra }))
       .text;
-  assertEquals(await hear(tone(3_000), { language: "es" }), "Hola, Astral.");
+  assertEquals(await hear(tone(3_000), { language: "es" }), "Hello, Astral.");
   assertEquals(fake.events.filter((e) => e.startsWith("hear")), ["hear es"]);
   assertEquals([await hear(tone(0)), await hear(tone(40))], ["", ""]);
   assertEquals(fake.events.filter((e) => e.startsWith("hear")).length, 1, "nobody has been asked");
@@ -73,12 +73,12 @@ Deno.test("a WAV that ends before it says, or that has other things inside", () 
 
 test("says it, as raw sound or as a file, and says what it cannot do", async ({ client, audio, fake }) => {
   const say = (body: object) => audio("speech", JSON.stringify(body));
-  const raw = await say({ model: "astral-voz", input: "Hola.", language: "es", response_format: "pcm" });
+  const raw = await say({ model: "astral-voice", input: "Hello.", language: "en", response_format: "pcm" });
   assertEquals([raw.headers.get("content-type"), (await raw.bytes()).length], [
     "audio/pcm;rate=24000",
     1_440,
   ]);
-  const speech = await client.audio.speech.create({ model: "astral-voz", voice: "alloy", input: "Hola." });
+  const speech = await client.audio.speech.create({ model: "astral-voice", voice: "alloy", input: "Hello." });
   const wav = new Uint8Array(await speech.arrayBuffer());
   assertEquals([wav.length, new TextDecoder().decode(wav.subarray(8, 12))], [1_484, "WAVE"]);
   const error = async (body: object) => (await (await say(body)).json()).error.code;
@@ -108,30 +108,30 @@ test("speaks while the model is still writing, and stops when told to", async ({
 test("a spoken conversation: the three are ready, nobody else gets in, and then all is as before", async (a) => {
   const { post, fake, astral: { voice, family }, audio } = a;
   const loaded = () => [...fake.loaded.keys()].sort();
-  await (await post({ model: "astral-corvus", messages: says("hola") })).text();
-  await (await post({ model: "astral-draco", messages: says("hola") })).text();
-  await voice.open(family.bases.gemma, "es", never);
+  await (await post({ model: "astral-corvus", messages: says("hello") })).text();
+  await (await post({ model: "astral-draco", messages: says("hello") })).text();
+  await voice.open(family.bases.gemma, "en", never);
   assertEquals(loaded(), [LUPUS, EARS, MOUTH].sort());
 
   const before = fake.events.length;
-  await voice.open(family.bases.gemma, "es", never);
+  await voice.open(family.bases.gemma, "en", never);
   assertEquals(fake.events.length, before, "saying it again costs nothing");
 
   const form = new FormData();
   form.set("file", new File([tone(3_000)], "a.wav"));
   await (await audio("transcriptions", form)).json();
-  const r = await post({ messages: says("¿qué es un faro?"), astral: { voice: true, tools: "all" } });
+  const r = await post({ messages: says("what is a lighthouse?"), astral: { voice: true, tools: "all" } });
   assertEquals(
     r.headers.get("x-astral-route"),
     "astral-lupus; effort=low; model=gemma4:26b; think=false; why=voice",
   );
   await r.text();
-  await (await audio("speech", JSON.stringify({ input: "Un faro es…" }))).bytes();
+  await (await audio("speech", JSON.stringify({ input: "A lighthouse is…" }))).bytes();
   const { messages, options, think, tools } = fake.chats.at(-1);
   assertEquals([think, options.num_predict], [false, 1_000]);
   assertMatch(
     messages[0].content,
-    /Esto es una conversación hablada: contesta en español.*Los números, con letras\.$/,
+    /This is a spoken conversation: answer in English.*Write numbers as words\.$/,
   );
   assertEquals(tools.some((t: Any) => t.function.name === "create_image"), false, "nobody paints here");
   assertEquals(fake.chats.filter((c) => c.format).length, 0, "nobody sorts");
@@ -147,7 +147,7 @@ test("a spoken conversation: the three are ready, nobody else gets in, and then 
 
 test("it hears which language they speak, and changes of voice without being four", async ({ post, audio, fake, astral }) => {
   const { voice, family, scheduler } = astral;
-  await voice.open(family.bases.gemma, "es", never);
+  await voice.open(family.bases.gemma, "en", never);
   const hear = async (text: string) => {
     fake.heard = text;
     const form = new FormData();
@@ -174,9 +174,9 @@ test("it hears which language they speak, and changes of voice without being fou
 });
 
 test("while they talk, who grows is loaded afresh instead of leaving it deaf", async ({ post, fake, astral }) => {
-  await astral.voice.open(astral.family.bases.gemma, "es", never);
+  await astral.voice.open(astral.family.bases.gemma, "en", never);
   fake.loaded.set(LUPUS, 23);
-  await (await post({ messages: says("hola"), astral: { voice: "en" } })).text();
+  await (await post({ messages: says("hello"), astral: { voice: "en" } })).text();
   assertEquals([...fake.loaded.keys()].sort(), [LUPUS, EARS, MOUTH].sort());
   assertEquals(fake.loaded.get(LUPUS), 16.7);
   assertMatch(fake.chats.at(-1).messages[0].content, /answer in English/);
@@ -185,8 +185,8 @@ test("while they talk, who grows is loaded afresh instead of leaving it deaf", a
 test("Draco can also talk, and whoever closes the page is not waited for", async ({ post, fake, astral }) => {
   const { voice, family } = astral;
   Object.assign(voice, { expiresMs: 60 });
-  await voice.open(family.bases.muse, "es", never);
-  await (await post({ model: "astral-draco", messages: says("hola"), astral: { voice: true } })).text();
+  await voice.open(family.bases.muse, "en", never);
+  await (await post({ model: "astral-draco", messages: says("hello"), astral: { voice: true } })).text();
   assertEquals([...fake.loaded.keys()].sort(), [DRACO, EARS, MOUTH].sort());
   await until(() => fake.loaded.has(CORVUS));
   assertEquals([...fake.loaded.keys()].sort(), [CORVUS, DRACO].sort());
@@ -198,27 +198,27 @@ test("without the models there is no voice, and if they fail it does not stay ha
   assertEquals(await astral.toolbox.studio.open(), false);
   fake.missing.clear();
   Object.assign(astral.voice, { ollama: { ...astral.ollama, loaded: () => Promise.reject(new Error("x")) } });
-  await assertRejects(() => astral.voice.open(astral.family.bases.gemma, "es", never));
+  await assertRejects(() => astral.voice.open(astral.family.bases.gemma, "en", never));
   assertEquals([astral.scheduler.held, astral.scheduler.status().busy], [[], false]);
   assertEquals((await audio("speech", "{")).status, 400);
 });
 
 test("a fourth model never makes Ollama choose who leaves", async ({ post, fake }) => {
-  await (await post({ model: "astral-corvus", messages: says("hola") })).text();
-  await (await post({ model: "astral-lupus", messages: says("hola") })).text();
+  await (await post({ model: "astral-corvus", messages: says("hello") })).text();
+  await (await post({ model: "astral-lupus", messages: says("hello") })).text();
   fake.loaded.set(EARS, 2.2);
   fake.loaded.delete(CORVUS);
   fake.loaded.set(MOUTH, 0.14);
-  await (await post({ model: "astral-corvus", messages: says("hola") })).text();
+  await (await post({ model: "astral-corvus", messages: says("hello") })).text();
   assertEquals(fake.events.filter((e) => e.startsWith("evict")), []);
   assertEquals(fake.loaded.has(LUPUS), true);
   assertEquals(family.mostLoaded, 3);
 });
 
 test("who has grown is loaded afresh while its answer is being said", async ({ post, fake, astral }) => {
-  await astral.voice.open(astral.family.bases.gemma, "es", never);
+  await astral.voice.open(astral.family.bases.gemma, "en", never);
   const ask = async () =>
-    await (await post({ messages: says("hola"), astral: { voice: true, tools: "all" } })).json();
+    await (await post({ messages: says("hello"), astral: { voice: true, tools: "all" } })).json();
   const moves = () => fake.events.filter((e) => e.endsWith(LUPUS) && !e.startsWith("chat"));
   await ask();
   await until(() => !astral.scheduler.status().busy);
@@ -247,19 +247,23 @@ test("pictures are made by voice too: only who answers leaves, and it is back be
     );
   };
   const words = (chunks: Any[]) => chunks.map((c) => c.choices[0]?.delta.content ?? "").join("");
-  await astral.voice.open(astral.family.bases.gemma, "es", never);
+  await astral.voice.open(astral.family.bases.gemma, "en", never);
 
-  const order = { prompt: "A kitten", name: "Gatito", words: "Aquí tienes tu gatito. ¿Cambio algo?" };
+  const order = {
+    prompt: "A kitten",
+    name: "Kitten",
+    words: "Here is your kitten. Shall I change anything?",
+  };
   fake.script = [{ calls: [["create_image", order]] }];
-  const asked = ask("hazme una foto de un gatito");
+  const asked = ask("make me a photo of a kitten");
   await until(() => painter.busy);
   const meanwhile = await audio(
     "speech",
-    JSON.stringify({ input: "Ahora la pinto.", response_format: "pcm" }),
+    JSON.stringify({ input: "I am painting it now.", response_format: "pcm" }),
   );
   assertEquals((await meanwhile.bytes()).length, 1_440, "it can be heard while it paints");
   const before = fake.events.length;
-  assertEquals(await astral.voice.open(astral.family.bases.gemma, "es", never), false);
+  assertEquals(await astral.voice.open(astral.family.bases.gemma, "en", never), false);
   const chunks = await asked;
   assertEquals(words(chunks), order.words);
   assertEquals(
@@ -276,26 +280,26 @@ test("pictures are made by voice too: only who answers leaves, and it is back be
   const [real, read] = fake.chats;
   assertEquals([fake.chats.length, read.options.num_predict], [2, 1], "it only comes back to read");
   assertEquals(read.messages, [...real.messages, { role: "assistant", content: order.words }]);
-  assertMatch(real.messages[0].content, /usa create_image enseguida/);
+  assertMatch(real.messages[0].content, /use create_image at once/);
   const tool = real.tools.find((t: Any) => t.function.name === "create_image").function.parameters;
   assertEquals(tool.required, ["prompt", "name", "words"]);
 
   // The tools are the same as before there was any file, or it would have to read everything again.
   fake.script = [{
-    calls: [["edit_image", { prompt: "A hat", name: "Con sombrero", words: "Ya lo lleva." }]],
+    calls: [["edit_image", { prompt: "A hat", name: "With a hat", words: "It has it now." }]],
   }];
-  assertEquals(words(await ask("ponle un sombrero")), "Ya lo lleva.");
+  assertEquals(words(await ask("put a hat on it")), "It has it now.");
   assertEquals(fake.chats.at(-1).tools, real.tools);
   assertEquals(painter.orders[1].images.length, 1, "without a name it is the last one");
 });
 
 test("if the picture fails, whoever asked for it says so", async ({ post, fake, painter, astral }) => {
   painter.ready = true;
-  await astral.voice.open(astral.family.bases.gemma, "es", never);
+  await astral.voice.open(astral.family.bases.gemma, "en", never);
   fake.script = [
-    { calls: [["create_image", { prompt: "break", name: "x", words: "Aquí está." }]] },
-    { content: "No he podido." },
+    { calls: [["create_image", { prompt: "break", name: "x", words: "Here it is." }]] },
+    { content: "I could not." },
   ];
-  const body = { messages: says("una foto"), astral: { voice: true, tools: "all" } };
-  assertEquals((await (await post(body)).json()).choices[0].message.content, "No he podido.");
+  const body = { messages: says("a photo"), astral: { voice: true, tools: "all" } };
+  assertEquals((await (await post(body)).json()).choices[0].message.content, "I could not.");
 });

@@ -153,6 +153,11 @@ export class Store {
       .run(path, print, covers, times);
   }
 
+  /** Their folder has another name. */
+  moveSummaries(from: string, to: string) {
+    this.db.prepare("update summaries set path = ? || substr(path, ?) where substr(path, 1, ?) = ?")
+      .run(to, from.length + 1, from.length, from);
+  }
   forgetSummary(path: string) {
     this.db.prepare("delete from summaries where path = ?").run(path);
   }

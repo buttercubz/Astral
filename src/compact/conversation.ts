@@ -55,7 +55,7 @@ export class Conversation {
     return [
       ...this.messages.slice(0, this.opening),
       // As an answer, because some models only accept the user and the assistant one after the other.
-      { role: "assistant", content: `Resumen de lo hablado hasta aquí:\n\n${this.summary.text}` },
+      { role: "assistant", content: `Summary of the conversation so far:\n\n${this.summary.text}` },
       ...this.messages.slice(this.summary.covers, end),
     ];
   }

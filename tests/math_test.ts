@@ -25,9 +25,9 @@ Deno.test("formulas in a line and on their own, in the four ways of writing them
     String.raw`\pi(x) \sim x`,
   ]);
   const integral = String.raw`\int_0^1 x^2\,dx = \tfrac13`;
-  assertEquals(formulas(`Así:\n\n$$${integral}$$\n\nY ya.`), [`[display] ${integral}`]);
-  assertEquals(formulas(`Así:\n$$\n${integral}\n$$\nY ya.`), [`[display] ${integral}`]);
-  assertEquals(formulas(`Así:\n\\[\n${integral}\n\\]\nY ya.`), [`[display] ${integral}`]);
+  assertEquals(formulas(`Like this:\n\n$$${integral}$$\n\nThat is it.`), [`[display] ${integral}`]);
+  assertEquals(formulas(`Like this:\n$$\n${integral}\n$$\nThat is it.`), [`[display] ${integral}`]);
+  assertEquals(formulas(`Like this:\n\\[\n${integral}\n\\]\nThat is it.`), [`[display] ${integral}`]);
   assertEquals(formulas(`Queda $$${integral}$$ y ya.`), [`[display] ${integral}`]);
   assertEquals(formulas("- uno: $a_1 * b_1$\n- **dos: $x$**\n\n| a |\n|---|\n| $y$ |"), [
     "a_1 * b_1",
@@ -56,7 +56,10 @@ Deno.test("money is not a formula, nor anything inside code", () => {
 Deno.test("while it is being written it is text, and never swallows what comes after", () => {
   assertEquals(formulas("Sea $\\frac{1}{2"), []);
   assertEquals(formulas("$$\n\\int_0^1 x"), []);
-  assertEquals(formulas("Sin cerrar: $$x + 1\n\nOtro párrafo con $y$ y $$z$$."), ["y", "[display] z"]);
+  assertEquals(formulas("Not closed: $$x + 1\n\nAnother paragraph with $y$ and $$z$$."), [
+    "y",
+    "[display] z",
+  ]);
   const [paragraph] = read("Cuesta $5 y $10.");
   assertEquals([paragraph.type, paragraph.raw], ["paragraph", "Cuesta $5 y $10."]);
 });

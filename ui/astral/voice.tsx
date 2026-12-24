@@ -39,7 +39,7 @@ const CALM: Partial<Record<Phase, number>> = { understanding: .3, thinking: .4, 
 export function Voice({ model, onClose }: { model: string; onClose: () => void }) {
   const say = useSay();
   const reduce = useReducedMotion();
-  const [talk] = useState(() => new Talk(languageOf(desk.get().settings.language)));
+  const [talk] = useState(() => new Talk(languageOf(desk.get().settings.language) === "es" ? "es" : "en"));
   const { phase, you, astral, error, muted, painting, picture, analyser } = useSyncExternalStore(
     talk.subscribe,
     talk.get,
@@ -68,6 +68,7 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
   }, []);
 
   const off = phase === "denied" || phase === "missing";
+  const foreign = !["en", "es"].includes(languageOf(desk.get().settings.language));
   const silent = muted && phase === "listening";
   const doing = phase === "speaking"
     ? null
@@ -81,7 +82,7 @@ export function Voice({ model, onClose }: { model: string; onClose: () => void }
       : phase === "missing"
       ? say("voiceMissingText")
       : !you && !off
-      ? say("voiceHint")
+      ? foreign ? `${say("voiceHint")} ${say("voiceTongues")}` : say("voiceHint")
       : "");
   return (
     <motion.div

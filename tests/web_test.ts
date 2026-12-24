@@ -72,7 +72,7 @@ const test = (
 
 const chat = {
   model: "astral-lupus",
-  messages: [{ role: "user", content: "hola" }],
+  messages: [{ role: "user", content: "hello" }],
   astral: { tools: "all" },
 };
 const offered = (c: Any) =>
@@ -138,17 +138,17 @@ test("one that is not good changes nothing", GOOD_KEY, async ({ call, vault, exa
 test("the key is nowhere: not in answers, logs, errors, nor in any file", undefined, async (a) => {
   const { call, exa, fake, said, folder, store, vault } = a;
   await call("PUT", "/app/web/key", { key: GOOD_KEY });
-  fake.script = [{ calls: [["web_search", { query: "deno" }]] }, { content: "Ya." }];
+  fake.script = [{ calls: [["web_search", { query: "deno" }]] }, { content: "Done." }];
   await call("POST", "/v1/chat/completions", chat);
   for (const status of [400, 403, 429, 500]) {
     exa.broken = status;
-    fake.script = [{ calls: [["web_search", { query: "deno" }]] }, { content: "Ya." }];
+    fake.script = [{ calls: [["web_search", { query: "deno" }]] }, { content: "Done." }];
     await call("POST", "/v1/chat/completions", chat);
     await call("PUT", "/app/web/key", { key: GOOD_KEY });
   }
   exa.broken = undefined;
   exa.keys.clear();
-  fake.script = [{ calls: [["web_search", { query: "deno" }]] }, { content: "Ya." }];
+  fake.script = [{ calls: [["web_search", { query: "deno" }]] }, { content: "Done." }];
   await call("POST", "/v1/chat/completions", chat);
   await call("GET", "/app/state");
   await call("GET", "/health");
@@ -184,10 +184,10 @@ test("if Exa refuses it later, it is said and not offered until there is another
 });
 
 test("what is asked to Exa, and what it says when something fails", GOOD_KEY, async ({ web, exa }) => {
-  await web.search("qué es deno", 5, never);
+  await web.search("what is deno", 5, never);
   await web.page("https://deno.com/", never);
   assertEquals(exa.asked, [
-    { query: "qué es deno", type: "auto", numResults: 5, contents: { text: { maxCharacters: 3_000 } } },
+    { query: "what is deno", type: "auto", numResults: 5, contents: { text: { maxCharacters: 3_000 } } },
     { urls: ["https://deno.com/"], text: true, extras: { links: 40 } },
   ]);
   const lost = await assertRejects(() => web.page("https://roto.com/", never), ExaError);

@@ -1,0 +1,136 @@
+# Images and voice
+
+All of this is optional. Astral checks on each request whether it is available, and does not offer it if it is not.
+
+| | With what | Where it runs |
+|---|---|---|
+| Creating and changing images | FLUX 3 Image Klein or FLUX.2 klein 4B, with mflux | Pictor, `painter/pictor.py`, port 8790 |
+| Listening | `lfm3-audio` | Ollama |
+| Speaking | `phonon:es`, `phonon:en` | Ollama |
+
+## Images
+
+They are painted by **Pictor**, a separate service, because Ollama does not run these models: FLUX 3 Image Klein and FLUX.2 klein 4B, both in 8 bits, with [mflux](https://github.com/mflux-community/mflux). It is optional; without it, Astral works the same and does not offer to draw.
+
+```bash
+uv tool install mflux==0.25.0
+```
+```bash
+~/.local/share/uv/tools/mflux/bin/python painter/pictor.py
+```
+
+**The models are downloaded from Astral**, in Settings → Who paints the images. They are kept in `~/models/flux3-klein` and `~/models/flux2-klein`; `--flux3 FOLDER` and `--flux2 FOLDER` change the place, for example if they were already in the Hugging Face cache. Pictor starts even if there are none.
+
+It only listens on this machine, does not store what it is asked for, and only goes out to the internet to download, when it is asked to. Astral looks for it at `http://127.0.0.1:8790`; `ASTRAL_PAINTER` changes the address. To try everything else without models or a network, use `--pretend`.
+
+### Who paints
+
+| | FLUX 3 | FLUX.2 |
+|---|---|---|
+| Download | 9.9 GB | 8.6 GB |
+| License | FLUX Kommunity License: commercial use only below 5 million dollars a year | Apache 2.0 |
+| Levels | fast, normal and high | one |
+| Its strength | gets text and hands right more often | takes half the time |
+
+**FLUX 3 paints unless you choose the other one.** If the chosen one is not installed, whichever is there paints. If there is none, asking for an image takes you to Settings.
+
+| Level of FLUX 3 | Size | Steps | |
+|---|---|---|---|
+| Fast | like a square of 768 | 8 | almost half the time |
+| **Normal** | of 1024 | 8 | the usual one |
+| High | of 1024 | 16 | twice the time; better if there is text in it |
+
+- **The level is chosen in the message box**, where the effort goes when you ask for words. It stays chosen, also for what a model paints halfway through an answer.
+- **There are no fewer than 8 steps:** with 4, letters come out half erased. FLUX.2 has no levels because with 8 steps it takes almost twice as long and repeats the same mistakes.
+- **With several photos at once it is always fast.** Each extra photo makes the first step much longer, and at the other levels it could take more than 8 minutes.
+- **Changing the level does not improve the same image:** it paints another one like it. To keep an image, edit it.
+
+### Downloading and deleting
+
+- **No account and no key.** Only those two models, and always the version that has been tested.
+- **The download goes on by itself**, even if you close the page. If it is cut off, it keeps trying; if you cancel it, you can resume from where it was. Models download one at a time, and 5 GB of disk are always left free.
+- **A half-downloaded model never looks installed:** it arrives in another folder and is moved once it is complete and checked.
+- **Deleting only removes the files of the model**, does not go through the Trash, and waits for whatever is being painted to finish.
+- **FLUX 3 shows its license first**, and you have to accept it.
+
+### Asking for them
+
+There are three ways to ask for an image:
+
+- **In the chat.** In Auto, if the request is an image, it is painted without any large model answering. The app has to ask for the `create_image` tool (or `"all"`), because the image arrives in `astral.tools[].file`, and is downloaded from `/v1/files/<id>/content`. With `"astral": {"make": "image"}` or `"edit"` there is nothing to guess.
+- **Halfway through an answer**, with the tools: "write a story and illustrate it".
+- **As with OpenAI**, in `/v1/images/generations` and `/v1/images/edits`. The text goes to the painter as it is.
+
+How Astral decides what to paint:
+
+- **The first thing you ask for is sent in your own words**, and nobody translates or embellishes them.
+- **What depends on the conversation** ("now at night") is written by Lupus. Corvus got it wrong: it answered "now a wolf" with a fox.
+- **Editing** changes the attached image or, if there is none, the last one in the conversation. The original is kept.
+
+**Memory.** An image needs three parts, one after another: the one that reads the text, the one that paints and the one that turns the result into pixels. Each one leaves before the next one comes in, and nothing is left at the end. It takes between 5.6 and 8 GB, depending on the model and on whether an image is created or changed; [the measurements](measurements.md#images) are in their own document. Draco always leaves before painting. So does Lupus, except to create with FLUX.2: the two fit together if its conversation is short. The model that was there comes back 3 seconds after the painting ends.
+
+**Large photos are reduced** to the size of the result before being changed: FLUX 3 would look at them at 4 megapixels, and would take several times longer.
+
+### No videos
+
+Astral made them for a while and they were removed: they demand a lot of the machine, and open models are not good enough yet. **The ones it already made can still be seen** in their conversation and in Files.
+
+**If someone asks for one**, the model says that it does not make them and offers an image, without painting it. It has to be told so in that message and, unless the conversation is spoken, the painting tools have to be taken away: the model that sorts requests takes videos for images, and a picture would come out.
+
+## How Astral and Pictor talk to each other
+
+Pictor only listens on `127.0.0.1`. It rejects anything that carries a foreign `Origin` or `Host`, so that no website can use it, and it does not write down anywhere what it is asked for.
+
+| | |
+|---|---|
+| `GET /status` | `ready`, `loaded`, `size` in bytes, `busy` and `models`, the installed ones |
+| `GET /machine` | what the machine is like and how it is doing, for [the models](tools.md#what-they-know-without-asking) |
+| `POST /paint` | paint, with `prompt`, `model`, `width`, `height`, `side`, `seed`, `steps`, `images` |
+| Progress, one JSON line each time | `{"step": 1, "total": 8}` |
+| End | `{"image": "<png in base64>", "seconds": 21.3}` |
+| If it fails | `{"error": "..."}` |
+| `POST /unload` | answers when the memory is free |
+| The models | `GET /models`; `POST /download`, `/cancel` and `/delete` with `model` |
+
+`side` is the size when `width` and `height` are not given: as many pixels as a square with that side. When a photo is changed, it keeps its own proportions.
+
+**To cancel, close the connection.** It stops between two steps.
+
+It is a single Python file with no dependencies of its own: copy it to wherever the models are and start it. `--pretend` tries it out without a model.
+
+## Voice
+
+Talking to Astral takes three models: one that listens (`lfm3-audio`), the one that answers, and one that speaks (`phonon:es` or `phonon:en`). All three run in Ollama. The ones that listen and speak are optional.
+
+```python
+astral.audio.transcriptions.create(model="astral-ear", language="es", file=open("sentence.wav", "rb")).text
+astral.audio.speech.create(model="astral-voice", voice="", input="Hello.")    # WAV; also response_format="pcm"
+```
+
+- **What goes in is WAV**, 16-bit and with one channel. Silence returns an empty text, because the model, if given silence, hears "Gracias" ("Thank you").
+- **What comes out is WAV or PCM** at 24 kHz, as it is generated. There is no MP3. A request accepts 4,096 characters, and `language`, in `extra_body` with the library of OpenAI, is `en` unless you say `es`. `voice` is ignored: there is one for each language.
+- **It is better not to give the language when transcribing.** With the wrong one, "Who are you?" becomes "¿Quién eres?" or something meaningless; without it, all ten test sentences came out right. The response carries `language` if the text makes it clear that it is Spanish or English.
+- **Speaking does not wait for a turn**, so that the first sentence can be heard while the model writes the rest. Listening does.
+- **What is said in a spoken conversation is not stored** and does not appear in the log. Voice notes are stored: they are one more file of the conversation and are deleted with it. The models do not see them, only their transcription.
+
+**The continuous conversation** is opened by the interface with `POST /app/voice`. Ollama does not keep more than three models at once (`OLLAMA_MAX_LOADED_MODELS`; here, `mostLoaded`), so while it lasts only those three stay and Corvus leaves. When it is closed, or after 3 minutes without news, everything goes back to how it was. It starts in the language of the page and changes to the one being spoken; the voice for the other language leaves before the new one comes in.
+
+With `"astral": {"voice": true}` the model answers the way people speak, in one to three sentences and without reasoning. In Auto, Lupus answers, without sorting. Long conversations are summarized when you go back to writing.
+
+It can also create and change images. The model leaves memory meanwhile, so it writes beforehand the sentence that will be said at the end, and comes back while that sentence is playing. The ones that listen and speak stay.
+
+On the M1 Max, from another Mac and with synthetic voices, the answer starts to play about 0.7 seconds after the sentence is received. Counting the time the page takes to notice that you have finished, 1.3 to 1.6. Lupus grows by about 0.4 GB with each answer and has to be reloaded every 15 or so: this is done while the previous answer is playing, so that you do not notice.
+
+**License:** Phonon in Spanish is CC BY-NC 4.0, with no commercial use.
+
+### How the page listens
+
+It is in [ui/astral/voice](../ui/astral/voice). The microphone gives pieces of 20 ms at 16 kHz, and [ear.ts](../ui/astral/voice/ear.ts) decides when a sentence begins and ends by how far the volume is above the noise of the room. It also requires the pitch of a voice: a knock does not have it, and the model that transcribes would hear "Gracias".
+
+- **After 260 ms of silence it is already being transcribed.** When the answer is requested depends on how the sentence ends: after 480 ms if it is a question, 650 if it ends in a period, 900 if it has no punctuation and 1,500 if it is left hanging ("and", "for"). This is in `patience`, in [words.ts](../ui/astral/voice/words.ts).
+- **If you go on speaking**, that is discarded and joined with what is new.
+- **The answer is spoken sentence by sentence**, as it is written.
+- **Speaking over it interrupts it**, and only what was actually heard stays in the conversation. What comes in is compared with what Astral is saying, so that it does not answer itself.
+- **It does not listen while it paints**, so that a noise does not throw the work away.
+
+Dictation and voice notes use the same microphone and `/v1/audio/transcriptions`, without opening a spoken conversation. Dictation leaves the text in the box; a note is sent, with its transcription as the message.

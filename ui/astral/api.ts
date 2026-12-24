@@ -3,6 +3,9 @@
 import type { Name } from "./stars.ts";
 import type { Language } from "./strings.ts";
 
+/** The languages it has a voice for. */
+export type Spoken = "en" | "es";
+
 export type Effort = "low" | "medium" | "high" | "extra" | "max";
 export const EFFORTS: Effort[] = ["low", "medium", "high", "extra", "max"];
 
@@ -61,6 +64,10 @@ export interface ModelInfo {
   /** The real one that is behind now, and the one that comes with Astral. */
   ollama?: string;
   factoryOllama?: string;
+  /** The user has put another model than the suggested one. */
+  chosen?: boolean;
+  /** What kind of model it is for. */
+  size?: "small" | "medium" | "large";
   /** As it comes. */
   factory?: Params;
 }
@@ -235,6 +242,8 @@ export interface Usage {
 
 export interface Status {
   running: boolean;
+  /** There is not a single model to talk to. */
+  empty?: boolean;
   /** Whether somebody is being answered. What goes on in the background does not make anybody wait. */
   turns: { busy: boolean; background: boolean; waiting: number };
   gpuGB: number;
@@ -263,7 +272,7 @@ export interface Status {
 
 export interface Settings {
   theme?: "system" | "light" | "dark";
-  language?: "system" | "es" | "en";
+  language?: "system" | Language;
   model?: string;
   effort?: string;
   web?: boolean;
@@ -374,15 +383,15 @@ export const api = {
   voice: (on: boolean, what: { model?: string; language?: string } = {}, init?: RequestInit) =>
     ask("POST", "/app/voice", { on, ...what }, init),
   /** And in which language, if it is clear. It is not told which one to expect: with the wrong one it hears nonsense. */
-  hear: async (sound: Blob, signal: AbortSignal): Promise<{ text: string; language?: Language }> => {
+  hear: async (sound: Blob, signal: AbortSignal): Promise<{ text: string; language?: Spoken }> => {
     const form = new FormData();
     form.set("file", sound, "sound.wav");
-    form.set("model", "astral-oido");
+    form.set("model", "astral-ear");
     return await (await ask("POST", "/v1/audio/transcriptions", form, { signal })).json();
   },
   /** 24 kHz, one channel and 16 bits, while it is being made. */
   speak: async (input: string, language: string, signal: AbortSignal) => {
-    const what = { model: "astral-voz", input, language, response_format: "pcm" };
+    const what = { model: "astral-voice", input, language, response_format: "pcm" };
     return (await ask("POST", "/v1/audio/speech", what, { signal })).body!;
   },
   vault: {
@@ -440,6 +449,8 @@ export interface ChatRequest {
     /** Where to look, if it does. */
     libraries?: string[];
     voice?: string;
+    /** The one of the page. The answer is in it unless they write in another. */
+    language?: Language;
   };
 }
 

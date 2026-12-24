@@ -11,22 +11,22 @@ Deno.test("what is saved never leaves the folder nor replaces anything", async (
   const folder = await Deno.makeTempDir();
   const names = [];
   for (
-    const name of ["Zorro.png", "Zorro.png", "Zorro.png", "../../fuera.txt", ".oculto", "a/b\\c:d", "", "..."]
+    const name of ["Fox.png", "Fox.png", "Fox.png", "../../outside.txt", ".hidden", "a/b\\c:d", "", "..."]
   ) {
     names.push(await keep(folder, name, bytes));
   }
   assertEquals(names, [
-    "Zorro.png",
-    "Zorro (2).png",
-    "Zorro (3).png",
-    "-..-fuera.txt",
-    "oculto",
+    "Fox.png",
+    "Fox (2).png",
+    "Fox (3).png",
+    "-..-outside.txt",
+    "hidden",
     "a-b-c-d",
     "Astral",
     "Astral (2)",
   ]);
   assertEquals([...Deno.readDirSync(folder)].length, names.length);
-  assertEquals(await Deno.readFile(`${folder}/Zorro (3).png`), bytes);
+  assertEquals(await Deno.readFile(`${folder}/Fox (3).png`), bytes);
   await Deno.remove(folder, { recursive: true });
 });
 

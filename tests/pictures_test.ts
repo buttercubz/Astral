@@ -35,10 +35,10 @@ const picture = { type: "image_url", image_url: { url: `data:image/png;base64,${
 
 test("a picture: the small one writes the order, the rest leave, and each step is told", async (a) => {
   const { post, painter, fake, url, key } = a;
-  await a.ask({ model: "astral-draco", messages: says("hola") });
+  await a.ask({ model: "astral-draco", messages: says("hello") });
   const space = crypto.randomUUID();
   const r = await post({
-    messages: says("dibújame un zorro"),
+    messages: says("draw me a fox"),
     stream: true,
     astral: { make: "image", space, events: true },
   });
@@ -51,11 +51,11 @@ test("a picture: the small one writes the order, the rest leave, and each step i
     "done",
   ]);
   assertEquals(told[0].id, told.at(-1).id);
-  assertEquals(chunks.map((c) => c.choices[0]?.delta.content ?? "").join(""), "Aquí está.");
+  assertEquals(chunks.map((c) => c.choices[0]?.delta.content ?? "").join(""), "Here it is.");
 
   const [order] = painter.orders;
   assertEquals([order.prompt, order.model, order.width, order.height, order.steps, order.images], [
-    "dibújame un zorro",
+    "draw me a fox",
     "flux3",
     1216,
     832,
@@ -72,7 +72,7 @@ test("a picture: the small one writes the order, the rest leave, and each step i
   assertEquals(content.headers.get("content-type"), "image/png");
   assertEquals((await content.bytes()).length, file.size);
   assertEquals(a.astral.shelf.list(space).map((f) => [f.name, f.origin]), [[
-    "Zorro en la nieve.png",
+    "Fox in the snow.png",
     "astral",
   ]]);
 });
@@ -80,19 +80,19 @@ test("a picture: the small one writes the order, the rest leave, and each step i
 test("auto finds out by itself, and what comes next is about the picture", async ({ ask, fake, painter }) => {
   const astral = { tools: "all", space: crypto.randomUUID() };
   fake.sorted = sorted("image");
-  const messages: Any[] = says("dibújame un zorro");
+  const messages: Any[] = says("draw me a fox");
   const first = await ask({ messages, astral });
   assertEquals(first.astral.tools[0].name, "create_image");
 
-  messages.push(first.choices[0].message, ...says("más oscuro"));
+  messages.push(first.choices[0].message, ...says("darker"));
   fake.sorted = sorted("image_edit");
-  fake.order = { prompt: "Make it darker.", name: "Zorro de noche", words: "Ya." };
+  fake.order = { prompt: "Make it darker.", name: "Fox at night", words: "Done." };
   const second = await ask({ messages, astral });
   const asked = fake.chats.filter((c) => c.format?.properties.main).at(-1).messages[1].content;
-  assertEquals(asked, "[attachment: Zorro en la nieve.png] más oscuro");
+  assertEquals(asked, "[attachment: Fox in the snow.png] darker");
   assertEquals([second.astral.tools[0].name, second.astral.tools[0].target], [
     "edit_image",
-    "Zorro de noche.png",
+    "Fox at night.png",
   ]);
   assertEquals(painter.orders[1].images, [png(1216, 832).toBase64()]);
   // On its own "darker" says little, so here the order is the one written by who has read the conversation.
@@ -103,17 +103,17 @@ test("auto finds out by itself, and what comes next is about the picture", async
   messages.push(second.choices[0].message, ...says("gracias"));
   fake.sorted = sorted("chat");
   const third = await ask({ messages, astral });
-  messages.push(third.choices[0].message, ...says("¿qué es un zorro?"));
+  messages.push(third.choices[0].message, ...says("what is a fox?"));
   await ask({ messages, astral });
   assertEquals(
     fake.chats.filter((c) => c.format?.properties.main).at(-1).messages[1].content,
-    "¿qué es un zorro?",
+    "what is a fox?",
   );
 });
 
 test("auto only paints for whoever can show it, and never loses the level", async ({ ask, fake, painter }) => {
   fake.sorted = sorted("image");
-  const messages: Any[] = says("dibújame un zorro");
+  const messages: Any[] = says("draw me a fox");
   assertEquals((await ask({ messages })).model, "astral-lupus", "it has not asked for the tools");
   painter.ready = false;
   assertEquals((await ask({ messages, astral: { tools: "all" } })).model, "astral-lupus", "nobody paints");
@@ -127,7 +127,7 @@ test("auto only paints for whoever can show it, and never loses the level", asyn
   assertEquals(painter.orders, []);
 
   fake.sorted = sorted("chat", { difficulty: 2 });
-  const talk: Any[] = says("explícame los zorros");
+  const talk: Any[] = says("explain foxes to me");
   const astral = { tools: "all", space: crypto.randomUUID() };
   talk.push((await ask({ messages: talk, astral })).choices[0].message, ...says("dibuja uno"));
   fake.sorted = sorted("image");
@@ -139,20 +139,20 @@ test("auto only paints for whoever can show it, and never loses the level", asyn
 test("a model paints in the middle of its answer, and comes back to memory", async (a) => {
   const { ask, fake, painter } = a;
   const space = crypto.randomUUID();
-  await ask({ model: "astral-corvus", messages: says("hola") }); // the three do not fit together
+  await ask({ model: "astral-corvus", messages: says("hello") }); // the three do not fit together
   await a.astral.shelf.add(space, "Puerto.png", png(320, 200), "user");
   fake.script = [
     { calls: [["create_image", { prompt: "A boat", name: "Barco", shape: "portrait" }]] },
     { calls: [["edit_image", { file: "puerto.PNG", prompt: "At night", name: "Puerto de noche" }]] },
     { calls: [["edit_image", { file: "otro.png", prompt: "x", name: "x" }]] },
-    { content: "Aquí están." },
+    { content: "Here they are." },
   ];
   const answer = await ask({
     model: "astral-lupus",
     messages: says("un cuento"),
     astral: { tools: "all", space },
   });
-  assertEquals(answer.choices[0].message.content, "Aquí están.");
+  assertEquals(answer.choices[0].message.content, "Here they are.");
   assertEquals(answer.astral.tools.map((t: Any) => [t.name, t.target, t.ok]), [
     ["create_image", "Barco.png", true],
     ["edit_image", "Puerto de noche.png", true],
@@ -181,7 +181,7 @@ test("what is attached is what it changes, and the small one is not offered the 
   const answer = await ask({ messages: [{ role: "user", content }], astral: { make: "edit" } });
   assertEquals(answer.astral.tools[0].ok, true);
   assertEquals(painter.orders[0].images, [png(64, 64).toBase64()]);
-  await ask({ model: "astral-corvus", messages: says("hola"), astral: { tools: "all" } });
+  await ask({ model: "astral-corvus", messages: says("hello"), astral: { tools: "all" } });
   const tools = fake.chats.at(-1).tools.map((t: Any) => t.function.name);
   assertEquals(tools.includes("create_image"), false);
 });
@@ -209,15 +209,15 @@ test("leaving stops the painter, and nobody is loaded on top of it", async ({ po
   await until(() => painter.busy);
   stop.abort();
   await until(() => painter.stopped === 1);
-  await ask({ model: "astral-lupus", messages: says("hola") });
+  await ask({ model: "astral-lupus", messages: says("hello") });
   assertEquals(painter.sizeGB, 0);
   assertEquals(fake.events.indexOf("unload pictor") < fake.events.indexOf(`load ${LUPUS}`), true);
 });
 
 test("after a while without pictures, the place goes back to who had it", async (a) => {
   const { astral, ask, fake, painter, store } = a;
-  await ask({ model: "astral-corvus", messages: says("hola") });
-  await ask({ model: "astral-lupus", messages: says("hola") });
+  await ask({ model: "astral-corvus", messages: says("hello") });
+  await ask({ model: "astral-lupus", messages: says("hello") });
   Object.assign(astral.studio, { staysMs: 40 });
   await ask({ messages: says("x"), astral: { make: "image" } });
   assertEquals(fake.loaded.has(LUPUS), false);
@@ -358,37 +358,37 @@ test("a video is not made, nor painted instead: somebody says it, and offers a p
   const tools = () => (last().tools ?? []).map((t: Any) => t.function.name);
   const said = () => last().messages.at(-1).content;
   fake.sorted = sorted("image"); // whoever sorts takes them for pictures
-  const auto = await ask({ messages: says("hazme un vídeo de un barco"), astral });
+  const auto = await ask({ messages: says("make me a video of a boat"), astral });
   assertEquals([auto.model, auto.astral?.tools, painter.orders], ["astral-lupus", undefined, []]);
   assertMatch(
     said(),
-    /^hazme un vídeo de un barco\n\n\[Astral no hace vídeos.*ofrece una imagen.*sin crearla/s,
+    /^make me a video of a boat\n\n\[Astral does not make videos.*offer a picture.*without creating it/s,
   );
   assertEquals(tools().includes("create_image"), false);
   // Said in some other way, it may also be a picture: whoever answers decides, and can paint.
-  await ask({ messages: says("un barco, como en el vídeo de ayer"), astral });
-  assertMatch(said(), /no hace vídeos/);
+  await ask({ messages: says("a boat, like in the video from yesterday"), astral });
+  assertMatch(said(), /does not make videos/);
   assertEquals([tools().includes("create_image"), painter.orders], [true, []]);
 
   for (const model of ["astral-corvus", "astral-draco"]) {
-    const own = await ask({ model, messages: says("hazme un vídeo de un barco"), astral });
+    const own = await ask({ model, messages: says("make me a video of a boat"), astral });
     assertEquals([own.model, painter.orders], [model, []]);
-    assertMatch(said(), /no hace vídeos/);
+    assertMatch(said(), /does not make videos/);
     assertEquals(tools().includes("create_image"), false);
   }
   painter.ready = false;
-  await ask({ messages: says("hazme un vídeo de un barco"), astral });
-  assertMatch(said(), /dilo en una frase\.\]$/, "there is nobody to paint it either");
+  await ask({ messages: says("make me a video of a boat"), astral });
+  assertMatch(said(), /say so in one sentence\.\]$/, "there is nobody to paint it either");
   painter.ready = true;
 
-  const code = await ask({ messages: says("crea una animación en CSS de un botón"), astral });
+  const code = await ask({ messages: says("create a CSS animation of a button"), astral });
   assertEquals(
     [code.model, painter.orders],
     ["astral-draco", []],
     "it is a picture for whoever sorts, but it is code",
   );
 
-  await ask({ model: "astral-lupus", messages: says("dibuja un barco"), astral });
-  assertEquals([said(), tools().includes("create_image")], ["dibuja un barco", true]);
+  await ask({ model: "astral-lupus", messages: says("draw a boat"), astral });
+  assertEquals([said(), tools().includes("create_image")], ["draw a boat", true]);
   assertEquals((await post({ messages: says("x"), astral: { make: "video" } })).status, 400);
 });

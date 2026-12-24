@@ -15,9 +15,9 @@ const test = (name: string, run: (a: Awaited<ReturnType<typeof start>>) => Promi
 
 test("a whole answer, with OpenAI's client", async ({ client, fake }) => {
   const { data, response } = await client.chat.completions
-    .create({ model: "astral-draco", messages: says("hola") }).withResponse();
-  assertEquals(data.choices[0].message.content, "¡Hola señor!");
-  assertEquals((data.choices[0].message as { reasoning?: string }).reasoning, "Pienso. ");
+    .create({ model: "astral-draco", messages: says("hello") }).withResponse();
+  assertEquals(data.choices[0].message.content, "Hello there!");
+  assertEquals((data.choices[0].message as { reasoning?: string }).reasoning, "I think. ");
   assertEquals(data.choices[0].finish_reason, "stop");
   assertEquals(data.model, "astral-draco");
   assertEquals(data.usage?.total_tokens, 27);
@@ -32,7 +32,7 @@ test("a whole answer, with OpenAI's client", async ({ client, fake }) => {
 test("a streamed answer, with OpenAI's client", async ({ client }) => {
   const stream = await client.chat.completions.create({
     model: "astral-lupus",
-    messages: says("hola"),
+    messages: says("hello"),
     stream: true,
     stream_options: { include_usage: true },
   });
@@ -43,24 +43,24 @@ test("a streamed answer, with OpenAI's client", async ({ client }) => {
     finish = choice?.finish_reason ?? finish;
     tokens = usage?.total_tokens ?? tokens;
   }
-  assertEquals([content, reasoning, finish, tokens], ["¡Hola señor!", "Pienso. ", "stop", 27]);
+  assertEquals([content, reasoning, finish, tokens], ["Hello there!", "I think. ", "stop", 27]);
 });
 
 test("the answer can be sent back as it came", async ({ client, fake }) => {
-  const first = await client.chat.completions.create({ model: "astral-draco", messages: says("hola") });
+  const first = await client.chat.completions.create({ model: "astral-draco", messages: says("hello") });
   await client.chat.completions.create({
     model: "astral-draco",
-    messages: [...says("hola"), first.choices[0].message, ...says("sigue")],
+    messages: [...says("hello"), first.choices[0].message, ...says("sigue")],
   });
   assertEquals(fake.chats[1].messages[2], {
     role: "assistant",
-    content: "¡Hola señor!",
+    content: "Hello there!",
   });
 });
 
 test("every effort reaches the model as its own thinking", async ({ post, fake }) => {
   const think = async (model: string, reasoning_effort?: string) => {
-    await (await post({ model, messages: says("hola"), reasoning_effort })).text();
+    await (await post({ model, messages: says("hello"), reasoning_effort })).text();
     return fake.chats.at(-1).think;
   };
   const all = async (model: string) => {
@@ -111,14 +111,14 @@ test("settings and formats reach Ollama", async ({ post, fake }) => {
 
 test("images go to the models that see", async ({ post, fake }) => {
   const look = async (model: string, url = "data:image/png;base64,iVBORw0KGgo=") => {
-    const content = [{ type: "text", text: "¿qué es?" }, { type: "image_url", image_url: { url } }];
+    const content = [{ type: "text", text: "what is it?" }, { type: "image_url", image_url: { url } }];
     const r = await post({ model, messages: [{ role: "user", content }] });
     return { status: r.status, body: await r.json() };
   };
   await look("astral-lupus");
   const auto = await look("astral-auto");
   assertEquals([auto.body.model, fake.chats.at(-1).model], ["astral-lupus", "gemma4:26b"]);
-  assertEquals(fake.chats[0].messages[1], { role: "user", content: "¿qué es?", images: ["iVBORw0KGgo="] });
+  assertEquals(fake.chats[0].messages[1], { role: "user", content: "what is it?", images: ["iVBORw0KGgo="] });
   const blind = await look("astral-corvus");
   assertEquals([blind.status, blind.body.error.code, blind.body.error.param], [
     400,
@@ -138,14 +138,14 @@ test("images go to the models that see", async ({ post, fake }) => {
 test("an image from before does not stop who cannot see: it knows that there was one", async ({ post, fake }) => {
   const image_url = { url: "data:image/png;base64,iVBORw0KGgo=" };
   const messages = [
-    { role: "user", content: [{ type: "text", text: "¿qué es?" }, { type: "image_url", image_url }] },
+    { role: "user", content: [{ type: "text", text: "what is it?" }, { type: "image_url", image_url }] },
     { role: "assistant", content: "Un gato." },
     { role: "user", content: "escribe un bucle en Python" },
   ];
   assertEquals((await post({ model: "astral-corvus", messages })).status, 200);
   assertEquals(fake.chats.at(-1).messages[1], {
     role: "user",
-    content: "¿qué es?\n[Aquí había una imagen que tú no puedes ver.]",
+    content: "what is it?\n[There was an image here that you cannot see.]",
   });
   await post({ model: "astral-lupus", messages });
   assertEquals(fake.chats.at(-1).messages[1].images, ["iVBORw0KGgo="], "who sees still does");
@@ -162,33 +162,35 @@ test("each one introduces itself, and the app's instructions are added", async (
     cetus: "muse-glimmer-1.5",
   };
   for (const [id, name] of Object.entries(names)) {
-    const r = await post({ model: `astral-${id}-high`, messages: says("hola") });
+    const r = await post({ model: `astral-${id}-high`, messages: says("hello") });
     assertEquals((await r.json()).model, `astral-${id}`);
     const [system, user] = fake.chats.at(-1).messages;
-    assertEquals([system.role, user], ["system", { role: "user", content: "hola" }]);
-    assert(system.content.startsWith(`Eres ${name}, el modelo `));
-    assertMatch(system.content, /proyecto open source desarrollado por Erick Sosa Garcia \(Buttercubz\)/);
+    assertEquals([system.role, user], ["system", { role: "user", content: "hello" }]);
+    assert(system.content.startsWith(`You are ${name}, the `));
+    assertMatch(system.content, /open source project developed by Erick Sosa Garcia \(Buttercubz\)/);
     if (id === "corvus") {
-      assert(!system.content.includes("por dentro es"), "it would say that the author made it");
+      assert(!system.content.includes("you use inside is"), "it would say that the author made it");
     } else {
       assertMatch(
         system.content,
-        new RegExp(`eres ${name}, de Astral, .* por dentro es ${behind[id as keyof typeof behind]}, `),
+        new RegExp(
+          `you are ${name}, from Astral, .* you use inside is ${behind[id as keyof typeof behind]}, `,
+        ),
       );
     }
   }
   await (await post({
     model: "astral-lupus",
-    messages: [{ role: "system", content: "Habla en verso." }, ...says("hola")],
+    messages: [{ role: "system", content: "Speak in verse." }, ...says("hello")],
   })).text();
   const { messages } = fake.chats.at(-1);
   assertEquals(messages.length, 2);
-  assertMatch(messages[0].content, /^Eres Lupus,[^]*\n\nHabla en verso\.$/);
+  assertMatch(messages[0].content, /^You are Lupus,[^]*\n\nSpeak in verse\.$/);
 });
 
 test("nothing is ignored in silence", async ({ post, fake }) => {
   const error = async (extra: Record<string, unknown>) => {
-    const r = await post({ model: "astral-corvus", messages: says("hola"), ...extra });
+    const r = await post({ model: "astral-corvus", messages: says("hello"), ...extra });
     const { error } = await r.json();
     return [r.status, error?.code, error?.param];
   };
@@ -286,7 +288,7 @@ test("when the client leaves, the model stops", async ({ client, fake, store, po
   await assertRejects(() => whole);
   await until(() => fake.stopped === 2);
 
-  assertEquals((await post({ model: "astral-draco", messages: says("hola") })).status, 200);
+  assertEquals((await post({ model: "astral-draco", messages: says("hello") })).status, 200);
   await until(() => store.usage().length === 3);
   assertEquals(store.usage().map((u) => u.outcome), ["client_closed", "client_closed", "stop"]);
 });
@@ -307,11 +309,11 @@ test("what goes wrong in Ollama has its own error", async ({ post, fake, client 
     "out of memory",
   );
   fake.missing.add("gemma4:26b");
-  const missing = await post({ model: "astral-lupus", messages: says("hola") });
+  const missing = await post({ model: "astral-lupus", messages: says("hello") });
   assertEquals([missing.status, (await missing.json()).error.code], [503, "model_not_installed"]);
-  assertEquals((await post({ model: "astral-corvus", messages: says("hola") })).status, 200);
+  assertEquals((await post({ model: "astral-corvus", messages: says("hello") })).status, 200);
   await fake.close();
-  const down = await post({ model: "astral-corvus", messages: says("hola") });
+  const down = await post({ model: "astral-corvus", messages: says("hello") });
   assertEquals([down.status, (await down.json()).error.code], [503, "ollama_unreachable"]);
 });
 
@@ -337,7 +339,7 @@ Deno.test("a silent model does not leave the client without news", async () => {
   const bad = await read(async function* () {
     await sleep(60);
     yield* [];
-    throw new Error("secreto de la conversación");
+    throw new Error("secret of the conversation");
   }());
   assertMatch(bad, /"code":"internal_error"/);
   assert(!bad.includes("secreto") && !bad.includes("[DONE]"));

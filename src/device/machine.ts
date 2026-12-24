@@ -1,10 +1,11 @@
 /**
- * What the Mac where the models run is like. Models read it and may write it anywhere, a web search included, so
+ * What the machine where the models run is like. Models read it and may write it anywhere, a web search included, so
  * nothing here says whose it is: neither names, nor serial numbers, nor addresses.
  */
 
 import { statfs } from "node:fs/promises";
 import { z } from "zod";
+import { ask, onMac, os } from "../system.ts";
 
 /** It goes in the instructions, so it can only be what it looks like. */
 const words = z.string().regex(/^[\w .,()+-]{1,60}$/).optional().catch(undefined);
@@ -36,9 +37,9 @@ export async function askMachine(url: string): Promise<Machine | undefined> {
   }
 }
 
-/** This one. The commands are the only ones that `deno.json` lets it run. */
+/** This one. The commands are the only ones that `scripts/pack.ts` lets it run. */
 export async function thisMachine(home: string): Promise<Machine | undefined> {
-  if (Deno.build.os !== "darwin") return undefined;
+  if (!onMac) return await elsewhere(home);
   const [about, product, power, disk] = await Promise.all([
     ask("/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string", "hw.memsize", "kern.osproductversion"),
     ask("/usr/sbin/ioreg", "-r", "-d", "1", "-n", "product"),
@@ -59,6 +60,30 @@ export async function thisMachine(home: string): Promise<Machine | undefined> {
   });
 }
 
+/** On Linux and Windows, what Deno knows, and the graphics card if it is one of NVIDIA. */
+async function elsewhere(home: string): Promise<Machine | undefined> {
+  const { total, available } = Deno.systemMemoryInfo();
+  const [name] = (await card("name")).split("\n");
+  return machine.parse({
+    chip: name || undefined,
+    system: `${os === "windows" ? "Windows" : "Linux"} ${Deno.osRelease()}`,
+    memory: total,
+    available,
+    disk: await statfs(home).then((s) => s.bavail * s.bsize, () => undefined),
+  });
+}
+const card = (what: string) =>
+  ask(
+    os === "windows" ? "C:\\Windows\\System32\\nvidia-smi.exe" : "/usr/bin/nvidia-smi",
+    `--query-gpu=${what}`,
+    "--format=csv,noheader,nounits",
+  );
+/** What the graphics cards have of their own, in GB, or 0. Without one of NVIDIA, the memory of the machine counts. */
+export async function cardMemory(): Promise<number> {
+  const each = (await card("memory.total")).split("\n").map(Number).filter((mb) => mb > 0);
+  return Math.round(each.reduce((sum, mb) => sum + mb * 2 ** 20, 0) / 1e8) / 10;
+}
+
 /**
  * What the graphics card can use, and what is left free of that to work, in GB. macOS only says it to whoever uses Metal,
  * so it comes from the memory: 74 % measured with 24 GB, and 76.5 % with 32. With any other size it falls short, because
@@ -71,13 +96,4 @@ export function roomIn(memory: number, limitMB = 0): { gpuGB: number; marginGB: 
 }
 /** The limit that can be set with `sysctl iogpu.wired_limit_mb`. Usually nobody has, and it is 0. */
 export const limitByHand = async () =>
-  Number(await ask("/usr/sbin/sysctl", "-n", "iogpu.wired_limit_mb")) || 0;
-
-async function ask(command: string, ...args: string[]): Promise<string> {
-  try {
-    const { stdout } = await new Deno.Command(command, { args, signal: AbortSignal.timeout(3_000) }).output();
-    return new TextDecoder().decode(stdout).trim();
-  } catch {
-    return "";
-  }
-}
+  onMac ? Number(await ask("/usr/sbin/sysctl", "-n", "iogpu.wired_limit_mb")) || 0 : 0;

@@ -697,5 +697,5 @@ https://www.babylonjs.com. Draws the universe, `ui/astral/universe`. Apache Lice
 
 ## The stars
 
-Positions, distances, magnitudes and colors in `ui/astral/universe/catalogue.ts` come from the Hipparcos catalogue of the
+Positions, distances, magnitudes and colors in `ui/astral/universe/catalogue.ts` and `site/stars.bin` come from the Hipparcos catalogue of the
 European Space Agency, in its new reduction (F. van Leeuwen, 2007, A&A 474, 653), through VizieR (I/311), CDS, Strasbourg.

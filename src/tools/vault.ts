@@ -69,7 +69,7 @@ export function vaultTools(vault: Vault): Tool[] {
           library: document ? undefined : names || undefined,
           text: seen.length
             ? seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") +
-              "\n\n[Si aquí falta algo de lo que te han preguntado, busca otra vez solo eso antes de decir que no está. También puedes leer más con open_vault]"
+              "\n\n[If something they have asked you is missing here, search again for that alone before saying that it is not there. You can also read more with open_vault]"
             : `There is nothing about that in ${names || "the vault"}.`,
           vouched: true,
           target: query,
@@ -93,7 +93,7 @@ export function vaultTools(vault: Vault): Tool[] {
       outside: true,
       timeout: 30_000,
       run({ document, from = 0 as never }, desk) {
-        const item = which(document, desk.libraries), minutes = placeOf(item.name, 0).startsWith("minuto");
+        const item = which(document, desk.libraries), minutes = placeOf(item.name, 0).startsWith("minute");
         const { text, next } = vault.open(item, minutes ? from * 60 : from);
         if (!text) throw new Error(`There is nothing there in ${item.name}`);
         const more = next && `[There is more. Go on with from=${minutes ? Math.floor(next / 60) : next}]`;

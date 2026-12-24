@@ -33,7 +33,7 @@ Deno.test("the tags that only decorate are not seen", () => {
   sees('- <font color="red">MAL</font> hoy', "- MAL hoy");
   sees('**<span style="color:red">MAL</span>** y <u>bien</u>', "¶strong(MAL) y bien");
   sees('<span style="a"><span style="b">x</span> y</span> z', "¶x y z");
-  sees('<div align="center">\n\n**Hola**\n\n</div>\n\nAdiós', "¶strong(Hola)¶Adiós");
+  sees('<div align="center">\n\n**Hello**\n\n</div>\n\nGoodbye', "¶strong(Hello)¶Goodbye");
   sees("<details>\n<summary>Ver</summary>\n\ntexto\n</details>", "¶Ver¶texto");
   sees('> <span style="color:red">Ojo</span>', "¶Ojo");
 });
@@ -57,6 +57,6 @@ Deno.test("any other tag is text, and so is everything in code", () => {
 });
 
 Deno.test("while it is being written", () => {
-  sees('Está <span style="color:red">MA', "¶Está MA");
+  sees('It is <span style="color:red">BA', "¶It is BA");
   sees("Son 10<sup>3", "¶Son 10<sup>3");
 });

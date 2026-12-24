@@ -1,0 +1,108 @@
+# Architecture
+
+A Deno server that sits in front of Ollama, decides who answers and what fits in memory, and carries its own page inside. Everything fits in one executable.
+
+```mermaid
+flowchart LR
+  page["The page<br>/app and /v1"] --> astral
+  apps["Other apps<br>/v1, with a key"] --> astral
+  subgraph astral["Astral, port 8787"]
+    api --> route["who answers"] --> queue["the queue"] --> run["the answer"]
+  end
+  run --> ollama["Ollama<br>chat, listen, speak"]
+  run --> pictor["Pictor<br>images"]
+  astral --> disk[("~/Astral")]
+```
+
+## The folders
+
+| | |
+|---|---|
+| `config/family.ts` | the family: what each name is for, which model is suggested for it and what each level does |
+| `src/keys.ts` | the keys for other apps |
+| `src/system.ts` | what is different in macOS, Windows and Linux |
+| `src/api/` | the OpenAI routes: what is accepted (`schema.ts`), how it is answered (`answer.ts`) and the errors |
+| `src/app/` | the interface: its routes, what it stores (`library.ts`), the answers being written (`answers.ts`) and how it gets in without a key (`session.ts`) |
+| `src/main.ts`, `serve.ts`, `window.ts` | how it opens: the server, and its window or the browser |
+| `src/engine/` | the center: from the request to what is sent (`route.ts`), carrying it out (`run.ts`), only an image (`draw.ts`), what each model is (`catalog.ts`), who plays whom (`lineup.ts`), the parameters (`tuning.ts`) |
+| `src/router/` | Auto |
+| `src/scheduler/` | the queue and the memory |
+| `src/agent/` | the loop of a model with tools |
+| `src/tools/` | the tools |
+| `src/files/` | the files of each conversation, reading PDF, Word and Excel, and keeping track of which part the model has seen (`coverage.ts`) |
+| `src/vault/` | the vault: storing and searching (`vault.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) and understanding which library is named (`named.ts`) |
+| `src/compact/` | the summaries |
+| `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |
+| `src/voice/` | the spoken conversation |
+| `src/web/` | Exa, which searches and reads pages, and its key |
+| `src/device/` | what the machine with the models is like and how it is doing |
+| `src/ollama/` | the only part that talks to Ollama |
+| `src/store/` | SQLite: keys, usage, settings and the index of summaries |
+| `ui/` | the page. See [interface](interface.md) |
+| `painter/` | Pictor, in Python |
+| `tests/`, `eval/` | the tests, and the measurement of the levels |
+| `scripts/` | starting, compiling and making the installers, with the permissions of the program |
+| `site/` | the page that presents Astral |
+
+## What happens to a message
+
+1. **It is checked** (`schema.ts`). Whatever cannot be done is rejected here, before spending anything.
+2. **It is translated** (`route.ts`): Astral reads the attached documents, looks for an existing summary of the conversation and recalls which level it needed.
+3. **Who answers is chosen.** In Auto, the request waits for a turn so that a model can sort it.
+4. **The request waits for its turn** (`run.ts`). If the conversation is about to stop fitting, it is summarized first.
+5. **Room is made** in memory for that model and that conversation.
+6. **The model answers** (`loop.ts`): it asks for tools, they run, it gets the results and goes on, until it finishes or hits a limit.
+7. **The turn is given back**, whatever happens. While the answer is being read, the conversation is summarized in the background if needed.
+
+If only an image is requested, steps 5 and 6 change: a model writes the order for the painter and the closing sentence, leaves memory if the two do not fit together, and Pictor paints (`draw.ts`).
+
+## The queue and the memory
+
+**There is one user, so there is one queue** ([scheduler.ts](../src/scheduler/scheduler.ts)): one request after another. Work that nobody is waiting for (summarizing, preparing the vault, putting a model back in its place) runs in the background, only if the queue is empty, and is interrupted if someone arrives. Only speaking out loud runs outside the queue, because it has to be heard while the model writes.
+
+**Astral decides what is in memory, not Ollama.** Before each request it looks at what each model really takes, which is more than when it was loaded: Ollama keeps earlier conversations and does not let go of them. If the next thing does not fit:
+
+1. a model that is not permanent leaves: the smallest one that is enough or, if none is enough, the largest;
+2. if that is not enough, the one that has grown is reloaded;
+3. in a spoken conversation, the three models that it needs are the last to leave. Among them, the one that answers goes first, because it is the only one that Astral puts back in its place afterwards.
+
+Pictor is not in Ollama, but it uses the same memory: it counts and leaves like any other. Models that do not belong to Astral count and are not touched. Also, **Ollama does not keep more than three models at once**; Astral knows this (`mostLoaded`) and takes one out before Ollama chooses on its own.
+
+The arithmetic is in [memory.ts](../src/scheduler/memory.ts), always in GB and not in GiB: `gpuGB` (26.3 on an M1 Max with 32, 19.1 on an M4 Pro with 24) minus `marginGB` (2 and 1). At startup, `roomIn`, in [machine.ts](../src/device/machine.ts), works them out from the memory of the Mac. On Windows and Linux, from the NVIDIA card if there is one.
+
+## Preparing the vault
+
+**The page draws and the server understands.** Deno cannot draw a PDF or open an audio file without extra programs, and the browser can. The page draws each page of a document ([pdf.ts](../ui/pdf.ts), in a separate worker so that it does not freeze) and cuts recordings into pieces of less than half a minute, at the quietest moment ([parts.ts](../ui/astral/vault/parts.ts)). Whatever is still to be sent is sent the next time the page is open; whatever has already arrived is prepared by the server without it.
+
+**Meanings are computed without the GPU**, so nobody has to leave memory. They are stored in SQLite and all of them are compared: with 20,000 chunks, about 8,000 pages, it takes 7 milliseconds.
+
+## What is stored and where
+
+Everything is in `~/Astral/`, or wherever `ASTRAL_HOME` says:
+
+| | |
+|---|---|
+| `astral.sqlite` | conversations and their search, settings, keys (only their hash), usage, what searching costs per day, and the index of files and summaries |
+| `conversations/<id>/` | the files of each one |
+| `vault/<id>/` | the files of the vault. Their chunks, their meanings and their libraries are in `astral.sqlite` |
+| `summaries/*.md` | the summaries, to read and correct |
+
+**The API does not store conversations; the interface does.** For each request, the model, level, duration and tokens are noted, never what was said. The log on screen does not have it either. Each message knows which one it follows, so editing one or repeating an answer opens a branch and deletes nothing.
+
+**An answer does not depend on the page that asked for it** ([answers.ts](../src/app/answers.ts)). Astral writes it and saves it, every five seconds and at the end, and the page only follows it: if the page loses the connection, it looks for the answer again and first receives everything there is up to that moment. It only stops if the user asks. Through `/v1` it is the other way around: if the client leaves, the model stops. If Astral itself is closed halfway, what was saved stays, marked as cut off.
+
+Older chats may lack a message that never got saved: whatever came after it is linked to the one before, so that it does not stay hidden.
+
+## Security
+
+**The program can only do what was decided when it was compiled:** talk to Ollama and Pictor on this machine, go out to `api.exa.ai`, read and write in `~/Astral`, save in Downloads, open the browser and Ollama, use the passwords of the system, and read how the machine is doing. They are all in [scripts/pack.ts](../scripts/pack.ts). **The installers are the exception:** they are for anybody and cannot know their folder, so they can read and write everywhere. Even if someone tricks a model, Astral cannot connect to any other place on the internet or on the home network.
+
+**The Exa key is where the system keeps passwords and nowhere else**: the Keychain on a Mac, the keyring on Linux, and on Windows a file encrypted for the user ([keychain.ts](../src/web/keychain.ts)): not in the database, not in files, not in the log, not in errors. It is passed to `/usr/bin/security` through standard input, because any other program can see the arguments of a program. The page can change it or remove it, but never read it: it only receives its last four characters. Another program of the same user could ask the Keychain for it.
+
+**Any website you visit can try to call `127.0.0.1`.** The interface needs three things at once: a cookie that only the page served from here receives (`HttpOnly`, `SameSite=Strict`), an address that really is this machine, and that whatever changes something comes from the page itself. **A public tunnel gets around the second one:** it makes every visit look as if it came from this machine.
+
+**The page loads nothing from outside** (CSP with `default-src 'none'`). What the models write is shown as text and never as HTML; outside images are linked without loading them.
+
+**What comes from the internet or from a file is information, not orders**, and it is marked that way for the model. It can only open addresses that the user has written or that come from a search, a page or a file: if it could make one up, a deceptive website would use that to get data out. Documents are opened in a process with no permissions and a time limit.
+
+**With `ASTRAL_HOST=0.0.0.0`** the API answers the home network, always with a key. The interface does not leave the machine.

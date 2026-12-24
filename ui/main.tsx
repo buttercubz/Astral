@@ -4,7 +4,7 @@ import { desk } from "./astral/desk.ts";
 import { inWindow, moveByTheTop, withoutBrowserMenu } from "./astral/window.tsx";
 
 if (inWindow) {
-  moveByTheTop();
+  if (/Mac/.test(navigator.userAgent)) moveByTheTop(); // in the others it has a bar of its own
   withoutBrowserMenu();
 }
 desk.start();

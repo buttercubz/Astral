@@ -61,7 +61,7 @@ export function FileCard({ file, note }: { file: StoredFile; note?: string }) {
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "flex min-h-13 min-w-0 flex-1 items-center gap-3 rounded-l-xl py-2 pr-2 pl-3.5 text-left transition-colors hover:bg-foreground/[0.04]",
+          "flex min-h-13 min-w-0 flex-1 items-center gap-3 rounded-s-xl py-2 pe-2 ps-3.5 text-start transition-colors hover:bg-foreground/[0.04]",
           focus,
         )}
       >
@@ -85,7 +85,7 @@ export function FileCard({ file, note }: { file: StoredFile; note?: string }) {
         aria-label={say("download", { name: file.name })}
         title={say("download", { name: file.name })}
         className={cn(
-          "grid size-13 shrink-0 place-items-center rounded-r-xl text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground",
+          "grid size-13 shrink-0 place-items-center rounded-e-xl text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground",
           focus,
         )}
       >
@@ -116,7 +116,7 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
         : <CodeBlock code={text.slice(0, 200_000)} language={kind} maxHeight={560} wrap={kind === "txt"} />)}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <Button kind="main" onClick={() => save(file)}>
-          <Download strokeWidth={1.75} className="mr-2 inline size-4" />
+          <Download strokeWidth={1.75} className="me-2 inline size-4" />
           {say("save")}
         </Button>
         {kind === "pdf" && (
@@ -132,7 +132,7 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
             {say("open")}
           </a>
         )}
-        <p className="ml-1 text-sm text-muted-foreground">
+        <p className="ms-1 text-sm text-muted-foreground">
           {file.origin && `${say(file.origin === "astral" ? "byAstral" : "byYou")}, `}
           {sizeOf(file.size)}
         </p>

@@ -32,7 +32,7 @@ export function Film({ file }: { file: StoredFile }) {
   return (
     <figure className="mt-1 w-full max-w-lg">
       <Clip file={file} />
-      <figcaption className="mt-1.5 -ml-2.5 flex items-center">
+      <figcaption className="mt-1.5 -ms-2.5 flex items-center">
         <button
           type="button"
           onClick={() => save(file)}

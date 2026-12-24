@@ -1,0 +1,96 @@
+# Decisions, and lessons learned along the way
+
+## The ones that shape Astral
+
+| | Why |
+|---|---|
+| **One user per installation** | each person sets it up on their own machine. A simple queue is enough: no priorities, no quotas, no multiple users |
+| **One large model at a time** | two do not fit in 32 GB |
+| **Astral decides what is in memory** | Ollama does not know what will be needed or who matters |
+| **Deno** | it compiles to a single file with the page inside, and limits what the program can do |
+| **SQLite and ordinary files** | no database server. What gets created can be opened without Astral |
+| **The vault, without a vector database** | comparing every chunk takes 7 ms with 8,000 pages. A separate database would be one more thing to install, for no gain |
+| **`embeddinggemma` to search by meaning** | it found 32 of 36 questions asked in other words; `qwen3-embedding:0.6b` found 16, and words alone, 12 |
+| **Summaries in Markdown** | so that you can read them and correct them: what the file says is what counts |
+| **Lupus sorts, not Corvus** | Corvus got 33 of 50 new requests right; Lupus, 48 |
+| **When in doubt, go up** | a wrong choice cannot give a bad answer, only a slower one |
+| **Each model announces its real window** | and, separately, how far this machine can go |
+| **Searching with Exa** | it searches and reads pages from a single place, so Astral does not have to go out to any other. Ollama's search is paid and requires a separate account. SearXNG was ruled out: to keep search engines from rejecting it, you have to pretend to be a browser |
+| **The key, where the system keeps passwords** | it is the place there is for this, and it does not end up in copies or logs |
+| **The names are jobs, not models** | everyone has a different machine, and models are replaced every few months. Those that come are suggestions |
+| **The instructions, in English** | anyone can read them and improve them, and the language of the answer is said apart. They were in Spanish until December 24, 2026 |
+| **No browsing and no buying** | if it can only search and read, the model cannot do anything on a website |
+| **Images, in a separate program** | Ollama does not run those models, and this way it is optional |
+| **FLUX 3 paints, and FLUX.2 stays** | FLUX 3 gets text and hands right more often, but takes twice as long and its license limits commercial use. Anyone who prefers something else can choose |
+| **The models that paint are downloaded from Settings** | they used to take a long terminal command. Pictor does it, because it sits next to the models, and only for the two that have been tested |
+| **An app with a key cannot delete them** | those routes belong to the interface only |
+| **No videos** | Astral had them until December 23, 2026. A 5-second clip without sound took over a minute, or over two at a large size, with 10 GB of memory and 22 of disk, and open models are not good enough yet. They were removed in a single commit, so that they can be brought back |
+| **When speaking, only three models** | that is what Ollama keeps. With four, they pushed each other out and every sentence paid for a reload |
+| **The suggestions are not touched** | choosing another model is stored separately, and you can always go back |
+
+## What to know about Ollama
+
+Seen in its code or by running it, in version 0.40.25:
+
+- **In MLX models, `num_ctx` is only a hint.** With 8,192, they still read 27,157. Astral sets the limit.
+- **These models keep earlier conversations in memory** and do not let go of them. That is why `/api/ps` is checked before each request.
+- **Ollama does not keep more than three models loaded** (`OLLAMA_MAX_LOADED_MODELS`). With a fourth, it chooses who leaves.
+- **When unloading a model, it answers before the memory has been released.** You have to wait until the model disappears from the list.
+- **While one is loading, `/api/ps` can come back empty** for a moment.
+- **Closing the connection is what stops a model.**
+- **Without `truncate: false` and `shift: false`**, a conversation that does not fit loses its beginning without warning.
+- **Voice models do not load until they have something to say**, and when they transcribe silence they make up a "Gracias" ("Thank you").
+- **The MLX engine applies** `temperature`, `top_p`, `top_k`, `min_p`, the penalties, `repeat_last_n`, `seed` and `stop`.
+
+## What to know about `deno desktop`
+
+The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tested with Deno 2.9.8 on macOS 27.3. It is new, and not everything works as its documentation says:
+
+- **The first server goes to a random port**, and with a different port the page forgets everything. The second one keeps its own: that is why the first is one that never answers.
+- **The engine is Safari's.** With Chromium's, granting permission for the microphone freezes the app ([#36635](https://github.com/denoland/deno/issues/36635)).
+- **The page cannot download anything** ([#37021](https://github.com/denoland/deno/issues/37021)). It hands the file to the app, which saves it.
+- **The transparent title bar does not work in the first window**, and the page gets the mouse before the bar does: the page itself moves the window, from the top.
+- **Closing a window cannot be prevented**, and the program ends with the last one. There is another window of one pixel, off the screen, that avoids this.
+- **The menu belongs to each window**, so both have it.
+- **`no-legacy-abort` only works with `deno run`.** Once compiled, as an app or an executable, Deno also reports as cut off a response that ended well, and says so in the log. Astral has already counted it as finished, so nothing happens.
+- `window.close()` from code has been seen to fail ([#36119](https://github.com/denoland/deno/issues/36119)): it is not used.
+- **When compiling for another system, the icon of `deno.json` is that of the system where it runs**, and it fails. It has to be given with `--icon`.
+- **Permissions are respected**, and the app needs none that the executable did not have, except writing in Downloads.
+
+## What used to fail and no longer does
+
+- **A turn that never came back.** If the client left just as a chunk arrived, the answer stayed half done and Astral answered nobody else. Now the answer is always closed.
+- **Ten seconds of silence every 16 spoken answers**, when the memory of Lupus filled up. It is now reloaded while its answer is playing.
+- **Answers lost when the connection dropped.** The server wrote them, but the page saved them: with a locked phone or a broken tunnel, minutes of work were lost, and the chat could end up empty. Now Astral saves them and the page only watches.
+- **Rows drawn on top of the reasoning** when a model searched and thought at the same time. Each row chased its place with an animation, and the text grew faster than that. Now they are not animated.
+- **Pictor took almost twice what it said.** MLX held on to the memory that it was releasing: 16 GB when creating and 18 when editing, with 10.1 reserved. Now it has a cap, and keeps nothing when it finishes.
+- **When choosing several files at once, only the first one got in.** The browser's list was emptied while it was being read. When they were dragged in, all of them got in.
+
+## What is missing
+
+**To do more:** creating audio from the chat; animating a photo; browsing pages that need clicks; creating Word, Excel and PDF files; connecting tools through MCP; exporting conversations; consulting the original text after summarizing.
+
+**To do it better:** the levels that are the same today. They depend on whether cutting the reasoning and asking for the conclusion gives good answers, and that is what `eval/cut_and_conclude.py` measures. It is written and has not been run.
+
+**To reach more people:**
+
+- trying it on Windows and Linux, where so far it has only been compiled;
+- signing the installers, so that macOS and Windows do not warn about them;
+- an installer that suggests models according to the memory of each machine and downloads them with permission;
+- repeating the measurements in English, and with the instructions as they are now;
+- painting on machines that are not a Mac.
+
+Astral has no relation to Astral, the company behind `uv` and `ruff`.
+
+## Model licenses
+
+Astral's license is MIT and covers only its code. The models are not included: each person downloads them and accepts their license.
+
+| | |
+|---|---|
+| Gemma 4, FLUX.2 klein 4B, Phonon in English | Apache 2.0 |
+| EmbeddingGemma | Gemma Terms of Use: it allows commercial use, with a list of prohibited uses that must be passed on to anyone who is given the model |
+| Muse Glimmer 1.5 | Apache 2.0, with a usage policy of its own |
+| FLUX 3 Image Klein | FLUX Kommunity License: commercial use only below 5 million dollars a year. Astral shows it before downloading the model |
+| LFM3 and LFM3-Audio | LFM Open License: commercial use only below 10 million dollars a year |
+| **Phonon in Spanish** | CC BY-NC 4.0: **no commercial use** |

@@ -296,7 +296,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
         {waiting.length > 0 && (
           <ul aria-label={say("queued")} className="max-h-40 overflow-y-auto border-b border-border py-1.5">
             {waiting.map((q) => (
-              <li key={q.id} className="flex items-center gap-2.5 py-0.5 pr-2.5 pl-5 text-[15px]">
+              <li key={q.id} className="flex items-center gap-2.5 py-0.5 pe-2.5 ps-5 text-[15px]">
                 <Clock3 aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-muted-foreground" />
                 <span title={q.text} className="min-w-0 flex-1 truncate text-muted-foreground">
                   {q.text.trim() || q.files.map((f) =>
@@ -328,7 +328,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
           <ul className="flex flex-wrap gap-2 px-4 pt-4">
             {vault && (vault.length ? vault : [null]).map((name) => (
               <li key={name} className="max-w-full">
-                <span className="flex h-11 items-center gap-2.5 rounded-xl border border-border pr-1 pl-3.5 text-[15px]">
+                <span className="flex h-11 items-center gap-2.5 rounded-xl border border-border pe-1 ps-3.5 text-[15px]">
                   {name === null
                     ? <Archive strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />
                     : <Books strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />}
@@ -351,7 +351,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
                 {a.url
                   ? <img src={a.url} alt={a.file.name} className="size-16 rounded-xl object-cover" />
                   : (
-                    <span className="flex h-16 items-center gap-2.5 rounded-xl border border-border pr-4 pl-3.5 text-[15px]">
+                    <span className="flex h-16 items-center gap-2.5 rounded-xl border border-border pe-4 ps-3.5 text-[15px]">
                       <FileIcon name={a.file.name} />
                       <span className="max-w-44 truncate">{a.file.name}</span>
                     </span>
@@ -362,7 +362,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
                   onClick={() =>
                     setAdded(added.filter((o) => o !== a))}
                   className={cn(
-                    "absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-foreground text-background after:absolute after:-inset-2",
+                    "absolute -top-1.5 -end-1.5 grid size-6 place-items-center rounded-full bg-foreground text-background after:absolute after:-inset-2",
                     focus,
                   )}
                 >
@@ -375,6 +375,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
         <textarea
           ref={area}
           rows={1}
+          dir="auto"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
@@ -440,7 +441,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
                     <Icon strokeWidth={1.75} className="size-4" />
                     <span className={cn(!there && "text-muted-foreground")}>{say(menu)}</span>
                     {status?.makes && !there && (
-                      <span className="ml-auto pl-3 text-[13px] text-muted-foreground">
+                      <span className="ms-auto ps-3 text-[13px] text-muted-foreground">
                         {say("notInstalled")}
                       </span>
                     )}
@@ -576,7 +577,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here 
             title={say(stops ? "stop" : busy ? "sendLater" : "send")}
             onClick={stops ? () => desk.stop(open!) : undefined}
             className={cn(
-              "ml-1 grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 max-sm:size-11",
+              "ms-1 grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 max-sm:size-11",
               stops || ready ? "bg-tone text-background" : "bg-foreground/[0.07] text-muted-foreground",
               ready && choice.model === AUTO && "astral-all",
               focus,
@@ -645,7 +646,7 @@ function Chip({ icon: Icon, words, short = words, understood, onRemove }: {
       exit={{ opacity: 0, transition: { duration: .1 } }}
       transition={SPRING_SWAP}
       className={cn(
-        "flex h-8 min-w-0 items-center gap-1.5 rounded-full border bg-foreground/[0.07] pr-2 pl-2.5 text-sm transition-colors hover:bg-foreground/[0.11]",
+        "flex h-8 min-w-0 items-center gap-1.5 rounded-full border bg-foreground/[0.07] pe-2 ps-2.5 text-sm transition-colors hover:bg-foreground/[0.11]",
         understood ? "border-dashed border-foreground/35" : "border-transparent",
         focus,
       )}

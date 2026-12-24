@@ -33,9 +33,9 @@ test("what is set reaches the model, only in its own, and the request goes befor
     stop: ["FIN"],
     max_tokens: 1_000,
   };
-  set({ "astral-lupus": { ...own, effort: "low", instructions: "Trátame de usted." } });
+  set({ "astral-lupus": { ...own, effort: "low", instructions: "Be formal with me." } });
   const sent = async (body: object) => {
-    await (await post({ messages: says("hola"), ...body })).text();
+    await (await post({ messages: says("hello"), ...body })).text();
     const { options, think, messages } = fake.chats.at(-1);
     return { options, think, system: messages[0].content };
   };
@@ -43,7 +43,7 @@ test("what is set reaches the model, only in its own, and the request goes befor
   const { max_tokens, ...rest } = own;
   assertEquals(lupus.options, { ...rest, num_ctx: 218_112, num_predict: max_tokens });
   assertEquals(lupus.think, false, "its usual effort is medium");
-  assertMatch(lupus.system, /^Eres Lupus.*\n\nTrátame de usted\.$/s);
+  assertMatch(lupus.system, /^You are Lupus.*\n\nBe formal with me\.$/s);
 
   const asked = { temperature: 1, presence_penalty: 0, stop: "YA", max_tokens: 50, reasoning_effort: "high" };
   const given = await sent({ model: "astral-lupus", ...asked });
@@ -74,7 +74,7 @@ test("a shorter context is announced and respected, and a longer one than fits i
 
 test("how long it stays, the longest if two are the same inside", async ({ post, fake, set }) => {
   const stays = async (model: string) => {
-    await (await post({ model, messages: says("hola") })).text();
+    await (await post({ model, messages: says("hello") })).text();
     return fake.chats.at(-1).keep_alive;
   };
   assertEquals([await stays("astral-corvus"), await stays("astral-lupus")], [-1, "30m"]);
@@ -92,26 +92,26 @@ test("when to summarize, and keeping too much does not leave it without room", a
   const { post, fake, set, astral } = a;
   const about = (what: string) => [
     ...[1, 2, 3].flatMap((n) => [
-      { role: "user", content: `${n} ${what} ` + "palabra ".repeat(1_500) },
-      { role: "assistant", content: "Vale." },
+      { role: "user", content: `${n} ${what} ` + "some word ".repeat(1_500) },
+      { role: "assistant", content: "Fine." },
     ]),
-    ...says("¿y ahora?"),
+    ...says("and now?"),
   ];
-  const messages = about("mar");
+  const messages = about("sea");
   const summaries = () =>
-    fake.chats.filter((c) => c.messages.at(-1).content.startsWith("Resume esta")).length;
+    fake.chats.filter((c) => c.messages.at(-1).content.startsWith("Summarize this")).length;
   await (await post({ model: "astral-lupus", messages })).text();
   assertEquals(summaries(), 0);
   set({ "astral-lupus": { compact_before: 6_000, compact_keep: 100_000 } });
   const answer = await (await post({ model: "astral-lupus", messages })).json();
   assertEquals([summaries(), !!answer.astral.compacted], [1, true]);
   set({ "astral-lupus": { compact_after: 5_000, compact_keep: 1_000 } });
-  await (await post({ model: "astral-lupus", messages: about("tierra") })).text();
+  await (await post({ model: "astral-lupus", messages: about("land") })).text();
   await until(() => summaries() === 2 && !astral.scheduler.status().busy);
 });
 
 test("settings that make no sense are as if they were not there", async ({ post, fake, set }) => {
-  set({ "astral-lupus": { temperature: 99 }, otro: 3 });
-  assertEquals((await post({ model: "astral-lupus", messages: says("hola") })).status, 200);
+  set({ "astral-lupus": { temperature: 99 }, other: 3 });
+  assertEquals((await post({ model: "astral-lupus", messages: says("hello") })).status, 200);
   assertEquals(fake.chats[0].options.temperature, undefined);
 });

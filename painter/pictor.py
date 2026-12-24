@@ -615,10 +615,16 @@ def serve(engine, weights, port, idle=IDLE_SECONDS):
     return studio, server
 
 
+def home_of(model):
+    """Where it is kept. The folder had a Spanish name until December 2026, and whoever has the model there keeps it."""
+    before = f"~/modelos/{model}"
+    return before if os.path.exists(os.path.expanduser(before)) else f"~/models/{model}"
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Paints for Astral")
-    p.add_argument("--flux2", "--model", default="~/modelos/flux2-klein", help="the folder of FLUX.2 klein: %(default)s")
-    p.add_argument("--flux3", default="~/modelos/flux3-klein", help="the folder of FLUX 3 Image Klein: %(default)s")
+    p.add_argument("--flux2", "--model", default=home_of("flux2-klein"), help="the folder of FLUX.2 klein: %(default)s")
+    p.add_argument("--flux3", default=home_of("flux3-klein"), help="the folder of FLUX 3 Image Klein: %(default)s")
     p.add_argument("--port", type=int, default=8790)
     p.add_argument("--pretend", action="store_true", help="without models or the internet, to try the rest")
     o = p.parse_args()

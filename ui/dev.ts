@@ -16,17 +16,17 @@ import { build } from "./build.ts";
 import { demoOllama } from "./demo_ollama.ts";
 
 const PORT = 8788;
-const root = new URL("..", import.meta.url).pathname;
+const root = `${import.meta.dirname}/../`;
 const home = `${root}.dev`;
 /** Not in dist, which is where the real one is. */
 const page = `${home}/page`;
-await Deno.mkdir(`${home}/resumenes`, { recursive: true });
+await Deno.mkdir(`${home}/summaries`, { recursive: true });
 
 const ollama = new Ollama(demoOllama());
 const store = new Store(`${home}/astral.sqlite`);
 const astral = assemble(family, ollama, store, {
-  summaries: `${home}/resumenes`,
-  files: `${home}/conversaciones`,
+  summaries: `${home}/summaries`,
+  files: `${home}/conversations`,
 }, {
   painter: Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790",
   web: new Web(new Exa(new FakeExa().url), new FakeVault(), store),

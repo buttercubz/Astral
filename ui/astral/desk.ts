@@ -19,6 +19,7 @@ import {
   type StoredFile,
 } from "./api.ts";
 import type { Settings, Status, Talk } from "./api.ts";
+import { languageOf } from "./strings.ts";
 
 export const AUTO = "astral-auto";
 
@@ -34,13 +35,14 @@ const NAMING = [
   {
     role: "system",
     content:
-      "Pones título a conversaciones. Recibes el primer mensaje del usuario y no lo contestas: dices de qué trata, en su mismo idioma y con dos a cinco palabras.",
+      "You give titles to conversations. You get the first message of the user and do not answer it: you say what it is about, in its same language and in two to five words.",
   },
   ...[
-    ["hola, buenas", "Saludo"],
+    ["hi there", "Greeting"],
     ["how do I center a div?", "Centering a div"],
     ["hazme una lista de la compra para una semana", "Lista de la compra semanal"],
-    ["dibuja un barco en una tormenta", "Barco en la tormenta"],
+    ["zeichne ein Schiff im Sturm", "Schiff im Sturm"],
+    ["帮我解释一下黑洞", "黑洞的解释"],
   ].flatMap(([message, title]) => [
     { role: "user", content: message },
     { role: "assistant", content: JSON.stringify({ title }) },
@@ -483,7 +485,7 @@ class Desk {
     let note: Note | undefined;
     if (recorded) {
       const { sound, ...rest } = recorded;
-      note = { ...rest, file: await api.attach(id, sound, "nota-de-voz.wav") };
+      note = { ...rest, file: await api.attach(id, sound, "voice-note.wav") };
     }
     if (fresh) await this.#begin(id, text, files[0]?.name);
     const message: Message = {
@@ -611,6 +613,7 @@ class Desk {
         // And it goes on in the same ones, until they choose others.
         libraries: vault ? undefined : this.#libraries(talk, parent),
         voice: spoken?.language,
+        language: languageOf(this.#state.settings.language),
       },
     };
     const ordered = { talk, id: message.id, parent, at: message.at };

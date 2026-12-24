@@ -4,10 +4,25 @@
  * browser: what only makes sense here comes to it as `bindings`.
  */
 
+import type { Language } from "./engine/language.ts";
 import { PAGE, PORT } from "./serve.ts";
+import { onMac, open, userHome } from "./system.ts";
 
 const SIZE = { width: 1200, height: 820 };
-const spanish = () => navigator.language.startsWith("es");
+
+/** The words of the menu that the system does not put by itself, in the languages of the page. */
+const MENU: Record<Language, [browser: string, quit: string, edit: string, window: string, show: string]> = {
+  en: ["Open in the Browser", "Quit Astral", "Edit", "Window", "Show Astral"],
+  zh: ["在浏览器中打开", "退出 Astral", "编辑", "窗口", "显示 Astral"],
+  hi: ["ब्राउज़र में खोलें", "Astral से बाहर निकलें", "संपादन", "विंडो", "Astral दिखाएँ"],
+  es: ["Abrir en el navegador", "Salir de Astral", "Edición", "Ventana", "Mostrar Astral"],
+  ar: ["فتح في المتصفح", "إنهاء Astral", "تحرير", "نافذة", "إظهار Astral"],
+  fr: ["Ouvrir dans le navigateur", "Quitter Astral", "Édition", "Fenêtre", "Afficher Astral"],
+  pt: ["Abrir no navegador", "Encerrar Astral", "Editar", "Janela", "Mostrar Astral"],
+  ru: ["Открыть в браузере", "Завершить Astral", "Правка", "Окно", "Показать Astral"],
+  de: ["Im Browser öffnen", "Astral beenden", "Bearbeiten", "Fenster", "Astral anzeigen"],
+  ja: ["ブラウザで開く", "Astral を終了", "編集", "ウインドウ", "Astral を表示"],
+};
 
 /** Not with `deno run`. */
 export const canBeWindow = () => "BrowserWindow" in Deno;
@@ -20,11 +35,17 @@ export const canBeWindow = () => "BrowserWindow" in Deno;
 export function holdFirst(windowed: boolean) {
   Deno.serve({ hostname: "127.0.0.1", port: PORT, onListen() {} }, () => new Promise<Response>(() => {}));
   new Deno.BrowserWindow();
-  if (!windowed) Deno.dock.setVisible(false);
+  if (!windowed && onMac) Deno.dock.setVisible(false);
 }
 
 /** `quit` is what has to be done before leaving. Without it, Astral is somewhere else and here there is only the window. */
 export function openWindow(home: string, quit?: () => Promise<void>) {
+  // In the other systems, closing the window is leaving, and there is no menu above.
+  if (!onMac) {
+    const window = create(home, () => leave(quit));
+    window.show();
+    return window.focus();
+  }
   // The program ends with its last window, and there is no way to stop one from closing. As in the other apps of the Mac,
   // Astral goes on without its own: an answer half way, the browser or another app do not notice. So there is always this
   // one, of a pixel and where nobody sees it.
@@ -43,12 +64,10 @@ export function openWindow(home: string, quit?: () => Promise<void>) {
   };
   const chosen = async (e: Event) => {
     const { id } = (e as CustomEvent<{ id: string }>).detail;
-    if (id === "browser") new Deno.Command("/usr/bin/open", { args: [PAGE] }).spawn().unref();
+    if (id === "browser") open(PAGE);
     if (id === "window") show();
     if (id === "quit") {
-      // Whoever is still being answered is not waited for: it was asked to leave.
-      await Promise.race([quit?.(), new Promise((next) => setTimeout(next, 1_000))]);
-      Deno.exit(0);
+      await leave(quit);
     }
   };
   // It belongs to the window that has the keyboard, and it has to work with any of the two.
@@ -61,9 +80,15 @@ export function openWindow(home: string, quit?: () => Promise<void>) {
   Deno.dock.addEventListener("reopen", show);
 }
 
+/** Whoever is still being answered is not waited for: it was asked to leave. */
+async function leave(quit?: () => Promise<void>) {
+  await Promise.race([quit?.(), new Promise((next) => setTimeout(next, 1_000))]);
+  Deno.exit(0);
+}
+
 function create(home: string, closed: () => void): Deno.BrowserWindow {
-  const kept = `${home}/ventana.json`;
-  const window = new Deno.BrowserWindow({ title: "Astral", transparentTitlebar: true, ...sizeIn(kept) });
+  const kept = `${home}/window.json`;
+  const window = new Deno.BrowserWindow({ title: "Astral", transparentTitlebar: onMac, ...sizeIn(kept) });
   window.bind("save", (name: string, bytes: Uint8Array<ArrayBuffer>) => keep(downloads(), name, bytes));
   let from: [number, number] = [0, 0];
   window.bind("grab", async () => void (from = await window.getPosition()));
@@ -88,7 +113,8 @@ function create(home: string, closed: () => void): Deno.BrowserWindow {
 }
 
 function menu(): Deno.MenuItem[] {
-  const es = spanish();
+  const own = navigator.language.split("-")[0];
+  const [browser, quit, edit, window, show] = MENU[own in MENU ? own as Language : "en"];
   const role = (role: string) => ({ role: { role } });
   const item = (id: string, label: string, accelerator?: string) => ({
     item: { id, label, accelerator, enabled: true },
@@ -96,16 +122,16 @@ function menu(): Deno.MenuItem[] {
   const submenu = (label: string, items: Deno.MenuItem[]) => ({ submenu: { label, items } });
   return [
     submenu("Astral", [
-      item("browser", es ? "Abrir en el navegador" : "Open in the Browser", "CmdOrCtrl+Shift+B"),
+      item("browser", browser, "CmdOrCtrl+Shift+B"),
       "separator",
       role("hide"),
       role("hideOthers"),
       role("unhide"),
       "separator",
-      item("quit", es ? "Salir de Astral" : "Quit Astral", "CmdOrCtrl+Q"),
+      item("quit", quit, "CmdOrCtrl+Q"),
     ]),
     // Without them, not even copying with the keyboard works.
-    submenu(es ? "Edición" : "Edit", [
+    submenu(edit, [
       role("undo"),
       role("redo"),
       "separator",
@@ -114,8 +140,8 @@ function menu(): Deno.MenuItem[] {
       role("paste"),
       role("selectAll"),
     ]),
-    submenu(es ? "Ventana" : "Window", [
-      item("window", es ? "Mostrar Astral" : "Show Astral", "CmdOrCtrl+0"),
+    submenu(window, [
+      item("window", show, "CmdOrCtrl+0"),
       role("minimize"),
       role("zoom"),
       role("close"),
@@ -136,7 +162,7 @@ export function sizeIn(file: string): typeof SIZE {
   }
 }
 
-const downloads = () => `${Deno.env.get("HOME")}/Downloads`;
+const downloads = () => `${userHome()}/Downloads`;
 
 /**
  * Here the page cannot download anything by itself, so it brings what has to be kept. The name comes from a model or from

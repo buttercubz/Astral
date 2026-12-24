@@ -42,7 +42,7 @@ export async function attach(
     ? shelf.get(given.file_id)
     : await store(shelf, given.file_data!, given.filename!, param);
   if (!file) throw new ApiError(404, "file_not_found", `There is no file '${given.file_id}'.`, param);
-  const title = `[Archivo adjunto: ${file.name}`;
+  const title = `[Attached file: ${file.name}`;
   if (kindOf(file.name) === "image") {
     const images = [await shelf.picture(file)];
     return { file, text: `${title}]`, images, partial: false, took: 0, seen: [], asked };
@@ -63,13 +63,13 @@ export async function attach(
   const seen = start.ranges.map(([from, to]) => ({ name: file.name, lines, from, to }));
   const head = `${title}, ${await describe(shelf, file)}]`;
   const looked = images.length
-    ? `\n[Está escaneado. Van como imagen las páginas ${scanned.slice(0, images.length).join(", ")}]`
+    ? `\n[It is scanned. These pages go as images: ${scanned.slice(0, images.length).join(", ")}]`
     : "";
   const rest = whole
     ? ""
     : sheets
-    ? `\n[Aviso de Astral, no del usuario: ha adjuntado ${file.name} entero, pero aquí solo cabe la primera hoja, y de las demás cuántas filas tienen y cómo empiezan. Si la pregunta necesita otras filas, léelas con read_file, con line y lines, o búscalas con search_files. Si no sabes cuáles quiere, contesta con lo que hay y pregúntaselo]`
-    : `\n[Aviso de Astral, no del usuario: ${file.name} no cabe entero, y esto es solo una parte. Antes de contestar lee lo que falta con read_file, desde line=${start.next}, o busca en él con search_files]`;
+    ? `\n[A note from Astral, not from the user: they have attached the whole of ${file.name}, but here there is only room for the first sheet, and for how many rows the others have and how they begin. If the question needs other rows, read them with read_file, with line and lines, or find them with search_files. If you do not know which ones they want, answer with what there is and ask them]`
+    : `\n[A note from Astral, not from the user: ${file.name} does not fit whole, and this is only a part of it. Before answering, read what is missing with read_file, from line=${start.next} on, or search in it with search_files]`;
   return {
     file,
     text: `${head}${looked}\n${start.text}${rest}`,
@@ -108,7 +108,7 @@ export function begin({ lines, sections }: Document, sheets: boolean) {
     const from = line - 1, to = (sections[i + 1]?.line ?? lines.length + 1) - 1;
     const same = columns(lines[from]) === before;
     text.push(
-      `[Hoja ${name}: ${to - from} filas, desde line=${line}${same ? ", con las mismas columnas" : ""}]`,
+      `[Sheet ${name}: ${to - from} rows, from line=${line}${same ? ", with the same columns" : ""}]`,
     );
     size += text.at(-1)!.length + 1;
     before = columns(lines[from]);

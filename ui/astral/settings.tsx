@@ -1,13 +1,15 @@
 /** Settings, and the shortcuts, whose list is adapted from OpenSource UI. */
 
-import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import { api, type Failure, figureOf, type Settings as All, toneOf, type Usage } from "./api.ts";
 import { desk } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import { Markdown } from "./markdown.tsx";
 import { PAINTERS } from "./painters.tsx";
-import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
+import { LANGUAGES } from "./strings.ts";
+import { Button, Dialog, focus, number, tongue, useDesk, useSay } from "./ui.tsx";
 
 const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const command = mac ? "⌘" : "Ctrl";
@@ -39,6 +41,35 @@ function Choice<T extends string>({ label, value, options, onChoose }: {
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** Too many to be one next to the other. */
+function Tongue() {
+  const say = useSay();
+  const { settings } = useDesk();
+  const id = useId();
+  return (
+    <div className="mt-5">
+      <label htmlFor={id} className="mb-2 block text-sm text-muted-foreground">{say("language")}</label>
+      <div className="relative">
+        <select
+          id={id}
+          value={settings.language ?? "system"}
+          onChange={(e) => desk.configure({ language: e.target.value as NonNullable<All["language"]> })}
+          className={cn(
+            "h-11 w-full cursor-pointer appearance-none rounded-xl bg-foreground/[0.05] ps-4 pe-10 text-[15px] transition-colors hover:bg-foreground/[0.08]",
+            focus,
+          )}
+        >
+          <option value="system">{say("system")}</option>
+          {Object.entries(LANGUAGES).map(([id, name]) => <option key={id} value={id} lang={id}>{name}
+          </option>)}
+        </select>
+        <ChevronDown className="pointer-events-none absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">{say("languageNote")}</p>
+    </div>
   );
 }
 
@@ -98,12 +129,7 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
         options={[["system", say("system")], ["light", say("light")], ["dark", say("dark")]]}
         onChoose={(theme) => desk.configure({ theme })}
       />
-      <Choice<NonNullable<All["language"]>>
-        label={say("language")}
-        value={settings.language ?? "system"}
-        options={[["system", say("system")], ["es", say("spanish")], ["en", say("english")]]}
-        onChoose={(language) => desk.configure({ language })}
-      />
+      <Tongue />
       <Shown />
       <Choice<"on" | "off">
         label={say("sound")}
@@ -121,7 +147,7 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
         type="button"
         onClick={onInternet}
         className={cn(
-          "mt-6 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
+          "mt-6 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-start transition-colors hover:bg-foreground/[0.04]",
           focus,
         )}
       >
@@ -141,7 +167,7 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
           type="button"
           onClick={onPainter}
           className={cn(
-            "mt-3 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-left transition-colors hover:bg-foreground/[0.04]",
+            "mt-3 flex h-11 w-full items-center justify-between rounded-xl border border-border px-4 text-start transition-colors hover:bg-foreground/[0.04]",
             focus,
           )}
         >
@@ -155,7 +181,7 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced }: {
         type="button"
         onClick={onAdvanced}
         className={cn(
-          "mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-4 py-2 text-left transition-colors hover:bg-foreground/[0.04] max-sm:flex-col max-sm:items-start",
+          "mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-4 py-2 text-start transition-colors hover:bg-foreground/[0.04] max-sm:flex-col max-sm:items-start",
           focus,
         )}
       >
@@ -295,7 +321,7 @@ export function Internet({ onClose }: { onClose: () => void }) {
           </form>
         )
         : (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border py-2 pr-2 pl-4">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border py-2 pe-2 ps-4">
             <span className="text-[15px]">
               {say("exaKey")} <span className="text-muted-foreground tabular-nums">•••• {web.hint}</span>
             </span>
@@ -322,10 +348,18 @@ export function Internet({ onClose }: { onClose: () => void }) {
 /** What the free plan gives every month. */
 const FREE = 10;
 
+const money = (dollars: number) =>
+  dollars.toLocaleString(tongue(), {
+    style: "currency",
+    currency: "USD",
+    currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: dollars % 1 ? 2 : 0,
+  });
+
 function Spent({ usage: { since, searches, pages, dollars } }: { usage: Usage }) {
   const say = useSay();
   // Exa counts the months in one time for everybody.
-  const month = new Date(since).toLocaleDateString(document.documentElement.lang, {
+  const month = new Date(since).toLocaleDateString(tongue(), {
     month: "long",
     timeZone: "UTC",
   });
@@ -335,7 +369,7 @@ function Spent({ usage: { since, searches, pages, dollars } }: { usage: Usage })
       <h3 className="flex items-baseline justify-between gap-4 text-[15px]">
         <span className="font-medium">{say("usage", { month })}</span>
         <span className="tabular-nums">
-          {number(dollars, 2)} $ <span className="text-muted-foreground">{say("of")} {FREE} $</span>
+          {money(dollars)} <span className="text-muted-foreground">{say("of")} {money(FREE)}</span>
         </span>
       </h3>
       <div

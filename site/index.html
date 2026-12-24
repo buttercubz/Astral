@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Astral, a family of models that lives on your computer</title>
+    <meta name="description"
+      content="Four constellations, any model you like, and nothing leaves your computer. Free and open source, for Mac, Windows and Linux.">
+    <meta name="theme-color" content="#06090b">
+    <meta name="color-scheme" content="dark">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Astral">
+    <meta property="og:description"
+      content="A family of models that lives on your computer. Nothing escapes.">
+    <meta property="og:url" content="https://astral.coherence-research.com/">
+    <meta property="og:image" content="https://astral.coherence-research.com/pictures/cover.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://astral.coherence-research.com/">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="preload" href="fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="modulepreload" href="blackhole.js">
+    <link rel="modulepreload" href="voyage.js">
+    <link rel="preload" href="stars.bin" as="fetch" crossorigin>
+    <link rel="stylesheet" href="style.css">
+    <script>
+    document.documentElement.classList.add("moves");
+    </script>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <canvas id="hole" aria-hidden="true"></canvas>
+
+    <header>
+      <a class="brand" href="#top" aria-label="Astral, back to the top">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6C53 40 60 47 94 50C60 53 53 60 50 94C47 60 40 53 6 50C40 47 47 40 50 6Z"/></svg>
+        Astral
+      </a>
+      <nav>
+        <a href="https://github.com/buttercubz/Astral/tree/main/docs">Docs</a>
+        <a href="https://github.com/buttercubz/Astral">GitHub</a>
+        <a href="#download">Download</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero"
+        data-look='{"far":22,"up":2.2,"round":-30,"roll":8,"wide":30,"at":[0.38,0.24],"figures":0.5}'
+        data-narrow='{"wide":50,"at":[0.06,0.5]}'>
+        <div>
+          <h1 aria-label="Nothing escapes."><span>Nothing</span> <span>escapes.</span></h1>
+          <p>Astral is a family of AI models that lives on your own computer. What you tell it stays inside, as light does in a black hole.</p>
+          <p class="actions">
+            <a class="button" id="get" href="#download">Download</a>
+            <a href="https://github.com/buttercubz/Astral">See the code</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="flight"
+        data-look='{"far":19,"up":-14,"round":-68,"roll":10,"wide":56,"at":[0,-0.36],"figures":0.6}'
+        data-narrow='{"wide":66,"at":[0,-0.2]}' aria-hidden="true"></section>
+
+      <section class="family"
+        data-look='{"far":30,"up":68,"round":-220,"roll":-20,"wide":40,"at":[0,-1.72],"fade":0.65,"figures":0}'
+        data-narrow='{"at":[0,-1.75],"fade":0.6}'>
+        <h2>Four names. Whatever models you like.</h2>
+        <p
+          class="lead">Each constellation is a kind of job, not a fixed model. Put any model from Ollama behind it, or let Astral share out the ones you already have, by their size.</p>
+        <ul>
+          <li class="corvus">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path pathLength="1"
+                d="M165.6 191L157.8 144.2M157.8 144.2L129.9 31.4M129.9 31.4L55.3 9M55.3 9L34.4 161.6M34.4 161.6L157.8 144.2" />
+              <circle cx="165.6" cy="191" r="1.4" />
+              <circle cx="157.8" cy="144.2" r="2.4" />
+              <circle cx="129.9" cy="31.4" r="2.8" />
+              <circle cx="55.3" cy="9" r="2.5" />
+              <circle cx="34.4" cy="161.6" r="2.8" />
+            </svg>
+            <h3><button type="button" data-trip="corvus" aria-haspopup="dialog">Corvus</button></h3>
+            <p><strong>Small and fast.</strong> Always awake, for greetings, titles and quick questions.</p>
+            <p class="go" aria-hidden="true">Fly there</p>
+          </li>
+          <li class="lupus">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path pathLength="1"
+                d="M117.8 191L170.6 148.3M170.6 148.3L146.1 103.2M146.1 103.2L104.8 76.7M104.8 76.7L79 82.2M79 82.2L29.4 58M79 82.2L102.2 116.9M102.2 116.9L117.8 191M104.8 76.7L104.3 33.1M104.3 33.1L43.8 9M43.8 9L29.4 58" />
+              <circle cx="170.6" cy="148.3" r="3.1" />
+              <circle cx="146.1" cy="103.2" r="2.7" />
+              <circle cx="79" cy="82.2" r="2.6" />
+              <circle cx="104.8" cy="76.7" r="2.2" />
+              <circle cx="102.2" cy="116.9" r="2.0" />
+              <circle cx="117.8" cy="191" r="2.0" />
+              <circle cx="29.4" cy="58" r="2.0" />
+              <circle cx="104.3" cy="33.1" r="1.8" />
+              <circle cx="43.8" cy="9" r="1.4" />
+            </svg>
+            <h3><button type="button" data-trip="lupus" aria-haspopup="dialog">Lupus</button></h3>
+            <p><strong>Medium.</strong> For every day: documents, pictures and talking out loud.</p>
+            <p class="go" aria-hidden="true">Fly there</p>
+          </li>
+          <li class="draco">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path pathLength="1"
+                d="M9 156.5L28.5 161.3M28.5 161.3L32.4 147.8M32.4 147.8L22.6 134.2M22.6 134.2L9 156.5M22.6 134.2L18.1 65.6M18.1 65.6L18.4 45.4M18.4 45.4L50 60.8M50 60.8L62.7 104.6M62.7 104.6L81.9 129.5M81.9 129.5L94.1 144.7M94.1 144.7L117.2 142M117.2 142L154.7 104.7M154.7 104.7L174 58.8M174 58.8L191 38.8" />
+              <circle cx="9" cy="156.5" r="3.2" />
+              <circle cx="28.5" cy="161.3" r="2.6" />
+              <circle cx="32.4" cy="147.8" r="1.4" />
+              <circle cx="22.6" cy="134.2" r="1.7" />
+              <circle cx="18.1" cy="65.6" r="2.3" />
+              <circle cx="18.4" cy="45.4" r="1.6" />
+              <circle cx="50" cy="60.8" r="1.8" />
+              <circle cx="62.7" cy="104.6" r="2.2" />
+              <circle cx="81.9" cy="129.5" r="2.7" />
+              <circle cx="94.1" cy="144.7" r="1.4" />
+              <circle cx="117.2" cy="142" r="2.1" />
+              <circle cx="154.7" cy="104.7" r="1.7" />
+              <circle cx="174" cy="58.8" r="1.5" />
+              <circle cx="191" cy="38.8" r="1.6" />
+            </svg>
+            <h3><button type="button" data-trip="draco" aria-haspopup="dialog">Draco</button></h3>
+            <p><strong>Large.</strong> For code, and for problems with several steps.</p>
+            <p class="go" aria-hidden="true">Fly there</p>
+          </li>
+          <li class="cetus">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path pathLength="1"
+                d="M9 63.8L30.3 67.5M30.3 67.5L34.6 80.6M34.6 80.6L57.4 95.4M57.4 95.4L88.8 128.2M88.8 128.2L119.3 118.6M119.3 118.6L136.3 127.8M136.3 127.8L191 123M191 123L162.3 163.8M162.3 163.8L97 153.4M97 153.4L88.8 128.2M30.3 67.5L47.6 43.7M47.6 43.7L28.9 36.2M28.9 36.2L9 63.8" />
+              <circle cx="9" cy="63.8" r="2.9" />
+              <circle cx="30.3" cy="67.5" r="1.9" />
+              <circle cx="34.6" cy="80.6" r="1.4" />
+              <circle cx="57.4" cy="95.4" r="2.4" />
+              <circle cx="88.8" cy="128.2" r="1.7" />
+              <circle cx="119.3" cy="118.6" r="1.8" />
+              <circle cx="136.3" cy="127.8" r="2.0" />
+              <circle cx="162.3" cy="163.8" r="3.4" />
+              <circle cx="97" cy="153.4" r="1.9" />
+              <circle cx="191" cy="123" r="1.8" />
+              <circle cx="28.9" cy="36.2" r="1.4" />
+              <circle cx="47.6" cy="43.7" r="1.4" />
+            </svg>
+            <h3><button type="button" data-trip="cetus" aria-haspopup="dialog">Cetus</button></h3>
+            <p><strong>The most powerful.</strong> For the hardest things, without hurry.</p>
+            <p class="go" aria-hidden="true">Fly there</p>
+          </li>
+        </ul>
+        <p class="lead">Leave it on Auto and you do not choose at all: the stars decide who answers.</p>
+      </section>
+
+      <section class="app"
+        data-look='{"far":34,"up":74,"round":-225,"roll":-20,"wide":40,"at":[0,-2.2],"fade":0}'>
+        <h2>Everything in one place.</h2>
+        <figure>
+          <picture>
+            <source media="(max-width: 42rem)" srcset="pictures/vault-phone.webp" width="780" height="1688">
+            <img src="pictures/vault.webp" width="2560" height="1640" loading="lazy" decoding="async"
+              alt="Astral answering a question about a telescope with the pages of its manual, which is in the vault">
+          </picture>
+        </figure>
+        <dl>
+          <div>
+            <dt>It remembers what you give it</dt>
+            <dd>Keep documents, pictures and recordings in the vault. The models search it by meaning, and tell you the page or the minute.</dd>
+          </div>
+          <div>
+            <dt>It works with your files</dt>
+            <dd>It reads PDF, Word and Excel, finds its way through the long ones, and writes files of its own.</dd>
+          </div>
+          <div>
+            <dt>It answers in its own time</dt>
+            <dd>Close the page or lose the connection, and the answer goes on. It will be there, whole, when you come back.</dd>
+          </div>
+          <div>
+            <dt>It shows its work</dt>
+            <dd>You always see who answered and why, what it searched for, and which part of a document it read.</dd>
+          </div>
+          <div>
+            <dt>It searches, if you let it</dt>
+            <dd>With an Exa key of your own it reads the web and links its sources. Without one, it never goes out.</dd>
+          </div>
+          <div>
+            <dt>It does not lose the thread</dt>
+            <dd>When a conversation gets long, the old part is summed up in a file that you can read and correct.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="talks"
+        data-look='{"far":30,"up":30,"round":-368,"roll":-10,"wide":44,"at":[-1.7,1.35],"fade":0.7,"figures":0}'
+        data-narrow='{"at":[-1.4,1.9],"fade":0.3}'>
+        <div>
+          <h2>You can also talk with the stars.</h2>
+          <p
+            class="lead">Speak, and they answer out loud. You can interrupt them, ask for a picture while you talk, or just leave a voice note. They hear you and speak on your own machine, in English and in Spanish.</p>
+          <p class="note">It needs two more models, of 2.2 GB in all: one listens and the other speaks.</p>
+        </div>
+        <img src="pictures/voice.webp" width="800" height="600" loading="lazy" decoding="async"
+          alt="The voice screen of Astral: a question that it has heard, a glowing sphere that moves with the voice, and the answer it is saying: “The light near a black hole gets extremely warped, which causes phenomena like gravitational lensing.”">
+      </section>
+
+      <section class="paints"
+        data-look='{"far":27,"up":47,"round":-360,"roll":0,"wide":42,"at":[1.5,-1.15],"fade":0.8,"figures":0}'
+        data-narrow='{"at":[1.2,-1.5],"fade":0.2}'>
+        <div>
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <path pathLength="1" d="M42.2 175.0L153.0 95.4L157.8 25.0" />
+            <circle cx="42.2" cy="175.0" r="2.7" />
+            <circle cx="153.0" cy="95.4" r="1.6" />
+            <circle cx="157.8" cy="25.0" r="2.1" />
+          </svg>
+          <h2>It paints, too.</h2>
+          <p
+            class="lead">Ask for a picture in the middle of any conversation, or change one that you have. Pictor, named after the painter’s easel, makes it on your own machine with the FLUX model you choose.</p>
+        </div>
+        <ul>
+          <li>
+            <h3>FLUX 3 Image Klein</h3>
+            <p>Gets words and hands right more often. With three levels: fast, normal and high.</p>
+            <p
+              class="small">9.9 GB to download. Free for personal use, and for businesses that make less than 5 million dollars a year.</p>
+          </li>
+          <li>
+            <h3>FLUX.2 klein 4B</h3>
+            <p>Takes half the time, with more mistakes.</p>
+            <p class="small">8.6 GB to download. Apache 2.0 license.</p>
+          </li>
+        </ul>
+        <p
+          class="note">You download either of them, or both, from the settings, without an account. It needs a Mac with Apple silicon.</p>
+      </section>
+
+      <section class="tongues"
+        data-look='{"far":26,"up":-55,"round":-260,"roll":0,"wide":40,"at":[0.92,0.16],"fade":0.9,"figures":0.6}'
+        data-narrow='{"at":[1.1,0.1],"fade":0.3}'>
+        <h2
+          class="quiet">Ten languages. The models answer in the one you choose, unless you write to them in another.</h2>
+        <ul>
+          <li lang="en">What can I help with?</li>
+          <li lang="zh-Hans">有什么可以帮你？</li>
+          <li lang="hi">मैं क्या मदद करूँ?</li>
+          <li lang="es">¿En qué te ayudo?</li>
+          <li lang="ar" dir="rtl">كيف يمكنني مساعدتك؟</li>
+          <li lang="fr">Comment puis-je vous aider ?</li>
+          <li lang="pt-BR">Como posso ajudar?</li>
+          <li lang="ru">Чем могу помочь?</li>
+          <li lang="de">Wobei kann ich dir helfen?</li>
+          <li lang="ja">何をお手伝いしましょうか？</li>
+        </ul>
+      </section>
+
+      <section class="api"
+        data-look='{"far":25,"up":-14,"round":-75,"roll":14,"wide":38,"at":[-0.95,0.16],"fade":0.85,"figures":0.5}'
+        data-narrow='{"fade":0}'>
+        <pre tabindex="0"><code><i>from</i> openai <i>import</i> OpenAI
+
+astral = OpenAI(
+    base_url=<b>"http://127.0.0.1:8787/v1"</b>,
+    api_key=<b>"astral-..."</b>,
+)
+answer = astral.chat.completions.create(
+    model=<b>"astral-auto"</b>,
+    messages=[{
+        <b>"role"</b>: <b>"user"</b>,
+        <b>"content"</b>: <b>"Why is the night sky dark?"</b>,
+    }],
+)</code></pre>
+        <div>
+          <h2>Your apps can use it too.</h2>
+          <p>The same four names answer on an API compatible with OpenAI’s. Change the address, and what works with theirs works with yours.</p>
+          <p><a href="https://github.com/buttercubz/Astral/blob/main/docs/api.md">Read about the API</a></p>
+        </div>
+      </section>
+
+      <section class="fall"
+        data-look='{"far":7.2,"up":3.2,"round":-25,"roll":0,"wide":46,"at":[0,-0.42],"figures":0.5}'
+        data-narrow='{"wide":56,"at":[0,-0.22]}'>
+        <div>
+          <h2>This side is yours.</h2>
+          <p>No account and no tracking. Your conversations, your files and your voice are not sent anywhere. All that goes out are the searches you allow and the models you download.</p>
+        </div>
+      </section>
+
+      <section class="download" id="download"
+        data-look='{"far":3.4,"up":3.2,"round":-25,"roll":0,"wide":46,"at":[0,-0.9],"fade":0}'>
+        <h2>Fall in.</h2>
+        <p
+          class="lead">Free and open source. It needs <a href="https://ollama.com">Ollama</a> with at least one model, such as <code>gemma4:e4b</code>.</p>
+        <ul>
+          <li data-system="mac">
+            <h3>Mac</h3>
+            <p><a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-mac-arm64.dmg">Apple silicon</a> <a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-mac-x64.dmg">Intel</a></p>
+          </li>
+          <li data-system="windows">
+            <h3>Windows</h3>
+            <p><a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-windows-x64.msi">64-bit</a></p>
+          </li>
+          <li data-system="linux">
+            <h3>Linux</h3>
+            <p><a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-linux-x64.AppImage">AppImage</a> <a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-linux-x64.deb">deb</a> <a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-linux-x64.rpm">rpm</a></p>
+            <p>On ARM: <a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-linux-arm64.AppImage">AppImage</a> <a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-linux-arm64.deb">deb</a> <a href="https://github.com/buttercubz/Astral/releases/latest/download/Astral-linux-arm64.rpm">rpm</a></p>
+          </li>
+        </ul>
+        <p
+          class="note">The installers are not signed yet, so macOS and Windows ask before opening them. <a href="https://github.com/buttercubz/Astral/blob/main/docs/installation.md">The guide</a> says what to do, and how to build Astral yourself.</p>
+      </section>
+    </main>
+
+    <div id="trip" role="dialog" aria-modal="true" hidden>
+      <div class="stars" aria-hidden="true"></div>
+      <article class="corvus" data-about="corvus" hidden>
+        <h2 id="about-corvus" tabindex="-1">Corvus</h2>
+        <p class="kind">The one that is always awake</p>
+        <p>It stays in memory next to the others, so a greeting, a title or a quick question never waits for a big model to load. Give it something small and fast, of up to 4 GB.</p>
+        <p
+          class="story">It is the crow of Apollo, his messenger. That is why it runs the short errands here.</p>
+        <dl>
+          <div>
+            <dt>Suggested model</dt>
+            <dd><code>lfm3</code></dd>
+          </div>
+          <div>
+            <dt>Stars in the figure</dt>
+            <dd>5</dd>
+          </div>
+          <div>
+            <dt>The nearest</dt>
+            <dd>Alchiba, 49 light-years</dd>
+          </div>
+          <div>
+            <dt>The farthest</dt>
+            <dd>Minkar, 318 light-years. The light we see left around 1708</dd>
+          </div>
+          <div>
+            <dt>In the sky</dt>
+            <dd>184 square degrees, next to Virgo</dd>
+          </div>
+          <div>
+            <dt>Best seen</dt>
+            <dd>On spring evenings, from almost anywhere</dd>
+          </div>
+        </dl>
+      </article>
+      <article class="lupus" data-about="lupus" hidden>
+        <h2 id="about-lupus" tabindex="-1">Lupus</h2>
+        <p class="kind">The one for every day</p>
+        <p>It reads documents, looks at pictures and talks out loud. On Auto, it is also the one that decides who answers. Give it a medium model, better if it can see.</p>
+        <p
+          class="story">A pack of blue stars at the edge of the Milky Way. The brightest supernova ever recorded shone here in the year 1006, and could be seen in daylight.</p>
+        <dl>
+          <div>
+            <dt>Suggested model</dt>
+            <dd><code>gemma4:26b</code></dd>
+          </div>
+          <div>
+            <dt>Stars in the figure</dt>
+            <dd>9</dd>
+          </div>
+          <div>
+            <dt>The nearest</dt>
+            <dd>Zeta Lupi, 117 light-years</dd>
+          </div>
+          <div>
+            <dt>The farthest</dt>
+            <dd>Delta Lupi, 884 light-years. The light we see left around 1142</dd>
+          </div>
+          <div>
+            <dt>In the sky</dt>
+            <dd>334 square degrees, between Scorpius and Centaurus</dd>
+          </div>
+          <div>
+            <dt>Best seen</dt>
+            <dd>On June evenings, from the south</dd>
+          </div>
+        </dl>
+      </article>
+      <article class="draco" data-about="draco" hidden>
+        <h2 id="about-draco" tabindex="-1">Draco</h2>
+        <p class="kind">The one for hard work</p>
+        <p>For code, and for problems with several steps. It thinks before it answers, and the others leave the memory if it needs the room. Give it the largest model that runs well on your machine.</p>
+        <p
+          class="story">The dragon winds around the north pole. Thuban, in its tail, was the pole star when the pyramids were built.</p>
+        <dl>
+          <div>
+            <dt>Suggested model</dt>
+            <dd><code>gemma4:26b</code></dd>
+          </div>
+          <div>
+            <dt>Stars in the figure</dt>
+            <dd>14</dd>
+          </div>
+          <div>
+            <dt>The nearest</dt>
+            <dd>Chi Draconis, 26 light-years</dd>
+          </div>
+          <div>
+            <dt>The farthest</dt>
+            <dd>Kappa Draconis, 491 light-years. The light we see left around 1535</dd>
+          </div>
+          <div>
+            <dt>In the sky</dt>
+            <dd>1,083 square degrees, the eighth largest</dd>
+          </div>
+          <div>
+            <dt>Best seen</dt>
+            <dd>All year round, from the north</dd>
+          </div>
+        </dl>
+      </article>
+      <article class="cetus" data-about="cetus" hidden>
+        <h2 id="about-cetus" tabindex="-1">Cetus</h2>
+        <p class="kind">The one that goes the deepest</p>
+        <p>For when the answer matters more than the wait. It can share its model with Draco, and it always thinks harder. Give it the most powerful one that you can run.</p>
+        <p
+          class="story">The sea monster is one of the largest constellations. Mira, in its middle, fades until it cannot be seen, and comes back every eleven months.</p>
+        <dl>
+          <div>
+            <dt>Suggested model</dt>
+            <dd><code>muse-glimmer-1.5</code></dd>
+          </div>
+          <div>
+            <dt>Stars in the figure</dt>
+            <dd>12</dd>
+          </div>
+          <div>
+            <dt>The nearest</dt>
+            <dd>Tau Ceti, 12 light-years</dd>
+          </div>
+          <div>
+            <dt>The farthest</dt>
+            <dd>Delta Ceti, 650 light-years. The light we see left around 1376</dd>
+          </div>
+          <div>
+            <dt>In the sky</dt>
+            <dd>1,231 square degrees, the fourth largest</dd>
+          </div>
+          <div>
+            <dt>Best seen</dt>
+            <dd>On December evenings, from almost anywhere</dd>
+          </div>
+        </dl>
+      </article>
+      <nav aria-label="Constellations">
+        <button type="button" class="corvus" data-trip="corvus">Corvus</button>
+        <button type="button" class="lupus" data-trip="lupus">Lupus</button>
+        <button type="button" class="draco" data-trip="draco">Draco</button>
+        <button type="button" class="cetus" data-trip="cetus">Cetus</button>
+      </nav>
+      <button type="button" class="leave" aria-label="Back to the black hole">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 5L19 19M19 5L5 19" />
+        </svg>
+      </button>
+    </div>
+
+    <footer>
+      <p><a href="https://github.com/buttercubz/Astral/blob/main/LICENSE">MIT License</a>. Made by <a href="https://github.com/buttercubz">Buttercubz</a>.</p>
+      <p>The light on this page bends as it would around a real black hole, in front of the 8,948 stars of the Hipparcos catalogue (ESA) that are seen with the naked eye. Not related to Astral, the company that makes uv and ruff.</p>
+    </footer>
+  </body>
+</html>

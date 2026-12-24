@@ -40,7 +40,7 @@ async function open() {
     const put = (id: string, ollama: string | null) =>
       call("PUT", `/app/models/astral-${id}/base`, { ollama });
     const ask = async (body: object) =>
-      (await call("POST", "/v1/chat/completions", { messages: says("hola"), ...body }))[1];
+      (await call("POST", "/v1/chat/completions", { messages: says("hello"), ...body }))[1];
     return { astral, call, put, ask };
   };
   const close = async () => {
@@ -108,7 +108,7 @@ test("another one for Lupus: it is loaded once to measure it, and auto and the v
     false,
   ]]);
   assertEquals((await call("POST", "/app/voice", { on: true }))[0], 200);
-  assertEquals([...fake.loaded.keys()].sort(), ["lfm3-audio", "new:4b", "phonon:es"]);
+  assertEquals([...fake.loaded.keys()].sort(), ["lfm3-audio", "new:4b", "phonon:en"]);
   await astral.voice.close();
 
   // It is still so the next time, and it does not have to be measured again.
@@ -157,7 +157,7 @@ test("what cannot be is said, and nothing changes", async ({ fake, put, call, as
   };
   assertEquals((await error("lupus", "huge")).slice(0, 2), [409, "does_not_fit"]);
   assertMatch((await error("lupus", "huge"))[2] as string, /^Lupus would have no room: huge takes 31\.7 GB/);
-  assertEquals((await error("lupus", "phonon:es")).slice(0, 2), [409, "cannot_chat"]);
+  assertEquals((await error("lupus", "phonon:en")).slice(0, 2), [409, "cannot_chat"]);
   assertEquals((await error("lupus", "lfm3-audio")).slice(0, 2), [409, "cannot_chat"]);
   assertEquals((await error("lupus", "nadie")).slice(0, 2), [409, "model_not_installed"]);
   assertEquals((await put("nadie", "lfm3"))[0], 404);
@@ -166,13 +166,13 @@ test("what cannot be is said, and nothing changes", async ({ fake, put, call, as
     true,
   );
   assertEquals(fake.events, []);
-  assertEquals((await ask({ model: "astral-lupus" })).choices[0].message.content, "¡Hola señor!");
+  assertEquals((await ask({ model: "astral-lupus" })).choices[0].message.content, "Hello there!");
 });
 
 test("without tools or thinking it only talks", async ({ fake, put, ask }) => {
   await put("lupus", "plain");
   const r = await ask({ model: "astral-lupus", reasoning_effort: "high", astral: { tools: "all" } });
-  assertEquals(r.choices[0].message.content, "¡Hola señor!");
+  assertEquals(r.choices[0].message.content, "Hello there!");
   assertEquals([fake.chats.at(-1).tools, fake.chats.at(-1).think], [undefined, false]);
 });
 
@@ -183,7 +183,7 @@ test("if it is not installed any more, the one it came with is back, and it is s
   assertEquals((await ask({ model: "astral-lupus" })).model, "astral-lupus");
   assertEquals(fake.chats.at(-1).model, "gemma4:26b");
   const [, { problems }] = await call("GET", "/app/status");
-  assertEquals(problems, ["new:4b is not installed any more: astral-lupus is back to gemma4:26b"]);
+  assertEquals(problems, ["new:4b is not installed any more: astral-lupus is now gemma4:26b"]);
   fake.missing.clear();
   assertEquals(
     (await (await boot()).call("GET", "/app/state"))[1].models[1].ollama,
@@ -255,7 +255,7 @@ test("one with a slash in its name, that only reads, does not leave the family b
   const png = "data:image/png;base64,iVBORw0KGgo=";
   const picture = [{
     role: "user",
-    content: [{ type: "text", text: "¿qué es?" }, { type: "image_url", image_url: { url: png } }],
+    content: [{ type: "text", text: "what is it?" }, { type: "image_url", image_url: { url: png } }],
   }];
   assertEquals((await ask({ model: "astral-auto", messages: picture })).model, "astral-draco");
   assertEquals((await ask({ model: "astral-lupus", messages: picture })).error.code, "cannot_see");
@@ -265,11 +265,11 @@ test("one with a slash in its name, that only reads, does not leave the family b
   const { vault, ollama, scheduler, catalog, family } = astral;
   const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
   await until(() => !scheduler.status().busy);
-  const photo = await vault.add("foto.png", new TextEncoder().encode("png"));
+  const photo = await vault.add("photo.png", new TextEncoder().encode("png"));
   await vault.bring(photo, 1, 1, 0, new TextEncoder().encode("jpeg"));
-  fake.script = [{ content: "Un perro." }, { content: "Una foto" }];
+  fake.script = [{ content: "A dog." }, { content: "A photo" }];
   await clerk.work();
-  assertEquals(vault.texts(photo).map((t) => t.text), ["Un perro."]);
+  assertEquals(vault.texts(photo).map((t) => t.text), ["A dog."]);
   assertEquals(fake.chats.findLast((c: Any) => c.messages[0].images).model, "muse-glimmer-1.5");
 
   // And if nobody can, it waits: it is not that it could not be read.
@@ -278,4 +278,48 @@ test("one with a slash in its name, that only reads, does not leave the family b
   await clerk.work();
   const { waiting, failed } = vault.progress(photo);
   assertEquals([waiting, failed], [1, 0]);
+});
+
+test("whoever does not have the suggested ones works with those there are, shared out by their size", async (all) => {
+  const { fake, astral, boot } = all;
+  const behind = ({ family }: typeof astral) =>
+    Object.values(family.models).map((m) => family.bases[m.base].ollama);
+  for (const name of ["lfm3", "gemma4:26b", "muse-glimmer-1.5", "embeddinggemma"]) fake.missing.add(name);
+  const next = await boot();
+  // The biggest one does not fit, and `plain` does not use tools.
+  assertEquals(behind(next.astral), ["small", "someone/text:4b", "new:4b", "new:4b"]);
+  assertEquals(await next.astral.catalog.problems(), [], "nothing is missing");
+  assertEquals((await next.ask({ model: "astral-draco" })).choices[0].message.content, "Hello there!");
+  const [, state] = await next.call("GET", "/app/state");
+  assertEquals(state.models.map((m: Any) => [m.size, m.chosen, m.factoryOllama])[2], [
+    "large",
+    false,
+    "muse-glimmer-1.5",
+  ]);
+
+  // What the user chooses counts more, and the others stay as they were.
+  assertEquals((await next.put("draco", "small"))[0], 200);
+  assertEquals(behind(next.astral), ["small", "someone/text:4b", "small", "new:4b"]);
+  // And once the suggested one is there, it is for whom it was meant.
+  fake.missing.delete("lfm3");
+  assertEquals(behind((await boot()).astral), ["lfm3", "someone/text:4b", "small", "new:4b"]);
+});
+
+test("without a single model it is said, and the first one that comes is used", async ({ fake, boot }) => {
+  const all = [
+    "lfm3",
+    "small",
+    "gemma4:26b",
+    "muse-glimmer-1.5",
+    "new:4b",
+    "someone/text:4b",
+    "plain",
+    "huge",
+  ];
+  for (const name of all) fake.missing.add(name);
+  const { call, ask } = await boot();
+  assertEquals((await call("GET", "/app/status"))[1].empty, true);
+  fake.missing.delete("new:4b");
+  assertEquals((await call("GET", "/app/status"))[1].empty, false);
+  assertEquals((await ask({ model: "astral-corvus" })).choices[0].message.content, "Hello there!");
 });

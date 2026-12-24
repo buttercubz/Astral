@@ -144,7 +144,7 @@ export class Vault {
   library(which: string): Library | undefined {
     const all = this.libraries(), wanted = plain(which);
     return all.find((l) => l.id === which) ?? all.find((l) => plain(l.name) === wanted) ??
-      named(`biblioteca ${which}`, all)?.libraries[0];
+      named(`library ${which}`, all)?.libraries[0];
   }
   /** The ones that are named in a text, and the text without them. */
   mentioned = (text: string) => named(text, this.libraries());
@@ -467,26 +467,26 @@ export class Vault {
     const each = Math.max(5, Math.floor(most / (libraries.length + 1)));
     const lines = (own: Item[]) => [
       ...own.slice(0, each).map((i) => `- ${i.name}${i.about ? `: ${i.about}` : ""}`),
-      ...(own.length > each ? [`- y ${own.length - each} más`] : []),
+      ...(own.length > each ? [`- and ${own.length - each} more`] : []),
     ];
     const loose = lines(all.filter((i) => !i.library));
     return [
       ...libraries.flatMap((l) => {
         const own = lines(all.filter((i) => i.library === l.id));
-        return [`Biblioteca «${l.name}»:`, ...(own.length ? own : ["(vacía)"])];
+        return [`Library "${l.name}":`, ...(own.length ? own : ["(empty)"])];
       }),
-      ...(loose.length && libraries.length ? ["Sin biblioteca:"] : []),
+      ...(loose.length && libraries.length ? ["In no library:"] : []),
       ...loose,
     ].join("\n");
   }
 }
 
-/** As it is said to the models, whose instructions are in Spanish: in English they mixed up pages and sections. */
+/** As it is said to the models. */
 export function placeOf(name: string, place: number): string {
   const kind = kindOf(name);
-  if (kind === "pdf") return `página ${place}`;
-  if (kind === "sound") return `minuto ${Math.floor(place / 60)}:${`${place % 60}`.padStart(2, "0")}`;
-  return kind === "image" ? "imagen" : `línea ${place}`;
+  if (kind === "pdf") return `page ${place}`;
+  if (kind === "sound") return `minute ${Math.floor(place / 60)}:${`${place % 60}`.padStart(2, "0")}`;
+  return kind === "image" ? "image" : `line ${place}`;
 }
 
 /** The worker keeps the bytes it is given, so it has to be a copy. */

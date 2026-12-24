@@ -615,7 +615,7 @@ function ContextMenuItemBase({
         "gap-2.5",
         "focus-visible:ring-2 focus-visible:ring-foreground/15",
         "disabled:pointer-events-none disabled:opacity-40",
-        inset && "pl-9",
+        inset && "ps-9",
         tone === "destructive" ? "text-destructive" : "text-foreground",
         className,
       )}
@@ -661,7 +661,7 @@ export function ContextMenuCheckboxItem({
     >
       {children}
       {/* The mark sits at the end of the row, never before the label. */}
-      <span aria-hidden="true" className="ml-auto flex h-4 w-4 shrink-0 items-center justify-center">
+      <span aria-hidden="true" className="ms-auto flex h-4 w-4 shrink-0 items-center justify-center">
         <AnimatePresence initial={false}>
           {checked ? (
             <motion.span
@@ -742,7 +742,7 @@ export function ContextMenuRadioItem({
     >
       {children}
       {/* The mark sits at the end of the row, never before the label. */}
-      <span aria-hidden="true" className="ml-auto flex h-4 w-4 shrink-0 items-center justify-center">
+      <span aria-hidden="true" className="ms-auto flex h-4 w-4 shrink-0 items-center justify-center">
         <Check
           aria-hidden="true"
           className={cn(
@@ -773,7 +773,7 @@ export function ContextMenuLabel({
     <div
       className={cn(
         "px-3 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground",
-        inset && "pl-9",
+        inset && "ps-9",
         className,
       )}
     >
@@ -809,7 +809,7 @@ export function ContextMenuShortcut({
     <span
       aria-hidden="true"
       className={cn(
-        "ml-auto pl-4 text-[11px] font-medium tracking-wide text-muted-foreground",
+        "ms-auto ps-4 text-[11px] font-medium tracking-wide text-muted-foreground",
         className,
       )}
     >

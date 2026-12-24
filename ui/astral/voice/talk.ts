@@ -1,11 +1,11 @@
 /** A conversation without hands: it hears, answers aloud and hears again. Talking over it makes it stop. */
 
-import { api, Failure, isPicture, type Message, type Notice, type StoredFile } from "../api.ts";
+import { api, Failure, isPicture, type Message, type Notice, type Spoken, type StoredFile } from "../api.ts";
 import { desk } from "../desk.ts";
 import { Ear, join, wav } from "./ear.ts";
 import { openMicrophone } from "./microphone.ts";
 import { Mouth } from "./mouth.ts";
-import { type Language, speaker, type Strings } from "../strings.ts";
+import { speaker, type Strings } from "../strings.ts";
 import { echoes, patience, Sentences } from "./words.ts";
 
 export type Phase =
@@ -40,7 +40,7 @@ interface Turn {
   /** What they said, in case they had not finished. */
   sound: Float32Array;
   text: string;
-  language: Language;
+  language: Spoken;
   done: Promise<unknown>;
   writing: boolean;
   /** They began to talk before it said anything, so it was told to stop writing. */
@@ -80,7 +80,7 @@ export class Talk {
   /** What has been understood of what they are saying. */
   #words: string | null = null;
   /** And in which language, if it is clear. */
-  #tongue: Language | undefined;
+  #tongue: Spoken | undefined;
   #turn: Turn | null = null;
   #ready = false;
   /** The last things it has said, if they began to talk over them. */
@@ -88,7 +88,7 @@ export class Talk {
   #told: string[] = [];
 
   /** The language of the page, until they speak another. */
-  constructor(private language: Language) {
+  constructor(private language: Spoken) {
     this.#mouth = new Mouth(
       language,
       ({ text }) => this.#says(text),

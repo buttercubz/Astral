@@ -64,7 +64,7 @@ export function Picture({ file, before, fresh }: {
           </div>
         )
         : <Thumbnail file={file} className="w-full" />}
-      <figcaption className="mt-1.5 -ml-2.5 flex items-center">
+      <figcaption className="mt-1.5 -ms-2.5 flex items-center">
         {actions.map(({ icon: Icon, name, run }) => (
           <button
             key={name}

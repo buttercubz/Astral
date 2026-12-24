@@ -9,7 +9,17 @@ import { famous, shapes } from "./universe/catalogue.ts";
 import { createUniverse, distance, NAMES, type Room, type Universe, type View } from "./universe/scene.ts";
 
 const capital = (name: string) => name[0].toUpperCase() + name.slice(1);
-const GREEK: Record<string, string> = { Alfa: "Alpha", Épsilon: "Epsilon", Fi: "Phi", Ji: "Chi" };
+/** The names that are written in another way in Spanish. The other languages use those of the astronomers. */
+const IN_SPANISH: Record<string, string> = {
+  Alpha: "Alfa",
+  Epsilon: "Épsilon",
+  Phi: "Fi",
+  Chi: "Ji",
+  Sirius: "Sirio",
+  Arcturus: "Arturo",
+  Spica: "Espiga",
+  Polaris: "Polar",
+};
 
 interface Label {
   element: HTMLElement;
@@ -32,8 +42,8 @@ function labels(root: HTMLElement, language: string, unit: string) {
     root.append(element);
     return element;
   };
-  const spell = (name: string) => language === "es" ? name : GREEK[name] ?? name;
-  const light = (star: number) => Math.round(distance[star]).toLocaleString(language);
+  const spell = (name: string) => language === "es" ? IN_SPANISH[name] ?? name : name;
+  const light = (star: number) => Math.round(distance[star]).toLocaleString(`${language}-u-nu-latn`);
   const names = NAMES.map((name) => {
     const element = add("astral-figure", capital(name));
     element.style.color = `var(--${name})`;
@@ -48,7 +58,10 @@ function labels(root: HTMLElement, language: string, unit: string) {
     }));
     return { name, element, own };
   });
-  const known = Object.entries(famous).map(([name, star]) => ({ element: add("astral-famous", name), star }));
+  const known = Object.entries(famous).map(([name, star]) => ({
+    element: add("astral-famous", spell(name)),
+    star,
+  }));
 
   const show = (element: HTMLElement, x: number, y: number, seen: boolean) => {
     element.style.opacity = seen ? "1" : "0";
@@ -202,7 +215,7 @@ export function UniverseView({ model, room, night, busy, hidden, arriving, onArr
         onPointerUp={() => universe.current?.grab(null)}
         onPointerCancel={() => universe.current?.grab(null)}
       />
-      <div ref={names} className="pointer-events-none absolute inset-0" />
+      <div ref={names} dir="ltr" className="pointer-events-none absolute inset-0" />
     </div>
   );
 }

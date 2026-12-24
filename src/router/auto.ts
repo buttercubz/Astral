@@ -45,7 +45,7 @@ const makes = new RegExp(
 const CODE =
   "funci[oó]n|clase|script|c[oó]digo|programa|app|api|(?:p[aá]gina|sitio) web|web|formulario|todo ?list|bucle|consulta sql|servidor|componente|algoritmo|expresi[oó]n regular|regex|function|class|code|program|web ?(?:page|site)|form|loop|query|server|component|algorithm|(?:java|type)script|js|ts|python|rust|go|java|c\\+\\+|html|css|sql|react|bash";
 const codes = new RegExp(
-  `^[^.\\n]{0,30}?(?<!\\p{L})(?:${MAKE}|escr[ií]be|progr[aá]ma|impleme?nta|write|code|build|implement)(?:me|r)?\\s[^.\\n]{0,40}?(?<!\\p{L})(?:${CODE})(?!\\p{L})`,
+  `^[^.\\n]{0,30}?(?<!\\p{L})(?:${MAKE}|escr[ií]be|progr[aá]ma|impleme?nta|write|code|build|implement)(?:me|r|\\s+me)?\\s[^.\\n]{0,40}?(?<!\\p{L})(?:${CODE})(?!\\p{L})`,
   "iu",
 );
 /** Whether it asks for code to be written, which needs no tools. With them the small one searches, or says it cannot. */
@@ -57,7 +57,7 @@ export const mayBeToMake = (text: string) => text.length < 2_000 && makes.test(t
 /** That one of these is what has to be made: `haz un resumen del vídeo` does not ask for a video. */
 const making = (what: string) =>
   new RegExp(
-    `^[^.\\n]{0,30}?(?<!\\p{L})(?:${MAKE}|f[ií]lma)(?:me|r)?\\s+(?:(?:una?|unos|unas|otr[oa]|el|la|los|an?|the|some)\\s+)?(?:\\p{L}+\\s+)?(?:${what})(?![\\p{L}-])`,
+    `^[^.\\n]{0,30}?(?<!\\p{L})(?:${MAKE}|f[ií]lma|record|film)(?:me|r|\\s+me)?\\s+(?:(?:una?|unos|unas|otr[oa]|el|la|los|an?|the|some)\\s+)?(?:\\p{L}+\\s+)?(?:${what})(?![\\p{L}-])`,
     "iu",
   );
 const films = making("(?:v[ií]deos?|clips?|videoclips?)(?!\\s+(?:player|games?|calls?|chat|editor|script))");

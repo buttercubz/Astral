@@ -1,0 +1,179 @@
+# Installing and using Astral
+
+## What you need
+
+- **[Ollama](https://ollama.com)** 0.40.25 or later, with at least one model that can chat.
+- **A Mac, Windows or Linux.** It is used every day on Macs with Apple silicon, an M1 Max with 32 GB and an M4 Pro with 24. The installers for Windows and Linux are built, but nobody has used Astral there yet: see [on Windows and Linux](#on-windows-and-linux).
+- **[Deno](https://deno.com)** 2.9.8 or later, only to compile it or to work on the code.
+- **Python 3.11 or later** and a Mac with Apple silicon, only for images.
+
+## Installing it
+
+Download it from [the latest release](https://github.com/buttercubz/Astral/releases/latest):
+
+| | |
+|---|---|
+| Mac with Apple silicon | `Astral-mac-arm64.dmg` |
+| Mac with Intel | `Astral-mac-x64.dmg` |
+| Windows | `Astral-windows-x64.msi` |
+| Linux | `Astral-linux-x64` or `Astral-linux-arm64`, as `.AppImage`, `.deb` or `.rpm` |
+
+`SHA256SUMS.txt` has what each file has to add up to. **They are not signed:** on a Mac, the first time you have to allow it in System Settings → Privacy & Security, and after each update macOS may ask again for permission to use the microphone; on Windows, it is in More info → Run anyway.
+
+### On Windows and Linux
+
+What is different there, and has not been tried on a real machine yet:
+
+- **The window** uses WebView2 on Windows, and WebKitGTK 4.1 on Linux, which the packages do not install by themselves: it is `libwebkit2gtk-4.1-0` in Debian and Ubuntu, and `webkit2gtk4.1` in Fedora. Closing the window quits Astral.
+- **The memory for the models** is that of the NVIDIA card, if there is one. Otherwise, a part of the memory of the machine. If it is not right, set `ASTRAL_GPU_GB`.
+- **The Exa key** is kept in the keyring on Linux, which needs `secret-tool` (`libsecret-tools` in Debian and Ubuntu). On Windows it is in `Astral\exa.key`, encrypted for your user.
+- **Images are not available**, because Pictor needs a Mac with Apple silicon.
+
+## The models
+
+Astral is not tied to any. Each name is meant for a kind of model, and [you choose which](models.md#which-model-each-constellation-uses). To begin with, one is enough:
+
+```bash
+ollama pull gemma4:e4b
+```
+
+If the suggested ones are not there, Astral shares out those that you do have by their size. These are the suggested ones, for a machine with 32 GB. They take 1.7, 16.1 and 19.3 GB on disk:
+
+```bash
+ollama pull lfm3
+```
+```bash
+ollama pull gemma4:26b
+```
+```bash
+ollama pull muse-glimmer-1.5
+```
+
+For the [vault](tools.md#the-vault) to understand what is asked, you also need `embeddinggemma` (0.6 GB). To talk, and for the recordings in the vault, `lfm3-audio` (2.1 GB), `phonon:es` and `phonon:en` (0.1 each). Astral does not download anything on its own.
+
+### On a 24 GB Mac
+
+Muse does not fit whole. This set has been tested on an M4 Pro with 24 GB:
+
+| | Model | Disk |
+|---|---|---|
+| Corvus | `lfm3` | 1.7 GB |
+| Lupus | `buttercubz/gemma4-lite:e4b` | 6.8 GB |
+| Draco and Cetus | `gemma4:26b` | 16.1 GB |
+
+Astral works out the memory they can use, 19.1 GB. The large one only fits alone and leaves little memory for other programs, so it is a good idea to keep it in memory for only a few minutes. [How it performs](measurements.md#on-a-24-gb-mac). There is also a build of Muse that does fit, only for text: [models](models.md#sets-that-work-well).
+
+## Compiling and opening
+
+```bash
+deno task compile
+```
+On a Mac this makes `Astral.app`, of about 74 MB, with the server and the page inside, and `./astral`, which is the same app from the terminal. On Windows and Linux it makes the folder `Astral`, with the program inside.
+
+| | |
+|---|---|
+| Open the app | its window. You can use the browser at the same time, at `http://127.0.0.1:8787`: the conversations are the same |
+| `./astral --browser` | no window: it opens the browser |
+| `./astral --no-open` | it opens nothing, so that other apps can use it |
+
+- **When you close the window, Astral goes on**, and its icon brings it back. To quit completely, ⌘Q.
+- **If an Astral is already running**, the app only opens a window onto it. It can also be the one on another Mac, [through a tunnel](#the-window-here-and-astral-on-another-machine).
+- **If Ollama is closed, the app opens it.** Not Pictor: it is started separately.
+- What you save from the window goes to Downloads, without overwriting anything.
+
+**What you compile for yourself can only read and write in your folders**, `~/Astral` and Downloads. To let it reach others, for example to take it to a Mac where the user has a different name, add them when compiling:
+
+```bash
+ASTRAL_ALSO="/Users/other/Astral,/Users/other/Downloads" deno task compile
+```
+
+### Making the installers
+
+| Command | Where it can be run | What it makes, in `releases/` |
+|---|---|---|
+| `deno task dmg` | on a Mac | `Astral-mac-arm64.dmg` and `Astral-mac-x64.dmg` |
+| `deno task windows` | anywhere | `Astral-windows-x64.msi` |
+| `deno task linux` | anywhere | the `.AppImage`, `.deb` and `.rpm` for x64 and ARM |
+
+They are for anybody, so they cannot know the folder of whoever opens them: these do have permission to read and write everywhere. Astral still only uses its own folder and Downloads. When a release is published on GitHub, [a workflow](../.github/workflows/release.yml) makes them all and attaches them.
+
+**Two Astrals with the same Ollama do not see each other:** each one hands out the memory as if it were all its own. It is better not to use them at the same time.
+
+## Keys for other apps
+
+```bash
+./astral key create phone
+```
+
+It is shown only once. There are also `key list` and `key revoke <name>`. The interface does not need any. `./astral` is there if you compiled it. Otherwise:
+
+| | |
+|---|---|
+| From the code | `deno task key create phone` |
+| Mac | `/Applications/Astral.app/Contents/MacOS/laufey_webview key create phone` |
+| Linux, with the `.deb` or the `.rpm` | `astral key create phone` |
+| Windows | `& "$env:ProgramFiles\Astral\Astral.exe" key create phone` |
+
+## Images
+
+Pictor makes them, a separate and optional program. How to install it and start it is in [images and voice](images-and-voice.md). It does not start by itself: Astral looks for it on each request, so you can open it later.
+
+## Searching the internet
+
+[Exa](https://exa.ai) does this, and you need a key from them. Create it at [dashboard.exa.ai](https://dashboard.exa.ai/api-keys) and put it in the settings of the interface; Astral checks it without spending anything and keeps it where the system keeps passwords: on a Mac, the Keychain.
+
+**It is paid, with a free part.** On December 22, 2026, a thousand searches cost 7 dollars and reading a thousand pages cost 1, with 10 dollars free per month. The settings show what has been spent in the month, adding up what Exa says each response costs. Only the amount is stored, by day, and not what was searched for. The month starts on the 1st in UTC, which is an assumption: Exa does not say in which time zone it renews the free part. Whatever the same key spends outside Astral is not seen here.
+
+What is searched for and the addresses that are read reach Exa. Without a key, or without credit, everything else works the same and Astral says what is missing.
+
+## Variables
+
+| | |
+|---|---|
+| `ASTRAL_HOME` | where everything is stored. `~/Astral` if not set |
+| `ASTRAL_HOST` | `0.0.0.0` for the API to answer the home network |
+| `ASTRAL_GPU_GB` | how much memory the GPU offers, in GB. Astral works it out from the memory of the Mac, or from the NVIDIA card on the others; it has only been measured on Macs with 24 and 32 GB, and with any other it falls short on purpose. The exact figure is in the Ollama log at startup, in GiB: multiply it by 1.074 |
+| `ASTRAL_MARGIN_GB` | how much is left free to work with. If not set, 2, or 1 on a Mac with less than 32 GB |
+| `ASTRAL_BASE_LFM3`, `_GEMMA`, `_MUSE` | another name for each model |
+| `ASTRAL_OLLAMA` | the address of Ollama |
+| `ASTRAL_PAINTER` | the address of Pictor |
+
+The executable only has permission for the usual ports (11434 and 8790) and for `api.exa.ai`. For another address, you have to compile it again, changing `NET` in [scripts/pack.ts](../scripts/pack.ts).
+
+## The models on another machine
+
+Ollama and Pictor only listen on their own machine, and it is best to keep it that way. To have Astral on one Mac and the models on another, carry each port through an SSH tunnel:
+
+```bash
+ssh -N -L 11435:127.0.0.1:11434 -L 8790:127.0.0.1:8790 user@other-mac
+```
+
+Then start Astral with `ASTRAL_OLLAMA=http://127.0.0.1:11435` and permission for that port. If the tunnel breaks, Astral stays open and says that Ollama does not answer; when it comes back, everything works without a restart.
+
+**The memory that counts is that of the machine with the models**, not of the one that runs Astral. Pictor reports it from there; if Pictor is not running when Astral opens, you have to set `ASTRAL_GPU_GB`.
+
+### The window here and Astral on another machine
+
+```bash
+ssh -N -L 8787:127.0.0.1:8787 user@other-mac
+```
+
+With the tunnel open, `Astral.app` finds that Astral and only provides the window. The conversations are on the other machine, and what you save goes to the Downloads of this one. No public tunnel is needed.
+
+## Access from outside
+
+The interface does not ask for a password: it trusts that whoever opens it is on the same machine. **With a tunnel like those of VS Code, it has to be private.** If it is public, anyone with the address can read and delete the chats, use the models and delete the ones that paint. In VS Code you change it in Ports → right-click on 8787 → Port Visibility → Private; that way it asks for the account before letting anyone through.
+
+## If something fails
+
+| What you see | What to check |
+|---|---|
+| "Ollama is not running" | that Ollama is open, or the tunnel |
+| "There are no models yet" | download one with `ollama pull`. Astral uses it right away |
+| A model "is not installed" | `ollama pull` with that name, or choose another one in the advanced settings |
+| Images are not offered | `curl http://127.0.0.1:8790/status`: `ready` has to be `true`. If Pictor answers `false`, a model has to be downloaded in Settings |
+| The first message takes a while | the model is loading: 1 to 6 seconds |
+| Everything is suddenly slow | another program is using the GPU at the same time, or the memory is full |
+| The voice is not heard or does not listen | the microphone permission, and opening the page through `127.0.0.1` or `localhost` |
+
+The log comes out in the terminal, one JSON line per response: model, level, duration, tokens and how it ended. Never what was said.

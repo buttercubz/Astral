@@ -1,0 +1,27 @@
+name: Something fails
+description: Tell what happened
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: macOS 27, M4 Pro, 24 GB
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of Astral and Ollama
+      placeholder: Astral 0.1.0, Ollama 0.40.25
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: If you have it. It never has what was said in a conversation. Do not paste keys.
+      render: text

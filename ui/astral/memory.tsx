@@ -147,7 +147,7 @@ export function Memory() {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className={cn(
-          "block w-full rounded-2xl bg-foreground/[0.045] px-3.5 pt-3 pb-3.5 text-left transition-colors hover:bg-foreground/[0.07]",
+          "block w-full rounded-2xl bg-foreground/[0.045] px-3.5 pt-3 pb-3.5 text-start transition-colors hover:bg-foreground/[0.07]",
           focus,
         )}
       >

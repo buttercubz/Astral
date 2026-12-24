@@ -9,13 +9,14 @@ import { keys } from "./keys.ts";
 import { Ollama } from "./ollama/client.ts";
 import { PAGE, running, serve } from "./serve.ts";
 import { Store } from "./store/store.ts";
+import { onMac, open, os, userHome } from "./system.ts";
 import { canBeWindow, holdFirst, openWindow } from "./window.ts";
 
 const quiet = Deno.args.includes("--no-open");
 const windowed = canBeWindow() && !quiet && !Deno.args.includes("--browser");
 
 // Everything is in one folder and there is nothing to configure.
-const home = Deno.env.get("ASTRAL_HOME") ?? `${Deno.env.get("HOME")}/Astral`;
+const home = Deno.env.get("ASTRAL_HOME") ?? `${userHome()}/Astral`;
 await Deno.mkdir(home, { recursive: true });
 if (Deno.args[0] === "key") {
   Deno.exit(await keys(new Store(`${home}/astral.sqlite`), Deno.args.slice(1)));
@@ -35,7 +36,9 @@ if (await running()) {
   const store = new Store(`${home}/astral.sqlite`);
   const server = await serve(home, store);
   const close = () => server.shutdown();
-  for (const signal of ["SIGINT", "SIGTERM"] as const) Deno.addSignalListener(signal, close);
+  for (const signal of os === "windows" ? ["SIGINT"] as const : ["SIGINT", "SIGTERM"] as const) {
+    Deno.addSignalListener(signal, close);
+  }
   if (windowed) openWindow(home, close);
   else if (!quiet) open(PAGE);
   await server.finished;
@@ -43,19 +46,9 @@ if (await running()) {
   Deno.exit(0);
 }
 
-/** Only on the Mac for now. If it cannot, the address is on the line above. */
-async function open(...what: string[]): Promise<boolean> {
-  if (Deno.build.os !== "darwin") return false;
-  try {
-    return (await new Deno.Command("/usr/bin/open", { args: what, stderr: "null" }).output()).success;
-  } catch {
-    return false; // it is opened by hand
-  }
-}
-
-/** Whoever opens an app expects it to work. Without Ollama it opens too, and the page says what is missing. */
+/** Whoever opens an app expects it to work. In the other systems Ollama starts by itself. Without it it opens too, and the page says what is missing. */
 async function wakeOllama() {
-  if (Deno.env.get("ASTRAL_OLLAMA")) return;
+  if (!onMac || Deno.env.get("ASTRAL_OLLAMA")) return;
   const answers = () => new Ollama().version().then(() => true, () => false);
   if (await answers() || !await open("-g", "-j", "-a", "Ollama")) return;
   for (let i = 0; i < 40 && !await answers(); i++) await new Promise((next) => setTimeout(next, 250));

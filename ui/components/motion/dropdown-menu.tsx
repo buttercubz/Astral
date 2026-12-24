@@ -297,7 +297,7 @@ export function DropdownMenuCheckboxItem({
     >
       {children}
       {/* The mark sits at the end of the row, never before the label. */}
-      <span aria-hidden="true" className="ml-auto flex size-4 shrink-0 items-center justify-center">
+      <span aria-hidden="true" className="ms-auto flex size-4 shrink-0 items-center justify-center">
         <AnimatePresence initial={false}>
           {checked ? (
             <motion.span
@@ -368,7 +368,7 @@ export function DropdownMenuRadioItem({ value, closeOnSelect = false, children, 
     >
       {children}
       {/* The mark sits at the end of the row, never before the label. */}
-      <span aria-hidden="true" className="ml-auto flex size-4 shrink-0 items-center justify-center">
+      <span aria-hidden="true" className="ms-auto flex size-4 shrink-0 items-center justify-center">
         <motion.span
           initial={false}
           animate={root.reduce ? { opacity: checked ? 1 : 0 } : { opacity: checked ? 1 : 0, scale: checked ? 1 : 0.6 }}
@@ -512,7 +512,7 @@ export function DropdownMenuSubTrigger({ children, disabled, inset, textValue, c
       }}
     >
       {children}
-      <ChevronRight aria-hidden="true" className="ml-auto size-4" />
+      <ChevronRight aria-hidden="true" className="ms-auto size-4" />
     </ItemBase>
   );
 }
@@ -583,7 +583,7 @@ export interface DropdownMenuLabelProps {
 
 export function DropdownMenuLabel({ children, inset, className }: DropdownMenuLabelProps) {
   return (
-    <div className={cn("px-3 py-1.5 text-xs font-medium text-muted-foreground", inset && "pl-9", className)}>
+    <div className={cn("px-3 py-1.5 text-xs font-medium text-muted-foreground", inset && "ps-9", className)}>
       {children}
     </div>
   );
@@ -606,7 +606,7 @@ export interface DropdownMenuShortcutProps {
 
 export function DropdownMenuShortcut({ children, className }: DropdownMenuShortcutProps) {
   return (
-    <span aria-hidden="true" className={cn("ml-auto pl-4 text-xs tracking-wide text-muted-foreground", className)}>
+    <span aria-hidden="true" className={cn("ms-auto ps-4 text-xs tracking-wide text-muted-foreground", className)}>
       {children}
     </span>
   );

@@ -3,14 +3,15 @@
 
     python3 eval/cut_and_conclude.py MODEL [--bench ~/model-bench] [--cuts 2000,4000] [--n 40]
 
-Run it on the Mac with Ollama, once the battery is over. It takes the questions the model thought longest about in the
+It needs a battery of questions with their answers, which is not in this repository: `tasks_text.py`, `tasks_code.py` and
+`results/` in the folder of --bench. Run it on the machine with Ollama, once the battery is over. It takes the questions the model thought longest about in the
 battery, which also has the score without a cut, and only reads from it. One line per question goes to eval/results/;
 running it again continues where it was.
 """
 import argparse, http.client, json, os, sys, time
 
-CONCLUDE = ("Se acabó el tiempo para pensar. Con lo que ya tienes, da la respuesta final a la primera pregunta, "
-            "exactamente en el formato que pedía. No sigas analizando.")
+CONCLUDE = ("The time to think is over. With what you already have, give the final answer to the first question, "
+            "in exactly the format it asked for. Do not go on analyzing.")
 
 p = argparse.ArgumentParser()
 p.add_argument("model")

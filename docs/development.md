@@ -1,0 +1,88 @@
+# Working on Astral
+
+| Task | What it does |
+|---|---|
+| `deno task dev` | the interface at `http://127.0.0.1:8788`, with a simulated Ollama. It reloads by itself. With `python3 painter/pictor.py --pretend` running next to it, it also pretends to paint and to download |
+| `deno task start` | the real Astral, without compiling |
+| `deno task build` | only the page, in `dist/` |
+| `deno task compile` | the app for this machine and this user |
+| `deno task dmg` | the disks for Mac, in `releases/`. They start from `ui/dmg/base.dmg`, which already has the background and the place of each icon |
+| `deno task windows`, `deno task linux` | the installers for the other systems, from any of them |
+| `deno task test` | the tests, in seconds |
+| `deno task check` | formatting, common mistakes and types |
+| `python3 painter/test_pictor.py` | the image service |
+
+**Before calling something done:** `check`, `test` and, if you touched a service, its test.
+
+## The tests
+
+They need no models and no network. Instead of Ollama, Pictor and Exa there are simulated ones that behave like the real ones:
+
+- [fake_ollama.ts](../tests/fake_ollama.ts) takes its time to unload, grows, stops when the connection closes, and **throws a model out on its own if a fourth one is loaded**. The last message says what to do: `slow`, `forever`, `fail`, `silent`…
+- [fake_painter.ts](../tests/fake_painter.ts) is Pictor. It notes who was in memory while it painted.
+- [fake_exa.ts](../tests/fake_exa.ts) is Exa, and a Keychain that is only a variable. **No test uses a real key or the real Keychain.** In the demo, the valid key is `good-key-1234`.
+
+| | What it covers |
+|---|---|
+| `api_test.ts` | the API with the OpenAI library, errors, keys, canceling |
+| `auto_test.ts` | who answers |
+| `compact_test.ts` | the summaries |
+| `scheduler_test.ts` | the queue and the memory |
+| `tools_test.ts` | the tools, the documents and the attempts to deceive |
+| `pictures_test.ts`, `voice_test.ts` | images and voice on the server |
+| `reading_test.ts` | long documents: that it does not answer without reading, and that it says which part it read |
+| `device_test.ts` | what the models know about the machine, and what they are not told |
+| `web_test.ts` | searching, and that the key does not get out anywhere |
+| `vault_test.ts` | the vault: splitting, searching, preparing and the libraries |
+| `language_test.ts`, `words_test.ts` | which language somebody writes in, and that no text is missing in any |
+| `lineup_test.ts`, `tuning_test.ts` | changing models and parameters |
+| `window_test.ts` | what is behind the window: saving, its size and finding another Astral |
+| `interface_test.ts`, `library_test.ts` | the routes of the page and what it stores |
+| `talk_test.ts`, `guess_test.ts`, `math_test.ts`, `tags_test.ts` | in the page: when to speak and when to be quiet, what is being asked for, formulas and HTML tags |
+| `usage_test.ts` | the tokens and the speed |
+
+**What they cannot tell is whether a model does something well.** The instructions for the models (sorting, asking for an image, speaking) were tested with the real ones, and [the measurements](measurements.md) say with how many cases. If you change them, that has to be repeated.
+
+## Code conventions
+
+- **The code is in English**, including the comments and what the models read. What the user reads is in the languages of the interface.
+- **Comments say why**, not what. Each file starts by saying what it is in charge of.
+- **Memory in GB**, never in GiB.
+- **No option is ignored silently.**
+- **Nothing that is said reaches the log**, not even in an error.
+- **Whoever takes a turn gives it back in a `finally`.** A lost turn leaves Astral unable to answer.
+- `deno fmt` decides the formatting. Code copied from others (`ui/components`, `ui/lib`) is left out.
+
+## Common changes
+
+**Swapping a model for a better one:** its line in `bases`, in [config/family.ts](../config/family.ts), with how much it takes and how much it uses per token, which comes from its `config.json` as the file explains. Then Auto has to be measured again, if the model is the one Lupus uses.
+
+**A tool:** in [tools](tools.md#adding-a-tool).
+
+**A setting:** in `settings`, in [src/app/routes.ts](../src/app/routes.ts), and in the page. **A model parameter:** in [src/engine/tuning.ts](../src/engine/tuning.ts), and wherever it applies.
+
+**A new version of Ollama:** it is a good idea to repeat the checks in [what to know about Ollama](decisions.md#what-to-know-about-ollama) before updating.
+
+## Compiling
+
+`deno task compile` bundles the server into one file before compiling it, so as not to carry `node_modules` inside: that makes it 73 MB and not 188. The document reader is separate because it runs in its own process. **The permissions are baked in:** if something new needs another port, program or folder, it has to be added in [scripts/pack.ts](../scripts/pack.ts), which is where they all are.
+
+Deno makes the Windows and Linux ones from any system, without their tools. Its `deno.json` only takes the icon of the system where it runs, so the icon of each one is said in that same script.
+
+## Publishing a version
+
+1. Change `version` in [deno.json](../deno.json) and push it.
+2. On GitHub, create a release with that version and a `v` in front, such as `v0.1.0`.
+3. [release.yml](../.github/workflows/release.yml) makes the nine files for Mac, Windows and Linux, attaches them with their checksums, and tries to install and open the Windows and Linux ones. If the tag and `version` do not match, it stops.
+
+To try it without publishing anything, run that workflow by hand: the files stay with the run. [check.yml](../.github/workflows/check.yml) runs the checks and the tests on the three systems with each change.
+
+## The page that presents Astral
+
+It is at [astral.coherence-research.com](https://astral.coherence-research.com/), and here in `site/`, without libraries and without building anything: whoever hosts it only has to serve that folder.
+
+- `blackhole.js` follows the light around a black hole, ray by ray, in a WebGL 2 shader. The stars, the galaxies and the lines of the constellations behind it are bent by the same path.
+- `voyage.js` flies among the 8,948 stars of the catalogue (`stars.bin`), each at its real distance, to one of the four constellations. It ends at the Sun, because it is only from here that those stars make that figure.
+- `main.js` moves the camera. Each section of the page says in `data-look` from where the hole is seen, and in `data-narrow` what changes on a phone.
+
+**It has to run well on any machine.** The picture begins with few pixels and gains or loses them by the time each one takes, it never draws more than 60 times a second, and it draws nothing where the hole is not seen. The shaders are made without stopping the page. With "reduce motion" it stands still, and without WebGL there is a picture.

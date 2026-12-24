@@ -3,6 +3,7 @@
 import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_SWAP } from "@/lib/ease.ts";
+import { lettersOf } from "@/lib/letters.ts";
 import { cn } from "@/lib/utils.ts";
 
 export interface TextMorphProps {
@@ -77,7 +78,7 @@ function nearestKept(index: number, ids: number[], kept: Set<number>, forwardFir
 }
 
 function firstMorph(text: string): Morph {
-  const glyphs = Array.from(text, (char, id) => ({ id, char }));
+  const glyphs = lettersOf(text).map((char, id) => ({ id, char }));
   return {
     text,
     glyphs,
@@ -95,7 +96,7 @@ function firstMorph(text: string): Morph {
  * leave or arrive, each tied to the nearest glyph that stays.
  */
 function nextMorph(previous: Morph, text: string): Morph {
-  const chars = Array.from(text);
+  const chars = lettersOf(text);
   const pairs = lcsPairs(
     previous.glyphs.map((glyph) => glyph.char),
     chars,
@@ -210,7 +211,7 @@ export function TextMorph({ children: text, className }: TextMorphProps) {
       className={cn("inline-block whitespace-pre", className)}
     >
       <span className="sr-only">{text}</span>
-      <span ref={rootRef} aria-hidden="true" className="relative inline-flex whitespace-pre">
+      <span ref={rootRef} aria-hidden="true" dir="auto" className="relative inline-flex whitespace-pre">
         {/* `custom` hands the latest morph to leaving letters too, so each
             one knows its place in the departure order. */}
         <AnimatePresence initial={false} mode="popLayout" custom={current}>

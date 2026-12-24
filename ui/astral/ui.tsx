@@ -24,10 +24,19 @@ export const useDesk = () => useSyncExternalStore(desk.subscribe, desk.get);
 
 /** In the language of the page, which may not be the one of the browser. */
 export const number = (n: number, decimals = 0) =>
-  n.toLocaleString(document.documentElement.lang, {
+  n.toLocaleString(tongue(), {
     maximumFractionDigits: decimals,
     minimumFractionDigits: decimals,
   });
+/** The language of the page, for the numbers and the dates. With the same digits as the texts, which do not change. */
+export const tongue = () => `${document.documentElement.lang}-u-nu-latn`;
+/** `1 min 5 s`, as each language shortens it. */
+export const duration = (ms: number) => {
+  const s = Math.max(1, Math.round(ms / 1000));
+  const unit = (n: number, unit: string) =>
+    n.toLocaleString(tongue(), { style: "unit", unit, unitDisplay: "narrow" });
+  return s < 60 ? unit(s, "second") : `${unit(Math.floor(s / 60), "minute")} ${unit(s % 60, "second")}`;
+};
 
 export const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -140,7 +149,7 @@ export function Picker({ label, trigger, triggerClass, panelClass, children }: {
             exit={{ opacity: 0, y: reduce ? 0 : 5, transition: { duration: .1 } }}
             transition={{ duration: .2, ease: [.16, 1, .3, 1] }}
             className={cn(
-              "astral-menu absolute right-2 bottom-full z-50 mb-2 origin-bottom-right rounded-2xl border border-border p-1.5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.28)] sm:right-0",
+              "astral-menu absolute end-2 bottom-full z-50 mb-2 origin-bottom-right rtl:origin-bottom-left rounded-2xl border border-border p-1.5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.28)] sm:end-0",
               panelClass,
             )}
           >
@@ -160,7 +169,7 @@ export function Option({ chosen, className, ...props }: ComponentProps<"button">
       aria-checked={chosen}
       tabIndex={chosen ? 0 : -1}
       className={cn(
-        "grid w-full items-center rounded-xl px-3 text-left transition-colors outline-none hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.07] aria-checked:bg-foreground/[0.05]",
+        "grid w-full items-center rounded-xl px-3 text-start transition-colors outline-none hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.07] aria-checked:bg-foreground/[0.05]",
         className,
       )}
       {...props}
@@ -201,7 +210,7 @@ export function Dialog({ title, onClose, children, wide }: {
       )}
     >
       <div className="flex max-h-[min(86dvh,46rem)] flex-col">
-        <div className="flex items-center justify-between gap-4 pt-4 pr-4 pb-2 pl-6">
+        <div className="flex items-center justify-between gap-4 pt-4 pe-4 pb-2 ps-6">
           <h2 className="text-lg font-medium">{title}</h2>
           <IconButton label={say("close")} onClick={onClose}>
             <X strokeWidth={1.75} />

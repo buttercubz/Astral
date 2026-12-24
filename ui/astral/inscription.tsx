@@ -3,6 +3,7 @@
  * theirs into ours as it is read.
  */
 
+import { lettersOf } from "@/lib/letters.ts";
 import { cn } from "@/lib/utils.ts";
 
 type Sign = { dots: [number, number][]; path: string };
@@ -57,14 +58,14 @@ export function Inscription({ children, className, delay = 0, pace = 38 }: {
           <span key={w}>
             {w > 0 && " "}
             <span className="inline-block whitespace-nowrap">
-              {[...word].map((letter, l) => (
+              {lettersOf(word).map((letter, l) => (
                 <span
                   key={l}
                   className="relative inline-block"
                   style={{ "--wait": `${delay + i++ * pace}ms` } as never}
                 >
                   {/* Letter by letter there is no kerning, and this one would touch the next. */}
-                  <span className={cn("astral-letter", letter === "¿" && "mr-[0.13em]")}>{letter}</span>
+                  <span className={cn("astral-letter", letter === "¿" && "me-[0.13em]")}>{letter}</span>
                   {/\p{L}|\p{N}/u.test(letter) && (
                     <svg viewBox="0 0 10 14" className="astral-sign">
                       <Glyph letter={letter} />

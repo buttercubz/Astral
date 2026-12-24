@@ -204,7 +204,7 @@ export function CollapsibleTrigger({
       layout={context.reduce ? false : "position"}
       transition={{ layout: SPRING_LAYOUT }}
       className={cn(
-        "flex min-h-10 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm font-medium outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        "flex min-h-10 w-full items-center gap-3 rounded-2xl px-3 py-2 text-start text-sm font-medium outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
         className,
       )}
     >
@@ -296,7 +296,7 @@ export function CollapsibleIndicator({ className, children, ...props }: Collapsi
       initial={false}
       animate={{ transform: `rotate(${open ? 180 : 0}deg)` }}
       transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
-      className={cn("ml-auto inline-flex shrink-0 items-center justify-center text-muted-foreground", className)}
+      className={cn("ms-auto inline-flex shrink-0 items-center justify-center text-muted-foreground", className)}
     >
       {children ?? <ChevronDown className="size-4" />}
     </motion.span>

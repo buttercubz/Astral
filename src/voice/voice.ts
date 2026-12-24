@@ -9,7 +9,9 @@ import { type Ollama, OllamaError, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
 import { silence } from "./wav.ts";
 
-export type Language = "es" | "en";
+/** The languages it can be spoken in, one voice for each. */
+export const SPOKEN = ["en", "es"] as const;
+export type Spoken = typeof SPOKEN[number];
 
 /** Whoever closes the page does not say goodbye. The interface says that it is still there every minute. */
 const EXPIRES_MS = 3 * 60_000;
@@ -50,7 +52,7 @@ export class Voice {
    * Leaves the three ready. Doing it again costs nothing, and it is how to say that somebody is still there. Says
    * whether there was anything to do.
    */
-  async open(base: Base, language: Language, signal: AbortSignal): Promise<boolean> {
+  async open(base: Base, language: Spoken, signal: AbortSignal): Promise<boolean> {
     const { bases, voice: { hears, speaks } } = this.family;
     const speaker = speaks.ollama[language];
     const three = [base.ollama, hears.ollama, speaker];
@@ -147,7 +149,7 @@ export class Voice {
   /** It takes the GPU, so it waits for its turn like any answer. */
   async hear(
     wav: Uint8Array<ArrayBuffer>,
-    language: Language | undefined,
+    language: Spoken | undefined,
     signal: AbortSignal,
   ): Promise<string> {
     this.touch();
@@ -167,7 +169,7 @@ export class Voice {
    */
   async speak(
     text: string,
-    language: Language,
+    language: Spoken,
     signal: AbortSignal,
   ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
     this.touch();

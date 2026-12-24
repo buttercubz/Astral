@@ -1,6 +1,7 @@
 /**
- * Which model is behind each name. `family.ts` has the ones it comes with, and the user can put another one that is
- * installed in Ollama. What is known about the new one is what Ollama says, what it takes once loaded, and a guess.
+ * Which model is behind each name. `family.ts` suggests one for each, and the user can put any other that is installed in
+ * Ollama. Without either of them, the ones there are get shared out by their size. What is known about one that is not in
+ * `family.ts` is what Ollama says, what it takes once loaded, and a guess.
  */
 
 import { type Base, type Effort, type Family, type Model, type Think } from "../../config/family.ts";
@@ -45,6 +46,10 @@ export interface Candidate {
 
 export class Lineup {
   readonly #factory: Team;
+  /** Whoever has neither its own nor the suggested one, and what it has got meanwhile. It is not kept: it may be installed. */
+  #standing: Record<string, Chosen> = {};
+  /** Nobody can answer: there is not a single model to talk to. */
+  empty = false;
 
   constructor(
     readonly family: Family,
@@ -57,22 +62,61 @@ export class Lineup {
     Object.assign(family, this.#team(this.#saved().chosen));
   }
 
-  /** The one a name comes with. */
+  /** The one that is suggested for a name. */
   factoryOf = (id: string) => this.#factory.bases[this.#factory.models[id].base].ollama;
+
+  /** The user has put another one. */
+  isChosen = (id: string) => id in this.#saved().chosen;
 
   /** On starting: whoever is not installed any more gives its place back. What was chosen is kept, in case it returns. */
   async check(): Promise<void> {
     const { chosen } = this.#saved();
-    const gone: string[] = [];
+    const gone: [ollama: string, id: string][] = [];
     for (const [id, { base }] of Object.entries(chosen)) {
       const missing = await this.ollama.info(base.ollama)
         .then(() => false, (error) => error instanceof OllamaError && error.kind === "missing");
       if (!missing) continue;
       delete chosen[id];
-      gone.push(`${base.ollama} is not installed any more: ${id} is back to ${this.factoryOf(id)}`);
+      gone.push([base.ollama, id]);
     }
-    if (gone.length) Object.assign(this.family, this.#team(chosen));
-    this.catalog.notes = gone;
+    await this.#shareOut(chosen);
+    const { bases, models } = this.family;
+    this.catalog.notes = gone.map(([ollama, id]) =>
+      `${ollama} is not installed any more: ${id} is now ${bases[models[id].base].ollama}`
+    );
+  }
+
+  /** The family with what the user has chosen, and somebody for each of the others. */
+  async #shareOut(chosen: Saved["chosen"]): Promise<void> {
+    this.#standing = {};
+    const { family } = this;
+    const installed = await this.ollama.installed().catch(() => null);
+    const there = (name: string) => installed?.some((m) => sameModel(m.name, name));
+    const alone = Object.keys(family.models).filter((id) => !chosen[id] && !there(this.factoryOf(id)));
+    Object.assign(family, this.#team(chosen));
+    if (!installed || !alone.length) return void (this.empty = false);
+    const all = (await this.candidates()).filter((c) => c.window === null || c.window >= LEAST_TOKENS);
+    this.empty = !all.length && alone.length === Object.keys(family.models).length;
+    // The ones that use tools can do everything Astral offers.
+    const able = all.some((c) => c.tools) ? all.filter((c) => c.tools) : all;
+    const { measured } = this.#saved();
+    for (const id of alone) {
+      const { size } = this.#factory.models[id];
+      const first = size === "small"
+        ? 0
+        : size === "medium"
+        ? Math.floor((able.length - 1) / 2)
+        : able.length - 1;
+      // If it does not fit, the next smaller one.
+      for (const { ollama } of able.slice(0, first + 1).reverse()) {
+        const one = await this.#describe(ollama, measured);
+        const team = { ...family, ...this.#team({ ...this.#standing, ...chosen, [id]: one }) };
+        if (tokensThatFit(team, team.bases[team.models[id].base]) < LEAST_TOKENS) continue;
+        this.#standing[id] = one;
+        break;
+      }
+    }
+    Object.assign(family, this.#team(chosen));
   }
 
   /** The installed ones that can hold a conversation. */
@@ -103,7 +147,7 @@ export class Lineup {
     return all.flat().sort((a, b) => a.memoryGB - b.memoryGB);
   }
 
-  /** Null is the one it comes with. It waits for its turn, so nobody loses the model in the middle of an answer. */
+  /** Null is the suggested one. It waits for its turn, so nobody loses the model in the middle of an answer. */
   async assign(id: string, name: string | null, signal: AbortSignal): Promise<void> {
     const giveBack = await this.scheduler.turn(signal);
     try {
@@ -119,7 +163,7 @@ export class Lineup {
         }
       }
       this.store.saveSetting("lineup", { chosen, measured } satisfies Saved);
-      Object.assign(this.family, this.#team(chosen));
+      await this.#shareOut(chosen);
       this.catalog.notes = [];
       const small = this.family.bases[this.family.models[this.family.scribe].base];
       if (small.resident) await this.ollama.load(small.ollama, this.scheduler.keep(small)).catch(() => {});
@@ -181,7 +225,7 @@ export class Lineup {
   /** The whole family with these changes. The ones it comes with stay, because they may still be in memory. */
   #team(chosen: Saved["chosen"]): Team {
     const { bases, models } = structuredClone(this.#factory);
-    for (const [id, { base, values }] of Object.entries(chosen)) {
+    for (const [id, { base, values }] of Object.entries({ ...this.#standing, ...chosen })) {
       const key = Object.keys(bases).find((k) => sameModel(bases[k].ollama, base.ollama)) ?? base.ollama;
       bases[key] ??= structuredClone(base);
       models[id] = { ...models[id], base: key, efforts: suited(models[id].efforts, values) };
