@@ -1,13 +1,29 @@
 /** The box to write in. The way it grows and its button are adapted from beUI's prompt input. */
 
-import { ArrowUp, AudioLines, Globe, type LucideIcon, Mic, Paperclip, Plus, Square, X } from "lucide-react";
+import {
+  Archive,
+  ArrowUp,
+  AudioLines,
+  Globe,
+  Library as Books,
+  type LucideIcon,
+  Mic,
+  Paperclip,
+  Plus,
+  Square,
+  X,
+} from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/motion/dropdown-menu.tsx";
 import { SPRING_SWAP } from "@/lib/ease.ts";
@@ -21,6 +37,7 @@ import { MAKES } from "./make.ts";
 import { Recording } from "./note.tsx";
 import { EffortPicker, ModelPicker, nameOf, QualityPicker } from "./picks.tsx";
 import { focus, IconButton, useDesk, useSay } from "./ui.tsx";
+import { useVault } from "./vault/keeper.ts";
 import type { Recorded } from "./voice/recorder.ts";
 
 interface Added {
@@ -29,7 +46,8 @@ interface Added {
   url?: string;
 }
 
-export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
+export function Composer({ onInternet, onPainter, onVoice, onVault, ready: here }: {
+  onVault: () => void;
   onInternet: () => void;
   onPainter: () => void;
   onVoice: () => void;
@@ -51,6 +69,9 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
   const [refused, setRefused] = useState<Make | null>(null);
   /** To look on the internet: chosen, refused when it was understood, or neither. */
   const [search, setSearch] = useState<boolean | null>(null);
+  /** The libraries it has to look in, by their names. None of them is the whole vault, and null is that it is not said. */
+  const [vault, setVault] = useState<string[] | null>(null);
+  const { items, libraries } = useVault();
   const [dragging, setDragging] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -67,6 +88,16 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
   const looks = !make && reachable && (search ?? asksToSearch(text));
   const able = !busy && !sending && !blind && !lost && status?.running !== false;
   const ready = (text.trim() || added.length > 0) && able;
+
+  const lookIn = (libraries: string[] | null) => {
+    if (!items.length) return onVault();
+    if (libraries) {
+      setChosen(null);
+      setRefused(guessed);
+    }
+    setVault(libraries);
+  };
+  const toWrite = () => requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
 
   const last = useRef(open);
   useEffect(() => {
@@ -142,11 +173,12 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
     const said = note && !chosen ? guess(note.text, pictures) : make;
     setProblem("");
     setSending(true);
-    const sent = { text: note ? words : text, added, chosen, search };
+    const sent = { text: note ? words : text, added, chosen, search, vault };
     const asked = !said && reachable && (search ?? asksToSearch(words));
     setChosen(null);
     setRefused(null);
     setSearch(null);
+    setVault(null);
     setText("");
     setAdded([]);
     drafts.current.delete(open);
@@ -155,6 +187,7 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
       await desk.send(words, added.map((a) => a.file), {
         make: kind,
         search: asked || undefined,
+        vault: said ? undefined : sent.vault ?? undefined,
         recorded: note?.recorded,
       });
       added.forEach((a) => a.url && URL.revokeObjectURL(a.url));
@@ -164,6 +197,7 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
       setAdded(sent.added);
       setChosen(sent.chosen);
       setSearch(sent.search);
+      setVault(sent.vault);
       const { code, message } = error as Failure;
       setProblem(
         code === "unreadable_file"
@@ -233,8 +267,28 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
         )}
       >
         {dragging && <p className="px-5 pt-4 text-sm text-tone">{say("dropHere")}</p>}
-        {added.length > 0 && (
+        {(added.length > 0 || vault) && (
           <ul className="flex flex-wrap gap-2 px-4 pt-4">
+            {vault && (vault.length ? vault : [null]).map((name) => (
+              <li key={name} className="max-w-full">
+                <span className="flex h-11 items-center gap-2.5 rounded-xl border border-border pr-1 pl-3.5 text-[15px]">
+                  {name === null
+                    ? <Archive strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />
+                    : <Books strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />}
+                  <span className="max-w-60 truncate">{name ?? say("vaultWhole")}</span>
+                  <IconButton
+                    label={say("removeImage", { name: name ?? say("vault") })}
+                    onClick={() => {
+                      const others = vault.filter((n) => n !== name);
+                      setVault(others.length ? others : null);
+                    }}
+                    className="size-8"
+                  >
+                    <X strokeWidth={1.75} className="!size-4" />
+                  </IconButton>
+                </span>
+              </li>
+            ))}
             {added.map((a) => (
               <li key={a.url ?? a.file.name} className="relative max-w-full">
                 {a.url
@@ -348,6 +402,48 @@ export function Composer({ onInternet, onPainter, onVoice, ready: here }: {
                 <Globe strokeWidth={1.75} className="size-4" />
                 {say("internet")}
               </DropdownMenuItem>
+              {libraries.length > 0
+                ? (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Archive strokeWidth={1.75} className="size-4" />
+                      {say("vaultSearch")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="astral-menu max-h-80 w-60 overflow-y-auto">
+                      <DropdownMenuCheckboxItem
+                        checked={vault?.length === 0}
+                        onCheckedChange={(on) => lookIn(on ? [] : null)}
+                      >
+                        <Archive strokeWidth={1.75} className="size-4" />
+                        {say("vaultWhole")}
+                      </DropdownMenuCheckboxItem>
+                      {libraries.map(({ id, name }) => (
+                        <DropdownMenuCheckboxItem
+                          key={id}
+                          checked={!!vault?.includes(name)}
+                          onCheckedChange={(on) => {
+                            const others = (vault ?? []).filter((n) => n !== name);
+                            lookIn(on ? [...others, name] : others.length ? others : null);
+                          }}
+                        >
+                          <Books strokeWidth={1.75} className="size-4 shrink-0" />
+                          <span className="truncate">{name}</span>
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )
+                : (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      lookIn([]);
+                      if (items.length) toWrite();
+                    }}
+                  >
+                    <Archive strokeWidth={1.75} className="size-4" />
+                    {say("vaultSearch")}
+                  </DropdownMenuItem>
+                )}
             </DropdownMenuContent>
           </DropdownMenu>
           <input

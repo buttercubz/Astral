@@ -3,6 +3,7 @@
 import { assert, assertEquals, assertMatch, assertRejects, assertStringIncludes } from "@std/assert";
 import { createApp } from "../src/api/app.ts";
 import { Clerk } from "../src/vault/clerk.ts";
+import { named } from "../src/vault/named.ts";
 import { cut } from "../src/vault/pieces.ts";
 import { header } from "../src/voice/wav.ts";
 import { says, start } from "./helpers.ts";
@@ -225,6 +226,82 @@ test("the page keeps, brings the parts and deletes, and nobody else can", async 
   assertEquals(items.map((i: { problem: string }) => i.problem), ["no se entiende", null]);
   const file = await send("GET", `/${photo.id}/file`);
   assertEquals([await file.text(), file.headers.get("content-type")], ["png", "image/png"]);
+  const library = await (await send("POST", "/libraries", JSON.stringify({ name: "Fotos" }))).json();
+  assertEquals((await send("PUT", `/${photo.id}`, JSON.stringify({ library: library.id }))).status, 204);
+  assertEquals((await send("PUT", `/${photo.id}`, JSON.stringify({ library: "nope" }))).status, 404);
+  assertEquals(
+    (await send("PUT", `/libraries/${library.id}`, JSON.stringify({ name: "Mis fotos" }))).status,
+    204,
+  );
+  const all = await (await send("GET", "")).json();
+  assertEquals([all.libraries[0].name, all.items[1].library], ["Mis fotos", library.id]);
+  assertEquals((await send("DELETE", `/libraries/${library.id}`)).status, 204);
   assertEquals((await send("DELETE", `/${photo.id}`)).status, 204);
   assertEquals((await send("GET", `/${photo.id}/file`)).status, 404);
+});
+
+Deno.test("a library is understood by how it is named, and not by chance", () => {
+  const all = ["Mecánica de motos", "Casa", "Recetas de la abuela", "KTM"].map((name) => ({ name }));
+  const which = (text: string) => named(text, all)?.libraries.map((l) => l.name).join("+");
+  const asked =
+    "usando la biblioteca de mecanica de motos, busca cual es el torque para apretar los tornillos del bloque de motor ktm duke 390 gen 3 2020";
+  assertEquals(named(asked, all), {
+    libraries: [all[0]],
+    rest: "busca cual es el torque para apretar los tornillos del bloque de motor ktm duke 390 gen 3 2020",
+  });
+  assertEquals(which("¿qué dice mi biblioteca de motos sobre las bujías?"), "Mecánica de motos");
+  assertEquals(which("en Mecánica de Motos, ¿cada cuánto se cambia el aceite?"), "Mecánica de motos");
+  assertEquals(which("busca en la biblioteca Casa la clave del wifi"), "Casa");
+  assertEquals(which("look in the KTM library for the spark plug gap"), "KTM");
+  assertEquals(which("según las recetas de la abuela, ¿cuánta harina?"), "Recetas de la abuela");
+  assertEquals(which("compara las bibliotecas de motos y recetas"), "Mecánica de motos+Recetas de la abuela");
+  assertEquals(which("¿a qué hora llego a casa si salgo a las ocho?"), undefined);
+  assertEquals(which("la cadena de mi KTM hace ruido"), undefined);
+  assertEquals(which("¿qué horario tiene la biblioteca municipal?"), undefined);
+  assertEquals(which("me gustan las motos y la mecánica"), undefined);
+  assertEquals(named("Mecánica de motos", all)?.rest, "Mecánica de motos", "there is always a question");
+});
+
+test("it searches only in the library they say, and goes on in it", async ({ astral, clerk, fake, post }) => {
+  const { vault } = astral, bikes = vault.addLibrary("Mecánica de motos");
+  assertEquals(vault.addLibrary("mecanica de motos").id, bikes.id, "there are not two with the same name");
+  await vault.add(
+    "moto.md",
+    bytes("# Motor\n\nPar de apriete de los tornillos del bloque: 45 Nm.\n"),
+    bikes.id,
+  );
+  const other = await vault.add("mueble.md", bytes("# Mueble\n\nPar de apriete de los tornillos: 5 Nm.\n"));
+  await clerk.work();
+  assertMatch(vault.tell(), /^Biblioteca «Mecánica de motos»:\n- moto\.md.*\nSin biblioteca:\n- mueble\.md/);
+
+  const messages = [{
+    role: "user",
+    content: "usando la biblioteca de mecánica de motos, ¿par de los tornillos?",
+  }];
+  const ask = async (all: unknown[]) => {
+    const r = await post({ model: "astral-lupus", messages: all, astral: { tools: "all" } });
+    return (await r.json()).astral.tools;
+  };
+  fake.script = [{ content: "Ni idea." }, { content: "Ni idea." }, { content: "45 Nm." }];
+  const [step] = await ask(messages);
+  assertEquals([step.library, step.target], ["Mecánica de motos", "¿par de los tornillos?"]);
+  assertEquals(step.found.map((f: { name: string }) => f.name), ["moto.md"]);
+
+  // The model does not say in which one, and it is still about the same.
+  fake.script = [
+    { calls: [["search_vault", { query: "tornillos" }]] },
+    {
+      content: "45 Nm.",
+    },
+  ];
+  const [next] = await ask([...messages, { role: "assistant", content: "45 Nm." }, {
+    role: "user",
+    content: "¿y los tornillos de la culata?",
+  }]);
+  assertEquals([next.library, next.found.length], ["Mecánica de motos", 1]);
+
+  vault.move(other.id, bikes.id);
+  assertEquals((await vault.search("tornillos", 8, [bikes])).length, 2);
+  vault.removeLibrary(bikes.id);
+  assertEquals(vault.list().map((i) => i.library), [null, null], "what was in it stays");
 });

@@ -3,6 +3,7 @@
 import type { Seen } from "../files/coverage.ts";
 import type { StoredFile } from "../files/shelf.ts";
 import type { ToolSpec } from "../ollama/client.ts";
+import type { Library } from "../vault/vault.ts";
 
 /** Painting goes in a few steps, and 0 is getting ready. */
 export type Progress = { event: "painting"; step: number; of: number };
@@ -17,6 +18,8 @@ export interface Desk {
   talk: () => { tokens: number; limit: number };
   /** The web addresses that somebody other than the model has written. */
   known: ReadonlySet<string>;
+  /** The libraries of the vault that they are talking about. None is all of it. */
+  libraries: Library[];
   /** For what takes long: how far it has got. */
   tell: (progress: Progress) => void;
   signal: AbortSignal;
@@ -35,6 +38,8 @@ export interface Outcome {
   file?: { id: string; name: string; size: number };
   /** What it is taken from in the vault. `place` is a page, a second or a line. */
   found?: { id: string; name: string; place: number }[];
+  /** Where in the vault it has looked, if it is not in all of it. */
+  library?: string;
   /** The lines that it shows of a document, and the documents where it has looked for something. */
   read?: Seen;
   searched?: string[];

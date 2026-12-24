@@ -41,6 +41,8 @@ export interface Route {
   spoken: boolean;
   /** The user has asked to look at the internet: it is done before answering, or it is said why not. */
   search?: true | Unavailable["why"];
+  /** The question, without saying where to look for it. */
+  about: string;
   /** It has to look in the vault: the user has asked for it, or there seems to be something about it. */
   vault: boolean;
   /** It asks for a video, or it may: Astral does not make them, and this is whether it can offer a picture instead. */
@@ -69,7 +71,7 @@ export interface Route {
   address?: string;
   /** Who goes on if this one runs out of room before saying anything. */
   relay?: () => Promise<Route>;
-  desk: Pick<Desk, "space" | "files">;
+  desk: Pick<Desk, "space" | "files" | "libraries">;
   compact: boolean;
   request: ChatRequest;
 }
@@ -114,10 +116,19 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (searches) names.add("web_search").add("web_fetch");
   if (chosen === "audio") throw unsupported("astral.make", "Audio is not available yet.");
   // Small models do not always look, and the small one that sorts does not know what there is. Comparing is a moment.
-  const asksVault = !!request.astral?.vault && !chosen;
+  const users = messages.filter((m) => m.role === "user").map((m) => m.content);
+  const given = request.astral?.vault, says = vault.mentioned(question);
+  const libraries = [
+    [...(Array.isArray(given) ? given : []).flatMap((l) => vault.library(l) ?? []), ...says?.libraries ?? []],
+    (given ? [] : request.astral?.libraries ?? []).flatMap((l) => vault.library(l) ?? []),
+    // And it goes on being about the same ones until they name others.
+    given ? [] : users.slice(0, -1).findLast((said) => vault.mentioned(said)),
+  ].map((l) => typeof l === "string" ? vault.mentioned(l)!.libraries : l ?? []).find((l) => l.length) ?? [];
+  const about = says?.rest ?? question;
+  const asksVault = (!!given || !!says) && !chosen;
   if (asksVault) names.add("search_vault").add("open_vault");
   const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
-    (asksVault || !searches && !!(await vault.near(question)).length);
+    (asksVault || !searches && !!(await vault.near(about, libraries)).length);
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
   const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);
@@ -237,6 +248,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     vault: inVault && picked.some((t) => t.name === "search_vault"),
     video,
     question,
+    about,
     documents: attached.filter((a) => a.seen.length),
     base,
     limit,
@@ -254,7 +266,12 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
         small,
         looks: picked.some((t) => t.name === "device_status"),
       }),
-      guide(picked, theirs.size > 0, picked.some((t) => t.name === "search_vault") ? vault.tell() : ""),
+      guide(
+        picked,
+        theirs.size > 0,
+        picked.some((t) => t.name === "search_vault") ? vault.tell() : "",
+        libraries,
+      ),
       own.instructions,
       spoken && SPOKEN[spoken],
       spoken && picked.some((t) => PAINTING.includes(t.name)) && PAINTS[spoken],
@@ -262,7 +279,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       "\n\n",
     ),
     own,
-    desk: { space, files },
+    desk: { space, files, libraries },
     compact,
     request,
   };

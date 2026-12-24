@@ -9,6 +9,8 @@
 | **Decide Astral qué hay en memoria** | Ollama no sabe qué va a hacer falta ni quién importa |
 | **Deno** | compila a un solo archivo con la página dentro, y limita lo que el programa puede hacer |
 | **SQLite y archivos normales** | sin servidor de base de datos. Lo que se crea se puede abrir sin Astral |
+| **La bóveda, sin base de datos vectorial** | comparar todos los trozos tarda 7 ms con 8.000 páginas. Una aparte sería otra pieza que instalar para no ganar nada |
+| **`embeddinggemma` para buscar por significado** | encontró 32 de 36 preguntas hechas con otras palabras; `qwen3-embedding:0.6b`, 16, y las palabras solas, 12 |
 | **Los resúmenes, en Markdown** | para leerlos y corregirlos: vale lo que diga el archivo |
 | **Lupus clasifica, y no Corvus** | Corvus acertaba 33 de 50 peticiones nuevas; Lupus, 48 |
 | **En la duda, hacia arriba** | equivocarse al elegir no puede dar una mala respuesta, solo una más lenta |
@@ -83,6 +85,7 @@ La de Astral es MIT y vale solo para su código. Los modelos no van incluidos: c
 | | |
 |---|---|
 | Gemma 4, FLUX.2 klein 4B, Phonon en inglés | Apache 2.0 |
+| EmbeddingGemma | Gemma Terms of Use: permite el uso comercial, con una lista de usos prohibidos que hay que trasladar a quien se le pase el modelo |
 | Muse Glimmer 1.5 | Apache 2.0, con una política de uso propia |
 | FLUX 3 Image Klein | FLUX Kommunity License: uso comercial solo por debajo de 5 millones de dólares al año. Astral la enseña antes de descargarlo |
 | LFM3 y LFM3-Audio | LFM Open License: uso comercial solo por debajo de 10 millones de dólares al año |

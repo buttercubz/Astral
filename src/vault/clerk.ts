@@ -33,7 +33,9 @@ const ABOUT =
 
 export class Clerk {
   #timer?: ReturnType<typeof setInterval>;
-  #working = false;
+  #looking = false;
+  #indexing = false;
+  #listening = false;
   #triedAt = -Infinity;
 
   constructor(
@@ -56,23 +58,22 @@ export class Clerk {
 
   /** Everything that can be done now. */
   async work() {
-    if (this.#working) return;
-    this.#working = true;
-    try {
-      await this.#index();
-      if (await this.#free()) await this.#look();
-    } finally {
-      this.#working = false;
-    }
+    // Looking at a whole book takes a while. Its text can be searched long before.
+    await Promise.all([this.#index(), this.#look()]);
   }
 
-  /** Talking, the three places of Ollama are taken, and one more would put out whoever listens. */
+  /** It does not use the graphics card, but it takes one of the places that Ollama has: not while there are three others. */
   async #index() {
-    if (this.scheduler.held.length) return;
+    if (this.#indexing || this.#listening || this.vault.crowded()) return;
     // It may have been installed meanwhile, but there is no need to ask all the time.
     if (!this.vault.meaning && Date.now() - this.#triedAt < 30_000) return;
     this.#triedAt = Date.now();
-    while (await this.vault.index()) { /* the next ones */ }
+    this.#indexing = true;
+    try {
+      while (!this.#listening && await this.vault.index()) { /* the next ones */ }
+    } finally {
+      this.#indexing = false;
+    }
   }
 
   get #base(): Base {
@@ -98,31 +99,45 @@ export class Clerk {
     });
   }
 
-  #look(): Promise<void> {
+  async #look() {
+    if (this.#looking) return;
+    this.#looking = true;
+    try {
+      if (await this.#free()) await this.#background((signal) => this.#understandAll(signal));
+    } finally {
+      this.#looking = this.#listening = false;
+    }
+  }
+  /** When it ends, or right away if somebody was faster. */
+  #background(work: (signal: AbortSignal) => Promise<void>): Promise<void> {
     return new Promise((resolve) => {
       let begun = false;
-      this.scheduler.background(async (signal) => {
+      this.scheduler.background((signal) => {
         begun = true;
-        try {
-          for (let part; !signal.aborted && (part = this.vault.next());) await this.#understand(part, signal);
-          for (let item; !signal.aborted && (item = this.#nameless());) {
-            const { text } = this.vault.open(item, 0, 3_000);
-            const line = await this.#ask(
-              `Archivo: ${item.name}\n\n${text.slice(0, 4_000)}\n\n${ABOUT}`,
-              [],
-              signal,
-            );
-            this.vault.describe(item.id, line.split("\n")[0].replace(/^["«]|["»]$/g, "").slice(0, 200));
-          }
-        } catch (error) {
+        return work(signal).catch((error) => {
           // Somebody has arrived, or Ollama is not there. What was half way is done again another time.
           if (!signal.aborted && !(error instanceof OllamaError)) throw error;
-        } finally {
-          resolve();
-        }
+        }).finally(resolve);
       });
-      if (!begun) resolve(); // somebody was faster
+      if (!begun) resolve();
     });
+  }
+
+  async #understandAll(signal: AbortSignal) {
+    for (let part; !signal.aborted && (part = this.vault.next());) {
+      this.#listening = kindOf(this.vault.get(part.item)!.name) === "sound";
+      await this.#understand(part, signal);
+    }
+    this.#listening = false;
+    for (let item; !signal.aborted && (item = this.#nameless());) {
+      const { text } = this.vault.open(item, 0, 3_000);
+      const line = await this.#ask(
+        `Archivo: ${item.name}\n\n${text.slice(0, 4_000)}\n\n${ABOUT}`,
+        [],
+        signal,
+      );
+      this.vault.describe(item.id, line.split("\n")[0].replace(/^["«]|["»]$/g, "").slice(0, 200));
+    }
   }
 
   async #understand(part: Part, signal: AbortSignal) {
@@ -144,12 +159,19 @@ export class Clerk {
     await this.vault.done(part, sound ? "heard" : "seen", text ? pieces(text, place) : []);
   }
 
-  async #see({ written }: Part, name: string, bytes: Uint8Array, signal: AbortSignal): Promise<string> {
+  async #see(
+    { item, n, written }: Part,
+    name: string,
+    bytes: Uint8Array,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const own = this.vault.texts(this.vault.get(item)!).filter((t) => t.source === "text" && t.place === n)
+      .map((t) => t.text).join("\n");
     const page = kindOf(name) === "pdf";
     const said = await this.#ask(!page ? PICTURE : written < WRITTEN ? SCAN : TABLES, [
       bytes.toBase64(),
     ], signal);
-    return /^\W*nada\W*$/i.test(said) ? "" : said;
+    return /^\W*nada\W*$/i.test(said) || repeats(said, own) ? "" : said;
   }
 
   async #hear(wav: Uint8Array<ArrayBuffer>, signal: AbortSignal): Promise<string> {
@@ -174,4 +196,12 @@ export class Clerk {
     for await (const chunk of this.ollama.chat(chat, signal)) text += chunk.message?.content ?? "";
     return text.trim();
   }
+}
+
+const wordsIn = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+/** Asked for what is not plain text, sometimes it copies the text. A table is worth having twice: here it is in order. */
+function repeats(said: string, own: string): boolean {
+  if (said.includes("|")) return false;
+  const there = new Set(wordsIn(own)), words = wordsIn(said);
+  return words.length > 0 && words.filter((w) => there.has(w)).length >= .9 * words.length;
 }

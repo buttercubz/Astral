@@ -2,14 +2,17 @@
 
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
 import { ApiError } from "../api/errors.ts";
 import { send } from "../api/files.ts";
 import type { Astral } from "../engine/astral.ts";
-import { type Item, kindOf, placeOf } from "../vault/vault.ts";
+import { read } from "./read.ts";
+import { type Item, kindOf } from "../vault/vault.ts";
 
 const MOST = 300 * 1024 * 1024, MOST_PART = 20 * 1024 * 1024;
 /** Longer than any book, and enough for a day of recordings. */
 const MOST_PARTS = 5_000;
+const NAME = z.strictObject({ name: z.string().trim().min(1).max(80) });
 const tooBig = () => {
   throw new ApiError(413, "request_too_large", `Files can have up to ${MOST / 1024 / 1024} MB.`);
 };
@@ -22,7 +25,7 @@ export function vaultApi({ vault, clerk }: Astral) {
     return item;
   };
   const describe = (item: Item) => {
-    const { id, name, size, at, parts, about, problem } = item;
+    const { id, name, size, at, parts, about, problem, library } = item;
     const { looked, waiting, failed, pieces, blind } = vault.progress(item);
     const missing = vault.missing(item);
     return {
@@ -31,6 +34,7 @@ export function vaultApi({ vault, clerk }: Astral) {
       kind: kindOf(name),
       size,
       at,
+      library,
       about,
       problem,
       /** It can be found already, although there may be more to come. */
@@ -45,18 +49,44 @@ export function vaultApi({ vault, clerk }: Astral) {
     };
   };
 
-  app.get(
-    "/",
-    (c) => c.json({ meaning: vault.meaning, model: vault.embeds.ollama, items: vault.list().map(describe) }),
-  );
+  app.get("/", (c) =>
+    c.json({
+      meaning: vault.meaning,
+      model: vault.embeds.ollama,
+      libraries: vault.libraries(),
+      items: vault.list().map(describe),
+    }));
   app.post("/", bodyLimit({ maxSize: MOST, onError: tooBig }), async (c) => {
     try {
-      const item = await vault.add(c.req.query("name") ?? "", await c.req.raw.bytes());
+      const item = await vault.add(
+        c.req.query("name") ?? "",
+        await c.req.raw.bytes(),
+        vault.library(c.req.query("library") ?? "")?.id,
+      );
       clerk.work().catch(() => {});
       return c.json(describe(item));
     } catch (error) {
       throw new ApiError(400, "unreadable_file", (error as Error).message, "name");
     }
+  });
+  const shelf = (id: string) => {
+    const library = vault.libraries().find((l) => l.id === id);
+    if (!library) throw new ApiError(404, "not_found", "It is not there any more.");
+    return library;
+  };
+  app.post("/libraries", async (c) => c.json(vault.addLibrary((await read(c, NAME)).name)));
+  app.put("/libraries/:id", async (c) => {
+    vault.renameLibrary(shelf(c.req.param("id")).id, (await read(c, NAME)).name);
+    return c.body(null, 204);
+  });
+  app.delete("/libraries/:id", (c) => {
+    vault.removeLibrary(shelf(c.req.param("id")).id);
+    return c.body(null, 204);
+  });
+  app.put("/:id", async (c) => {
+    const { library } = await read(c, z.strictObject({ library: z.string().nullable() }));
+    vault.move(find(c.req.param("id")).id, library && shelf(library).id);
+    return c.body(null, 204);
   });
   app.delete("/:id", async (c) => {
     await vault.remove(find(c.req.param("id")).id);
@@ -91,8 +121,7 @@ export function vaultApi({ vault, clerk }: Astral) {
   /** What has been understood of it, in order. */
   app.get("/:id/text", (c) => {
     const item = find(c.req.param("id"));
-    return c.json(vault.texts(item).map((t) => ({ ...t, where: placeOf(item.name, t.place) })));
+    return c.json({ item: describe(item), texts: vault.texts(item) });
   });
-  app.get("/search", async (c) => c.json(await vault.search(c.req.query("q") ?? "", 12)));
   return app;
 }

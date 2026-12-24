@@ -79,6 +79,7 @@ export async function* run(
         search: route.search,
         vault: route.vault,
         question: route.question,
+        about: route.about,
         address: route.address,
         documents: route.documents,
         desk: route.desk,

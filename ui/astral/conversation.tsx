@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Globe,
+  Library as Books,
   Pencil,
   RotateCcw,
   Shuffle,
@@ -46,6 +47,7 @@ import { ModelOptions, nameOf } from "./picks.tsx";
 import { Painting, Picture } from "./pictures.tsx";
 import type { Say, Strings } from "./strings.ts";
 import { Button, Dialog, focus, IconButton, number, useClock, useDesk, useSay } from "./ui.tsx";
+import { FromVault } from "./vault/vault.tsx";
 
 export function Conversation({ talk, onSummary, onPainter }: {
   talk: string;
@@ -161,7 +163,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
 }) {
   const say = useSay();
   const [draft, setDraft] = useState<string | null>(null);
-  const { files = [], make, search } = message.extra;
+  const { files = [], make, search, vault } = message.extra;
   const Asks = make ? lookOf(make).icon : search ? Globe : undefined;
   const save = () => {
     if (!draft?.trim()) return;
@@ -195,6 +197,12 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
           <p className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Asks strokeWidth={1.75} className="size-4" />
             {say(make ? lookOf(make).chip : "webTitle")}
+          </p>
+        )}
+        {vault && (
+          <p className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Books strokeWidth={1.75} className="size-4" />
+            {vault.join(", ") || say("vaultWhole")}
           </p>
         )}
         {draft === null
@@ -302,6 +310,7 @@ function reason(say: Say, why?: string): string {
     document: "whyDocument",
     browse: "whyBrowse",
     internet: "whyInternet",
+    vault: "whyVault",
     "too long for the small one": "whyRelayed",
   };
   const [, kind, level] = why.match(/^(\w+), difficulty (\d)$/) ?? [];
@@ -419,6 +428,7 @@ const Answered = memo(function Answered({ talk, message, live, busy, onSummary, 
                 {written.map((f) => <FileCard key={f.id} file={f} />)}
               </div>
             )}
+            {!live && <FromVault steps={extra.steps} answer={message.content} />}
             {extra.cannot && <Cannot make={extra.cannot} onPainter={onPainter} />}
             {extra.limit && <Note>{say("limited")}</Note>}
             {extra.read?.map(({ name, part, searched }) => (
@@ -546,6 +556,8 @@ const Note = ({ children }: { children: string }) => (
 );
 
 type Doing = [doing: keyof Strings, done: keyof Strings];
+/** Until it has looked it is not known in which one. */
+const IN_LIBRARY: Doing = ["searchingVault", "searchedLibrary"];
 const TOOLS: Record<string, Doing> = {
   web_search: ["searching", "searched"],
   web_fetch: ["opening", "opened"],
@@ -558,12 +570,15 @@ const TOOLS: Record<string, Doing> = {
   create_image: ["creatingPicture", "createdPicture"],
   create_video: ["creatingVideo", "createdVideo"],
   edit_image: ["changingPicture", "changedPicture"],
+  search_vault: ["searchingVault", "searchedVault"],
+  open_vault: ["opening", "opened"],
   device_status: ["lookingAtDevice", "lookedAtDevice"],
 };
-function tell(say: Say, { name, target = "", status }: Step): string {
-  const [doing, done] = TOOLS[name] ?? ["reading", "answered"];
+function tell(say: Say, { name, target = "", status, library = "" }: Step): string {
+  const [doing, done] = library ? IN_LIBRARY : TOOLS[name] ?? ["reading", "answered"];
   // An address says more without its beginning, and a page that has been read already has a title.
-  const what = say(status === "done" ? done : doing, { target: target.replace(/^https?:\/\/(www\.)?/, "") });
+  const short = target.replace(/^https?:\/\/(www\.)?/, "");
+  const what = say(status === "done" ? done : doing, { target: short, library });
   return status === "failed" ? say("didNot", { step: what[0].toLowerCase() + what.slice(1) }) : what;
 }
 export const hostOf = (url: string) => {

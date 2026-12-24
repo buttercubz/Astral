@@ -42,10 +42,12 @@ Compatible con la de OpenAI, en `http://127.0.0.1:8787/v1`. Pide una clave: `Aut
 | `compact` | `false` para que la conversación vaya entera, sin resumir |
 | `make` | `"image"` o `"edit"`, si ya se sabe que no se piden palabras. `"audio"` responde 400: todavía no se puede |
 | `search` | `true` para que mire en internet antes de contestar, aunque `tools` no lo incluya. Si no se puede, contesta igual, y el paso `web_search` llega con `ok: false` y su `why` |
+| `vault` | `true` para que mire en la [bóveda](herramientas.md#la-bóveda) antes de contestar, o una lista de nombres de bibliotecas para que mire solo en ellas. Sin él lo hace si con `tools` puede y la pregunta tiene que ver con lo que hay |
+| `libraries` | si llega a mirar, que sea solo en estas. No le obliga |
 | `voice` | `true`, `"es"` o `"en"`: la respuesta se va a decir en voz alta |
 | `events` | en directo, cuenta también lo que pasa |
 
-La respuesta trae, si hace falta, su propio `astral`: `compacted` (`from`, `to`, `file`), `tools` (cada paso, con `file` si creó algo) `limit` (`steps`, `time` o `repeated`, si se topó con un freno) y `read` (de cada documento que no leyó entero, `name`, `part` de 0 a 1 y `searched` si buscó palabras en todo él).
+La respuesta trae, si hace falta, su propio `astral`: `compacted` (`from`, `to`, `file`), `tools` (cada paso, con `file` si creó algo, y `found` y `library` si miró en la bóveda) `limit` (`steps`, `time` o `repeated`, si se topó con un freno) y `read` (de cada documento que no leyó entero, `name`, `part` de 0 a 1 y `searched` si buscó palabras en todo él).
 
 ### Los avisos
 
@@ -112,6 +114,11 @@ Bajo `/app`. No llevan clave: solo las puede usar la página servida por este mi
 | `GET`, `DELETE /app/answers/<id>` | seguir una que ya ha empezado, desde el principio, o pararla. 404 si ya acabó |
 | `GET`, `POST /app/conversations/<id>/files` | sus archivos |
 | `GET /app/files/<id>` | un archivo. Admite `Range`, que Safari exige para reproducir un vídeo |
+| `GET`, `POST /app/vault` | lo que hay en la bóveda y cómo va cada cosa, y añadir: `?name=` y `library=` |
+| `PUT`, `DELETE /app/vault/<id>` | cambiarlo de biblioteca (`{"library": "<id>"}` o `null`), o borrarlo |
+| `PUT /app/vault/<id>/parts/<n>?of=&start=` | la imagen de una página o un trozo de una grabación. Vacío si no se pudo hacer |
+| `GET /app/vault/<id>/file`, `/text` | el original, y lo que se ha entendido de él |
+| `POST /app/vault/libraries`, `PUT`, `DELETE /app/vault/libraries/<id>` | crear una biblioteca, cambiarle el nombre (`{"name"}`) o borrarla |
 | `PUT /app/order` | el orden a mano |
 | `GET /app/search?q=` | buscar en todas |
 | `GET /app/summaries/<archivo>` | un resumen |

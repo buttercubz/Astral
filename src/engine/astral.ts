@@ -84,6 +84,7 @@ export function assemble(
   const studio = new Studio(family, ollama, catalog, painter, scheduler, shelf, store);
   const device = new Device(family, ollama, studio, machine);
   const vault = new Vault(folders.vault ?? `${folders.files}-boveda`, store.db, ollama, family.vault.embeds);
+  vault.crowded = () => scheduler.held.length > 0;
   return {
     family,
     ollama,

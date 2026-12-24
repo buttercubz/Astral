@@ -131,6 +131,8 @@ const AT_HOME = [
   "edit_file",
   "create_image",
   "edit_image",
+  "search_vault",
+  "open_vault",
 ];
 
 /** The conversation that the address says. */
@@ -406,9 +408,10 @@ class Desk {
 
   // Talking
 
-  async send(text: string, files: File[], { make, search, recorded }: {
+  async send(text: string, files: File[], { make, search, vault, recorded }: {
     make?: Make;
     search?: boolean;
+    vault?: string[];
     recorded?: Omit<Note, "file"> & { sound: Blob };
   } = {}) {
     let id = this.#state.open;
@@ -435,7 +438,7 @@ class Desk {
       parent,
       role: "user",
       content: text,
-      extra: { files: stored, make, search, note },
+      extra: { files: stored, make, search, vault, note },
       at: now,
     });
   }
@@ -527,7 +530,7 @@ class Desk {
     this.#put(talk, message);
     this.#saveTalk({ ...this.talk(talk)!, leaf: message.id, updated: Date.now() });
 
-    const { make: made, search } = this.#state.messages[talk][parent].extra;
+    const { make: made, search, vault } = this.#state.messages[talk][parent].extra;
     const make = made === "video" ? undefined : made; // it was asked for when there were: now a model answers
     if (make && !this.#state.status?.makes?.[make]) {
       const { [talk]: _, ...others } = this.#state.live;
@@ -547,6 +550,9 @@ class Desk {
         space: talk,
         make,
         search,
+        vault: vault?.length === 0 ? true : vault,
+        // And it goes on in the same ones, until they choose others.
+        libraries: vault ? undefined : this.#libraries(talk, parent),
         voice: spoken?.language,
       },
     };
@@ -693,6 +699,10 @@ class Desk {
       return { role, content: [...files, ...(content ? [{ type: "text" as const, text: content }] : [])] };
     });
   }
+
+  /** The last ones they chose to look in. */
+  #libraries = (talk: string, leaf: string): string[] | undefined =>
+    path(this.#state.messages[talk], leaf).findLast((m) => m.extra.vault)?.extra.vault;
 
   /** Corvus is always awake, so it gives the conversation a name. */
   async #name(talk: string, message: string) {

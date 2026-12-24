@@ -10,11 +10,12 @@ Una petición las pide en `astral.tools`: por su nombre, o `"all"`. Sin eso, Ast
 |---|---|
 | `web_search`, `web_fetch` | buscar y leer páginas, si hay una clave de Exa |
 | `list_files`, `read_file`, `search_files`, `view_image` | leer los archivos de la conversación: texto, código, PDF, Word, Excel e imágenes |
+| `search_vault`, `open_vault` | buscar en [la bóveda](#la-bóveda) y leer lo que hay en ella, si hay algo |
 | `create_file`, `edit_file` | escribir archivos de texto. La versión anterior se guarda siempre, y borrar no existe |
 | `create_image`, `edit_image` | pintar y cambiar imágenes, si Pictor está en marcha y tiene algún modelo |
 | `device_status` | cómo está el equipo ahora: hora, memoria, modelos cargados y el mayor que cabe, disco, batería y lo que lleva gastado la conversación |
 
-- **Cada petición recibe solo las que tienen sentido.** Sin archivos no hay herramientas para leerlos, y Corvus solo busca, abre páginas, lee y mira el equipo. Si se le pide código no recibe ninguna: con ellas buscaba, o decía que no podía.
+- **Cada petición recibe solo las que tienen sentido.** Sin archivos no hay herramientas para leerlos, y Corvus solo busca, abre páginas, lee, mira en la bóveda y mira el equipo. Si se le pide código no recibe ninguna: con ellas buscaba, o decía que no podía.
 - **Si el mensaje es solo una dirección**, se abre antes de contestar, igual que cuando se pide buscar. Corvus decía «lo acabo de mirar y no existe» sin haberla abierto.
 - **Buscar cuando lo pides tú:** con `"search": true` siempre hay una búsqueda antes de la respuesta. Si el modelo contesta sin buscar, ese texto no se enseña y se le vuelve a pedir; si insiste, Astral busca con tus palabras y le da el resultado.
 - **Buscar por su cuenta:** las instrucciones le piden mirar lo que puede haber cambiado, como cargos, precios, versiones o récords, y no lo que no cambia. [Está medido](mediciones.md#buscar-en-internet).
@@ -30,6 +31,19 @@ Un modelo que solo recibe el principio contesta como si lo hubiera leído todo, 
 - **De un texto o un PDF** van las primeras 24.000 letras, y no puede contestar sin leer algo más o buscar en él. Si contesta antes, ese texto no se enseña y se le vuelve a pedir; si insiste, Astral le abre la parte siguiente.
 - **De un Excel** van la primera hoja y un índice de las demás: cuántas filas tiene cada una, desde qué línea y cómo empieza. Con eso sabe lo que le falta, y no se le obliga.
 - **La respuesta dice qué parte leyó**, porque lo cuenta Astral y no el modelo. Llega en `astral.read`, y la interfaz lo pone al pie.
+
+## La bóveda
+
+Lo que el usuario quiere que Astral sepa, para todas las conversaciones: PDF, Word, Excel, Markdown, texto, imágenes y grabaciones. No sale del equipo.
+
+- **Se prepara una vez** ([clerk.ts](../src/vault/clerk.ts)). El texto se parte en trozos de unas 600 a 1.100 letras y se puede buscar enseguida. Después, sin prisa y solo cuando nadie usa los modelos, Lupus mira cada página de los PDF y cada imagen, y `lfm3-audio` escribe lo que se dice en las grabaciones. Si llega una pregunta, lo deja y sigue luego.
+- **Todas las páginas de un PDF se miran**, también las que tienen texto: una tabla sale de él como cifras sueltas, y un gráfico no sale. De las escaneadas copia el texto entero.
+- **Busca por significado y por palabras** ([vault.ts](../src/vault/vault.ts)). Por significado, con `embeddinggemma`, encuentra lo que está dicho de otra manera, o en otro idioma. Por palabras encuentra nombres, códigos y cifras. De cada ocho trozos, seis salen por lo primero y dos por lo segundo: [está medido](mediciones.md#la-bóveda). Sin `embeddinggemma`, solo por palabras.
+- **Los modelos saben qué hay:** reciben la lista de documentos, con una línea de cada uno. Si la pregunta se parece a algo de la bóveda, no pueden contestar sin mirar en ella, igual que con `search`. Y en Auto contesta al menos Lupus.
+- **Bibliotecas:** partes de la bóveda para lo que trata de lo mismo. Se busca solo en una si se elige junto al mensaje o si se nombra: «usando la biblioteca de mecánica de motos, busca…» ([named.ts](../src/vault/named.ts)). La conversación sigue en ella hasta que se elija otra. El nombre completo basta si tiene varias palabras; si tiene una, hay que decir «biblioteca», porque «en casa» no es la biblioteca «Casa».
+- **Dicen de dónde sale** cada dato, con la página o el minuto. En la interfaz, eso se pulsa y se abre por ahí.
+- **Si además busca en internet**, se le pide que no ponga en la búsqueda nada de la bóveda. Es una instrucción, no una barrera.
+- **Hablando en voz alta busca solo por palabras:** los tres sitios que tiene Ollama están ocupados, y uno más echaría a quien escucha.
 
 ## Lo que saben sin preguntar
 
@@ -62,6 +76,8 @@ Los modelos reciben en sus instrucciones la fecha, qué modelo real tienen detr�
 | Documentos que van enteros en el mensaje | 100.000 letras entre todos; uno de hasta 24.000 va siempre |
 | Páginas escaneadas que van como imagen | 4 |
 | Resultados de una búsqueda | 5 |
+| Cada archivo de la bóveda | 300 MB |
+| Trozos por búsqueda en la bóveda | 8 |
 
 ## Dónde quedan los archivos
 
@@ -71,6 +87,7 @@ Cada conversación tiene su carpeta en `~/Astral/conversaciones/<id>/`. Ahí est
 - **Dos archivos con el mismo nombre no se pisan:** el segundo recibe un número.
 - **Las notas de voz y los vídeos no los ven los modelos.** Lo que dice una nota ya va escrito en el mensaje.
 - **Borrar una conversación borra su carpeta** y sus resúmenes.
+- **Lo de la bóveda** está en `~/Astral/boveda/<id>/`, tal como llegó. Borrar una biblioteca no borra sus archivos.
 
 ## Añadir una herramienta
 

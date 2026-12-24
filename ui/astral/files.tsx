@@ -25,7 +25,7 @@ import { Button, Dialog, focus, IconButton, number, useSay } from "./ui.tsx";
 import { inWindow } from "./window.tsx";
 
 const extension = (name: string) => name.split(".").pop()!.toLowerCase();
-const sizeOf = (bytes: number) =>
+export const sizeOf = (bytes: number) =>
   bytes < 1_000_000 ? `${number(Math.max(1, bytes / 1000))} KB` : `${number(bytes / 1e6, 1)} MB`;
 
 type Kind = "images" | "videos" | "documents" | "sheets" | "audio" | "code";

@@ -29,6 +29,7 @@ flowchart LR
 | `src/agent/` | el bucle de un modelo con herramientas |
 | `src/tools/` | las herramientas |
 | `src/files/` | los archivos de cada conversación, leer PDF, Word y Excel, y llevar la cuenta de qué parte ha visto el modelo (`coverage.ts`) |
+| `src/vault/` | la bóveda: guardar y buscar (`vault.ts`), partir (`pieces.ts`), quién la prepara (`clerk.ts`) y entender qué biblioteca se nombra (`named.ts`) |
 | `src/compact/` | los resúmenes |
 | `src/painter/` | hablar con Pictor, y decidir qué hay que pintar, con qué modelo y nivel |
 | `src/voice/` | la conversación hablada |
@@ -54,7 +55,7 @@ Si solo se pide una imagen, los pasos 5 y 6 cambian: un modelo escribe el pedido
 
 ## La cola y la memoria
 
-**Hay un usuario, así que hay una fila** ([scheduler.ts](../src/scheduler/scheduler.ts)): una petición detrás de otra. Lo que nadie espera (resumir, devolver un modelo a su sitio) va en segundo plano, solo si la fila está vacía, y se interrumpe si llega alguien. Solo hablar en voz alta va por fuera, porque tiene que sonar mientras el modelo escribe.
+**Hay un usuario, así que hay una fila** ([scheduler.ts](../src/scheduler/scheduler.ts)): una petición detrás de otra. Lo que nadie espera (resumir, preparar la bóveda, devolver un modelo a su sitio) va en segundo plano, solo si la fila está vacía, y se interrumpe si llega alguien. Solo hablar en voz alta va por fuera, porque tiene que sonar mientras el modelo escribe.
 
 **Astral decide qué hay en memoria, no Ollama.** Antes de cada petición mira lo que ocupa de verdad cada modelo, que es más que al cargarlo: Ollama guarda las conversaciones anteriores y no las suelta. Si no cabe lo siguiente:
 
@@ -66,6 +67,12 @@ Pictor no está en Ollama, pero usa la misma memoria: cuenta y sale como uno má
 
 Las sumas están en [memory.ts](../src/scheduler/memory.ts), siempre en GB y no en GiB: `gpuGB` (26,3 en un M1 Max de 32, 19,1 en un M4 Pro de 24) menos `marginGB` (2 y 1). Al arrancar las calcula `roomIn`, en [machine.ts](../src/device/machine.ts), con la memoria del Mac.
 
+## Preparar la bóveda
+
+**La página dibuja y el servidor entiende.** Deno no puede dibujar un PDF ni abrir un audio sin programas añadidos, y el navegador sí. La página pinta cada página ([pdf.ts](../ui/pdf.ts), en un proceso aparte para que no se trabe) y corta las grabaciones en trozos de menos de medio minuto, por el momento más callado ([parts.ts](../ui/astral/vault/parts.ts)). Lo que falte por mandar se manda la próxima vez que se abra; lo que ya llegó lo prepara el servidor sin ella.
+
+**Los significados se calculan sin la tarjeta gráfica**, así que nadie tiene que salir de la memoria. Se guardan en SQLite y se comparan todos: con 20.000 trozos, unas 8.000 páginas, son 7 milésimas.
+
 ## Qué se guarda y dónde
 
 Todo en `~/Astral/`, o donde diga `ASTRAL_HOME`:
@@ -74,6 +81,7 @@ Todo en `~/Astral/`, o donde diga `ASTRAL_HOME`:
 |---|---|
 | `astral.sqlite` | conversaciones y su búsqueda, ajustes, claves (solo su huella), uso, gasto de la búsqueda por día, e índice de archivos y resúmenes |
 | `conversaciones/<id>/` | los archivos de cada una |
+| `boveda/<id>/` | los archivos de la bóveda. Sus trozos, sus significados y sus bibliotecas están en `astral.sqlite` |
 | `resumenes/*.md` | los resúmenes, para leer y corregir |
 
 **La API no guarda conversaciones; la interfaz, sí.** De cada petición se anota modelo, nivel, duración y tokens, nunca lo que se dijo. El registro por pantalla tampoco lo lleva. Cada mensaje sabe a cuál sigue, así que editar uno o repetir una respuesta abre una rama y no borra nada. 

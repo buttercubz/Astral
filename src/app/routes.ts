@@ -22,6 +22,7 @@ import { MAX_FILE, pictureOf, publicFile, send, tooBig } from "../api/files.ts";
 import { kindOf } from "../files/shelf.ts";
 import { Answers } from "./answers.ts";
 import { Library, type MessageRow } from "./library.ts";
+import { read } from "./read.ts";
 import { Session } from "./session.ts";
 import { vaultApi } from "./vault.ts";
 
@@ -141,13 +142,6 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   const answers = new Answers(library);
   const app = new Hono();
 
-  const read = async <T>(c: Context, shape: z.ZodType<T>): Promise<T> => {
-    const { data, error } = shape.safeParse(await c.req.json().catch(() => null));
-    if (error) {
-      throw new ApiError(400, "invalid_value", error.issues[0].message, error.issues[0].path.join("."));
-    }
-    return data;
-  };
   const idOf = (c: Context, name = "id") => {
     const { data } = uuid.safeParse(c.req.param(name));
     if (!data) throw new ApiError(400, "invalid_value", "That is not an identifier.", name);

@@ -19,7 +19,7 @@ ollama pull gemma4:26b
 ollama pull muse-glimmer-1.5
 ```
 
-Ocupan 1,7, 16,1 y 19,3 GB en disco. Para hablar, además, `lfm3-audio` (2,1 GB), `phonon:es` y `phonon:en` (0,1 cada uno). Astral no descarga nada por su cuenta: si falta uno, lo dice al arrancar y en `/health`.
+Ocupan 1,7, 16,1 y 19,3 GB en disco. Para que la [bóveda](herramientas.md#la-bóveda) entienda lo que se pregunta, además, `embeddinggemma` (0,6 GB). Para hablar, y para las grabaciones de la bóveda, `lfm3-audio` (2,1 GB), `phonon:es` y `phonon:en` (0,1 cada uno). Astral no descarga nada por su cuenta: si falta uno, lo dice al arrancar y en `/health`.
 
 ### En un Mac de 24 GB
 

@@ -13,6 +13,7 @@ import { Coverage, type Part } from "../files/coverage.ts";
 import type { OllamaChat, OllamaMessage, ToolCall } from "../ollama/client.ts";
 import { addressesIn } from "../tools/web.ts";
 import { check, type Desk, type Outcome, type Tool, Unavailable } from "../tools/tool.ts";
+import { told } from "../vault/named.ts";
 
 const MOST_STEPS = 15;
 const MOST_MS = 10 * 60_000;
@@ -30,6 +31,7 @@ export interface Step {
   pages?: Outcome["pages"];
   file?: Outcome["file"];
   found?: Outcome["found"];
+  library?: string;
   /** What the painter was asked for, when no model asked for it by itself. */
   prompt?: string;
 }
@@ -50,13 +52,15 @@ export interface Turn {
   tools: Tool[];
   /** Names of the client's tools. */
   theirs: Set<string>;
-  desk: Pick<Desk, "space" | "files">;
+  desk: Pick<Desk, "space" | "files" | "libraries">;
   /** It has to look at the internet before answering, or this is why it cannot. */
   search?: true | Unavailable["why"];
   /** It has to look in the vault before answering. */
   vault?: boolean;
   /** What was asked, without what is attached. */
   question: string;
+  /** The same, without saying in which library. */
+  about?: string;
   /** An address that is the whole question: it is read before answering. */
   address?: string;
   /** Documents of which only a part is in the conversation. The ones of this question have to be opened before answering. */
@@ -80,6 +84,7 @@ export async function* takeTurn(
     search,
     vault,
     question,
+    about = question,
     address,
     documents,
     limit,
@@ -114,10 +119,12 @@ export async function* takeTurn(
     }]
     : [];
   if (vault && own.has("search_vault")) {
+    const within = place.libraries.length ? ` en ${told(place.libraries)}` : "";
     owes.unshift({
       done: ({ name }) => name === "search_vault" || name === "open_vault",
-      insist: "Todavía no has mirado en la bóveda del usuario. Usa search_vault ahora, antes de contestar.",
-      call: { name: "search_vault", arguments: { query: question.trim().slice(0, 600) } },
+      insist:
+        `Todavía no has buscado en la bóveda del usuario. Usa search_vault${within} ahora, antes de contestar.`,
+      call: { name: "search_vault", arguments: { query: about.trim().slice(0, 600) } },
     });
   }
   if (address) {
@@ -243,6 +250,7 @@ export async function* takeTurn(
         pages: outcome.pages,
         file: outcome.file,
         found: outcome.found,
+        library: outcome.library,
       };
       steps.push(step);
       if (outcome.read) coverage.see(outcome.read);

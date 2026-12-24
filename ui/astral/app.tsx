@@ -1,4 +1,14 @@
-import { Folder, type LucideIcon, Moon, PanelLeft, Plus, Rocket, Settings2, Sun } from "lucide-react";
+import {
+  Archive,
+  Folder,
+  type LucideIcon,
+  Moon,
+  PanelLeft,
+  Plus,
+  Rocket,
+  Settings2,
+  Sun,
+} from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ContextMeter } from "@/components/agents/context-meter.tsx";
@@ -26,6 +36,8 @@ import { Sounds } from "./sounds.tsx";
 import { Place, UniverseView } from "./universe.tsx";
 import { NAMES } from "./universe/scene.ts";
 import { Kept } from "./window.tsx";
+import { keeper } from "./vault/keeper.ts";
+import { Vault } from "./vault/vault.tsx";
 import { Voice } from "./voice.tsx";
 import { languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
 import { IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
@@ -164,12 +176,16 @@ function Page() {
   const [internet, setInternet] = useState(false);
   const [painters, setPainters] = useState(false);
   const [files, setFiles] = useState(false);
+  const [vault, setVault] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Talk | null>(null);
   const talk = talks.find((t) => t.id === open);
-  const quiet = voice || advanced || settings || palette || internet || painters || files || !!summary ||
+  const quiet = voice || advanced || settings || palette || internet || painters || files || vault ||
+    !!summary ||
     !!removing;
 
+  // Something may have been left half way.
+  useEffect(() => void keeper.refresh(), []);
   useEffect(() => void (document.title = talk ? `${talk.title} · Astral` : "Astral"), [talk?.title]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,6 +234,13 @@ function Page() {
         setArriving(true);
       },
     }]),
+    {
+      id: "vault",
+      label: say("vault"),
+      group: say("commands"),
+      icon: Archive,
+      onSelect: () => setVault(true),
+    },
     {
       id: "settings",
       label: say("settings"),
@@ -294,6 +317,7 @@ function Page() {
               onClose={() => setMenu(false)}
               onHide={() => hide(true)}
               onSettings={() => setSettings(true)}
+              onVault={() => setVault(true)}
               onRemove={setRemoving}
             />
           </div>
@@ -380,6 +404,7 @@ function Page() {
             onInternet={() => setInternet(true)}
             onPainter={() => setPainters(true)}
             onVoice={() => setVoice(true)}
+            onVault={() => setVault(true)}
             ready={!arriving}
           />
           {!open && (
@@ -391,6 +416,7 @@ function Page() {
       </div>
 
       <Kept />
+      {vault && <Vault onClose={() => setVault(false)} />}
       <AnimatePresence>
         {voice && <Voice model={choice.model} onClose={() => setVoice(false)} />}
       </AnimatePresence>

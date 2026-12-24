@@ -11,6 +11,7 @@ Una página en React que se sirve desde el propio Astral. Usa `/v1` para convers
 - **Adjuntar** imágenes, PDF, Word, Excel, texto y código, también arrastrando. Si no leyó uno entero, la respuesta dice al pie qué parte leyó.
 - **Crear y cambiar imágenes:** desde el inicio, desde «+» o escribiéndolo. El inicio enseña solo lo que hay instalado; en «+», lo que falta sale apagado. Si se entiende por cómo empieza el mensaje, sale una marca en la caja que se quita con un toque. Si pinta FLUX 3, al lado se elige la [calidad](imagen-voz.md#quién-pinta).
 - **Buscar en internet:** desde «+», o escribiéndolo («busca en internet…»), sale la marca «Internet» y ese mensaje busca siempre. En Ajustes → Internet se elige si además busca por su cuenta.
+- **[Bóveda](herramientas.md#la-bóveda):** se arrastran los archivos y se ve cómo va cada uno. Se reparten en bibliotecas, y lo que se añade con una elegida va a ella. Cada documento se abre con lo que Astral ha entendido de él: los PDF por páginas, y las grabaciones con su texto, que lleva al momento en que se dice. Para preguntar, en «+» se eligen una biblioteca, varias o toda la bóveda, y quedan en el mensaje como los adjuntos.
 - **Dictar, enviar notas de voz y conversar hablando.** Reconoce si le hablas en español o en inglés, y contesta en lo mismo.
 - **Ver los archivos** de la conversación, ordenados por tipo, y las imágenes en grande.
 - **Títulos:** los pone Corvus a partir del primer mensaje.

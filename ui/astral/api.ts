@@ -109,6 +109,50 @@ export interface Step {
   why?: "no_key" | "bad_key" | "no_credit";
   pages?: { title: string; url: string }[];
   file?: StoredFile;
+  /** What it is taken from in the vault. */
+  found?: Found[];
+  /** And the library of it where it has looked. */
+  library?: string;
+}
+
+/** A place in the vault: the page of a PDF, the second of a recording or the line of a text. */
+export interface Found {
+  id: string;
+  name: string;
+  place: number;
+}
+/** Something in the vault. */
+export interface Kept {
+  id: string;
+  name: string;
+  kind: "pdf" | "image" | "sound" | "text";
+  size: number;
+  at: number;
+  /** The library it is in, if it is in any. */
+  library: string | null;
+  about: string | null;
+  problem: string | null;
+  /** It can be found already, although there may be more to come. */
+  found: boolean;
+  /** The pages or the fragments that the page has to bring. If nobody has cut it, all of them. */
+  missing: number[];
+  uncut: boolean;
+  parts: number;
+  looked: number;
+  failed: number;
+  ready: boolean;
+}
+/** A part of the vault, for what is about one thing. */
+export interface Library {
+  id: string;
+  name: string;
+}
+/** A piece of what has been understood. */
+export interface Understood {
+  place: number;
+  source: "text" | "seen" | "heard";
+  title: string;
+  text: string;
 }
 
 /** What can be asked for besides words. */
@@ -129,6 +173,8 @@ export interface Extra {
   make?: Made;
   /** In a question: that it has to look on the internet before answering. */
   search?: boolean;
+  /** And in the vault: only in these libraries, or in all of it if there is none. */
+  vault?: string[];
   cannot?: Made;
   files?: StoredFile[];
   steps?: Step[];
@@ -337,6 +383,25 @@ export const api = {
     const what = { model: "astral-voz", input, language, response_format: "pcm" };
     return (await ask("POST", "/v1/audio/speech", what, { signal })).body!;
   },
+  vault: {
+    list: () => read<{ meaning: boolean; model: string; libraries: Library[]; items: Kept[] }>("/app/vault"),
+    add: async (file: File, library = ""): Promise<Kept> =>
+      await (await ask("POST", `/app/vault?${new URLSearchParams({ name: file.name, library })}`, file))
+        .json(),
+    move: (id: string, library: string | null) => ask("PUT", `/app/vault/${id}`, { library }),
+    addLibrary: async (name: string): Promise<Library> =>
+      await (await ask("POST", "/app/vault/libraries", { name })).json(),
+    renameLibrary: (id: string, name: string) => ask("PUT", `/app/vault/libraries/${id}`, { name }),
+    removeLibrary: (id: string) => ask("DELETE", `/app/vault/libraries/${id}`),
+    remove: (id: string) => ask("DELETE", `/app/vault/${id}`),
+    file: async (id: string): Promise<Blob> => await (await ask("GET", `/app/vault/${id}/file`)).blob(),
+    /** Part `n` of so many. An empty one is one that could not be made. */
+    bring: (id: string, n: number, of: number, start: number, part: Blob) =>
+      ask("PUT", `/app/vault/${id}/parts/${n}?of=${of}&start=${start}`, part),
+    fail: (id: string, problem: string) => ask("PUT", `/app/vault/${id}/problem`, new Blob([problem])),
+    read: (id: string) => read<{ item: Kept; texts: Understood[] }>(`/app/vault/${id}/text`),
+    url: (id: string) => `/app/vault/${id}/file`,
+  },
   summary: async (file: string) =>
     await (await ask("GET", `/app/summaries/${encodeURIComponent(file)}`)).text(),
 };
@@ -364,7 +429,16 @@ export interface ChatRequest {
   messages: { role: string; content: Content }[];
   max_completion_tokens?: number;
   response_format?: object;
-  astral?: { tools: "all" | string[]; space: string; make?: Make; search?: boolean; voice?: string };
+  astral?: {
+    tools: "all" | string[];
+    space: string;
+    make?: Make;
+    search?: boolean;
+    vault?: true | string[];
+    /** Where to look, if it does. */
+    libraries?: string[];
+    voice?: string;
+  };
 }
 
 /** One streamed answer that is not kept anywhere. Aborting the signal stops the model. */

@@ -12,6 +12,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Document } from "../files/reader.ts";
 import { read, safe } from "../files/shelf.ts";
 import { type Ollama, OllamaError } from "../ollama/client.ts";
+import { EMPTY, named, plain, stem } from "./named.ts";
 import { cut, type Piece } from "./pieces.ts";
 
 export type Kind = "pdf" | "image" | "sound" | "text";
@@ -28,6 +29,13 @@ export interface Item {
   about: string | null;
   /** Why it could not be read. */
   problem: string | null;
+  /** The library it is in, if it is in any. */
+  library: string | null;
+}
+/** A part of the vault, for what is about one thing. */
+export interface Library {
+  id: string;
+  name: string;
 }
 /** A page or a fragment that is waiting for somebody to look at it, or to listen. */
 export interface Part {
@@ -62,6 +70,8 @@ const LETTERS = 16_000;
 export class Vault {
   /** Whether there is somebody to search by meaning. It is not known until it is tried. */
   meaning = true;
+  /** Talking, the places that Ollama has are all taken: one more would put out whoever listens. Then, by words. */
+  crowded: () => boolean = () => false;
   #vectors?: { ids: number[]; all: Float32Array; size: number };
 
   constructor(
@@ -79,7 +89,12 @@ export class Vault {
         at integer not null,
         parts integer,
         about text,
-        problem text
+        problem text,
+        library text
+      ) strict;
+      create table if not exists vault_libraries (
+        id text primary key,
+        name text not null
       ) strict;
       create table if not exists vault_parts (
         item text not null,
@@ -111,6 +126,38 @@ export class Vault {
   get(id: string): Item | undefined {
     return this.db.prepare("select * from vault where id = ?").get(id) as unknown as Item | undefined;
   }
+  // The libraries
+
+  libraries = (): Library[] =>
+    this.db.prepare("select * from vault_libraries order by name collate nocase")
+      .all() as unknown as Library[];
+  /** By its identifier, or by its name as a model or a person says it. */
+  library(which: string): Library | undefined {
+    const all = this.libraries(), wanted = plain(which);
+    return all.find((l) => l.id === which) ?? all.find((l) => plain(l.name) === wanted) ??
+      named(`biblioteca ${which}`, all)?.libraries[0];
+  }
+  /** The ones that are named in a text, and the text without them. */
+  mentioned = (text: string) => named(text, this.libraries());
+  /** Two with the same name could not be told apart, so it is the one there was. */
+  addLibrary(name: string): Library {
+    const there = this.libraries().find((l) => plain(l.name) === plain(name));
+    if (there) return there;
+    const library = { id: `library-${crypto.randomUUID()}`, name: name.trim() };
+    this.db.prepare("insert into vault_libraries (id, name) values (?, ?)").run(library.id, library.name);
+    return library;
+  }
+  renameLibrary(id: string, name: string) {
+    this.db.prepare("update vault_libraries set name = ? where id = ?").run(name.trim(), id);
+  }
+  /** What was in it stays in the vault. */
+  removeLibrary(id: string) {
+    this.db.prepare("update vault set library = null where library = ?").run(id);
+    this.db.prepare("delete from vault_libraries where id = ?").run(id);
+  }
+  move = (item: string, library: string | null) =>
+    this.db.prepare("update vault set library = ? where id = ?").run(library, item);
+
   /** By its name, as a model says it. */
   named(name: string): Item | undefined {
     const wanted = plain(name), all = this.list();
@@ -125,7 +172,7 @@ export class Vault {
   bytes = (item: Item) => Deno.readFile(`${this.folder}/${item.path}`);
 
   /** Its text can be searched when this returns, by words. By meaning, a moment later. */
-  async add(given: string, bytes: Uint8Array<ArrayBuffer>): Promise<Item> {
+  async add(given: string, bytes: Uint8Array<ArrayBuffer>, library: string | null = null): Promise<Item> {
     const clean = safe(given), names = new Set(this.list().map((i) => i.name.toLowerCase()));
     let name = clean;
     for (let n = 2; names.has(name.toLowerCase()); n++) {
@@ -143,8 +190,10 @@ export class Vault {
       : kind === "text"
       ? 0
       : null;
-    this.db.prepare("insert into vault (id, name, path, size, at, parts) values (?, ?, ?, ?, ?, ?)")
-      .run(id, name, `${id}/${name}`, size, Date.now(), parts);
+    this.db.prepare(
+      "insert into vault (id, name, path, size, at, parts, library) values (?, ?, ?, ?, ?, ?, ?)",
+    )
+      .run(id, name, `${id}/${name}`, size, Date.now(), parts, library);
     if (document) this.write(id, null, "text", cut(document, kind === "pdf"));
     return this.get(id)!;
   }
@@ -167,10 +216,13 @@ export class Vault {
   }
   async bring(item: Item, n: number, of: number, start: number, bytes: Uint8Array) {
     if (item.parts === null) this.db.prepare("update vault set parts = ? where id = ?").run(of, item.id);
-    await Deno.mkdir(`${this.folder}/${item.id}/.partes`, { recursive: true });
-    await Deno.writeFile(this.#part(item.id, n), bytes);
-    this.db.prepare("insert or replace into vault_parts (item, n, start, state) values (?, ?, ?, 'waiting')")
-      .run(item.id, n, Math.round(start));
+    if (bytes.length) {
+      await Deno.mkdir(`${this.folder}/${item.id}/.partes`, { recursive: true });
+      await Deno.writeFile(this.#part(item.id, n), bytes);
+    }
+    // An empty one is one that could not be drawn.
+    this.db.prepare("insert or replace into vault_parts (item, n, start, state) values (?, ?, ?, ?)")
+      .run(item.id, n, Math.round(start), bytes.length ? "waiting" : "failed");
   }
   #part = (id: string, n: number) => `${this.folder}/${id}/.partes/${n}`;
   partBytes = ({ item, n }: Part) => Deno.readFile(this.#part(item, n));
@@ -192,6 +244,7 @@ export class Vault {
     this.db.prepare("update vault_parts set state = ? where item = ? and n = ?")
       .run(found ? "done" : "failed", item, n);
     await Deno.remove(this.#part(item, n)).catch(() => {});
+    await Deno.remove(`${this.folder}/${item}/.partes`).catch(() => {}); // if it was the last one
   }
 
   /** How far each one has got. */
@@ -268,6 +321,7 @@ export class Vault {
 
   /** Null if there is nobody to do it. It does not use the graphics card, so nobody has to leave to make room for it. */
   async #embed(input: string[], keep: string): Promise<number[][] | null> {
+    if (this.crowded()) return null;
     try {
       const vectors = await this.ollama.embed(this.embeds.ollama, input, keep);
       this.meaning = true;
@@ -309,7 +363,7 @@ export class Vault {
     const words = [...new Set(plain(question).match(/[\p{L}\p{N}_]+/gu))]
       .filter((w) => w.length > 1 && !EMPTY.has(w))
       // Without its ending, so that the plural finds the singular.
-      .map((w) => w.length > 5 && !/\d/.test(w) ? `"${w.slice(0, -2)}"*` : `"${w}"`);
+      .map((w) => stem(w) === w ? `"${w}"` : `"${stem(w)}"*`);
     if (!words.length) return [];
     return this.db.prepare(
       "select rowid as id from vault_words where vault_words match ? order by bm25(vault_words, 1, 2) limit 50",
@@ -317,12 +371,18 @@ export class Vault {
       .all(words.join(" OR ")).map((r) => r.id as number).filter((id) => !own || own.has(id));
   }
 
-  async search(question: string, most = 8, only?: Item): Promise<Found[]> {
-    const own = only
-      ? new Set(
-        this.db.prepare("select id from vault_pieces where item = ?").all(only.id).map((r) => r.id as number),
-      )
-      : null;
+  /** The pieces of a document or of some libraries. */
+  #of(where: Item | Library[]): Set<number> {
+    const all = Array.isArray(where) ? where.map((l) => l.id) : [where.id];
+    const rows = this.db.prepare(`
+      select p.id from vault_pieces p join vault v on v.id = p.item
+      where v.${Array.isArray(where) ? "library" : "id"} in (${all.map(() => "?").join()})
+    `).all(...all);
+    return new Set(rows.map((r) => r.id as number));
+  }
+
+  async search(question: string, most = 8, only?: Item | Library[]): Promise<Found[]> {
+    const own = only && !(Array.isArray(only) && !only.length) ? this.#of(only) : null;
     const near = await this.#byMeaning(question, own), words = this.#byWords(question, own);
     const chosen = new Map(near.slice(0, words.length ? most - BY_WORDS : most));
     for (const id of words) {
@@ -343,9 +403,11 @@ export class Vault {
   }
 
   /** The files that seem to have something to do with this, if any. */
-  async near(question: string): Promise<string[]> {
+  async near(question: string, only?: Library[]): Promise<string[]> {
     if (this.empty || !this.meaning || !question.trim()) return [];
-    const near = (await this.#byMeaning(question, null)).filter(([, how]) => how >= NEAR).slice(0, 8);
+    const near = (await this.#byMeaning(question, only?.length ? this.#of(only) : null)).filter(([, how]) =>
+      how >= NEAR
+    ).slice(0, 8);
     const name = this.db.prepare(
       "select v.name from vault_pieces p join vault v on v.id = p.item where p.id = ?",
     );
@@ -371,12 +433,23 @@ export class Vault {
     return { text: text.join("\n\n") };
   }
 
-  /** What there is, to tell a model. The last ones, if they are many. */
+  /** What there is, to tell a model: by libraries, and the last ones of each if they are many. */
   tell(most = 40): string {
-    const all = this.list().filter((i) => this.progress(i).pieces);
-    const lines = all.slice(0, most).map((i) => `- ${i.name}${i.about ? `: ${i.about}` : ""}`);
-    if (all.length > most) lines.push(`- y ${all.length - most} más`);
-    return lines.join("\n");
+    const all = this.list().filter((i) => this.progress(i).pieces), libraries = this.libraries();
+    const each = Math.max(5, Math.floor(most / (libraries.length + 1)));
+    const lines = (own: Item[]) => [
+      ...own.slice(0, each).map((i) => `- ${i.name}${i.about ? `: ${i.about}` : ""}`),
+      ...(own.length > each ? [`- y ${own.length - each} más`] : []),
+    ];
+    const loose = lines(all.filter((i) => !i.library));
+    return [
+      ...libraries.flatMap((l) => {
+        const own = lines(all.filter((i) => i.library === l.id));
+        return [`Biblioteca «${l.name}»:`, ...(own.length ? own : ["(vacía)"])];
+      }),
+      ...(loose.length && libraries.length ? ["Sin biblioteca:"] : []),
+      ...loose,
+    ].join("\n");
   }
 }
 
@@ -386,14 +459,6 @@ export function placeOf(name: string, place: number): string {
   if (kind === "sound") return `minute ${Math.floor(place / 60)}:${`${place % 60}`.padStart(2, "0")}`;
   return kind === "image" ? "picture" : `line ${place}`;
 }
-
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-/** They are everywhere, so they do not help to find anything. */
-const EMPTY = new Set(
-  plain(
-    "a al algo ante como con cual cuales cuando cuanto cuanta cuantos cuantas de del desde donde e el ella en entre era es esta este esto fue ha hace hacer han hasta hay la las le les lo los mas me mi mis mucho muy no nos o para pero por porque puede puedo que quien se ser si sin sobre son su sus tan tengo tiene tienen un una unos unas y ya yo the of to and in is it for on what when where who how are was were my your do does did",
-  ).split(" "),
-);
 
 /** The worker keeps the bytes it is given, so it has to be a copy. */
 async function open(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<Document> {

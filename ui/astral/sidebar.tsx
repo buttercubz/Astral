@@ -1,6 +1,7 @@
 /** Conversations and memory. Its rows and its search are adapted from Panelo UI's workspace sidebar. */
 
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -53,11 +54,12 @@ const row = cn(
 
 type Found = Talk & { snippet?: string };
 
-export function Sidebar({ onClose, onHide, onSettings, onRemove }: {
+export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
   onClose: () => void;
   /** On a big screen, to have the whole sky. */
   onHide: () => void;
   onSettings: () => void;
+  onVault: () => void;
   onRemove: (talk: Talk) => void;
 }) {
   const say = useSay();
@@ -153,6 +155,10 @@ export function Sidebar({ onClose, onHide, onSettings, onRemove }: {
             className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-foreground [&::-webkit-search-cancel-button]:hidden"
           />
         </label>
+        <button type="button" onClick={onVault} className={row}>
+          <Archive strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />
+          {say("vault")}
+        </button>
       </div>
       <motion.nav
         layoutScroll
