@@ -352,6 +352,24 @@ test("it searches only in the library they say, and goes on in it", async ({ ast
   }]);
   assertEquals([elsewhere.library, elsewhere.found[0].name], [undefined, "mueble.md"]);
 
+  // In two at once, the one that has more to say does not leave the other one without a word.
+  const furniture = vault.addLibrary("Muebles");
+  vault.move(other.id, furniture.id);
+  for (let i = 0; i < 12; i++) {
+    await vault.add(
+      `moto-${i}.md`,
+      bytes(`# Tornillos ${i}\n\nPar de apriete de los tornillos.\n`),
+      bikes.id,
+    );
+  }
+  await clerk.work();
+  const both = await vault.search("par de apriete de los tornillos", 8, [bikes, furniture]);
+  assert(
+    both.some((f) => f.name === "mueble.md") && both.filter((f) => f.name.startsWith("moto")).length >= 5,
+  );
+  for (const i of vault.list().filter((i) => i.name.startsWith("moto-"))) await vault.remove(i.id);
+  vault.removeLibrary(furniture.id);
+
   vault.move(other.id, bikes.id);
   assertEquals((await vault.search("tornillos", 8, [bikes])).length, 2);
   vault.removeLibrary(bikes.id);

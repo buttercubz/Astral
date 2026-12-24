@@ -401,6 +401,14 @@ export class Vault {
   }
 
   async search(question: string, most = 8, only?: Item | Library[]): Promise<Found[]> {
+    // Asked in several, each one has its share: otherwise the one that has the most pages would answer alone.
+    if (Array.isArray(only) && only.length > 1) {
+      const share = Math.max(3, Math.ceil(1.5 * most / only.length));
+      const all = await Promise.all(
+        only.slice(0, most).map((library) => this.search(question, share, [library])),
+      );
+      return all.flat();
+    }
     const own = only && !(Array.isArray(only) && !only.length) ? this.#of(only) : null;
     const near = await this.#byMeaning(question, own), words = this.#byWords(question, own);
     const chosen = new Map(near.slice(0, words.length ? most - BY_WORDS : most));

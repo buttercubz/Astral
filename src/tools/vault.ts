@@ -23,7 +23,7 @@ export function vaultTools(vault: Vault): Tool[] {
     {
       name: "search_vault",
       description:
-        "Search the vault: the user's own documents, notes, pictures and recordings. It searches by meaning, so ask it with a whole question or sentence.",
+        "Search the vault: the user's own documents, notes, pictures and recordings. It searches by meaning, so ask it with a whole question or sentence, about one thing each time.",
       parameters: {
         query: { type: "string", description: "What to find out, as a question, in the user's language" },
         library: {
@@ -49,7 +49,7 @@ export function vaultTools(vault: Vault): Tool[] {
           library: names || undefined,
           text: found.length
             ? found.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") +
-              "\n\n[Si la respuesta no está aquí, busca otra vez con otras palabras o lee más con open_vault]"
+              "\n\n[Si aquí falta algo de lo que te han preguntado, busca otra vez solo eso antes de decir que no está. También puedes leer más con open_vault]"
             : `There is nothing about that in ${names || "the vault"}.`,
           vouched: true,
           target: query,
