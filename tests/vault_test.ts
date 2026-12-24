@@ -113,7 +113,7 @@ test("every page of a PDF is looked at, and how depends on whether it has text",
   const seen = vault.texts(pdf).filter((t) => t.source === "seen");
   assertEquals(seen.map((s) => [s.place, s.text]), [[1, "Tabla: enero 40, febrero 55."]]);
   assertEquals(vault.get(pdf.id)!.about, "Un informe de prueba");
-  assertStringIncludes(vault.open(pdf, 1).text, "[page 1]");
+  assertStringIncludes(vault.open(pdf, 1).text, "[página 1]");
 });
 
 test("a recording is found with its minute, and silences say nothing", async ({ astral, clerk, fake }) => {
@@ -127,7 +127,7 @@ test("a recording is found with its minute, and silences say nothing", async ({ 
   fake.script = [{ content: "Una reunión" }];
   await clerk.work();
   const { text } = vault.open(vault.get(talk.id)!);
-  assertEquals(text.match(/\[minute .*\]/g), ["[minute 0:00]", "[minute 1:35]"]);
+  assertEquals(text.match(/\[minuto .*\]/g), ["[minuto 0:00]", "[minuto 1:35]"]);
   assertEquals(fake.events.filter((e) => e.startsWith("hear")).length, 2);
 });
 
@@ -311,6 +311,28 @@ test("it searches only in the library they say, and goes on in it", async ({ ast
   }]);
   assertEquals([next.library, next.found.length], ["Mecánica de motos", 1]);
 
+  // They want it from there: a model does not take it from another place on its own.
+  fake.script = [{ calls: [["search_vault", { query: "tornillos", document: "mueble.md" }]] }, {
+    content: "No está.",
+  }];
+  const [out] = await ask([{
+    role: "user",
+    content: "con la biblioteca de mecánica de motos, ¿par del mueble?",
+  }]);
+  assertEquals([out.ok, out.found], [false, undefined]);
+  const [{ content }] = fake.chats.at(-1).messages;
+  assert(
+    content.includes("- moto.md") && !content.includes("mueble.md"),
+    "it is not told what there is elsewhere",
+  );
+  // But if they go on to something else that is in another place, it is looked for there.
+  fake.script = [{ content: "Ni idea." }, { content: "Ni idea." }, { content: "5 Nm." }];
+  const [elsewhere] = await ask([...messages, { role: "assistant", content: "45 Nm." }, {
+    role: "user",
+    content: "apriete mueble",
+  }]);
+  assertEquals([elsewhere.library, elsewhere.found[0].name], [undefined, "mueble.md"]);
+
   vault.move(other.id, bikes.id);
   assertEquals((await vault.search("tornillos", 8, [bikes])).length, 2);
   vault.removeLibrary(bikes.id);
@@ -353,4 +375,19 @@ Deno.test("under the answer goes what it says it comes from, by its page", () =>
   ) {
     assertEquals(foundIn(both, answer).map((f) => f.name), [manuals[0]]);
   }
+});
+
+Deno.test("it does not take a big model from whoever may still be talking to it, and the small one does not count", async () => {
+  const all = await start(), { vault, family, ollama, scheduler, catalog } = all.astral;
+  const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 60_000 });
+  const photo = await vault.add("foto.png", bytes("png"));
+  await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
+  await all.client.chat.completions.create({ model: "astral-draco", messages: says("hola") });
+  await clerk.work();
+  assertEquals(vault.progress(photo).waiting, 1, "the big one is there, and they have just used it");
+  await ollama.unload(family.bases[family.models["astral-draco"].base].ollama);
+  await ollama.load("lfm3", -1);
+  await clerk.work();
+  assertEquals(vault.progress(photo).waiting, 0);
+  await all.close();
 });

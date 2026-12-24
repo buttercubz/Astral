@@ -86,7 +86,8 @@ export class Clerk {
     if (held.length || this.scheduler.status().busy || quietMs() < this.quiet.usual) return false;
     if (quietMs() >= this.quiet.another) return true;
     const loaded = await this.ollama.loaded().catch(() => []);
-    const others = Object.values(this.family.bases).filter((b) => !b.resident && b !== this.#base);
+    // The small one does not have to leave.
+    const others = Object.values(this.family.bases).filter((b) => b.memoryGB > this.#base.memoryGB);
     return !loaded.some((m) => others.some((b) => sameModel(m.name, b.ollama)));
   }
 

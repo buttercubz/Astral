@@ -73,6 +73,8 @@ export class Vault {
   /** Talking, the places that Ollama has are all taken: one more would put out whoever listens. Then, by words. */
   crowded: () => boolean = () => false;
   #vectors?: { ids: number[]; all: Float32Array; size: number };
+  /** The last question and what it means: to know whether to look, and then to look. */
+  #asked?: { question: string; vector: number[] };
 
   constructor(
     readonly folder: string,
@@ -128,6 +130,10 @@ export class Vault {
   }
   // The libraries
 
+  /** What is in some of them. Without any, everything. */
+  #in = (only: Library[]): Item[] =>
+    this.list().filter((i) => !only.length || only.some((l) => l.id === i.library));
+
   libraries = (): Library[] =>
     this.db.prepare("select * from vault_libraries order by name collate nocase")
       .all() as unknown as Library[];
@@ -159,8 +165,8 @@ export class Vault {
     this.db.prepare("update vault set library = ? where id = ?").run(library, item);
 
   /** By its name, as a model says it. */
-  named(name: string): Item | undefined {
-    const wanted = plain(name), all = this.list();
+  named(name: string, only: Library[] = []): Item | undefined {
+    const wanted = plain(name), all = this.#in(only);
     return all.find((i) => plain(i.name) === wanted) ??
       all.find((i) => plain(i.name).replace(/\.[^.]+$/, "") === wanted.replace(/\.[^.]+$/, "")) ??
       all.find((i) => plain(i.name).includes(wanted));
@@ -349,8 +355,12 @@ export class Vault {
   async #byMeaning(question: string, own: Set<number> | null): Promise<[id: number, near: number][]> {
     const { ids, all, size } = this.#all();
     if (!ids.length) return [];
-    const [wanted] = await this.#embed([`task: search result | query: ${question.slice(0, 2_000)}`], "20s") ??
-      [];
+    if (this.#asked?.question !== question) {
+      const asks = `task: search result | query: ${question.slice(0, 2_000)}`;
+      const [vector] = await this.#embed([asks], "20s") ?? [];
+      this.#asked = vector && { question, vector };
+    }
+    const wanted = this.#asked?.vector;
     if (wanted?.length !== size) return [];
     const found = ids.map((id, i): [number, number] => {
       let sum = 0;
@@ -434,8 +444,9 @@ export class Vault {
   }
 
   /** What there is, to tell a model: by libraries, and the last ones of each if they are many. */
-  tell(most = 40): string {
-    const all = this.list().filter((i) => this.progress(i).pieces), libraries = this.libraries();
+  tell(only: Library[] = [], most = 40): string {
+    const all = this.#in(only).filter((i) => this.progress(i).pieces);
+    const libraries = only.length ? only : this.libraries();
     const each = Math.max(5, Math.floor(most / (libraries.length + 1)));
     const lines = (own: Item[]) => [
       ...own.slice(0, each).map((i) => `- ${i.name}${i.about ? `: ${i.about}` : ""}`),
@@ -453,11 +464,12 @@ export class Vault {
   }
 }
 
+/** As it is said to the models, whose instructions are in Spanish: in English they mixed up pages and sections. */
 export function placeOf(name: string, place: number): string {
   const kind = kindOf(name);
-  if (kind === "pdf") return `page ${place}`;
-  if (kind === "sound") return `minute ${Math.floor(place / 60)}:${`${place % 60}`.padStart(2, "0")}`;
-  return kind === "image" ? "picture" : `line ${place}`;
+  if (kind === "pdf") return `página ${place}`;
+  if (kind === "sound") return `minuto ${Math.floor(place / 60)}:${`${place % 60}`.padStart(2, "0")}`;
+  return kind === "image" ? "imagen" : `línea ${place}`;
 }
 
 /** The worker keeps the bytes it is given, so it has to be a copy. */

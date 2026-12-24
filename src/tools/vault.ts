@@ -1,14 +1,17 @@
 /** Searching the vault, and reading what is in it. */
 
-import { placeOf, type Vault } from "../vault/vault.ts";
+import { told } from "../vault/named.ts";
+import { type Library, placeOf, type Vault } from "../vault/vault.ts";
 import type { Tool } from "./tool.ts";
 
 export function vaultTools(vault: Vault): Tool[] {
-  const which = (name: string) => {
-    const item = vault.named(name);
+  const which = (name: string, only: Library[]) => {
+    const item = vault.named(name, only);
     if (item) return item;
-    const names = vault.list().map((i) => i.name).join(", ");
-    throw new Error(`There is no '${name}' in the vault. There are: ${names}`);
+    if (vault.named(name)) {
+      throw new Error(`The user wants it only from ${told(only)}, and '${name}' is not there`);
+    }
+    throw new Error(`There is no '${name}'. There are:\n${vault.tell(only)}`);
   };
   const shelf = (name: string) => {
     const library = vault.library(name);
@@ -41,12 +44,12 @@ export function vaultTools(vault: Vault): Tool[] {
           ? [asked]
           : given;
         const names = own.map((l) => l.name).join(", ");
-        const found = await vault.search(query, 8, document ? which(document) : own);
+        const found = await vault.search(query, 8, document ? which(document, given) : own);
         return {
           library: names || undefined,
           text: found.length
             ? found.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") +
-              "\n\n[If the answer is not here, search again with other words, or read more with open_vault]"
+              "\n\n[Si la respuesta no está aquí, busca otra vez con otras palabras o lee más con open_vault]"
             : `There is nothing about that in ${names || "the vault"}.`,
           vouched: true,
           target: query,
@@ -69,8 +72,8 @@ export function vaultTools(vault: Vault): Tool[] {
       required: ["document"],
       outside: true,
       timeout: 30_000,
-      run({ document, from = 0 as never }) {
-        const item = which(document), minutes = placeOf(item.name, 0).startsWith("minute");
+      run({ document, from = 0 as never }, desk) {
+        const item = which(document, desk.libraries), minutes = placeOf(item.name, 0).startsWith("minuto");
         const { text, next } = vault.open(item, minutes ? from * 60 : from);
         if (!text) throw new Error(`There is nothing there in ${item.name}`);
         const more = next && `[There is more. Go on with from=${minutes ? Math.floor(next / 60) : next}]`;

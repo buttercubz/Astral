@@ -12,6 +12,7 @@ Una familia de modelos propia que vive en tu ordenador. Cuatro nombres, una API 
 Con `astral-auto` no hay que elegir: Astral mira qué se pide y decide quién contesta.
 
 - **Conversa** con herramientas: lee PDF, Word y Excel, escribe archivos y busca en internet.
+- **Recuerda lo que le des:** una [bóveda](docs/herramientas.md#la-bóveda) de documentos, imágenes y grabaciones, repartida en bibliotecas, en la que los modelos buscan y te dicen la página o el minuto.
 - **Crea y cambia imágenes**, con el modelo que elijas.
 - **Habla y escucha:** conversación continua, dictado y notas de voz.
 - **Resume lo antiguo** cuando una conversación se alarga, en archivos que puedes leer y corregir.

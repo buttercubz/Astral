@@ -118,14 +118,23 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   // Small models do not always look, and the small one that sorts does not know what there is. Comparing is a moment.
   const users = messages.filter((m) => m.role === "user").map((m) => m.content);
   const given = request.astral?.vault, says = vault.mentioned(question);
-  const libraries = [
-    [...(Array.isArray(given) ? given : []).flatMap((l) => vault.library(l) ?? []), ...says?.libraries ?? []],
-    (given ? [] : request.astral?.libraries ?? []).flatMap((l) => vault.library(l) ?? []),
-    // And it goes on being about the same ones until they name others.
-    given ? [] : users.slice(0, -1).findLast((said) => vault.mentioned(said)),
-  ].map((l) => typeof l === "string" ? vault.mentioned(l)!.libraries : l ?? []).find((l) => l.length) ?? [];
+  const those = (names: string[] = []) => names.flatMap((name) => vault.library(name) ?? []);
   const about = says?.rest ?? question;
   const asksVault = (!!given || !!says) && !chosen;
+  let libraries = [...those(Array.isArray(given) ? given : []), ...says?.libraries ?? []];
+  if (!asksVault) {
+    // It goes on being about the same ones, unless this seems to be about something that is in another place.
+    const before = those(request.astral?.libraries);
+    libraries = before.length
+      ? before
+      : users.slice(0, -1).map((said) => vault.mentioned(said)?.libraries ?? []).findLast((l) => l.length) ??
+        [];
+    if (
+      libraries.length && !(await vault.near(about, libraries)).length && (await vault.near(about)).length
+    ) {
+      libraries = [];
+    }
+  }
   if (asksVault) names.add("search_vault").add("open_vault");
   const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
     (asksVault || !searches && !!(await vault.near(about, libraries)).length);
@@ -269,7 +278,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       guide(
         picked,
         theirs.size > 0,
-        picked.some((t) => t.name === "search_vault") ? vault.tell() : "",
+        picked.some((t) => t.name === "search_vault") ? vault.tell(libraries) : "",
         libraries,
       ),
       own.instructions,

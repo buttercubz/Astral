@@ -70,6 +70,8 @@ export const asksForVideo = (text: string) => films.test(text) || animates.test(
 
 const WORKING =
   /(?<!\p{L})(?:compar|anali[zc]|expl[ií]ca|res[uú]m|redact|escrib|recom[ie]+nd|aconsej|propon|planifi|dise[ñn]|calcul|por qu[eé]|analy|explain|summar|write|recommend|suggest|plan|design|why)/iu;
+/** What asking for something of the vault is for whoever sorts, who does not know that there is one. */
+const LOOKING = ["chat", "research", "files"];
 /** Whether it only wants a fact that is written somewhere, and nobody has to think about it. */
 const looksUp = (text: string) => text.length <= 300 && !WORKING.test(text);
 
@@ -262,7 +264,9 @@ export function choose(
   if (files) atLeast(2, "document");
   if (vault) atLeast(2, "vault");
   // What is difficult is to know it, and it is written there.
-  if (vault && level === 3 && request?.main === "chat" && looksUp(last)) [level, why] = [2, "vault"];
+  if (vault && level === 3 && LOOKING.includes(request?.main ?? "") && looksUp(last)) {
+    [level, why] = [2, "vault"];
+  }
   if (messages.some((m) => m.images)) atLeast(2, "image");
   if (tokens > LONG_TOKENS) atLeast(2, "long text");
   atLeast(before, "same conversation");

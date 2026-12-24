@@ -73,6 +73,43 @@ Las mismas preguntas y los mismos archivos, con Lupus, antes y después de [no d
 | Una tabla de un Excel de 649.000 y 34 hojas | la primera hoja y parte de otra, con comentarios recortados, 77 s | la primera hoja, exacta, y pregunta por las demás, 36 s |
 | Una hoja concreta de ese Excel | – | las 6 filas, exactas, 25 s |
 
+## La bóveda
+
+En el M4 Pro de 24 GB, el 23 de diciembre de 2026.
+
+**Buscar.** 197 trozos de documentos en español, con 36 preguntas hechas con otras palabras y 12 de términos exactos:
+
+| | Con otras palabras, entre los 5 primeros | Exactas |
+|---|---|---|
+| Solo palabras | 12 de 36 | 11 de 12 |
+| Palabras, y Lupus añade sinónimos | 15 | 11 |
+| `qwen3-embedding:0.6b` | 16 | 7 |
+| `embeddinggemma` | 32 | 10 |
+| Mitad y mitad, sumando puestos | 17 | 12 |
+| **6 por significado y 2 por palabras**, que es lo que hace | **32**, entre los 8 | **12**, entre los 8 |
+
+**Saber si la pregunta tiene que ver con la bóveda.** Con el listón en 0,3 mira en 32 de las 36, y de más en 2 de 30 preguntas de cualquier otra cosa. Cuando no salta, el modelo todavía puede buscar por su cuenta.
+
+**Preparar.** Con Lupus en `gemma4-lite:e4b`:
+
+| | |
+|---|---|
+| Mirar una página | 1,6 a 2,5 s. A más de 900 × 1273 puntos tarda más y no lee mejor |
+| Escuchar | 25 veces más rápido que la grabación, con el 93 % de las palabras. Casi todo lo que falla son números escritos con cifras |
+| Los significados, sin la gráfica | 10 a 13 trozos por segundo. Una pregunta, 0,15 s, y 0,7 si hay que cargarlo |
+| Comparar 20.000 trozos, unas 8.000 páginas | 7 ms |
+
+Un manual de 400 páginas, 1.200 trozos: se guarda y se dibuja en 5 s, se busca por palabras al momento y por significado en dos minutos, y mirar todas sus páginas tarda entre 12 y 20 minutos. La página no se para mientras tanto.
+
+**Contestar.** Diez preguntas sobre dos manuales de moto en inglés, casi iguales y con pares de apriete distintos, un acta con una tabla dentro de una imagen, un contrato escaneado, una reunión grabada y unas notas. Dos no tenían respuesta, y una no tenía que ver:
+
+| | Bien | Por respuesta |
+|---|---|---|
+| Lupus (`gemma4-lite:e4b`) | 10 de 10 | 4 a 15 s |
+| Corvus | 8 de 8; las dos últimas no se hicieron | 4 a 25 s |
+
+Lupus no confundió los manuales, dijo la página, y cuando no estaba lo dijo. Corvus acertó los datos y adornó alguno con detalles que no estaban, así que en Auto no contesta estas preguntas. Las que solo piden un dato van a Lupus aunque parezcan difíciles: Draco también acierta, pero tarda casi 30 s si hay que cargarlo.
+
 ## Títulos
 
 Con el formato y los ejemplos de ahora, Corvus tituló bien 10 primeros mensajes, dos veces cada uno; en dos se le fue el idioma. Antes contestaba al mensaje en vez de titularlo en casi todos.
@@ -172,4 +209,5 @@ El 23 de diciembre de 2026, en un M4 Pro con otros programas abiertos y el inter
 - Conversaciones que lleguen de verdad al tope de Lupus o Draco.
 - Resumir una conversación larga sin perder datos: solo hay una prueba corta, 10 de 10.
 - Auto y voz con un modelo distinto del que trae Lupus.
+- La bóveda con manuales de verdad de cientos de páginas (el de la prueba era inventado), con grabaciones largas y con `gemma4:26b` mirando las páginas.
 - Cualquier equipo que no sean esos dos.
