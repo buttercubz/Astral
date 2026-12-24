@@ -123,9 +123,10 @@ export class Ollama {
 
   async loaded(): Promise<LoadedModel[]> {
     const { models } = await (await this.#send("/api/ps")).json() as {
-      models: { name: string; size: number }[];
+      models: { name: string; size: number; size_vram?: number }[];
     };
-    return models.map((m) => ({ name: m.name, sizeGB: m.size / 1e9 }));
+    // Whoever works without the graphics card does not take its memory.
+    return models.map((m) => ({ name: m.name, sizeGB: (m.size_vram ?? m.size) / 1e9 }));
   }
 
   /** The ones that are on disk, with the name that people use. */
@@ -142,6 +143,12 @@ export class Ollama {
 
   async info(model: string): Promise<OllamaInfo> {
     return await (await this.#send("/api/show", { model })).json();
+  }
+
+  /** What each text means, as a vector of length one. Without the graphics card, which is for the others. */
+  async embed(model: string, input: string[], keepAlive: string, signal?: AbortSignal): Promise<number[][]> {
+    const body = { model, input, keep_alive: keepAlive, options: { num_gpu: 0 } };
+    return (await (await this.#send("/api/embed", body, signal)).json()).embeddings;
   }
 
   /** What is said in a sound. */

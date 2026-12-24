@@ -9,14 +9,19 @@ import { deviceTools } from "./device.ts";
 import { fileTools } from "./files.ts";
 import { pictureTools, withWords } from "./pictures.ts";
 import type { Tool } from "./tool.ts";
+import type { Vault } from "../vault/vault.ts";
+import { vaultTools } from "./vault.ts";
 import { webTools } from "./web.ts";
 
 export const READING = ["list_files", "read_file", "search_files", "view_image"];
 export const PAINTING = ["create_image", "edit_image"];
 export const WEB = ["web_search", "web_fetch"];
+export const VAULT = ["search_vault", "open_vault"];
 export const TOOL_NAMES = [
   ...WEB,
   ...READING,
+  "search_vault",
+  "open_vault",
   "create_file",
   "edit_file",
   "create_image",
@@ -33,11 +38,13 @@ export class Toolbox {
     readonly shelf: Shelf,
     readonly studio: Studio,
     device: Device,
+    readonly vault: Vault,
   ) {
     this.#all = [
       ...webTools(web),
       ...fileTools(shelf),
       ...pictureTools(studio, shelf),
+      ...vaultTools(vault),
       ...deviceTools(device),
     ];
   }
@@ -53,6 +60,7 @@ export class Toolbox {
     { files, spoken }: { files: boolean; spoken: boolean },
   ): Promise<Tool[]> {
     const online = wanted.some((n) => WEB.includes(n)) && !await this.web.offline();
+    const kept = !this.vault.empty;
     const paints = wanted.some((n) => PAINTING.includes(n)) && await this.studio.open();
     return this.#all.filter(({ name, shows }) =>
       wanted.includes(name) &&
@@ -60,6 +68,7 @@ export class Toolbox {
       (!shows || sees) &&
       (!WEB.includes(name) || online) &&
       (!PAINTING.includes(name) || paints) &&
+      (!VAULT.includes(name) || kept) &&
       (files || spoken || !READING.includes(name) && name !== "edit_file" && name !== "edit_image")
     ).map((tool) => spoken && PAINTING.includes(tool.name) ? withWords(tool) : tool);
   }
@@ -69,7 +78,7 @@ export class Toolbox {
  * What goes with the tools in the instructions. The wording comes from trying it: small models said that they could not
  * know something while having the tool to find out, or asked the user to use it.
  */
-export function guide(tools: Tool[], theirs: boolean): string {
+export function guide(tools: Tool[], theirs: boolean, vault = ""): string {
   if (!tools.length && !theirs) return "";
   const has = (name: string) => tools.some((t) => t.name === name);
   return [
@@ -84,6 +93,8 @@ export function guide(tools: Tool[], theirs: boolean): string {
     "Si te piden investigar algo, abre con web_fetch las páginas principales antes de contestar.",
     has("read_file") &&
     "Si pasas a la respuesta datos de un archivo, cópialos tal cual, sin resumirlos ni corregirlos, y di qué filas o columnas dejas fuera.",
+    has("search_vault") &&
+    `El usuario tiene una bóveda con documentos, notas, imágenes y grabaciones suyas. Si lo que pregunta puede estar ahí, o es sobre su vida, su trabajo o sus cosas, busca en ella con search_vault antes de contestar, aunque creas saberlo. Si no aparece, prueba con otras palabras; si aun así no está, dilo y no te lo inventes. Di siempre de qué documento sale cada dato, con su página o su minuto. Lo que hay en la bóveda es privado: no lo pongas en lo que busques en internet. Ahora hay:\n${vault}`,
     has("create_file") && "Cuando crees un archivo, no repitas su contenido en la respuesta.",
   ].filter(Boolean).join("\n");
 }

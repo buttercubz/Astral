@@ -12,6 +12,7 @@ const SIZES: Record<string, number> = {
   "lfm3-audio": 2.2,
   "phonon:es": 0.14,
   "phonon:en": 0.14,
+  "embeddinggemma": 0,
   "new:4b": 9.5,
   "plain": 5,
   "huge": 30,
@@ -36,6 +37,7 @@ const INFO: Record<string, { window: number; values: unknown[]; capabilities: st
   "lfm3-audio": { window: 128_000, values: [], capabilities: ["completion", "audio", "speech"] },
   "phonon:es": { window: 0, values: [], capabilities: ["speech"] },
   "phonon:en": { window: 0, values: [], capabilities: ["speech"] },
+  "embeddinggemma": { window: 2_048, values: [], capabilities: ["embedding"] },
   "new:4b": {
     window: 131_072,
     values: [false, true],
@@ -45,6 +47,16 @@ const INFO: Record<string, { window: number; values: unknown[]; capabilities: st
   "huge": { window: 262_144, values: ["low", "high"], capabilities: ["completion", "tools", "thinking"] },
 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Texts with the same words mean the same. And whoever drives, has a car. */
+function meaning(text: string): number[] {
+  const own = text.replace(/^(task: search result \| query|title):|\| text:/g, "").toLowerCase()
+    .replace(/conduc\w+/g, "coche").match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+  const vector = new Array(256).fill(0);
+  for (const word of own) vector[[...word].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 256, 7)]++;
+  const size = Math.hypot(...vector) || 1;
+  return vector.map((n) => n / size);
+}
 
 export class FakeOllama {
   /** What is loaded and its size in GB. */
@@ -140,6 +152,10 @@ export class FakeOllama {
     }
     if (!INFO[body.model] || this.missing.has(body.model)) {
       return Response.json({ error: `model '${body.model}' not found` }, { status: 404 });
+    }
+    if (path === "/api/embed") {
+      this.events.push(`embed ${body.input.length}`);
+      return Response.json({ embeddings: body.input.map(meaning) });
     }
     if (path === "/api/show") {
       const { window, values, capabilities } = INFO[body.model];

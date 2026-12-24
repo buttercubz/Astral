@@ -23,6 +23,7 @@ import { kindOf } from "../files/shelf.ts";
 import { Answers } from "./answers.ts";
 import { Library, type MessageRow } from "./library.ts";
 import { Session } from "./session.ts";
+import { vaultApi } from "./vault.ts";
 
 export interface InterfaceOptions {
   port: number;
@@ -349,6 +350,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     library.saveSettings(await read(c, settings));
     return c.body(null, 204);
   });
+
+  app.route("/app/vault", vaultApi(astral));
 
   app.put("/app/order", async (c) => {
     library.arrange((await read(c, z.strictObject({ ids: z.array(uuid).max(10_000) }))).ids);

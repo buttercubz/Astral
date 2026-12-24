@@ -41,6 +41,8 @@ export interface Route {
   spoken: boolean;
   /** The user has asked to look at the internet: it is done before answering, or it is said why not. */
   search?: true | Unavailable["why"];
+  /** It has to look in the vault: the user has asked for it, or there seems to be something about it. */
+  vault: boolean;
   /** It asks for a video, or it may: Astral does not make them, and this is whether it can offer a picture instead. */
   video?: "picture" | "nothing";
   /** The words of the last question, without what is attached. */
@@ -75,7 +77,8 @@ export interface Route {
 const aliases: Record<string, Effort> = { none: "low", minimal: "low", xhigh: "extra" };
 
 export async function route(astral: Astral, request: ChatRequest, signal: AbortSignal): Promise<Route> {
-  const { family, catalog, compactor, device, memory, shelf, toolbox, studio, tuning, voice, web } = astral;
+  const { family, catalog, compactor, device, memory, shelf, toolbox, studio, tuning, vault, voice, web } =
+    astral;
   const compact = request.astral?.compact ?? true;
   const { messages, attached, question } = await translate(shelf, request.messages);
   const talk = await compactor.open(messages, compact);
@@ -110,6 +113,11 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const searches = !!request.astral?.search && !chosen;
   if (searches) names.add("web_search").add("web_fetch");
   if (chosen === "audio") throw unsupported("astral.make", "Audio is not available yet.");
+  // Small models do not always look, and the small one that sorts does not know what there is. Comparing is a moment.
+  const asksVault = !!request.astral?.vault && !chosen;
+  if (asksVault) names.add("search_vault").add("open_vault");
+  const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
+    (asksVault || !searches && !!(await vault.near(question)).length);
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
   const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);
@@ -131,6 +139,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       paints: !!paints,
       searches,
       passes,
+      vault: inVault,
     }, signal)
     : undefined;
   const auto = asked === AUTO || sorted?.make ? sorted : undefined;
@@ -225,6 +234,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     make,
     spoken: !!spoken,
     search,
+    vault: inVault && picked.some((t) => t.name === "search_vault"),
     video,
     question,
     documents: attached.filter((a) => a.seen.length),
@@ -244,7 +254,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
         small,
         looks: picked.some((t) => t.name === "device_status"),
       }),
-      guide(picked, theirs.size > 0),
+      guide(picked, theirs.size > 0, picked.some((t) => t.name === "search_vault") ? vault.tell() : ""),
       own.instructions,
       spoken && SPOKEN[spoken],
       spoken && picked.some((t) => PAINTING.includes(t.name)) && PAINTS[spoken],
@@ -261,13 +271,14 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 async function decide(
   astral: Astral,
   talk: Conversation,
-  { before, attached, painted, paints, searches, passes }: {
+  { before, attached, painted, paints, searches, passes, vault }: {
     before?: number;
     attached: string[];
     /** The picture it has just made. */
     painted?: string;
     paints: boolean;
     searches: boolean;
+    vault: boolean;
     /** Only to know if it is a picture, so without sorting there is nothing to do. */
     passes: boolean;
   },
@@ -284,6 +295,7 @@ async function decide(
     paints,
     picture,
     searches,
+    vault,
   };
   const names = attached.length || !painted ? attached : [painted];
   if (!family.sorter) return choose(null, seen);

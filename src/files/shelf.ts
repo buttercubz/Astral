@@ -41,6 +41,12 @@ const TYPES: Record<string, string> = {
   jpeg: "image/jpeg",
   webp: "image/webp",
   wav: "audio/wav",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  ogg: "audio/ogg",
+  opus: "audio/ogg",
+  flac: "audio/flac",
   mp4: "video/mp4",
 };
 const extensionOf = (name: string) => name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? "";
@@ -177,7 +183,7 @@ export class Shelf {
 }
 
 /** A name for a file and nothing else: no folders, nothing hidden and nothing the system does not take. */
-function safe(name: string): string {
+export function safe(name: string): string {
   const own = name.normalize("NFC").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()+,&'-]+/gu, " ").replace(
     /\s+/g,
     " ",
@@ -188,7 +194,7 @@ function safe(name: string): string {
 }
 
 /** In a worker of its own, which is thrown away at the end. */
-function read<T>(order: Order): Promise<T> {
+export function read<T>(order: Order): Promise<T> {
   // Once compiled, both are bundled and side by side.
   const url = new URL(
     import.meta.url.endsWith("/server.js") ? "./reader.js" : "./reader.ts",

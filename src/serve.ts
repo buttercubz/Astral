@@ -26,7 +26,11 @@ export async function running(page = PAGE): Promise<boolean> {
 }
 
 export async function serve(home: string, store: Store): Promise<Deno.HttpServer> {
-  const folders = { summaries: `${home}/resumenes`, files: `${home}/conversaciones` };
+  const folders = {
+    summaries: `${home}/resumenes`,
+    files: `${home}/conversaciones`,
+    vault: `${home}/boveda`,
+  };
   for (const folder of Object.values(folders)) await Deno.mkdir(folder, { recursive: true });
 
   // For trying Astral on another Mac: other names for the same models.
@@ -60,6 +64,8 @@ export async function serve(home: string, store: Store): Promise<Deno.HttpServer
       ollama.load(base.ollama, astral.scheduler.keep(base)).catch(() => {}); // `problems` has already told why it would fail
     }
   }
+
+  astral.clerk.start();
 
   return Deno.serve({
     // Only this machine. With 0.0.0.0 other devices can use the API with a key, but the interface stays here.

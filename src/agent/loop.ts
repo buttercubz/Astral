@@ -29,6 +29,7 @@ export interface Step {
   why?: Unavailable["why"];
   pages?: Outcome["pages"];
   file?: Outcome["file"];
+  found?: Outcome["found"];
   /** What the painter was asked for, when no model asked for it by itself. */
   prompt?: string;
 }
@@ -52,6 +53,8 @@ export interface Turn {
   desk: Pick<Desk, "space" | "files">;
   /** It has to look at the internet before answering, or this is why it cannot. */
   search?: true | Unavailable["why"];
+  /** It has to look in the vault before answering. */
+  vault?: boolean;
   /** What was asked, without what is attached. */
   question: string;
   /** An address that is the whole question: it is read before answering. */
@@ -70,7 +73,20 @@ export interface Turn {
 export async function* takeTurn(
   { ollama, memory }: Astral,
   chat: OllamaChat,
-  { tools, theirs, desk: place, search, question, address, documents, limit, count, onFirst, comeBack }: Turn,
+  {
+    tools,
+    theirs,
+    desk: place,
+    search,
+    vault,
+    question,
+    address,
+    documents,
+    limit,
+    count,
+    onFirst,
+    comeBack,
+  }: Turn,
   usage: Usage,
   signal: AbortSignal,
 ): AsyncGenerator<TurnPiece> {
@@ -97,6 +113,13 @@ export async function* takeTurn(
       call: { name: "web_search", arguments: { query: question.trim().slice(0, 300) } },
     }]
     : [];
+  if (vault && own.has("search_vault")) {
+    owes.unshift({
+      done: ({ name }) => name === "search_vault" || name === "open_vault",
+      insist: "Todavía no has mirado en la bóveda del usuario. Usa search_vault ahora, antes de contestar.",
+      call: { name: "search_vault", arguments: { query: question.trim().slice(0, 600) } },
+    });
+  }
   if (address) {
     owes.push({
       done: ({ name }) => name === "web_fetch",
@@ -219,6 +242,7 @@ export async function* takeTurn(
         why: outcome.why,
         pages: outcome.pages,
         file: outcome.file,
+        found: outcome.found,
       };
       steps.push(step);
       if (outcome.read) coverage.see(outcome.read);

@@ -104,6 +104,8 @@ const chatRequest = z.strictObject({
     make: z.enum(["image", "edit", "audio"]).optional(),
     /** Look at the internet before answering, whatever the model thinks. */
     search: z.boolean().optional(),
+    /** Look in the vault before answering. Without saying it, it is done when there seems to be something about it. */
+    vault: z.boolean().optional(),
     /** The answer is going to be said out loud, in Spanish unless it says another. */
     voice: z.union([z.boolean(), z.enum(["es", "en"])]).optional(),
     /** In a stream, also say what is going on: who answers, what is being loaded... */

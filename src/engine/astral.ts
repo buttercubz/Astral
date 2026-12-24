@@ -13,6 +13,8 @@ import { Shelf } from "../files/shelf.ts";
 import { Toolbox } from "../tools/toolbox.ts";
 import { Painter } from "../painter/client.ts";
 import { Studio } from "../painter/studio.ts";
+import { Clerk } from "../vault/clerk.ts";
+import { Vault } from "../vault/vault.ts";
 import { Voice } from "../voice/voice.ts";
 import { Exa } from "../web/exa.ts";
 import { Web } from "../web/web.ts";
@@ -37,12 +39,16 @@ export interface Astral {
   lineup: Lineup;
   web: Web;
   device: Device;
+  vault: Vault;
+  clerk: Clerk;
 }
 
 export interface Folders {
   summaries: string;
   /** One folder inside for each conversation. */
   files: string;
+  /** One folder inside for each thing that is kept. */
+  vault?: string;
 }
 
 /** What is outside the program. Without saying where, there is none. */
@@ -77,6 +83,7 @@ export function assemble(
   const lineup = new Lineup(family, ollama, catalog, scheduler, store);
   const studio = new Studio(family, ollama, catalog, painter, scheduler, shelf, store);
   const device = new Device(family, ollama, studio, machine);
+  const vault = new Vault(folders.vault ?? `${folders.files}-boveda`, store.db, ollama, family.vault.embeds);
   return {
     family,
     ollama,
@@ -86,7 +93,7 @@ export function assemble(
     compactor: new Compactor(family, ollama, scheduler, new SummaryFiles(folders.summaries, store)),
     memory: new Memory(),
     shelf,
-    toolbox: new Toolbox(family, web, shelf, studio, device),
+    toolbox: new Toolbox(family, web, shelf, studio, device, vault),
     painter,
     studio,
     tuning,
@@ -94,5 +101,7 @@ export function assemble(
     lineup,
     web,
     device,
+    vault,
+    clerk: new Clerk(vault, family, ollama, scheduler, catalog),
   };
 }

@@ -77,6 +77,7 @@ export async function* run(
         tools: route.tools,
         theirs: route.theirs,
         search: route.search,
+        vault: route.vault,
         question: route.question,
         address: route.address,
         documents: route.documents,

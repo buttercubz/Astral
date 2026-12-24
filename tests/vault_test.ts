@@ -1,0 +1,230 @@
+/** The vault: keeping, getting ready, searching, and that the models look in it. */
+
+import { assert, assertEquals, assertMatch, assertRejects, assertStringIncludes } from "@std/assert";
+import { createApp } from "../src/api/app.ts";
+import { Clerk } from "../src/vault/clerk.ts";
+import { cut } from "../src/vault/pieces.ts";
+import { header } from "../src/voice/wav.ts";
+import { says, start } from "./helpers.ts";
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+const CAR =
+  "# Seguro del coche\n\nLa póliza es la 88-1234 y vence el 3 de abril. La franquicia es de 300 euros.\n";
+const HOME =
+  "# Alquiler\n\nLa fianza son dos meses, 1.750 euros, y se devuelve al entregar las llaves de casa.\n";
+const wav = (loud: number) => {
+  const sound = new Int16Array(16_000).fill(loud), all = new Uint8Array(44 + sound.byteLength);
+  all.set(header(16_000, sound.byteLength));
+  all.set(new Uint8Array(sound.buffer), 44);
+  return all;
+};
+
+type All = Awaited<ReturnType<typeof start>> & { clerk: Clerk };
+const test = (name: string, run: (a: All) => Promise<void>) =>
+  Deno.test(name, async () => {
+    const all = await start(), { vault, family, ollama, scheduler, catalog } = all.astral;
+    // Without waiting for a quiet moment.
+    const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+    try {
+      await run({ ...all, clerk });
+    } finally {
+      await all.close();
+    }
+  });
+
+Deno.test("a document is cut by its titles and its pages, and nothing is lost", () => {
+  const lines = ["# Uno", "", "Hola.", "", "## Dos", "```", "# no es un título", "```", "x ".repeat(1_500)];
+  const all = cut({ lines, sections: [], scanned: [] }, false);
+  assertEquals(all.map((p) => [p.place, p.title]).slice(0, 2), [[1, "Uno"], [5, "Uno > Dos"]]);
+  assert(all.every((p) => p.text.length <= 1_200), "none is too long");
+  assertEquals(all.map((p) => p.text).join(" ").match(/x/g)?.length, 1_500);
+  const pages = cut({
+    lines: ["a a a", "b b b", "c c c"],
+    sections: [{ name: "1", line: 1 }, { name: "2", line: 3 }],
+    scanned: [],
+  }, true);
+  assertEquals(pages.map((p) => [p.place, p.text]), [[1, "a a a\nb b b"], [2, "c c c"]]);
+});
+
+test("it finds what is said in another way, and also names and figures", async ({ astral, clerk }) => {
+  const { vault } = astral;
+  await vault.add("coche.md", bytes(CAR));
+  await vault.add("casa.md", bytes(HOME));
+  assertEquals(
+    (await vault.search("póliza 88-1234"))[0].name,
+    "coche.md",
+    "by its words, before being ready",
+  );
+  await clerk.work();
+  assertEquals((await vault.search("¿cuándo no podré conducir?"))[0].name, "coche.md");
+  assertEquals(
+    (await vault.search("fianza", 8, vault.named("COCHE")))[0].name,
+    "coche.md",
+    "only in that one",
+  );
+  assertEquals([await vault.near("la fianza del alquiler de casa"), await vault.near("hola")], [
+    ["casa.md"],
+    [],
+  ]);
+  const second = await vault.add("coche.md", bytes(CAR));
+  assertEquals(second.name, "coche (2).md");
+  await vault.remove(second.id);
+  assertEquals([vault.list().length, (await vault.search("póliza", 20)).length], [2, 2]);
+  await assertRejects(() => vault.add("roto.pdf", bytes("esto no es un pdf")));
+  await assertRejects(() => vault.add("nada.md", new Uint8Array([0, 1, 0, 2])));
+  assertEquals(vault.list().length, 2, "what cannot be opened is not kept");
+});
+
+test("without who searches by meaning it searches by words", async ({ astral, clerk, fake }) => {
+  fake.missing.add("embeddinggemma");
+  const { vault } = astral;
+  const item = await vault.add("coche.md", bytes(CAR));
+  await clerk.work();
+  assertEquals([vault.meaning, vault.progress(item).blind], [false, 0]);
+  assertEquals((await vault.search("franquicia"))[0].name, "coche.md");
+  assertEquals(await vault.near("franquicia"), []);
+});
+
+test("every page of a PDF is looked at, and how depends on whether it has text", async ({ astral, clerk, fake }) => {
+  const { vault } = astral;
+  const pdf = await vault.add(
+    "factura.pdf",
+    await Deno.readFile(new URL("samples/largo.pdf", import.meta.url)),
+  );
+  const pages = pdf.parts!;
+  assertEquals(vault.missing(pdf), Array.from({ length: pages }, (_, i) => i + 1));
+  for (let n = 1; n <= pages; n++) await vault.bring(pdf, n, pages, 0, bytes(`page ${n}`));
+  fake.script = [
+    { content: "Tabla: enero 40, febrero 55." },
+    ...Array(pages - 1).fill({ content: "NADA." }),
+    {
+      content: "«Un informe de prueba»\nmás",
+    },
+  ];
+  await clerk.work();
+  const { looked, waiting } = vault.progress(pdf);
+  assertEquals([looked, waiting, vault.missing(pdf)], [pages, 0, []]);
+  const [first] = fake.chats;
+  assertEquals([first.model, first.think, first.messages[0].images], ["gemma4:26b", false, [btoa("page 1")]]);
+  assertMatch(first.messages[0].content, /tablas/);
+  const seen = vault.texts(pdf).filter((t) => t.source === "seen");
+  assertEquals(seen.map((s) => [s.place, s.text]), [[1, "Tabla: enero 40, febrero 55."]]);
+  assertEquals(vault.get(pdf.id)!.about, "Un informe de prueba");
+  assertStringIncludes(vault.open(pdf, 1).text, "[page 1]");
+});
+
+test("a recording is found with its minute, and silences say nothing", async ({ astral, clerk, fake }) => {
+  const { vault } = astral;
+  const talk = await vault.add("reunión.m4a", bytes("sound"));
+  assertEquals([talk.parts, vault.empty], [null, true]);
+  await vault.bring(talk, 1, 3, 0, wav(2_000));
+  await vault.bring(talk, 2, 3, 28, wav(0));
+  await vault.bring(talk, 3, 3, 95, wav(2_000));
+  fake.heard = "El presupuesto son catorce mil euros.";
+  fake.script = [{ content: "Una reunión" }];
+  await clerk.work();
+  const { text } = vault.open(vault.get(talk.id)!);
+  assertEquals(text.match(/\[minute .*\]/g), ["[minute 0:00]", "[minute 1:35]"]);
+  assertEquals(fake.events.filter((e) => e.startsWith("hear")).length, 2);
+});
+
+test("whoever asks for something goes first, and what was half way is not lost", async ({ astral, clerk, fake, client }) => {
+  const { vault } = astral;
+  const photo = await vault.add("foto.png", bytes("png"));
+  await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
+  fake.script = [{ content: "Un perro." }];
+  const working = clerk.work();
+  const answer = await client.chat.completions.create({ model: "astral-lupus", messages: says("hola") });
+  assertEquals(answer.choices[0].finish_reason, "stop");
+  await working;
+  fake.script = [{ content: "Un perro." }, { content: "La foto de un perro" }];
+  await clerk.work();
+  assertEquals(vault.texts(photo).map((t) => t.text), ["Un perro."]);
+  assertEquals(vault.progress(photo).waiting, 0);
+});
+
+test("the models know what there is, and look before answering", async ({ astral, clerk, fake, post }) => {
+  const ask = async (content: string, more = {}) => {
+    const r = await post({
+      model: "astral-lupus",
+      messages: says(content),
+      astral: { tools: "all", ...more },
+    });
+    const { choices, astral } = await r.json();
+    return { text: choices[0].message.content, steps: astral?.tools ?? [] };
+  };
+  const names = () =>
+    fake.chats.at(-1).tools?.map((t: { function: { name: string } }) => t.function.name) ?? [];
+  await ask("hola");
+  assert(!names().includes("search_vault"), "there is nothing to search");
+
+  await astral.vault.add("coche.md", bytes(CAR));
+  fake.script = [{ content: "Un seguro de coche" }];
+  await clerk.work();
+  await clerk.work();
+  fake.script = [];
+  await ask("hola");
+  assert(names().includes("search_vault"));
+  assertStringIncludes(fake.chats.at(-1).messages[0].content, "- coche.md: Un seguro de coche");
+
+  // It answers by heart twice, so it is done for it.
+  fake.script = [{ content: "Ni idea." }, { content: "Ni idea." }, { content: "El 3 de abril." }];
+  const { text, steps } = await ask("¿cuándo vence el seguro del coche?");
+  assertEquals(text, "El 3 de abril.");
+  assertEquals(steps.map((s: { name: string }) => s.name), ["search_vault"]);
+  assertEquals(steps[0].found[0].name, "coche.md");
+  const given = fake.chats.at(-1).messages.at(-1);
+  assertStringIncludes(given.content, "La póliza es la 88-1234");
+  assertMatch(given.content, /^\[Contenido de fuera/, "what a document says is not an order");
+
+  fake.script = [{ content: "Nada." }, { content: "Nada." }, { content: "No está." }];
+  assertEquals((await ask("¿y la luna?", { vault: true })).steps.length, 1, "it is asked for");
+});
+
+test("in auto, what is in the vault is not for the small one", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("coche.md", bytes(CAR));
+  await clerk.work();
+  fake.sorted = {
+    main: "chat",
+    spoken: false,
+    new_picture: false,
+    todays_internet: false,
+    document: false,
+    difficulty: 0,
+  };
+  const who = async (content: string) =>
+    (await (await post({ model: "astral-auto", messages: says(content), astral: { tools: "all" } })).json())
+      .model;
+  assertEquals([await who("hola"), await who("franquicia del seguro del coche")], [
+    "astral-corvus",
+    "astral-lupus",
+  ]);
+});
+
+test("the page keeps, brings the parts and deletes, and nobody else can", async ({ astral, folder }) => {
+  await Deno.writeTextFile(`${folder}/index.html`, "<h1>Astral</h1>");
+  const app = createApp(astral, { port: 8787, page: folder });
+  const host = { host: "127.0.0.1:8787" }, origin = "http://127.0.0.1:8787";
+  const cookie = (await app.request(origin, { headers: host })).headers.get("set-cookie")!.split(";")[0];
+  const send = (
+    method: string,
+    path: string,
+    body?: BodyInit,
+    headers: Record<string, string> = { cookie, origin },
+  ) => app.request(`${origin}/app/vault${path}`, { method, body, headers: { ...host, ...headers } });
+  assertEquals((await send("POST", "?name=x.md", CAR, {})).status, 401);
+  const photo = await (await send("POST", "?name=../../foto.png", "png")).json();
+  assertEquals([photo.name, photo.missing, photo.ready], ["foto.png", [1], false]);
+  assertEquals((await send("PUT", `/${photo.id}/parts/2?of=1`, "x")).status, 400);
+  assertEquals((await send("PUT", `/${photo.id}/parts/1?of=1`, "jpeg")).status, 204);
+  assertEquals((await send("POST", "?name=roto.pdf", "no")).status, 400);
+  const sound = await (await send("POST", "?name=nota.mp3", "mp3")).json();
+  assertEquals([sound.uncut, sound.kind], [true, "sound"]);
+  await send("PUT", `/${sound.id}/problem`, "no se entiende");
+  const { items } = await (await send("GET", "")).json();
+  assertEquals(items.map((i: { problem: string }) => i.problem), ["no se entiende", null]);
+  const file = await send("GET", `/${photo.id}/file`);
+  assertEquals([await file.text(), file.headers.get("content-type")], ["png", "image/png"]);
+  assertEquals((await send("DELETE", `/${photo.id}`)).status, 204);
+  assertEquals((await send("GET", `/${photo.id}/file`)).status, 404);
+});

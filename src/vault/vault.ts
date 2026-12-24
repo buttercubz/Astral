@@ -1,0 +1,405 @@
+/**
+ * What the user wants Astral to know: their documents, notes, pictures and recordings, in a folder of its own and for
+ * all the conversations. The original is kept as it came. What is searched is its text, in pieces, and the text of what
+ * is not text is written by the models that see and hear: see `clerk.ts`.
+ *
+ * It searches by meaning, and also by words: meaning finds what is said in another way, and words find names, codes and
+ * figures. Each piece has its vector in SQLite and all of them are compared: with 20,000, some 8,000 pages, it takes 7
+ * milliseconds, so nothing else is needed.
+ */
+
+import type { DatabaseSync } from "node:sqlite";
+import type { Document } from "../files/reader.ts";
+import { read, safe } from "../files/shelf.ts";
+import { type Ollama, OllamaError } from "../ollama/client.ts";
+import { cut, type Piece } from "./pieces.ts";
+
+export type Kind = "pdf" | "image" | "sound" | "text";
+export interface Item {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+  /** In milliseconds. */
+  at: number;
+  /** How many pages or fragments it is looked at or listened to in. Null until somebody has cut it. */
+  parts: number | null;
+  /** One line that says what it is. */
+  about: string | null;
+  /** Why it could not be read. */
+  problem: string | null;
+}
+/** A page or a fragment that is waiting for somebody to look at it, or to listen. */
+export interface Part {
+  item: string;
+  n: number;
+  /** In a recording, the second it begins at. */
+  start: number;
+  /** The page already has text of its own. */
+  written: number;
+}
+export type Source = "text" | "seen" | "heard";
+export interface Found {
+  id: string;
+  name: string;
+  place: number;
+  text: string;
+  /** From 0 to 1, how much it has to do. 0 if it was found by its words. */
+  near: number;
+}
+
+const SOUNDS = /\.(mp3|m4a|m4b|aac|wav|ogg|oga|opus|flac|aiff?|caf|webm|mp4|mov)$/i;
+const PICTURES = /\.(png|jpe?g|webp|heic|heif|gif|avif|bmp|tiff?)$/i;
+export const kindOf = (name: string): Kind =>
+  /\.pdf$/i.test(name) ? "pdf" : PICTURES.test(name) ? "image" : SOUNDS.test(name) ? "sound" : "text";
+
+/** Of every eight, these are found by their words. Measured: half and half finds a lot less than meaning alone. */
+const BY_WORDS = 2;
+/** From here on it is worth looking: with 36 questions about the vault it does in 32, and with 30 of any other thing, in 2. */
+const NEAR = .3;
+const LETTERS = 16_000;
+
+export class Vault {
+  /** Whether there is somebody to search by meaning. It is not known until it is tried. */
+  meaning = true;
+  #vectors?: { ids: number[]; all: Float32Array; size: number };
+
+  constructor(
+    readonly folder: string,
+    readonly db: DatabaseSync,
+    readonly ollama: Ollama,
+    readonly embeds: { ollama: string },
+  ) {
+    db.exec(`
+      create table if not exists vault (
+        id text primary key,
+        name text not null,
+        path text not null,
+        size integer not null,
+        at integer not null,
+        parts integer,
+        about text,
+        problem text
+      ) strict;
+      create table if not exists vault_parts (
+        item text not null,
+        n integer not null,
+        start integer not null,
+        state text not null,
+        primary key (item, n)
+      ) strict;
+      create table if not exists vault_pieces (
+        id integer primary key,
+        item text not null,
+        part integer,
+        place integer not null,
+        source text not null,
+        title text not null,
+        text text not null,
+        vector blob
+      ) strict;
+      create index if not exists vault_pieces_of on vault_pieces (item, place);
+      create virtual table if not exists vault_words using fts5 (
+        text, name, tokenize = "unicode61 remove_diacritics 2"
+      );
+    `);
+  }
+
+  list(): Item[] {
+    return this.db.prepare("select * from vault order by at desc, rowid desc").all() as unknown as Item[];
+  }
+  get(id: string): Item | undefined {
+    return this.db.prepare("select * from vault where id = ?").get(id) as unknown as Item | undefined;
+  }
+  /** By its name, as a model says it. */
+  named(name: string): Item | undefined {
+    const wanted = plain(name), all = this.list();
+    return all.find((i) => plain(i.name) === wanted) ??
+      all.find((i) => plain(i.name).replace(/\.[^.]+$/, "") === wanted.replace(/\.[^.]+$/, "")) ??
+      all.find((i) => plain(i.name).includes(wanted));
+  }
+  get empty(): boolean {
+    return !this.db.prepare("select 1 from vault_pieces limit 1").get();
+  }
+
+  bytes = (item: Item) => Deno.readFile(`${this.folder}/${item.path}`);
+
+  /** Its text can be searched when this returns, by words. By meaning, a moment later. */
+  async add(given: string, bytes: Uint8Array<ArrayBuffer>): Promise<Item> {
+    const clean = safe(given), names = new Set(this.list().map((i) => i.name.toLowerCase()));
+    let name = clean;
+    for (let n = 2; names.has(name.toLowerCase()); n++) {
+      name = clean.replace(/(\.[^.]*)?$/, (dot) => ` (${n})${dot}`);
+    }
+    const id = `vault-${crypto.randomUUID()}`, kind = kindOf(name), size = bytes.length;
+    // Before keeping it: what cannot be opened is better told now.
+    const document = kind === "pdf" || kind === "text" ? await open(name, bytes.slice()) : undefined;
+    await Deno.mkdir(`${this.folder}/${id}`, { recursive: true });
+    await Deno.writeFile(`${this.folder}/${id}/${name}`, bytes, { createNew: true });
+    const parts = kind === "pdf"
+      ? document!.sections.length
+      : kind === "image"
+      ? 1
+      : kind === "text"
+      ? 0
+      : null;
+    this.db.prepare("insert into vault (id, name, path, size, at, parts) values (?, ?, ?, ?, ?, ?)")
+      .run(id, name, `${id}/${name}`, size, Date.now(), parts);
+    if (document) this.write(id, null, "text", cut(document, kind === "pdf"));
+    return this.get(id)!;
+  }
+
+  async remove(id: string) {
+    await Deno.remove(`${this.folder}/${id}`, { recursive: true }).catch(() => {});
+    this.#erase("item = ?", id);
+    this.db.prepare("delete from vault_parts where item = ?").run(id);
+    this.db.prepare("delete from vault where id = ?").run(id);
+  }
+
+  // What is not text comes in parts: a picture of each page, or fragments of a recording.
+
+  /** The ones that nobody has brought yet. */
+  missing({ id, parts }: Item): number[] {
+    const here = new Set(
+      this.db.prepare("select n from vault_parts where item = ?").all(id).map((r) => r.n as number),
+    );
+    return Array.from({ length: parts ?? 0 }, (_, i) => i + 1).filter((n) => !here.has(n));
+  }
+  async bring(item: Item, n: number, of: number, start: number, bytes: Uint8Array) {
+    if (item.parts === null) this.db.prepare("update vault set parts = ? where id = ?").run(of, item.id);
+    await Deno.mkdir(`${this.folder}/${item.id}/.partes`, { recursive: true });
+    await Deno.writeFile(this.#part(item.id, n), bytes);
+    this.db.prepare("insert or replace into vault_parts (item, n, start, state) values (?, ?, ?, 'waiting')")
+      .run(item.id, n, Math.round(start));
+  }
+  #part = (id: string, n: number) => `${this.folder}/${id}/.partes/${n}`;
+  partBytes = ({ item, n }: Part) => Deno.readFile(this.#part(item, n));
+
+  /** The next one to look at or to listen to: the last file first, because it is what they are waiting for. */
+  next(): Part | undefined {
+    return this.db.prepare(`
+      select p.item, p.n, p.start, (
+        select coalesce(sum(length(text)), 0) from vault_pieces
+        where item = p.item and place = p.n and source = 'text'
+      ) as written
+      from vault_parts p join vault v on v.id = p.item where p.state = 'waiting' order by v.at desc, p.n limit 1
+    `).get() as unknown as Part | undefined;
+  }
+  /** What it says, or null if nobody has managed to understand it. */
+  async done({ item, n }: Part, source: Source, found: Piece[] | null) {
+    if (!this.get(item)) return; // deleted meanwhile
+    if (found) this.write(item, n, source, found);
+    this.db.prepare("update vault_parts set state = ? where item = ? and n = ?")
+      .run(found ? "done" : "failed", item, n);
+    await Deno.remove(this.#part(item, n)).catch(() => {});
+  }
+
+  /** How far each one has got. */
+  progress(item: Item) {
+    const { looked, waiting, failed } = this.db.prepare(`
+      select count(*) filter (where state != 'waiting') as looked, count(*) filter (where state = 'waiting') as waiting,
+        count(*) filter (where state = 'failed') as failed from vault_parts where item = ?
+    `).get(item.id) as { looked: number; waiting: number; failed: number };
+    const { pieces, blind } = this.db.prepare(
+      "select count(*) as pieces, count(*) filter (where vector is null) as blind from vault_pieces where item = ?",
+    ).get(item.id) as { pieces: number; blind: number };
+    return { looked, waiting, failed, pieces, blind: this.meaning ? blind : 0 };
+  }
+
+  write(item: string, part: number | null, source: Source, found: Piece[]) {
+    if (part !== null) this.#erase("item = ? and part = ?", item, part);
+    const { name } = this.get(item)!;
+    const add = this.db.prepare(
+      "insert into vault_pieces (item, part, place, source, title, text) values (?, ?, ?, ?, ?, ?) returning id",
+    );
+    const words = this.db.prepare("insert into vault_words (rowid, text, name) values (?, ?, ?)");
+    this.db.exec("begin");
+    for (const { place, title, text } of found) {
+      const { id } = add.get(item, part, place, source, title, text) as { id: number };
+      words.run(id, `${title}\n${text}`, name);
+    }
+    this.db.exec("commit");
+  }
+  #erase(where: string, ...values: (string | number)[]) {
+    this.db.prepare(`delete from vault_words where rowid in (select id from vault_pieces where ${where})`)
+      .run(...values);
+    this.db.prepare(`delete from vault_pieces where ${where}`).run(...values);
+    this.#vectors = undefined;
+  }
+  /** What has been understood of it, in order. */
+  texts(item: Item) {
+    return this.db.prepare(
+      "select place, source, title, text from vault_pieces where item = ? order by place, source = 'text' desc, id",
+    ).all(item.id) as unknown as (Piece & { source: Source })[];
+  }
+  fail({ id, parts }: Item, problem: string) {
+    this.db.prepare("update vault set problem = ?, parts = ? where id = ?").run(problem, parts ?? 0, id);
+    this.#skip(id);
+  }
+  /** Nobody is going to bring what is missing. */
+  #skip(id: string) {
+    const mark = this.db.prepare(
+      "insert into vault_parts (item, n, start, state) values (?, ?, 0, 'failed')",
+    );
+    for (const n of this.missing(this.get(id)!)) mark.run(id, n);
+  }
+  describe = (id: string, about: string) =>
+    this.db.prepare("update vault set about = ? where id = ?").run(about, id);
+
+  /** Gives their vector to some of the pieces that do not have it. Says whether there are more. */
+  async index(most = 16): Promise<boolean> {
+    const blind = this.db.prepare(`
+      select p.id, p.title, p.text, v.name from vault_pieces p join vault v on v.id = p.item
+      where p.vector is null order by v.at desc, p.id limit ?
+    `).all(most) as { id: number; title: string; text: string; name: string }[];
+    if (!blind.length) return false;
+    const vectors = await this.#embed(
+      blind.map((p) => `title: ${[p.name, p.title].filter(Boolean).join(" > ")} | text: ${p.text}`),
+      "1m",
+    );
+    if (!vectors) return false;
+    const save = this.db.prepare("update vault_pieces set vector = ? where id = ?");
+    this.db.exec("begin");
+    blind.forEach(({ id }, i) => save.run(new Uint8Array(Float32Array.from(vectors[i]).buffer), id));
+    this.db.exec("commit");
+    this.#vectors = undefined;
+    return blind.length === most;
+  }
+
+  /** Null if there is nobody to do it. It does not use the graphics card, so nobody has to leave to make room for it. */
+  async #embed(input: string[], keep: string): Promise<number[][] | null> {
+    try {
+      const vectors = await this.ollama.embed(this.embeds.ollama, input, keep);
+      this.meaning = true;
+      return vectors;
+    } catch (error) {
+      if (!(error instanceof OllamaError)) throw error;
+      if (error.kind === "missing") this.meaning = false;
+      return null;
+    }
+  }
+
+  #all() {
+    if (this.#vectors) return this.#vectors;
+    const rows = this.db.prepare("select id, vector from vault_pieces where vector is not null").all() as {
+      id: number;
+      vector: Uint8Array;
+    }[];
+    const size = (rows[0]?.vector.length ?? 0) / 4;
+    const all = new Float32Array(rows.length * size), bytes = new Uint8Array(all.buffer);
+    rows.forEach((r, i) => bytes.set(r.vector, i * size * 4));
+    return this.#vectors = { ids: rows.map((r) => r.id), all, size };
+  }
+
+  /** The nearest first, with how near each one is. */
+  async #byMeaning(question: string, own: Set<number> | null): Promise<[id: number, near: number][]> {
+    const { ids, all, size } = this.#all();
+    if (!ids.length) return [];
+    const [wanted] = await this.#embed([`task: search result | query: ${question.slice(0, 2_000)}`], "20s") ??
+      [];
+    if (wanted?.length !== size) return [];
+    const found = ids.map((id, i): [number, number] => {
+      let sum = 0;
+      for (let j = 0, at = i * size; j < size; j++, at++) sum += all[at] * wanted[j];
+      return [id, sum];
+    });
+    return (own ? found.filter(([id]) => own.has(id)) : found).sort((a, b) => b[1] - a[1]).slice(0, 50);
+  }
+  #byWords(question: string, own: Set<number> | null): number[] {
+    const words = [...new Set(plain(question).match(/[\p{L}\p{N}_]+/gu))]
+      .filter((w) => w.length > 1 && !EMPTY.has(w))
+      // Without its ending, so that the plural finds the singular.
+      .map((w) => w.length > 5 && !/\d/.test(w) ? `"${w.slice(0, -2)}"*` : `"${w}"`);
+    if (!words.length) return [];
+    return this.db.prepare(
+      "select rowid as id from vault_words where vault_words match ? order by bm25(vault_words, 1, 2) limit 50",
+    )
+      .all(words.join(" OR ")).map((r) => r.id as number).filter((id) => !own || own.has(id));
+  }
+
+  async search(question: string, most = 8, only?: Item): Promise<Found[]> {
+    const own = only
+      ? new Set(
+        this.db.prepare("select id from vault_pieces where item = ?").all(only.id).map((r) => r.id as number),
+      )
+      : null;
+    const near = await this.#byMeaning(question, own), words = this.#byWords(question, own);
+    const chosen = new Map(near.slice(0, words.length ? most - BY_WORDS : most));
+    for (const id of words) {
+      if (chosen.size >= most) break;
+      if (!chosen.has(id)) chosen.set(id, near.find((n) => n[0] === id)?.[1] ?? 0);
+    }
+    for (const [id, how] of near) {
+      if (chosen.size >= most) break;
+      chosen.set(id, how);
+    }
+    const about = this.db.prepare(
+      "select v.id, v.name, p.place, p.title, p.text from vault_pieces p join vault v on v.id = p.item where p.id = ?",
+    );
+    return [...chosen].map(([id, near]) => {
+      const { title, ...found } = about.get(id) as { title: string } & Omit<Found, "near">;
+      return { ...found, text: title ? `${title}\n${found.text}` : found.text, near };
+    });
+  }
+
+  /** The files that seem to have something to do with this, if any. */
+  async near(question: string): Promise<string[]> {
+    if (this.empty || !this.meaning || !question.trim()) return [];
+    const near = (await this.#byMeaning(question, null)).filter(([, how]) => how >= NEAR).slice(0, 8);
+    const name = this.db.prepare(
+      "select v.name from vault_pieces p join vault v on v.id = p.item where p.id = ?",
+    );
+    return [...new Set(near.map(([id]) => name.get(id)!.name as string))];
+  }
+
+  /** Its text in order, from a page, a line or a second on. `next` is where it goes on. */
+  open(item: Item, from = 0, most = LETTERS): { text: string; next?: number } {
+    const all = this.db.prepare(`
+      select place, source, title, text from vault_pieces where item = ? and place >= ?
+      order by place, source = 'text' desc, id
+    `).all(item.id, from) as unknown as (Piece & { source: Source })[];
+    const text: string[] = [];
+    let size = 0, last = -1;
+    for (const piece of all) {
+      if (size > most && piece.place !== last) return { text: text.join("\n\n"), next: piece.place };
+      const head = piece.place === last ? "" : `[${placeOf(item.name, piece.place)}]\n`;
+      const seen = piece.source === "seen" && kindOf(item.name) === "pdf" ? "(What is seen in it) " : "";
+      text.push(head + seen + piece.text);
+      size += piece.text.length;
+      last = piece.place;
+    }
+    return { text: text.join("\n\n") };
+  }
+
+  /** What there is, to tell a model. The last ones, if they are many. */
+  tell(most = 40): string {
+    const all = this.list().filter((i) => this.progress(i).pieces);
+    const lines = all.slice(0, most).map((i) => `- ${i.name}${i.about ? `: ${i.about}` : ""}`);
+    if (all.length > most) lines.push(`- y ${all.length - most} más`);
+    return lines.join("\n");
+  }
+}
+
+export function placeOf(name: string, place: number): string {
+  const kind = kindOf(name);
+  if (kind === "pdf") return `page ${place}`;
+  if (kind === "sound") return `minute ${Math.floor(place / 60)}:${`${place % 60}`.padStart(2, "0")}`;
+  return kind === "image" ? "picture" : `line ${place}`;
+}
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+/** They are everywhere, so they do not help to find anything. */
+const EMPTY = new Set(
+  plain(
+    "a al algo ante como con cual cuales cuando cuanto cuanta cuantos cuantas de del desde donde e el ella en entre era es esta este esto fue ha hace hacer han hasta hay la las le les lo los mas me mi mis mucho muy no nos o para pero por porque puede puedo que quien se ser si sin sobre son su sus tan tengo tiene tienen un una unos unas y ya yo the of to and in is it for on what when where who how are was were my your do does did",
+  ).split(" "),
+);
+
+/** The worker keeps the bytes it is given, so it has to be a copy. */
+async function open(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<Document> {
+  const extension = name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? "";
+  return await read<Document>({
+    kind: ["pdf", "docx", "xlsx"].includes(extension) ? extension : "text",
+    bytes,
+  });
+}

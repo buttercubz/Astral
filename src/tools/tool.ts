@@ -33,6 +33,8 @@ export interface Outcome {
   target?: string;
   pages?: { title: string; url: string }[];
   file?: { id: string; name: string; size: number };
+  /** What it is taken from in the vault. `place` is a page, a second or a line. */
+  found?: { id: string; name: string; place: number }[];
   /** The lines that it shows of a document, and the documents where it has looked for something. */
   read?: Seen;
   searched?: string[];

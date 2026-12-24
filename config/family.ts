@@ -94,6 +94,8 @@ export interface Family {
     usual: PainterName;
     models: Record<PainterName, PaintingModel>;
   };
+  /** Who gets the vault ready: `embeds` turns each text into what it means, and `looks` at pages and pictures. */
+  vault: { embeds: { ollama: string }; looks: string };
   /** How many models Ollama keeps at the same time: its `OLLAMA_MAX_LOADED_MODELS`, which is 3 unless it is changed. */
   mostLoaded: number;
   /** To talk out loud. They are in Ollama, but they are not models of the family: they only hear and speak. */
@@ -164,6 +166,9 @@ export const family: Family = {
     },
   },
 
+  // Measured with 36 questions in Spanish asked with other words than the text: it finds 32, and the words alone 12.
+  vault: { embeds: { ollama: "embeddinggemma" }, looks: "astral-lupus" },
+
   mostLoaded: 3,
   // Measured in the M1 Max, once loaded and working.
   voice: {
@@ -192,7 +197,16 @@ export const family: Family = {
       },
       // Without thinking it says that it has looked when it has not: it searched 3 times out of 20, and 12 of 12 thinking.
       effortWithTools: "medium",
-      tools: ["web_search", "web_fetch", "list_files", "read_file", "search_files", "device_status"],
+      tools: [
+        "web_search",
+        "web_fetch",
+        "list_files",
+        "read_file",
+        "search_files",
+        "search_vault",
+        "open_vault",
+        "device_status",
+      ],
       compact: { after: 6_000, before: 8_000, keep: 2_000 },
     },
     "astral-lupus": {

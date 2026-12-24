@@ -188,6 +188,8 @@ export interface Seen {
   paints?: boolean;
   /** The user wants it to look at the internet. */
   searches?: boolean;
+  /** There is something about it in the vault, which has to be read and understood. */
+  vault?: boolean;
   /** There is one to change, attached or made before. */
   picture?: boolean;
 }
@@ -210,6 +212,7 @@ export function choose(
     tokens,
     before = 0,
     files = false,
+    vault = false,
     draco = false,
     paints = false,
     picture = false,
@@ -252,6 +255,7 @@ export function choose(
   }
   if (request?.todays_internet) atLeast(2, "internet");
   if (files) atLeast(2, "document");
+  if (vault) atLeast(2, "vault");
   if (messages.some((m) => m.images)) atLeast(2, "image");
   if (tokens > LONG_TOKENS) atLeast(2, "long text");
   atLeast(before, "same conversation");

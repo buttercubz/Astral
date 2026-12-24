@@ -24,6 +24,8 @@ export class Scheduler {
   /** The ones that are needed at any moment, so they are the last to leave. */
   held: string[] = [];
   #background: { stop: AbortController; done: Promise<void> } | undefined;
+  /** When somebody was last answered. */
+  #lastAt = -Infinity;
 
   constructor(
     readonly family: Family,
@@ -52,7 +54,11 @@ export class Scheduler {
       });
     }
     this.#busy = true;
-    return this.#ending();
+    const end = this.#ending();
+    return () => {
+      this.#lastAt = Date.now();
+      end();
+    };
   }
 
   /** If somebody is ahead it does not even start. */
@@ -73,6 +79,9 @@ export class Scheduler {
     this.#background?.stop.abort(new DOMException("Not needed now", "AbortError"));
     await this.#background?.done;
   }
+
+  /** How long nobody has asked for anything. */
+  quietMs = () => Date.now() - this.#lastAt;
 
   status() {
     return { busy: this.#busy, background: !!this.#background, waiting: this.#waiting.length };
