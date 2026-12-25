@@ -476,7 +476,7 @@ function report({ question, language }: Order, parts: string[], notes: Note[][])
 - Everything you say as a fact comes from the notes. If something that matters is missing, say that it was not found. If you add something you know or work out from them, say so.
 - Say what a source says, with its figure, and not only that it mentions it. If it is worth less than others, say that too.
 - If two sources do not agree, give both, say which one is more to be trusted and why: the manual of the maker counts more than a forum or a shop.
-- Look at what each source is before saying who says it: the manual of the maker, an owner in a forum, a shop, another page. That a manual explains how to look for a fault does not mean that it happens often, or that owners complain about it.
+- Look at what each source is before saying who says it: the manual of the maker, an owner in a forum, a shop, another page. Only a manual that the user has, or the site of the maker, is official: another page that says it copies the manual is that page, and you name it. That a manual explains how to look for a fault does not mean that it happens often, or that owners complain about it.
 - If a note is about another model or year than the one asked for, do not use it as if it were about that one.
 - Do not write a list of sources: it is added after yours.${
       empty.length ? `\n- End with a heading for what was not found.` : ""
