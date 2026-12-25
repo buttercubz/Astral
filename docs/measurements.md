@@ -66,8 +66,9 @@ Seven questions about motorcycles with the workshop manuals in the vault, on the
 | Which spark plug, and its gap | 2 | 2 min 55 s | right, and it says that a page gives another gap |
 | The pressure of a turbo that it does not have | 1 | 1 min 13 s | it does not invent it, and says that there is none |
 | Whether a piston fits another model, with its part numbers | 3 | 3 min 32 s | right |
-| When the valves are due in three models, and what each one costs | 4 | 5 min 14 s | the intervals right, the costs not found |
+| When the valves are due in three models, and which one costs more | 6 | 5 min 21 s | the intervals right, some prices, and it says that they are not enough to tell |
 | Why it stalls, in what order to look, and what to measure | 4 | 4 min 33 s | the figures of the manual right |
+| Which of four to travel with, in power, weight, tank, faults and price | 4 | 7 min 34 s | what is in the manuals right, and it chooses one. For one of them it only found prices of Europe |
 
 Half of the time goes in what it thinks before writing. Without thinking the first one takes 32 s and says the same, but it goes on for longer than it is asked. Each part costs between 0.8 and 1 cent of a dollar in searches and pages.
 
