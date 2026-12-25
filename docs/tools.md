@@ -57,7 +57,7 @@ For a question that is not answered with one search. It is Astral that leads it,
 
 **What is in the vault does not go out.** The searches are written before the vault is opened, by a call that is only given what the user has written: neither the vault, nor what was answered before. After that nobody can change them, and only addresses that a search has given are opened. There is a test for it.
 
-Asking for the same again does not go out to the internet: what changes, like the prices, is good for a day, and the rest for 30. The one that writes the searches says which is which.
+Asking for the same again does not go out to the internet: what changes, like the prices, is good for a day, and the rest for 30. The one that writes the searches says which is which. The notes that were taken from a page are kept too, so it is not read again for the same question. The ones of the vault are not.
 
 A page that fails does not end it, and without internet it goes on with the vault and says so. After 25 minutes it writes with what it has. It does not look at attached files: for that they have to be in the vault.
 

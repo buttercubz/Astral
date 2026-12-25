@@ -176,13 +176,19 @@ test("without internet it uses the vault and says so, and without either it does
 });
 
 test("the same research again does not go out, and only what changes is asked for the next day", async (a) => {
-  const { ask, exa, astral } = a;
+  const { ask, exa, astral, fake, keep } = a;
   const out = () => exa.asked.splice(0).map((b) => b.query ?? b.urls[0]);
   const page = "https://deno.com/blog/v3";
+  await keep("car.md", CAR);
+  const readings = () => fake.chats.splice(0).filter((c) => c.format?.properties?.notes).length;
   await ask(true);
   assertEquals(out(), ["car insurance price", page, "Deno 3 news"], "a page is read once");
+  assert(readings() > 4);
   const again = await ask(true);
   assertEquals(out(), []);
+  assertEquals(readings(), 1, "only the vault is read again: what it says does not go to what is kept");
+  const all = JSON.stringify(astral.web.kept!.db.prepare("select * from web_kept").all());
+  assert(!all.includes("SECRET") && all.includes("Deno 3 is out"));
   const web = again.astral.tools.filter((t: Any) => t.name.startsWith("web_"));
   assert(web.length === 4 && web.every((t: Any) => t.kept && t.pages.length), "and it is told");
   // As if a day had gone by.

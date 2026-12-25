@@ -37,6 +37,9 @@ export class Kept {
   page = <T extends { text: string }>(url: string, within: number, ask: () => Promise<T>) =>
     this.#or(`page ${url.replace(/#.*$/, "")}`, within, ask, (page) => !!page.text.trim());
 
+  /** What a model took from it. From the same pages and for the same question, reading them again would give the same. */
+  notes = <T>(asked: string, ask: () => Promise<T>) => this.#or(`notes ${asked}`, MONTH, ask, () => true);
+
   /** What there is, if it is recent enough, or what comes from asking. An empty answer may be bad luck, and is not kept. */
   async #or<T>(
     what: string,
