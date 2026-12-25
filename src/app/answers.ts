@@ -153,7 +153,7 @@ export class Answers {
             extra.steps = [...others, step];
           }
         } else if (piece.type === "end") {
-          const { reason, usage, compacted, limit, read } = piece;
+          const { reason, usage, compacted, limit, read, plan } = piece;
           Object.assign(extra, {
             end: reason,
             tokens: usage.promptTokens + usage.completionTokens,
@@ -161,6 +161,7 @@ export class Answers {
             compacted,
             limit,
             read: read?.length ? read : undefined,
+            plan,
           });
           thought();
           save(); // whoever hears that it has ended may ask for it

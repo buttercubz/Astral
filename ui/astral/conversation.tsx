@@ -9,6 +9,7 @@ import {
   Pencil,
   RotateCcw,
   Shuffle,
+  Telescope,
   WandSparkles,
 } from "lucide-react";
 import { memo, useMemo, useRef, useState } from "react";
@@ -47,6 +48,7 @@ import { Markdown } from "./markdown.tsx";
 import type { Part } from "./needs.tsx";
 import { ModelOptions, nameOf } from "./picks.tsx";
 import { Painting, Picture } from "./pictures.tsx";
+import { Plan } from "./research.tsx";
 import type { Say, Strings } from "./strings.ts";
 import {
   Button,
@@ -187,8 +189,8 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
 }) {
   const say = useSay();
   const [draft, setDraft] = useState<string | null>(null);
-  const { files = [], make, search, vault } = message.extra;
-  const Asks = make ? lookOf(make).icon : search ? Globe : undefined;
+  const { files = [], make, search, vault, research } = message.extra;
+  const Asks = make ? lookOf(make).icon : research ? Telescope : search ? Globe : undefined;
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!draft?.trim() || busy || saving) return;
@@ -223,7 +225,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
         {Asks && (
           <p className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Asks strokeWidth={1.75} className="size-4" />
-            {say(make ? lookOf(make).chip : "webTitle")}
+            {say(make ? lookOf(make).chip : research ? "researchTitle" : "webTitle")}
           </p>
         )}
         {vault && (
@@ -350,6 +352,7 @@ function reason(say: Say, why?: string): string {
     browse: "whyBrowse",
     internet: "whyInternet",
     vault: "whyVault",
+    research: "whyResearch",
     "too long for the small one": "whyRelayed",
   };
   const [, kind, level] = why.match(/^(\w+), difficulty (\d)$/) ?? [];
@@ -433,7 +436,7 @@ const Answered = memo(function Answered({
           <Activity message={message} live={live} />
           <StreamingResponse
             status={live ? "streaming" : extra.end === "error" ? "error" : "complete"}
-            copyText={message.content || undefined}
+            copyText={!extra.plan && message.content || undefined}
             onRetry={busy ? undefined : () => again(same)}
             announce={false}
             sources={sources}
@@ -454,7 +457,9 @@ const Answered = memo(function Answered({
               </>
             }
           >
-            {message.content && <Markdown text={message.content} live={!!live} />}
+            {!live && extra.plan
+              ? <Plan talk={talk} message={message} busy={busy} />
+              : message.content && <Markdown text={message.content} live={!!live} />}
             {painting?.event === "painting" && (
               <Painting step={painting.step} of={painting.of} like={asked} />
             )}
@@ -627,6 +632,7 @@ const TOOLS: Record<string, Doing> = {
   create_video: ["creatingVideo", "createdVideo"],
   edit_image: ["changingPicture", "changedPicture"],
   search_vault: ["searchingVault", "searchedVault"],
+  plan_research: ["planning", "planned"],
   open_vault: ["opening", "opened"],
   device_status: ["lookingAtDevice", "lookedAtDevice"],
 };

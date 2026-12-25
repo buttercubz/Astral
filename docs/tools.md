@@ -46,6 +46,21 @@ What the user wants Astral to know, for every conversation: PDF, Word, Excel, Ma
 - **If a model also searches the internet**, it is asked not to put anything from the vault in the search. That is an instruction, not a barrier.
 - **In a spoken conversation, the vault is only searched by words:** the three places that Ollama has are taken, and one more model would push out the one that listens.
 
+## Research
+
+For a question that is not answered with one search. It is Astral that leads it, not a model: left to themselves they searched for the first thing they were asked and answered the rest from memory. Each call does one small thing, and what it reads is thrown away once it has taken its notes, so a long research fits in a small context.
+
+1. **The plan.** Lupus splits the question into 2 to 6 parts, and the user can change them.
+2. **The searches.** It writes one for each part.
+3. **Each part**, first in the vault and then on the internet: 5 results, and one or two pages read whole, the first 24,000 characters of each. From each group of texts it takes up to 8 notes, and each one keeps its source. The one that reads is the one that is going to write, if on this machine it reads more than 300 tokens per second, and if not, Lupus.
+4. **The report.** Draco, or the model that the user has chosen, writes it only from the notes. Astral turns its numbers into links, takes out the ones that do not exist and adds the list of sources.
+
+**What is in the vault does not go out.** The searches are written before the vault is opened, by a call that is only given what the user has written: neither the vault, nor what was answered before. After that nobody can change them, and only addresses that a search has given are opened. There is a test for it.
+
+A page that fails does not end it, and without internet it goes on with the vault and says so. After 25 minutes it writes with what it has. It does not look at attached files: for that they have to be in the vault.
+
+What it does not do yet: look again for what was missing, and check each figure of the report against its source. A table inside a PDF from the internet may arrive without its marks, and then what it says cannot be trusted.
+
 ## What they know without asking
 
 In their instructions, the models receive the date, which real model is behind them, what Astral can create at that moment and who develops it. They also receive the machine they run on: model, chip, memory and system. What changes all the time does not go there, because the whole conversation would have to be read again: `device_status` is for that.

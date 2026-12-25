@@ -60,6 +60,8 @@ export interface OllamaChunk {
   done_reason?: string;
   prompt_eval_count?: number;
   prompt_eval_cached_count?: number;
+  /** In nanoseconds, like the other one. */
+  prompt_eval_duration?: number;
   eval_count?: number;
   /** Only writing, without loading or reading. In nanoseconds. */
   eval_duration?: number;

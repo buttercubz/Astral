@@ -460,7 +460,9 @@ export async function compose(astral: Astral, route: Route, talk: Conversation) 
 }
 
 /** For the `x-astral-route` header: without it, debugging is guessing. */
-export function describe({ name, effort, why, base, think }: Route): string {
+export function describe(
+  { name, effort, why, base, think }: Pick<Route, "name" | "effort" | "why" | "base" | "think">,
+): string {
   return `${name}; effort=${effort}; model=${base.ollama}; think=${think}${why ? `; why=${why}` : ""}`;
 }
 

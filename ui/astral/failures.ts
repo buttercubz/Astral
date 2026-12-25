@@ -12,6 +12,10 @@ const KNOWN: Record<string, keyof Strings> = {
   request_too_large: "tooLarge",
   painter_unavailable: "cannotPaint",
   painter_failed: "paintingFailed",
+  research_files: "researchFiles",
+  web_no_key: "researchNowhere",
+  web_bad_key: "researchNowhere",
+  web_no_credit: "researchNowhere",
   closing: "wasClosed",
   internal_error: "internalError",
 };

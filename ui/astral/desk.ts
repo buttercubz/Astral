@@ -81,6 +81,7 @@ export interface Sent {
   make?: Make;
   search?: boolean;
   vault?: string[];
+  research?: boolean;
   recorded?: Omit<Note, "file"> & { sound: Blob };
 }
 /** Written while another one was being answered. It is sent when that one ends, to whom they had chosen by then. */
@@ -574,7 +575,7 @@ class Desk {
     id: string,
     text: string,
     files: File[],
-    { make, search, vault, recorded }: Sent,
+    { make, search, vault, research, recorded }: Sent,
     choice: Choice,
     fresh = false,
   ) {
@@ -599,7 +600,7 @@ class Desk {
       parent: this.talk(id)!.leaf,
       role: "user",
       content: text,
-      extra: { files: stored, make, search, vault, note },
+      extra: { files: stored, make, search, vault, research: research ? "plan" : undefined, note },
       at: now,
     };
     this.#put(id, message);
@@ -661,6 +662,8 @@ class Desk {
     if (this.#busy(talk)) return false;
     // What was recorded does not say this any more.
     const { note: _, voice: __, ...extra } = message.extra;
+    // Nor is the plan for this.
+    if (extra.research) extra.research = "plan";
     const changed = { ...message, id: uuid(), content: text, extra, at: Date.now() };
     try {
       await this.#alone(talk, () => api.saveMessage(talk, changed));
@@ -671,6 +674,20 @@ class Desk {
     this.#put(talk, changed);
     this.answer(talk, changed.id, this.#state.choice).catch((error) => console.error(error));
     return true;
+  }
+
+  /** They have accepted the plan. It stays as the version before, in case they want to come back to it. */
+  async research(talk: string, asked: string, parts: string[]) {
+    const message = this.#state.messages[talk]?.[asked];
+    if (!message || this.#busy(talk)) return;
+    const accepted = { ...message, extra: { ...message.extra, research: parts } };
+    try {
+      await this.#alone(talk, () => api.saveMessage(talk, accepted));
+    } catch {
+      return this.#complain();
+    }
+    this.#put(talk, accepted);
+    this.answer(talk, asked, this.#state.choice).catch((error) => console.error(error));
   }
 
   async answer(
@@ -701,7 +718,7 @@ class Desk {
     this.#put(talk, message);
     this.#change(talk, { leaf: message.id, updated: Date.now() });
 
-    const { make: made, search, vault } = this.#state.messages[talk][parent].extra;
+    const { make: made, search, vault, research } = this.#state.messages[talk][parent].extra;
     const make = made === "video" ? undefined : made; // it was asked for when there were: now a model answers
     if (make && !this.#state.status?.makes?.[make]) {
       const { [talk]: _, ...others } = this.#state.live;
@@ -722,6 +739,7 @@ class Desk {
         space: talk,
         make,
         search,
+        research,
         vault: vault?.length === 0 ? true : vault,
         // And it goes on in the same ones, until they choose others.
         libraries: vault ? undefined : this.#libraries(talk, parent),
@@ -799,7 +817,7 @@ class Desk {
         }
         // It has just come into memory, and somebody else has probably left.
         if (notice.event === "painting" && this.#phase(talk) !== "painting") this.refresh();
-        const phase = notice.event === "routed" ? "reading" : notice.event;
+        const phase = ["routed", "plan"].includes(notice.event) ? "reading" : notice.event as Live["phase"];
         this.#live(talk, { phase, notices: [...this.#state.live[talk].notices, notice] });
         if (notice.event === "loading") setTimeout(() => this.refresh(), notice.seconds * 1000 + 400);
       } else if (piece.type === "reasoning") {
@@ -812,8 +830,8 @@ class Desk {
         update({}, message.content + piece.text);
         spoken?.onText(message.content);
       } else {
-        const { reason: end, tokens, speed, compacted, limit, read } = piece;
-        update({ end, tokens, speed, compacted, limit, read });
+        const { reason: end, tokens, speed, compacted, limit, read, plan } = piece;
+        update({ end, tokens, speed, compacted, limit, read, plan });
       }
     };
     let failures = 0;

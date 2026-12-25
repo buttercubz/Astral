@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   Square,
+  Telescope,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -71,12 +72,21 @@ interface Draft {
   refused: Make | null;
   search: boolean | null;
   vault: string[] | null;
+  research: boolean;
 }
 interface Said {
   text: string;
   recorded: Recorded;
 }
-const EMPTY: Draft = { text: "", added: [], chosen: null, refused: null, search: null, vault: null };
+const EMPTY: Draft = {
+  text: "",
+  added: [],
+  chosen: null,
+  refused: null,
+  search: null,
+  vault: null,
+  research: false,
+};
 
 const KEPT = "astral-drafts";
 /** Only the words. The files would have to be chosen again. */
@@ -135,6 +145,8 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
   const [refused, setRefused] = useState<Make | null>(null);
   /** To look on the internet: chosen, refused when it was understood, or neither. */
   const [search, setSearch] = useState<boolean | null>(null);
+  /** To take the time to find it out, in the vault and on the internet. */
+  const [research, setResearch] = useState(false);
   /** The libraries it has to look in, by their names. None of them is the whole vault, and null is that it is not said. */
   const [vault, setVault] = useState<string[] | null>(null);
   const { items, libraries } = useVault();
@@ -145,14 +157,14 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
   const waiting = open && queue[open] || [];
   const pictures = added.some((a) => a.url);
   const guessed = guess(text, pictures);
-  const kind = chosen ?? (guessed === refused ? null : guessed);
+  const kind = research ? null : chosen ?? (guessed === refused ? null : guessed);
   // To create one from another is to change it.
   const make = kind === "image" && pictures ? "edit" : kind;
   const Icon = make && MAKES[make].icon;
   const blind = !make && pictures && choice.model !== AUTO &&
     !models.find((m) => m.id === choice.model)?.sees;
   const reachable = !!status?.web.key && status.web.credit;
-  const looks = !make && reachable && (search ?? asksToSearch(text));
+  const looks = !make && !research && reachable && (search ?? asksToSearch(text));
   const able = !sending && !blind && !lost && status?.running !== false;
   const written = !!text.trim() || added.length > 0 || shrinking > 0;
   // With nothing written, it sends the ones that were left waiting when something went wrong.
@@ -168,7 +180,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
   };
   const toWrite = () => requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
 
-  const draft: Draft = { text, added, chosen, refused, search, vault };
+  const draft: Draft = { text, added, chosen, refused, search, vault, research };
   const latest = useRef(draft);
   latest.current = draft;
   const put = (draft: Draft) => {
@@ -177,6 +189,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
     setChosen(draft.chosen);
     setRefused(draft.refused);
     setSearch(draft.search);
+    setResearch(!!draft.research); // one kept from before may not have it
     setVault(draft.vault);
   };
   // Closing the page, or its window, does not lose what was half written.
@@ -279,11 +292,11 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
     if (!note && !written) return void desk.next(open!);
     if (shrinking) return void (wanted.current = { note });
     const words = [text.trim(), note?.text].filter(Boolean).join("\n\n");
-    const said = note && !chosen ? guess(note.text, pictures) : make;
+    const said = research ? null : note && !chosen ? guess(note.text, pictures) : make;
     setProblem("");
     setSending(true);
     const sent: Draft = { ...draft, text: note ? words : text };
-    const asked = !said && reachable && (search ?? asksToSearch(words));
+    const asked = !said && !research && reachable && (search ?? asksToSearch(words));
     put(EMPTY);
     drafts.current.delete(open);
     const from = open;
@@ -293,6 +306,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
       await desk.send(words, added.map((a) => a.file), {
         make: kind,
         search: asked || undefined,
+        research: research || undefined,
         vault: said ? undefined : sent.vault ?? undefined,
         recorded: note?.recorded,
       });
@@ -320,6 +334,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
     setAdded((all) => [...back.files.map(adding), ...all]);
     setChosen(back.make ?? null);
     setSearch(back.search ?? null);
+    setResearch(!!back.research);
     setVault(back.vault ?? null);
     toWrite();
   };
@@ -537,6 +552,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
                       if (!there && status && (kind === "image" || kind === "edit")) return needsPainter();
                       setChosen(kind);
                       setSearch(false);
+                      setResearch(false);
                       // There is nothing to change without one.
                       if (kind === "edit" && !pictures) {
                         input.current?.click();
@@ -562,11 +578,25 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
                   setChosen(null);
                   setRefused(guessed);
                   setSearch(true);
+                  setResearch(false);
                   requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
                 }}
               >
                 <Globe strokeWidth={1.75} className="size-4" />
                 {say("internet")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (!reachable && !items.length) return onInternet();
+                  setChosen(null);
+                  setRefused(guessed);
+                  setSearch(null);
+                  setResearch(true);
+                  requestAnimationFrame(() => area.current?.focus({ preventScroll: true }));
+                }}
+              >
+                <Telescope strokeWidth={1.75} className="size-4" />
+                {say("research")}
               </DropdownMenuItem>
               {libraries.length > 0
                 ? (
@@ -634,6 +664,15 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
                   setRefused(guessed);
                   setChosen(null);
                 }}
+              />
+            )}
+            {research && (
+              <Chip
+                key="research"
+                icon={Telescope}
+                words={say("researchTitle")}
+                understood={false}
+                onRemove={() => setResearch(false)}
               />
             )}
             {looks && (

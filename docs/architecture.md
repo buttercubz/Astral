@@ -30,6 +30,7 @@ flowchart LR
 | `src/agent/` | the loop of a model with tools |
 | `src/tools/` | the tools |
 | `src/files/` | the files of each conversation, reading PDF, Word and Excel, and keeping track of which part the model has seen (`coverage.ts`) |
+| `src/research/` | research: who leads it (`research.ts`), where each fact comes from (`sources.ts`) and what is left half written (`json.ts`) |
 | `src/vault/` | the vault: storing and searching (`vault.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) and understanding which library is named (`named.ts`) |
 | `src/compact/` | the summaries |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |

@@ -42,6 +42,21 @@ export const es: Strings = {
   attach: "Adjuntar imagen",
   attachFile: "Adjuntar archivos",
   internet: "Buscar en internet",
+  research: "Investigar a fondo",
+  researchTitle: "Investigación",
+  planning: "Preparando la investigación",
+  planned: "Investigación preparada",
+  researchPlan: "Esto es lo que voy a averiguar",
+  researchPlanText:
+    "Cámbialo si quieres. Buscaré cada cosa en tu bóveda y en internet, y tarda unos minutos. Nada de tu bóveda sale de aquí.",
+  researchPart: "Parte {n}",
+  researchAdd: "Añadir",
+  researchRemove: "Quitar la parte {n}",
+  researchStart: "Empezar",
+  researchFiles:
+    "Una investigación no mira los archivos adjuntos. Guárdalos en la bóveda y vuelve a preguntar.",
+  researchNowhere: "No hay dónde buscar: la bóveda está vacía y no se puede usar internet.",
+  whyResearch: "Una investigación",
   vault: "Bóveda",
   vaultText:
     "Lo que guardes aquí lo conocen los modelos, y buscan en ello cuando hace falta. No sale de este equipo.",

@@ -20,6 +20,8 @@ export type Notice =
   | { event: "loading"; model: string; seconds: number }
   /** During a `create_image` or an `edit_image`. */
   | Progress
+  /** What a research is going to find out, for the user to change it or accept it. */
+  | { event: "plan"; parts: string[] }
   | ({ event: "tool"; status: "running" | "done" | "failed" } & Omit<Step, "ok">)
   /** For the page, when it comes back to an answer that has already begun. */
   | { event: "so_far"; message: { content: string; extra: Record<string, unknown> } };
@@ -39,6 +41,8 @@ export type Piece =
     /** The documents that it has only seen in part. */
     read?: Part[];
     compacted?: { from: number; to: number; file: string };
+    /** Of a research, when that is all that was asked for. */
+    plan?: string[];
   };
 
 export async function* run(

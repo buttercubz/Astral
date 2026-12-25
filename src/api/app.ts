@@ -7,6 +7,7 @@ import type { Astral } from "../engine/astral.ts";
 import { describe, type Route, route } from "../engine/route.ts";
 import { type Piece, run } from "../engine/run.ts";
 import { AUTO, AUTO_CHOICES } from "../router/auto.ts";
+import { type Study, study } from "../research/research.ts";
 import type { Key } from "../store/store.ts";
 import { completion, eventStream } from "./answer.ts";
 import { audioApi } from "./audio.ts";
@@ -24,7 +25,9 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
   const app = new Hono<Env>();
   /** Chooses who answers, and leaves the answer ready to be read. */
   const begin = async (request: ChatRequest, key: Key, id: string, signal: AbortSignal) => {
-    const chosen = await route(astral, request, signal);
+    const chosen = request.astral?.research
+      ? await study(astral, request)
+      : await route(astral, request, signal);
     return { chosen, pieces: measured(chosen, signal, key, id) };
   };
   const page = options && createInterface(astral, options, {
@@ -164,7 +167,7 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
 
   /** Runs it and writes down what it used, however it ends. */
   async function* measured(
-    chosen: Route,
+    chosen: Route | Study,
     signal: AbortSignal,
     key: Key,
     request: string,
@@ -175,7 +178,9 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
     let outcome = "client_closed";
     let said = false;
     try {
-      for await (const piece of run(astral, chosen, signal, () => turnAt = Date.now())) {
+      const onTurn = () => void (turnAt = Date.now());
+      const pieces = "pieces" in chosen ? chosen.pieces(signal, onTurn) : run(astral, chosen, signal, onTurn);
+      for await (const piece of pieces) {
         if (piece.type === "content") said ||= !!piece.text.trim();
         if (piece.type === "end") [end, outcome] = [piece, piece.reason];
         if (outcome === "length" && !said && chosen.relay) {

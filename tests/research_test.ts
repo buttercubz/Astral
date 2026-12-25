@@ -1,0 +1,231 @@
+/** A research: its plan, where it looks, what never leaves this machine, and where each fact comes from. */
+
+import { assert, assertEquals, assertMatch } from "@std/assert";
+import { closed, NOTHING_MORE } from "../src/research/json.ts";
+import { Citations, Sources } from "../src/research/sources.ts";
+import { Clerk } from "../src/vault/clerk.ts";
+import { start, until } from "./helpers.ts";
+
+// deno-lint-ignore no-explicit-any
+type Any = any;
+type All = Awaited<ReturnType<typeof start>> & {
+  ask: (research: unknown, more?: Any) => Promise<Any>;
+  keep: (name: string, text: string) => Promise<void>;
+};
+const QUESTION = "How much is my car insurance, and what is new in Deno 3?";
+/** Only the vault knows it. */
+const SECRET = "SECRET-88-1234";
+const CAR = `# Insurance of the car\n\nThe insurance of the car costs 412 euros. Policy ${SECRET}.\n`;
+
+const test = (name: string, run: (a: All) => Promise<void>) =>
+  Deno.test(name, async () => {
+    const all = await start(), { vault, family, ollama, scheduler, catalog } = all.astral;
+    const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+    const keep = async (name: string, text: string) => {
+      await vault.add(name, new TextEncoder().encode(text));
+      await clerk.work();
+    };
+    // It takes note of everything it is given, and asks to read the first page whole.
+    all.fake.notes = (asked) => ({
+      notes: [...asked.matchAll(/^\[Text (\d+): .*\]\n([^\n]+(?:\n+[^[\n]+)?)/gm)].map(([, n, text]) => ({
+        fact: text.replace(/\s+/g, " "),
+        text: +n,
+      })),
+      read: [1],
+    });
+    const ask = async (research: unknown, more: Any = {}) => {
+      const { astral, ...rest } = more;
+      const body = { model: "astral-auto", messages: [{ role: "user", content: QUESTION }], ...rest };
+      return await (await all.post({ ...body, astral: { research, ...astral } })).json();
+    };
+    try {
+      await run({ ...all, ask, keep });
+    } finally {
+      await all.close();
+    }
+  });
+const looked = (events: string[]) => events.filter((e) => e.startsWith("web_"));
+const steps = (answer: Any) =>
+  answer.astral.tools.map((s: Any) => [s.name, s.status ?? (s.ok ? "done" : "failed")].join(" "));
+
+test("the plan comes alone, and nothing is looked for yet", async ({ ask, fake, exa, keep }) => {
+  await keep("car.md", CAR);
+  const answer = await ask("plan");
+  assertEquals(answer.astral.plan, fake.parts);
+  assertEquals(answer.choices[0].finish_reason, "stop");
+  assertMatch(answer.choices[0].message.content, /^1\. How much is the car insurance\?\n2\. /);
+  assertEquals([looked(fake.events), exa.asked], [[], []]);
+  assert(fake.chats.every((c) => c.model === "gemma4:26b"), "Draco is not needed for that");
+});
+
+test("each part is looked for in the vault and outside, and the report says where from", async (a) => {
+  const { ask, fake, keep } = a;
+  await keep("car.md", CAR);
+  fake.script = [{ content: "It costs 412 euros [1], and Deno 3 is out [2][3], they say [99]." }];
+  const answer = await ask(true);
+  assertEquals(
+    looked(fake.events),
+    [
+      "web_search car insurance price",
+      "web_fetch https://deno.com/blog/v3",
+      "web_search Deno 3 news",
+    ],
+    "a page is opened once",
+  );
+  const { content } = answer.choices[0].message;
+  assertMatch(
+    content,
+    /^It costs 412 euros \[1\], and Deno 3 is out \[\[2\]\]\(https:\/\/deno.com\/blog\/v3\), they say\./,
+  );
+  assertMatch(
+    content,
+    /## Sources\n\n1\. car\.md, line \d+\n2\. \[Deno 3\]\(https:\/\/deno\.com\/blog\/v3\)\n$/,
+  );
+  assertEquals(answer.model, "astral-draco");
+  const written = fake.chats.at(-1);
+  assertEquals([written.model, written.format], ["muse-glimmer-1.5", undefined]);
+  assertMatch(written.messages.at(-1).content, /The user's own document: car\.md[\s\S]*deno\.com: Deno 3/);
+});
+
+test("the best one reads, unless it is slow in this machine", async ({ ask, fake }) => {
+  const readers =
+    () => [...new Set(fake.chats.filter((c) => c.format?.properties?.notes).map((c) => c.model))];
+  await ask(true);
+  assertEquals(readers(), ["muse-glimmer-1.5"]);
+  // Some 5,000 tokens in 25 seconds.
+  fake.readingMs = 25_000;
+  fake.chats = [];
+  await ask(true, { messages: [{ role: "user", content: `${QUESTION} ${"word ".repeat(4_000)}` }] });
+  fake.chats = [];
+  await ask(true);
+  assertEquals(readers(), ["gemma4:26b"], "it is remembered");
+});
+
+test("nothing of the vault goes out", async ({ ask, exa, fake, keep }) => {
+  await keep("car.md", CAR);
+  // The worst case: the model says what it has just read at every chance it has.
+  const read = () => fake.chats.some((c) => JSON.stringify(c.messages).includes(SECRET));
+  await ask(true, {
+    messages: [
+      { role: "user", content: "What is my policy?" },
+      { role: "assistant", content: `It is ${SECRET}.` },
+      { role: "user", content: QUESTION },
+    ],
+  });
+  assert(read(), "it has been read here");
+  assert(exa.asked.length > 1, "and it has looked outside");
+  assert(!JSON.stringify(exa.asked).includes("SECRET"));
+  // The one that writes the searches does not even see it, nor what was answered before.
+  const asks = fake.chats.filter((c) => c.format?.properties?.searches || c.format?.properties?.parts);
+  assertEquals(asks.length, 2);
+  assert(!JSON.stringify(asks).includes("SECRET"));
+  assert(fake.chats.indexOf(asks[1]) < fake.chats.findIndex((c) => c.format?.properties?.notes));
+});
+
+test("the accepted parts are the ones that are done", async ({ ask, fake, exa }) => {
+  fake.searches = ["only one"];
+  const answer = await ask(["What does it cost?", "And the other thing?"]);
+  assert(!fake.chats.some((c) => c.format?.properties?.parts), "there is no other plan");
+  assertEquals(exa.asked.filter((a) => a.query).map((a) => a.query), ["only one", "And the other thing?"]);
+  assertEquals(answer.astral.plan, undefined);
+  for (const wrong of [[], ["x"], Array(9).fill("a part"), "other", false]) {
+    assertEquals((await ask(wrong)).error.code, "invalid_value", JSON.stringify(wrong));
+  }
+});
+
+test("without internet it uses the vault and says so, and without either it does not begin", async (a) => {
+  const { ask, vault, keep, exa } = a;
+  vault.key = undefined;
+  assertEquals((await ask(true)).error.code, "web_no_key");
+  await keep("car.md", CAR);
+  const answer = await ask(true);
+  assertEquals(steps(answer), [
+    "plan_research done",
+    "web_search failed",
+    "search_vault done",
+    "search_vault done",
+  ]);
+  assertEquals(exa.asked, []);
+});
+
+test("something that fails on the way does not end it", async ({ ask, exa }) => {
+  exa.results = [{ title: "Broken", url: "https://roto.com/a", text: "Something is new in Deno 3." }];
+  const answer = await ask(true);
+  assertEquals(answer.choices[0].finish_reason, "stop");
+  assertEquals(steps(answer).filter((s: string) => s === "web_fetch failed").length, 2);
+  exa.credit = false;
+  const poor = await ask(true);
+  assertEquals(
+    steps(poor).filter((s: string) => s.startsWith("web_")),
+    ["web_search failed"],
+    "it asks once",
+  );
+});
+
+test("what cannot go together is refused", async ({ ask }) => {
+  assertEquals((await ask(true, { astral: { make: "image" } })).error.param, "astral.make");
+  assertEquals((await ask(true, { astral: { search: true } })).error.param, "astral.search");
+  assertEquals((await ask(true, { model: "astral-nobody" })).error.code, "model_not_found");
+  const content = [{ type: "text", text: QUESTION }, {
+    type: "image_url",
+    image_url: { url: "data:image/png;base64,iVBORw0KGgo=" },
+  }];
+  assertEquals((await ask(true, { messages: [{ role: "user", content }] })).error.code, "research_files");
+});
+
+test("whoever leaves does not leave the model busy", async ({ url, key, fake, astral }) => {
+  const stop = new AbortController();
+  // It leaves while the notes are being taken.
+  fake.notes = () => {
+    stop.abort();
+    return { notes: [] };
+  };
+  const messages = [{ role: "user", content: QUESTION }];
+  const asked = fetch(`${url}/v1/chat/completions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model: "astral-auto", messages, astral: { research: true } }),
+    signal: stop.signal,
+  }).catch(() => "left");
+  assertEquals(await asked, "left");
+  await until(() => !astral.scheduler.status().busy);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert(fake.chats.every((c) => c.format), "nobody is going to read the report");
+});
+
+Deno.test("the numbers become links as they arrive, and are counted as they are used", () => {
+  const sources = new Sources();
+  const manual = { kind: "vault", id: "a", title: "Manual.pdf" } as const;
+  sources.of({ ...manual, place: 12 });
+  sources.of({ kind: "web", title: "Shop [new]", url: "https://shop.com/a_(b)" });
+  sources.of({ ...manual, place: 40 });
+  assertEquals(sources.of({ ...manual, place: 12 }).n, 1);
+  const c = new Citations(sources, "es");
+  const text = ["It is so [", "3", "], and [2", ", 1] [", "7][x] [1](https://a.com) [ ] v[0]"].map((t) =>
+    c.take(t)
+  );
+  assertEquals(
+    text.join("") + c.end(),
+    `It is so [1], and [[2]](https://shop.com/a_%28b%29)[3][x] [1](https://a.com) [ ] v
+
+## Fuentes
+
+1. Manual.pdf, página 40
+2. [Shop new](https://shop.com/a_%28b%29)
+3. Manual.pdf, página 12
+`,
+  );
+  assertEquals(new Citations(sources, "en").end(), "", "without any there is no list");
+});
+
+Deno.test("what a model leaves half done is used as far as it goes", () => {
+  const read = (json: string) => [...closed(json)][0];
+  const one = '{"notes": [{"text": 1, "fact": "5 [Nm] \\"dry\\""';
+  const note = { text: 1, fact: '5 [Nm] "dry"' };
+  assertEquals(read(`${one}}], "read": []}`), { notes: [note], read: [] });
+  assertEquals(read(`${one}   \n   `), { notes: [note] }, "only spaces from there on");
+  assertEquals(read(`${one}},  `), { notes: [note] });
+  assertEquals(read(`${one}}, {"text": 2, "fact": "it was in the mid`), { notes: [note] }, "cut in a word");
+  assertEquals([...closed("I cannot do that")], []);
+  assert(NOTHING_MORE.test(one + " \n".repeat(20)) && !NOTHING_MORE.test(one + "\n        "));
+});

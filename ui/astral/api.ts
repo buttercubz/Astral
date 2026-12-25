@@ -182,6 +182,10 @@ export interface Extra {
   search?: boolean;
   /** And in the vault: only in these libraries, or in all of it if there is none. */
   vault?: string[];
+  /** To take the time to find it out: first only the plan, and then the parts they have accepted. */
+  research?: "plan" | string[];
+  /** In an answer: what it would find out, waiting for them to say yes. */
+  plan?: string[];
   cannot?: Made;
   files?: StoredFile[];
   steps?: Step[];
@@ -317,6 +321,7 @@ export type Notice =
   | { event: "compacting"; model: string }
   | { event: "loading"; model: string; seconds: number }
   | { event: "painting"; step: number; of: number }
+  | { event: "plan"; parts: string[] }
   | ({ event: "tool" } & Step)
   /** Coming back to an answer that has already begun: everything there is until now. */
   | { event: "so_far"; message: Pick<Message, "content" | "extra"> };
@@ -473,6 +478,7 @@ export type Piece =
     compacted?: Extra["compacted"];
     limit?: Extra["limit"];
     read?: Extra["read"];
+    plan?: Extra["plan"];
   };
 
 type Content =
@@ -490,6 +496,7 @@ export interface ChatRequest {
     make?: Make;
     search?: boolean;
     vault?: true | string[];
+    research?: "plan" | string[];
     /** Where to look, if it does. */
     libraries?: string[];
     voice?: string;
@@ -566,8 +573,8 @@ async function* piecesIn(reader: ReadableStreamDefaultReader<string>): AsyncGene
       if (choice?.delta.reasoning) yield { type: "reasoning", text: choice.delta.reasoning };
       if (choice?.delta.content) yield { type: "content", text: choice.delta.content };
       if (choice?.finish_reason) {
-        const { compacted, limit, read, speed } = chunk.astral ?? {};
-        end = { type: "end", reason: choice.finish_reason, compacted, limit, read, speed };
+        const { compacted, limit, read, speed, plan } = chunk.astral ?? {};
+        end = { type: "end", reason: choice.finish_reason, compacted, limit, read, speed, plan };
       }
       if (chunk.usage && end) end.tokens = chunk.usage.total_tokens;
     }

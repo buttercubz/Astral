@@ -44,11 +44,12 @@ Compatible with OpenAI's, at `http://127.0.0.1:8787/v1`. It asks for a key: `Aut
 | `search` | `true` to make the model look on the internet before answering, even if `tools` does not include it. If it cannot, it answers anyway, and the `web_search` step arrives with `ok: false` and its `why` |
 | `vault` | `true` to make the model look in the [vault](tools.md#the-vault) before answering, or a list of library names to make it look only in those. Without this field, it looks if `tools` allows it and the question has to do with what is there |
 | `libraries` | if the model does look in the vault, it looks only in these. This does not force it to look |
+| `research` | take the time to find it out and write a report with its sources. `"plan"` only says into what parts it would split it, a list of 1 to 8 parts does those, and `true` does both at once. See [research](tools.md#research). It cannot go together with `make`, `search`, `voice`, `tools` of your own or `response_format`, nor with attached files |
 | `voice` | `true`, `"en"` or `"es"`: the answer is going to be said out loud. `true` is English |
 | `language` | the language to answer in, unless the user writes in another: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de` or `ja`. Without it, always the one of the user |
 | `events` | when streaming, also report what is happening |
 
-When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, and `found` and `library` if it looked in the vault), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, and `searched` if it searched for words in all of it).
+When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, and `found` and `library` if it looked in the vault), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, `searched` if it searched for words in all of it) and `plan` (the parts of a research, if that is all that was asked for).
 
 ### Events
 
@@ -61,6 +62,7 @@ With `events`, other chunks arrive between those of the answer. They have an emp
 | `loading` | `model` and the `seconds` that it usually takes |
 | `compacting` | `model` |
 | `tool` | `id`, `name`, `target`, `status` (`running`, `done`, `failed`) and, at the end, `file` or `pages` |
+| `plan` | `parts`: what a research is going to find out |
 | `painting` | `step` and `of`. Step 0 is making room and loading |
 
 The last chunk also carries `speed` in `astral`: the tokens per second at which it wrote, counting what it thought.

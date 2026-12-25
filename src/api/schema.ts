@@ -111,6 +111,15 @@ const chatRequest = z.strictObject({
      * it, it is done when there seems to be something about it, or when the message names a library.
      */
     vault: z.union([z.boolean(), z.array(z.string().min(1).max(200)).max(50)]).optional(),
+    /**
+     * Take the time to find it out, in the vault and on the internet, and write a report. With `plan` it only says into
+     * what parts it would split it; with a list, those are the parts.
+     */
+    research: z.union([
+      z.literal(true),
+      z.literal("plan"),
+      z.array(z.string().trim().min(3).max(400)).min(1).max(8),
+    ]).optional(),
     /** If it does look, only in these libraries. */
     libraries: z.array(z.string().min(1).max(200)).max(50).optional(),
     /** The answer is going to be said out loud, in English unless it says another. */

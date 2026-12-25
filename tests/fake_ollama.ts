@@ -85,6 +85,14 @@ export class FakeOllama {
     cut?: boolean;
   }[] = [];
   sorted: unknown = null;
+  /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
+  parts = ["How much is the car insurance?", "What is new in Deno 3?"];
+  searches = ["car insurance price", "Deno 3 news"];
+  notes: (asked: string) => { notes: { fact: string; text: number }[]; read?: number[] } = () => ({
+    notes: [],
+  });
+  /** How long it takes to read what it is given. */
+  readingMs = 0;
   heard = "Hello, Astral.";
   /** Somebody has closed the connection while it was speaking. */
   silenced = false;
@@ -278,7 +286,14 @@ export class FakeOllama {
             const tool_calls = scene.calls?.map(([name, args]) => ({ function: { name, arguments: args } }));
             line({ message: { content: "", tool_calls }, done: false });
             const done_reason = scene.cut ? "length" : "stop";
-            line({ done: true, done_reason, prompt_eval_count: read, eval_count: 7, eval_duration: 14e7 });
+            line({
+              done: true,
+              done_reason,
+              prompt_eval_count: read,
+              prompt_eval_duration: this.readingMs * 1e6,
+              eval_count: 7,
+              eval_duration: 14e7,
+            });
             closed = true;
             free();
             return controller.close();
@@ -289,6 +304,12 @@ export class FakeOllama {
             ? [this.summary(body.messages.length)]
             : body.format?.properties?.main
             ? [JSON.stringify(this.sorted)]
+            : body.format?.properties?.parts
+            ? [JSON.stringify({ parts: this.parts })]
+            : body.format?.properties?.searches
+            ? [JSON.stringify({ searches: this.searches })]
+            : body.format?.properties?.notes
+            ? [JSON.stringify(this.notes(body.messages.at(-1).content))]
             : body.format?.properties?.prompt
             ? [JSON.stringify(this.order)]
             : ["Hello", " there!"];
@@ -303,6 +324,7 @@ export class FakeOllama {
               done: true,
               done_reason,
               prompt_eval_count: read,
+              prompt_eval_duration: this.readingMs * 1e6,
               prompt_eval_cached_count: 5,
               eval_count: 7,
               eval_duration: 14e7,

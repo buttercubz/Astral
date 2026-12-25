@@ -42,6 +42,21 @@ export const fr: Strings = {
   attach: "Joindre une image",
   attachFile: "Joindre des fichiers",
   internet: "Rechercher sur internet",
+  research: "Rechercher en profondeur",
+  researchTitle: "Recherche",
+  planning: "Préparation de la recherche",
+  planned: "Recherche préparée",
+  researchPlan: "Voici ce que je vais chercher",
+  researchPlanText:
+    "Modifiez-le si vous voulez. Je chercherai chaque chose dans votre coffre et sur internet, et cela prend quelques minutes. Rien de votre coffre ne sort d’ici.",
+  researchPart: "Partie {n}",
+  researchAdd: "Ajouter",
+  researchRemove: "Retirer la partie {n}",
+  researchStart: "Commencer",
+  researchFiles:
+    "Une recherche ne regarde pas les fichiers joints. Mettez-les dans le coffre et reposez la question.",
+  researchNowhere: "Il n’y a nulle part où chercher : le coffre est vide et internet n’est pas disponible.",
+  whyResearch: "Une recherche",
   vault: "Coffre",
   vaultText:
     "Les modèles connaissent ce que vous gardez ici et y cherchent quand il le faut. Rien ne quitte cet ordinateur.",

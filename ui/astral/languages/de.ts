@@ -43,6 +43,21 @@ export const de: Strings = {
   attach: "Bild anhängen",
   attachFile: "Dateien anhängen",
   internet: "Im Internet suchen",
+  research: "Gründlich recherchieren",
+  researchTitle: "Recherche",
+  planning: "Recherche wird vorbereitet",
+  planned: "Recherche vorbereitet",
+  researchPlan: "Das werde ich herausfinden",
+  researchPlanText:
+    "Ändere es, wenn du willst. Ich suche alles in deinem Tresor und im Internet, und es dauert ein paar Minuten. Nichts aus deinem Tresor verlässt dieses Gerät.",
+  researchPart: "Teil {n}",
+  researchAdd: "Hinzufügen",
+  researchRemove: "Teil {n} entfernen",
+  researchStart: "Starten",
+  researchFiles:
+    "Eine Recherche sieht sich angehängte Dateien nicht an. Lege sie in den Tresor und frage noch einmal.",
+  researchNowhere: "Es gibt nichts zum Durchsuchen: Der Tresor ist leer und das Internet nicht verfügbar.",
+  whyResearch: "Eine Recherche",
   vault: "Tresor",
   vaultText:
     "Die Modelle kennen, was du hier aufbewahrst, und schlagen bei Bedarf darin nach. Nichts davon verlässt diesen Computer.",
