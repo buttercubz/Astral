@@ -28,22 +28,28 @@ import { closed, NOTHING_MORE } from "./json.ts";
 import { Citations, type Source, Sources } from "./sources.ts";
 
 /** As many as can be read in a quarter of an hour. */
-const MOST_PARTS = 8;
+const MOST_PARTS = 6;
+/** In all the parts together. Each one is some 25 seconds and one cent of a dollar. */
+const MOST_SEARCHES = 12;
 const RESULTS = 5;
 /** Of each part, the pages that are read whole. The rest only gives its extract. */
 const MOST_READ = 2;
 /** The beginning of a long page. Some 7,000 tokens. */
 const PAGE = 24_000;
 const MOST_NOTES = 8;
+/** Of a part, in letters. The same as in the page and in `api/schema.ts`. */
+const LONGEST = 400;
 /** After this it writes with what it has. */
 const MOST_MS = 25 * 60_000;
 /** How much something of the vault has to do with a part to be read. The same as to look in it: see `vault.ts`. */
 const NEAR = .27;
 /**
- * Tokens per second. A research reads some 60,000, so below this the best model would take over three minutes only to
- * read. Above it, it is worth it: from the same page, the small Gemma took the headings of a table for the answer, and
- * the big one found the right figure in another.
+ * In GB. Whoever sorts requests also plans and reads, unless it is lighter than this: then it is the one that is going
+ * to write. From the same page, the small Gemma took the headings of a table for the answer, and it put four motorcycles
+ * in the same part although it was told not to.
  */
+const LIGHT = 10;
+/** Tokens per second. A research reads some 60,000, so below this one it would take over three minutes only to read. */
 const FAST = 300;
 /** The ones that have turned out to read slower than that in this machine. */
 const slow = new Set<string>();
@@ -126,7 +132,7 @@ export async function study(astral: Astral, request: ChatRequest): Promise<Study
     libraries: chosen.flatMap((l) => vault.library(l) ?? []),
     offline,
     reader: { base: reads.base, limit: reads.limit, think: reads.model.efforts.low.think },
-    best: writes.model.size === "large"
+    best: writes.model.size === "large" && reads.base.memoryGB < LIGHT
       ? { base: writes.base, limit: writes.limit, think: writes.model.efforts.low.think }
       : undefined,
     writer: { base: writes.base, limit: writes.limit, think },
@@ -153,7 +159,7 @@ interface Order {
   language: Language;
   libraries: Library[];
   offline?: Unavailable["why"];
-  /** Who plans, and reads if the best one is slow. */
+  /** Who plans and reads, if there is not a better one. */
   reader: Reader;
   best?: Reader;
   writer: Reader;
@@ -206,7 +212,9 @@ async function* run(
     }
   }
   // Before opening the vault: from here on, nobody writes anything that goes out.
-  const queries = order.offline ? [] : await searches(astral, order, parts, signal);
+  const looks = (await searches(astral, order, parts, signal)).flatMap((all, i) =>
+    all.map((look) => ({ ...look, i }))
+  );
 
   const sources = new Sources();
   const notes: Note[][] = parts.map(() => []);
@@ -215,14 +223,14 @@ async function* run(
   let late = false;
   if (offline) yield finish({ id: "offline", name: "web_search", ok: false, why: offline });
 
-  for (const [i, part] of parts.entries()) {
+  for (const { i, ask, search: query } of looks) {
     if (Date.now() - start > MOST_MS) {
       late = true;
       break;
     }
     const take = async (texts: Text[], more: boolean) => {
       const { notes: found, read } = await takeNotes(astral, readerOf(order), {
-        part,
+        part: ask,
         question,
         language,
         texts,
@@ -233,9 +241,9 @@ async function* run(
     };
 
     if (!vault.empty) {
-      const [id, running] = begin("search_vault", part);
+      const [id, running] = begin("search_vault", ask);
       yield running;
-      const near = (await vault.search(part, 8, libraries)).filter((f) => f.near >= NEAR || !f.near);
+      const near = (await vault.search(ask, 8, libraries)).filter((f) => f.near >= NEAR || !f.near);
       // What only shares a word with it is of use next to something that is about it, or when words are all there is.
       const found = !vault.meaning || near.some((f) => f.near) ? near : [];
       if (found.length) {
@@ -250,7 +258,7 @@ async function* run(
       yield finish({
         id,
         name: "search_vault",
-        target: part,
+        target: ask,
         ok: true,
         library: libraries.map((l) => l.name).join(", ") || undefined,
         found: found.map(({ id, name, place }) => ({ id, name, place })),
@@ -258,7 +266,6 @@ async function* run(
     }
 
     if (offline) continue;
-    const query = queries[i];
     const [id, running] = begin("web_search", query);
     yield running;
     const wanted: { title: string; url: string }[] = [];
@@ -321,17 +328,20 @@ const today = () =>
 
 const planned = z.object({ parts: z.array(z.string().trim().min(3)).min(1) });
 
-async function plan(astral: Talks, { question, before, language, reader }: Order, signal: AbortSignal) {
-  const { parts } = await filled(astral, reader, planned, {
+async function plan(astral: Talks, order: Order, signal: AbortSignal) {
+  const { question, before, language } = order;
+  const { parts } = await filled(astral, readerOf(order), planned, {
     type: "object",
     required: ["parts"],
-    properties: { parts: { type: "array", minItems: 2, maxItems: MOST_PARTS, items: { type: "string" } } },
+    properties: { parts: { type: "array", minItems: 1, maxItems: MOST_PARTS, items: { type: "string" } } },
   }, [{
     role: "system",
     content:
       `You plan a research. Do not answer the question: split it into what has to be found out to answer it well. Today is ${today()}.
 
-- From 2 to ${MOST_PARTS} parts, only as many as it needs. Go through the question to its end: each thing that it asks is in some part, and none is left out. If it compares several things, no part asks about two of them, neither what they cost: each one has its own, and the comparison is made afterwards. Do not add what nobody has asked.
+- From 1 to ${MOST_PARTS} parts, only as many as it needs. Go through the question to its end: each thing that it asks is in some part, and none is left out. Do not add what nobody has asked.
+- If it compares several things, one part for each of them, and in it everything that has to be known about that one. Not one for each matter: comparing three motorcycles in power, faults and price is three parts, and each one asks for the power, the faults and the price of its own.
+- What is worked out from the other parts is not one: which is better, which costs more. What has to be known to say it goes in each of them.
 - Each part is one question that can be understood alone: it names in full what it is about, with its brand, model and year if they are known, and not "it" or "that one".
 - The most important ones first. None repeats another.
 - Write them in ${LANGUAGES[language]}.`,
@@ -340,34 +350,69 @@ async function plan(astral: Talks, { question, before, language, reader }: Order
     content: [before.length && `Before, the user had said:\n${before.join("\n")}`, `Question:\n${question}`]
       .filter(Boolean).join("\n\n"),
   }], signal);
-  return parts.slice(0, MOST_PARTS).map((part) => part.replace(NUMBER, ""));
+  // Nobody can accept one that is longer than what the page takes back.
+  return parts.slice(0, MOST_PARTS).map((p) => p.replace(NUMBER, "").split("\n")[0].slice(0, LONGEST));
 }
 
-const searched = z.object({ searches: z.array(z.string().trim().min(2)) });
+/** Something to look for: in the vault with `ask`, and on the internet with `search`. */
+interface Search {
+  ask: string;
+  search: string;
+}
+const searched = z.object({
+  searches: z.array(
+    z.object({ part: z.int(), ask: z.string().trim().min(3), search: z.string().trim().min(2) }),
+  ),
+});
 
-/** It is only given what the user has written, so nothing else can get out in them. */
+/** What is looked for in each part. It is only given what the user has written, so nothing else can get out in them. */
 async function searches(
   astral: Talks,
   order: Order,
   parts: string[],
   signal: AbortSignal,
-): Promise<string[]> {
+): Promise<Search[][]> {
+  const most = Math.min(3, Math.floor(MOST_SEARCHES / parts.length));
   const { searches } = await filled(astral, readerOf(order), searched, {
     type: "object",
     required: ["searches"],
     properties: {
-      searches: { type: "array", minItems: parts.length, maxItems: parts.length, items: { type: "string" } },
+      searches: {
+        type: "array",
+        minItems: parts.length,
+        maxItems: MOST_SEARCHES,
+        items: {
+          type: "object",
+          required: ["part", "ask", "search"],
+          properties: {
+            part: { type: "integer", minimum: 1, maximum: parts.length },
+            ask: { type: "string" },
+            search: { type: "string" },
+          },
+        },
+      },
     },
   }, [{
     role: "system",
     content:
-      `You write searches for an internet search engine. Today is ${today()}. For each numbered part, one search of 4 to 12 words, in the same order, that names what it is about, with its brand, model and year if they are known. Write each one in the language in which there is most written about that: technical matters usually in English, and what is about a country, in its language.`,
+      `You prepare the searches of a research. Today is ${today()}. For each numbered part, what has to be looked for:
+
+- One search if the part asks for one thing, or for several that are on the same page, like the figures of a data sheet. If it asks for things that are on different pages, one for each: the figures are in a data sheet, the faults in what owners tell, and the prices in the shops of a country, so never two of those in the same search. ${most} at most for each part, and all of what it asks is in one of them.
+- "part": the number of the part.
+- "ask": what this one looks for, in a sentence in ${
+        LANGUAGES[order.language]
+      } that can be understood alone, with the brand, the model and the year if they are known.
+- "search": the same for an internet search engine, in 4 to 12 words, with the brand, the model and the year. In the language in which there is most written about that: technical matters usually in English, and what is about a country, like its prices, in its language.`,
   }, {
     role: "user",
     content: `What the user wants to know:\n${order.question}\n\nParts:\n${numbered(parts)}`,
   }], signal);
-  // If it leaves any out, the part itself is a good search.
-  return parts.map((part, i) => searches[i]?.replace(NUMBER, "") || part);
+  return parts.map((part, i) => {
+    const own = searches.filter((s) => s.part === i + 1).slice(0, most)
+      .map(({ ask, search }) => ({ ask, search: search.replace(NUMBER, "") }));
+    // Alone, the words of the user say it better. And if it leaves one out, they are a good search.
+    return own.length > 1 ? own : [{ ask: part, search: own[0]?.search ?? part }];
+  });
 }
 
 interface Text {
@@ -479,6 +524,7 @@ function report({ question, language }: Order, parts: string[], notes: Note[][])
 - After that, only as long as the question needs. If it asks for one or two facts, a short paragraph with what matters about them is enough: no headings, no tables, and nothing said twice. If it asks for more, the detail, with a heading for each matter, and a table when different things are compared. That several sources say the same is not something to compare.
 - The user has accepted every part of the notes, also the ones that the question does not name: each one is answered in the report, or it says that nothing was found about it.
 - After each fact, the number of who says it in brackets: [3], or [3][7]. Two at most, the ones that are more to be trusted. Only the numbers that there are.
+- If it asks which one is better for something, choose one and say why, with what counts most for that use, and when another would be better.
 - Everything you say as a fact comes from the notes. If something that matters is missing, say that it was not found. If you add something you know or work out from them, say so.
 - Say what a source says, with its figure, and not only that it mentions it. If it is worth less than others, say that too.
 - If two sources do not agree, the beginning gives what the most trusted one says, and that others say something else. The detail gives both, and why one is more to be trusted: the manual of the maker counts more than a forum or a shop.

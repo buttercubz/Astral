@@ -1,6 +1,7 @@
 /** A research: its plan, where it looks, what never leaves this machine, and where each fact comes from. */
 
 import { assert, assertEquals, assertMatch } from "@std/assert";
+import { family } from "../config/family.ts";
 import { closed, NOTHING_MORE } from "../src/research/json.ts";
 import { Citations, Sources } from "../src/research/sources.ts";
 import { Clerk } from "../src/vault/clerk.ts";
@@ -17,9 +18,9 @@ const QUESTION = "How much is my car insurance, and what is new in Deno 3?";
 const SECRET = "SECRET-88-1234";
 const CAR = `# Insurance of the car\n\nThe insurance of the car costs 412 euros. Policy ${SECRET}.\n`;
 
-const test = (name: string, run: (a: All) => Promise<void>) =>
+const test = (name: string, run: (a: All) => Promise<void>, changes?: Parameters<typeof start>[0]) =>
   Deno.test(name, async () => {
-    const all = await start(), { vault, family, ollama, scheduler, catalog } = all.astral;
+    const all = await start(changes), { vault, family, ollama, scheduler, catalog } = all.astral;
     const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
     const keep = async (name: string, text: string) => {
       await vault.add(name, new TextEncoder().encode(text));
@@ -90,19 +91,24 @@ test("each part is looked for in the vault and outside, and the report says wher
   );
 });
 
-test("the best one reads, unless it is slow in this machine", async ({ ask, fake }) => {
-  const readers =
-    () => [...new Set(fake.chats.filter((c) => c.format?.properties?.notes).map((c) => c.model))];
+const readers = (chats: Any[]) => [
+  ...new Set(chats.filter((c) => c.format?.properties?.notes).map((c) => c.model)),
+];
+test("Lupus reads, if it is not a light one", async ({ ask, fake }) => {
   await ask(true);
-  assertEquals(readers(), ["muse-glimmer-1.5"]);
+  assertEquals(readers(fake.chats), ["gemma4:26b"]);
+});
+test("with a light Lupus the best one plans and reads, unless it is slow in this machine", async (a) => {
+  const { ask, fake } = a;
+  await ask(true);
+  assertEquals([...new Set(fake.chats.map((c) => c.model))], ["muse-glimmer-1.5"]);
   // Some 5,000 tokens in 25 seconds.
   fake.readingMs = 25_000;
-  fake.chats = [];
   await ask(true, { messages: [{ role: "user", content: `${QUESTION} ${"word ".repeat(4_000)}` }] });
   fake.chats = [];
   await ask(true);
-  assertEquals(readers(), ["gemma4:26b"], "it is remembered");
-});
+  assertEquals(readers(fake.chats), ["gemma4:26b"], "it is remembered");
+}, { bases: { ...family.bases, gemma: { ...family.bases.gemma, memoryGB: 7 } } });
 
 test("nothing of the vault goes out", async ({ ask, exa, fake, keep }) => {
   await keep("car.md", CAR);
@@ -126,7 +132,7 @@ test("nothing of the vault goes out", async ({ ask, exa, fake, keep }) => {
 });
 
 test("the accepted parts are the ones that are done", async ({ ask, fake, exa }) => {
-  fake.searches = ["only one"];
+  fake.searches = [{ part: 1, ask: "The cost", search: "1. only one" }];
   const answer = await ask(["What does it cost?", "And the other thing?"]);
   assert(!fake.chats.some((c) => c.format?.properties?.parts), "there is no other plan");
   assertEquals(exa.asked.filter((a) => a.query).map((a) => a.query), ["only one", "And the other thing?"]);
@@ -134,6 +140,20 @@ test("the accepted parts are the ones that are done", async ({ ask, fake, exa })
   for (const wrong of [[], ["x"], Array(9).fill("a part"), "other", false]) {
     assertEquals((await ask(wrong)).error.code, "invalid_value", JSON.stringify(wrong));
   }
+});
+
+test("a part that asks for several things is several searches, and not too many", async ({ ask, fake, exa }) => {
+  const of = (part: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ part, ask: `Matter ${i}`, search: `${part}-${i}` }));
+  const asked = () => exa.asked.filter((a) => a.query).map((a) => a.query);
+  fake.searches = [...of(2, 2), ...of(1, 5), ...of(7, 1)];
+  const answer = await ask(["The first one", "The second one"]);
+  assertEquals(asked(), ["1-0", "1-1", "1-2", "2-0", "2-1"], "in the order of the parts, three at most");
+  assertEquals(answer.astral.tools.filter((t: Any) => t.name === "web_search").length, 5);
+  exa.asked = [];
+  fake.searches = of(1, 5);
+  await ask(Array.from({ length: 8 }, (_, i) => `Part number ${i}`));
+  assertEquals(asked().length, 8, "with many parts, one for each");
 });
 
 test("without internet it uses the vault and says so, and without either it does not begin", async (a) => {
