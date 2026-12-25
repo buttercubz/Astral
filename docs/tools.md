@@ -57,6 +57,8 @@ For a question that is not answered with one search. It is Astral that leads it,
 
 **What is in the vault does not go out.** The searches are written before the vault is opened, by a call that is only given what the user has written: neither the vault, nor what was answered before. After that nobody can change them, and only addresses that a search has given are opened. There is a test for it.
 
+Asking for the same again does not go out to the internet: what changes, like the prices, is good for a day, and the rest for 30. The one that writes the searches says which is which.
+
 A page that fails does not end it, and without internet it goes on with the vault and says so. After 25 minutes it writes with what it has. It does not look at attached files: for that they have to be in the vault.
 
 What it does not do yet: look again for what was missing, and check each figure of the report against its source. A table inside a PDF from the internet may arrive without its marks, and then what it says cannot be trusted.
@@ -73,6 +75,7 @@ In their instructions, the models receive the date, which real model is behind t
 
 ## Security
 
+- What has been searched for and read on the internet is kept in `astral.sqlite`, so as not to pay for it twice, for 30 days and 60 MB at most. In a conversation it is only good for an hour. Of a search only its fingerprint is written down, but what it found is there to be read. It is deleted in Settings → Internet.
 - Astral only goes out to one place on the internet, `api.exa.ai`. Exa reads the pages too: the machine never connects to the website being read.
 - The model can only open addresses that you have written or that come from a search, a page or one of your files. It cannot make one up, which is how a deceptive website would try to get information out.
 - What comes from outside arrives marked as information, not as orders.

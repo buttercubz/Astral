@@ -5,6 +5,7 @@ import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
 import { Exa, ExaError } from "../src/web/exa.ts";
+import { DAY, HOUR, Kept, MONTH } from "../src/web/kept.ts";
 import { LIKE_A_KEY } from "../src/web/keychain.ts";
 import { Web } from "../src/web/web.ts";
 import { FakeExa, FakeVault, GOOD_KEY } from "./fake_exa.ts";
@@ -25,7 +26,7 @@ async function open(key?: string) {
   await Deno.writeTextFile(`${folder}/index.html`, "<h1>Astral</h1>");
   const store = new Store(`${folder}/astral.sqlite`);
   const folders = { summaries: folder, files: `${folder}/files` };
-  const web = new Web(new Exa(exa.url), vault, store);
+  const web = new Web(new Exa(exa.url), vault, store, new Kept(store.db));
   const app = createApp(assemble(family, new Ollama(fake.url), store, folders, { web }), {
     port: 8787,
     page: folder,
@@ -78,8 +79,8 @@ const chat = {
 const offered = (c: Any) =>
   (c.tools ?? []).map((t: Any) => t.function.name).filter((n: string) => n.startsWith("web"));
 
-/** Without the usage, which has its own test. */
-const plain = ({ usage: _, ...rest }: Any) => rest;
+/** Without the usage and what is kept, which have their own tests. */
+const plain = ({ usage: _, kept: __, ...rest }: Any) => rest;
 
 test("the key is checked, kept and shown only by its end", undefined, async ({ call, vault, fake, exa }) => {
   const status = async () => plain((await call("GET", "/app/status"))[1].web);
@@ -223,7 +224,7 @@ test("what it costs is added up, without saying what for, and survives the key",
   const now = new Date();
   const since = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
   assertEquals(await usage(), { since, searches: 0, pages: 0, dollars: 0 });
-  for (let i = 0; i < 3; i++) await web.search("un secreto", 5, never);
+  for (let i = 0; i < 3; i++) await web.search(`un secreto ${i}`, 5, never);
   await web.page("https://deno.com/secreto", never);
   await assertRejects(() => web.page("https://roto.com/", never));
   assertEquals(await usage(), { since, searches: 3, pages: 2, dollars: 0.022 });
@@ -251,5 +252,62 @@ Deno.test("each month begins from nothing, on the first day", () => {
     pages: 0,
     dollars: 0,
   });
+  store.close();
+});
+
+test("what has been searched for is not paid for twice while it is recent", GOOD_KEY, async (a) => {
+  const { web, exa, store, call } = a;
+  const asked = () => exa.asked.splice(0).length;
+  const old = (ms: number) => store.db.exec(`update web_kept set at = at - ${ms}`);
+  let kept = 0;
+  const within = (ms?: number) => ({ within: ms, onKept: () => kept++ });
+  const first = await web.search("Válvulas de la KTM 390", 5, never, within());
+  assertEquals(await web.search("¿valvula de la ktm-390?", 5, never, within()), first, "the same words");
+  assertEquals([asked(), kept], [1, 1]);
+  await web.search("válvulas de la KTM 390", 3, never);
+  await web.search("válvulas de la KTM 200", 5, never);
+  await web.search("390 KTM la de válvulas", 5, never);
+  assertEquals(asked(), 3, "neither with other results, nor other words, nor in another order");
+  await web.page("https://deno.com/a", never);
+  await web.page("https://deno.com/a#part", never);
+  assertEquals(asked(), 1);
+
+  old(2 * HOUR);
+  await web.search("Válvulas de la KTM 390", 5, never, within(DAY));
+  assertEquals([asked(), kept], [0, 2]);
+  await web.search("Válvulas de la KTM 390", 5, never, within());
+  assertEquals(asked(), 1, "in a conversation it is already old");
+
+  // What was searched for is not written anywhere, only what was found.
+  const rows = JSON.stringify(store.db.prepare("select * from web_kept").all());
+  assert(!/v[aá]lvula/i.test(rows) && rows.includes("Deno 3 is out"));
+
+  old(MONTH);
+  await web.search("another", 5, never);
+  assertEquals(store.db.prepare("select count(*) as n from web_kept").get()!.n, 1, "nobody wants the others");
+
+  // Nothing, or a failure, may only be bad luck.
+  asked();
+  exa.results = [];
+  for (let i = 0; i < 2; i++) await web.search("nothing", 5, never);
+  assertEquals(asked(), 2);
+  for (let i = 0; i < 2; i++) await assertRejects(() => web.page("https://roto.com/", never));
+  assertEquals(asked(), 2);
+
+  assert((await call("GET", "/app/status"))[1].web.kept > 50);
+  const [status, after] = await call("DELETE", "/app/web/kept");
+  assertEquals([status, after.kept, after.usage.searches > 0], [200, 0, true]);
+});
+
+Deno.test("what is kept does not grow for ever: the oldest goes first", async () => {
+  const store = new Store(":memory:"), kept = new Kept(store.db, 1_000);
+  const page = (n: number) =>
+    kept.page(`https://a.com/${n}`, DAY, () => Promise.resolve({ text: `${n}`.repeat(300) }));
+  for (let n = 1; n <= 5; n++) {
+    await page(n);
+    store.db.exec("update web_kept set at = at - 1000");
+  }
+  assert(kept.size() <= 1_000);
+  assertEquals([(await page(1)).kept, (await page(5)).kept], [false, true]);
   store.close();
 });

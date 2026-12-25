@@ -6,19 +6,20 @@ import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
 import { Exa } from "../src/web/exa.ts";
+import { Kept } from "../src/web/kept.ts";
 import { Web } from "../src/web/web.ts";
 import { FakeExa, FakeVault } from "./fake_exa.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { FakePainter } from "./fake_painter.ts";
 
 /** A whole Astral in front of a fake Ollama, with a key already made. The painter is not ready until a test says so. */
-export async function start(changes: Partial<typeof family> = {}) {
+export async function start(changes: Partial<typeof family> = {}, keeps = false) {
   const fake = new FakeOllama();
   const ollama = new Ollama(fake.url);
   const painter = new FakePainter(fake.events, () => [...fake.loaded.keys()]);
   const exa = new FakeExa(fake.events), vault = new FakeVault();
   const store = new Store(":memory:");
-  const web = new Web(new Exa(exa.url), vault, store);
+  const web = new Web(new Exa(exa.url), vault, store, keeps ? new Kept(store.db) : undefined);
   /** Nobody knows what the machine is like until a test says so. */
   const machine: { now?: Machine } = {};
   const folder = await Deno.makeTempDir({ prefix: "astral-" });

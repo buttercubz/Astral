@@ -636,12 +636,13 @@ const TOOLS: Record<string, Doing> = {
   open_vault: ["opening", "opened"],
   device_status: ["lookingAtDevice", "lookedAtDevice"],
 };
-function tell(say: Say, { name, target = "", status, library = "" }: Step): string {
+function tell(say: Say, { name, target = "", status, library = "", kept }: Step): string {
   const [doing, done] = library ? IN_LIBRARY : TOOLS[name] ?? ["reading", "answered"];
   // An address says more without its beginning, and a page that has been read already has a title.
   const short = target.replace(/^https?:\/\/(www\.)?/, "");
   const what = say(status === "done" ? done : doing, { target: short, library });
-  return status === "failed" ? say("didNot", { step: what[0].toLowerCase() + what.slice(1) }) : what;
+  if (status === "failed") return say("didNot", { step: what[0].toLowerCase() + what.slice(1) });
+  return kept ? `${what} · ${say("webKeptStep")}` : what;
 }
 export const hostOf = (url: string) => {
   try {

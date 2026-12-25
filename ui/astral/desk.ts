@@ -291,6 +291,10 @@ class Desk {
     if (this.#state.status) this.#set({ status: { ...this.#state.status, web } });
     if (key) this.configure({ web: true });
   }
+  async forgetWeb() {
+    const web = await api.forgetWeb();
+    if (this.#state.status) this.#set({ status: { ...this.#state.status, web } });
+  }
 
   /** The address says which conversation is open, so that it is still there after reloading. */
   async #follow() {

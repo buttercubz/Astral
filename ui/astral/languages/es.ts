@@ -221,6 +221,11 @@ export const es: Strings = {
   searches: "{count} búsquedas",
   onePage: "{count} página leída",
   pagesRead: "{count} páginas leídas",
+  webKeptStep: "guardado",
+  webKept: "Guardado de internet",
+  webKeptText:
+    "Lo que ya se ha buscado y leído se guarda en este equipo para no volver a pagarlo: una hora en las conversaciones y, al investigar, un día lo que cambia y un mes lo demás.",
+  webKeptDelete: "Borrar",
   usageNote: "Cuenta solo lo que gasta Astral. El plan gratuito vuelve a 10 $ el día 1 de cada mes.",
   connected: "Conectado",
   thinking: "Pensando",

@@ -32,6 +32,8 @@ export interface Step {
   file?: Outcome["file"];
   found?: Outcome["found"];
   library?: string;
+  /** It was kept from another time, and nobody has gone out to the internet. */
+  kept?: boolean;
   /** What the painter was asked for, when no model asked for it by itself. */
   prompt?: string;
 }

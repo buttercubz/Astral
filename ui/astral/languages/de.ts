@@ -223,6 +223,11 @@ export const de: Strings = {
   searches: "{count} Suchen",
   onePage: "{count} Seite gelesen",
   pagesRead: "{count} Seiten gelesen",
+  webKeptStep: "gespeichert",
+  webKept: "Aus dem Internet gespeichert",
+  webKeptText:
+    "Was schon gesucht und gelesen wurde, bleibt auf diesem Computer, damit es nicht noch einmal bezahlt wird: eine Stunde in Unterhaltungen und bei einer Recherche einen Tag, was sich ändert, und einen Monat der Rest.",
+  webKeptDelete: "Löschen",
   usageNote:
     "Hier zählt nur, was Astral verbraucht. Im kostenlosen Tarif sind es am 1. jedes Monats wieder 10\u00a0$.",
   connected: "Verbunden",

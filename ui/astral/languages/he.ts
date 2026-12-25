@@ -217,6 +217,11 @@ export const he: Strings = {
   searches: "{count} חיפושים",
   onePage: "דף {count} נקרא",
   pagesRead: "{count} דפים נקראו",
+  webKeptStep: "שמור",
+  webKept: "נשמר מהאינטרנט",
+  webKeptText:
+    "מה שכבר חיפשו וקראו נשמר במחשב הזה כדי לא לשלם עליו שוב: שעה בשיחות, ובמחקר יום למה שמשתנה וחודש לשאר.",
+  webKeptDelete: "מחיקה",
   usageNote: "נספר רק מה ש־Astral מוציא. התוכנית החינמית חוזרת ל־$10 ב־1 בכל חודש.",
   connected: "מחובר",
   thinking: "חושב",

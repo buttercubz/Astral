@@ -24,6 +24,7 @@ import type { OllamaChat, OllamaMessage } from "../ollama/client.ts";
 import { AUTO } from "../router/auto.ts";
 import { Unavailable } from "../tools/tool.ts";
 import type { Library } from "../vault/vault.ts";
+import { DAY, MONTH } from "../web/kept.ts";
 import { closed, NOTHING_MORE } from "./json.ts";
 import { Citations, type Source, Sources } from "./sources.ts";
 
@@ -218,12 +219,13 @@ async function* run(
 
   const sources = new Sources();
   const notes: Note[][] = parts.map(() => []);
-  const pages = new Map<string, string>();
   let offline = order.offline;
   let late = false;
   if (offline) yield finish({ id: "offline", name: "web_search", ok: false, why: offline });
 
-  for (const { i, ask, search: query } of looks) {
+  for (const { i, ask, search: query, within } of looks) {
+    let kept: true | undefined;
+    const old = { within, onKept: () => kept = true };
     if (Date.now() - start > MOST_MS) {
       late = true;
       break;
@@ -270,7 +272,7 @@ async function* run(
     yield running;
     const wanted: { title: string; url: string }[] = [];
     try {
-      const results = (await web.search(query, RESULTS, signal)).filter((r) => r.text.trim());
+      const results = (await web.search(query, RESULTS, signal, old)).filter((r) => r.text.trim());
       const read = results.length
         ? await take(
           results.map(({ title, url, text }) => ({
@@ -282,7 +284,7 @@ async function* run(
         : [];
       wanted.push(...read.map((r) => ({ title: r.title, url: r.url! })));
       const listed = results.map(({ title, url }) => ({ title, url }));
-      yield finish({ id, name: "web_search", target: query, ok: true, pages: listed });
+      yield finish({ id, name: "web_search", target: query, ok: true, pages: listed, kept });
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof Unavailable) offline = error.why;
@@ -292,11 +294,11 @@ async function* run(
     for (const { title, url } of offline ? [] : wanted.slice(0, MOST_READ)) {
       const [id, running] = begin("web_fetch", title);
       yield running;
+      kept = undefined;
       try {
-        const text = pages.get(url) ?? (await web.page(url, signal)).text.slice(0, PAGE);
-        pages.set(url, text);
+        const text = (await web.page(url, signal, old)).text.slice(0, PAGE);
         await take([{ source: sources.of({ kind: "web", title, url }), text }], false);
-        yield finish({ id, name: "web_fetch", target: title, ok: true, pages: [{ title, url }] });
+        yield finish({ id, name: "web_fetch", target: title, ok: true, pages: [{ title, url }], kept });
       } catch {
         signal.throwIfAborted(); // a page that cannot be read is not the end of it
         yield finish({ id, name: "web_fetch", target: title, ok: false });
@@ -358,10 +360,17 @@ async function plan(astral: Talks, order: Order, signal: AbortSignal) {
 interface Search {
   ask: string;
   search: string;
+  /** How old what is already here may be. */
+  within: number;
 }
 const searched = z.object({
   searches: z.array(
-    z.object({ part: z.int(), ask: z.string().trim().min(3), search: z.string().trim().min(2) }),
+    z.object({
+      part: z.int(),
+      ask: z.string().trim().min(3),
+      search: z.string().trim().min(2),
+      changes: z.boolean(),
+    }),
   ),
 });
 
@@ -383,11 +392,12 @@ async function searches(
         maxItems: MOST_SEARCHES,
         items: {
           type: "object",
-          required: ["part", "ask", "search"],
+          required: ["part", "ask", "search", "changes"],
           properties: {
             part: { type: "integer", minimum: 1, maximum: parts.length },
             ask: { type: "string" },
             search: { type: "string" },
+            changes: { type: "boolean" },
           },
         },
       },
@@ -402,16 +412,21 @@ async function searches(
 - "ask": what this one looks for, in a sentence in ${
         LANGUAGES[order.language]
       } that can be understood alone, with the brand, the model and the year if they are known.
-- "search": the same for an internet search engine, in 4 to 12 words, with the brand, the model and the year. In the language in which there is most written about that: technical matters usually in English, and what is about a country, like its prices, in its language.`,
+- "search": the same for an internet search engine, in 4 to 12 words, with the brand, the model and the year. In the language in which there is most written about that: technical matters usually in English, and what is about a country, like its prices, in its language.
+- "changes": true if what is found today may not be right next week, like prices, what is for sale, news or versions. False for what stays the same, like the figures of a manual or the faults of a model.`,
   }, {
     role: "user",
     content: `What the user wants to know:\n${order.question}\n\nParts:\n${numbered(parts)}`,
   }], signal);
   return parts.map((part, i) => {
     const own = searches.filter((s) => s.part === i + 1).slice(0, most)
-      .map(({ ask, search }) => ({ ask, search: search.replace(NUMBER, "") }));
+      .map(({ ask, search, changes }) => ({
+        ask,
+        search: search.replace(NUMBER, ""),
+        within: changes ? DAY : MONTH,
+      }));
     // Alone, the words of the user say it better. And if it leaves one out, they are a good search.
-    return own.length > 1 ? own : [{ ask: part, search: own[0]?.search ?? part }];
+    return own.length > 1 ? own : [{ ...own[0] ?? { search: part, within: DAY }, ask: part }];
   });
 }
 

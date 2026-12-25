@@ -3,6 +3,7 @@
 import { Unavailable } from "../tools/tool.ts";
 import { type Exa, ExaError, type Found } from "./exa.ts";
 import type { Store, WebSpent } from "../store/store.ts";
+import { HOUR, type Kept } from "./kept.ts";
 import type { Vault } from "./keychain.ts";
 
 /** Without credit it is not tried again at once, or every answer would run into the same wall. */
@@ -17,6 +18,15 @@ export interface WebStatus {
   hint?: string;
   /** This month, whatever the key was. */
   usage: WebSpent;
+  /** How much is kept of what has been read, in bytes. */
+  kept: number;
+}
+
+/** How old it may be. In a conversation they may be asking for what has just happened. */
+export interface Within {
+  within?: number;
+  /** It was already here, and it has not cost anything. */
+  onKept?: () => void;
 }
 
 type Ledger = Pick<Store, "spend" | "spent">;
@@ -28,7 +38,7 @@ export class Web {
   #refused = false;
   #emptyAt = -Infinity;
 
-  constructor(readonly exa: Exa, readonly vault: Vault, readonly ledger: Ledger) {}
+  constructor(readonly exa: Exa, readonly vault: Vault, readonly ledger: Ledger, readonly kept?: Kept) {}
 
   async #read(): Promise<string | undefined> {
     if (Date.now() < this.#known) return this.#key;
@@ -48,6 +58,7 @@ export class Web {
       credit: !this.#empty,
       ...(key && { hint: key.slice(-4) }),
       usage: this.ledger.spent(),
+      kept: this.kept?.size() ?? 0,
     };
   }
   get #empty() {
@@ -72,13 +83,30 @@ export class Web {
     [this.#key, this.#known, this.#refused, this.#emptyAt] = [undefined, Infinity, false, -Infinity];
   }
 
-  search(query: string, most: number, signal: AbortSignal): Promise<Found[]> {
-    return this.#with((key) =>
-      this.exa.search(key, query, most, (d) => this.ledger.spend("searches", d), signal)
-    );
+  async search(
+    query: string,
+    most: number,
+    signal: AbortSignal,
+    { within = HOUR, onKept }: Within = {},
+  ): Promise<Found[]> {
+    const ask = () =>
+      this.#with((key) => this.exa.search(key, query, most, (d) => this.ledger.spend("searches", d), signal));
+    if (!this.kept) return await ask();
+    const { value, kept } = await this.kept.search(query, most, within, ask);
+    if (kept) onKept?.();
+    return value;
   }
-  page(url: string, signal: AbortSignal): Promise<Found & { links: string[] }> {
-    return this.#with((key) => this.exa.page(key, url, (d) => this.ledger.spend("pages", d), signal));
+  async page(
+    url: string,
+    signal: AbortSignal,
+    { within = HOUR, onKept }: Within = {},
+  ): Promise<Found & { links: string[] }> {
+    const ask = () =>
+      this.#with((key) => this.exa.page(key, url, (d) => this.ledger.spend("pages", d), signal));
+    if (!this.kept) return await ask();
+    const { value, kept } = await this.kept.page(url, within, ask);
+    if (kept) onKept?.();
+    return value;
   }
 
   async #with<T>(work: (key: string) => Promise<T>): Promise<T> {

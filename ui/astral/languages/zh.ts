@@ -215,6 +215,11 @@ export const zh: Strings = {
   searches: "{count} 次搜索",
   onePage: "已读 {count} 个网页",
   pagesRead: "已读 {count} 个网页",
+  webKeptStep: "已保存",
+  webKept: "已保存的网络内容",
+  webKeptText:
+    "搜索和阅读过的内容会保存在这台电脑上，避免重复付费：对话中保存一小时；研究中，会变化的内容保存一天，其余保存一个月。",
+  webKeptDelete: "删除",
   usageNote: "仅统计 Astral 的花费。免费方案的额度每月 1 日恢复为 $10。",
   connected: "已连接",
   thinking: "正在思考",

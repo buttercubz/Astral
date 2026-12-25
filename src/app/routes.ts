@@ -279,6 +279,11 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     }
     return c.json(await web.status());
   });
+  /** What was kept of the internet. It will be asked for again. */
+  app.delete("/app/web/kept", async (c) => {
+    web.kept?.clear();
+    return c.json(await web.status());
+  });
   app.delete("/app/web/key", async (c) => {
     await web.forget().catch(() => {
       throw new ApiError(500, "not_removed", "The system has not removed the key.");

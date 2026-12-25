@@ -222,6 +222,11 @@ export const fr: Strings = {
   searches: "{count} recherches",
   onePage: "{count} page lue",
   pagesRead: "{count} pages lues",
+  webKeptStep: "enregistré",
+  webKept: "Enregistré d’internet",
+  webKeptText:
+    "Ce qui a déjà été cherché et lu est gardé sur cet ordinateur pour ne pas le payer de nouveau : une heure dans les conversations et, dans une recherche, un jour pour ce qui change et un mois pour le reste.",
+  webKeptDelete: "Effacer",
   usageNote:
     "Seules les dépenses d’Astral sont comptées. Le forfait gratuit revient à 10\u00a0$ le 1er de chaque mois.",
   connected: "Connecté",

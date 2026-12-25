@@ -220,6 +220,11 @@ export const en = {
   searches: "{count} searches",
   onePage: "{count} page read",
   pagesRead: "{count} pages read",
+  webKeptStep: "saved",
+  webKept: "Saved from the internet",
+  webKeptText:
+    "What has been searched for and read is kept on this computer, so that it is not paid for again: an hour in the conversations and, in a research, a day for what changes and a month for the rest.",
+  webKeptDelete: "Delete",
   usageNote: "It only counts what Astral spends. The free plan goes back to $10 on the 1st of every month.",
   connected: "Connected",
   thinking: "Thinking",

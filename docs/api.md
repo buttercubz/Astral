@@ -49,7 +49,7 @@ Compatible with OpenAI's, at `http://127.0.0.1:8787/v1`. It asks for a key: `Aut
 | `language` | the language to answer in, unless the user writes in another: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de` or `ja`. Without it, always the one of the user |
 | `events` | when streaming, also report what is happening |
 
-When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, and `found` and `library` if it looked in the vault), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, `searched` if it searched for words in all of it) and `plan` (the parts of a research, if that is all that was asked for).
+When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, `found` and `library` if it looked in the vault, and `kept` if what it brings from the internet was already on this machine), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, `searched` if it searched for words in all of it) and `plan` (the parts of a research, if that is all that was asked for).
 
 ### Events
 
@@ -113,7 +113,8 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | `DELETE /app/painter/<model>` | delete it, or whatever has been downloaded so far. It waits for anything being painted |
 | `GET /app/bases`, `PUT /app/models/<id>/base` | which models can be chosen, and choosing one: `{"ollama": "gemma4:e4b"}`, or `null` for the suggested one |
 | `POST /app/voice` | open (`{"on": true, "model", "language"}`), keep alive or close a spoken conversation |
-| `PUT`, `DELETE /app/web/key` | set (`{"key": "..."}`) or remove the Exa key. It answers with `key`, `credit`, `hint`, which is its last four characters, and `usage`: `searches`, `pages` and `dollars` of the month, counted from `since`. If the key is not valid, 400 `bad_key`; if Exa does not answer, 502 `unreachable`, and the previous key stays |
+| `PUT`, `DELETE /app/web/key` | set (`{"key": "..."}`) or remove the Exa key. It answers with `key`, `credit`, `hint`, which is its last four characters, `kept`, the bytes that are kept of what has been read, and `usage`: `searches`, `pages` and `dollars` of the month, counted from `since`. If the key is not valid, 400 `bad_key`; if Exa does not answer, 502 `unreachable`, and the previous key stays |
+| `DELETE /app/web/kept` | forget what has been searched for and read. It answers the same |
 | `GET /app/conversations` | the list of conversations |
 | `GET`, `PUT`, `PATCH`, `DELETE /app/conversations/<id>` | a conversation. `PATCH` only changes what it is given, and does not bring back one that has been deleted |
 | `PUT /app/conversations/<id>/messages/<id>` | a message |

@@ -219,6 +219,11 @@ export const ja: Strings = {
   searches: "検索{count}回",
   onePage: "{count}ページ閲覧",
   pagesRead: "{count}ページ閲覧",
+  webKeptStep: "保存済み",
+  webKept: "保存したインターネットの内容",
+  webKeptText:
+    "検索して読んだ内容は、再び料金がかからないようこのコンピューターに保存されます。会話では1時間、調査では変わりやすいものは1日、それ以外は1か月です。",
+  webKeptDelete: "削除",
   usageNote: "Astralが使った分だけを集計しています。無料プランの残高は毎月1日に$10に戻ります。",
   connected: "接続済み",
   thinking: "考えています",

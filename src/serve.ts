@@ -10,6 +10,7 @@ import type { Store } from "./store/store.ts";
 import { onMac } from "./system.ts";
 import { Exa } from "./web/exa.ts";
 import { keychain } from "./web/keychain.ts";
+import { Kept } from "./web/kept.ts";
 import { Web } from "./web/web.ts";
 
 /** Always the same: other apps know it, and the page keeps its things by address. */
@@ -80,7 +81,7 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   else if (memory) Object.assign(family, roomIn(memory, elsewhere ? 0 : await limitByHand()));
   family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
   family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
-  const around = { painter, web: new Web(new Exa(), keychain(home), store), machine };
+  const around = { painter, web: new Web(new Exa(), keychain(home), store, new Kept(store.db)), machine };
   const astral = assemble(family, ollama, store, folders, around);
   // Once compiled the page is inside the program, in the same place.
   const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist`, home });

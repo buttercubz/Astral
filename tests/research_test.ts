@@ -20,7 +20,7 @@ const CAR = `# Insurance of the car\n\nThe insurance of the car costs 412 euros.
 
 const test = (name: string, run: (a: All) => Promise<void>, changes?: Parameters<typeof start>[0]) =>
   Deno.test(name, async () => {
-    const all = await start(changes), { vault, family, ollama, scheduler, catalog } = all.astral;
+    const all = await start(changes, true), { vault, family, ollama, scheduler, catalog } = all.astral;
     const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
     const keep = async (name: string, text: string) => {
       await vault.add(name, new TextEncoder().encode(text));
@@ -132,7 +132,7 @@ test("nothing of the vault goes out", async ({ ask, exa, fake, keep }) => {
 });
 
 test("the accepted parts are the ones that are done", async ({ ask, fake, exa }) => {
-  fake.searches = [{ part: 1, ask: "The cost", search: "1. only one" }];
+  fake.searches = [{ part: 1, ask: "The cost", search: "1. only one", changes: false }];
   const answer = await ask(["What does it cost?", "And the other thing?"]);
   assert(!fake.chats.some((c) => c.format?.properties?.parts), "there is no other plan");
   assertEquals(exa.asked.filter((a) => a.query).map((a) => a.query), ["only one", "And the other thing?"]);
@@ -142,15 +142,19 @@ test("the accepted parts are the ones that are done", async ({ ask, fake, exa })
   }
 });
 
-test("a part that asks for several things is several searches, and not too many", async ({ ask, fake, exa }) => {
+test("a part that asks for several things is several searches, and not too many", async ({ ask, fake, exa, astral }) => {
   const of = (part: number, n: number) =>
-    Array.from({ length: n }, (_, i) => ({ part, ask: `Matter ${i}`, search: `${part}-${i}` }));
+    Array.from(
+      { length: n },
+      (_, i) => ({ part, ask: `Matter ${i}`, search: `${part}-${i}`, changes: false }),
+    );
   const asked = () => exa.asked.filter((a) => a.query).map((a) => a.query);
   fake.searches = [...of(2, 2), ...of(1, 5), ...of(7, 1)];
   const answer = await ask(["The first one", "The second one"]);
   assertEquals(asked(), ["1-0", "1-1", "1-2", "2-0", "2-1"], "in the order of the parts, three at most");
   assertEquals(answer.astral.tools.filter((t: Any) => t.name === "web_search").length, 5);
   exa.asked = [];
+  astral.web.kept!.clear();
   fake.searches = of(1, 5);
   await ask(Array.from({ length: 8 }, (_, i) => `Part number ${i}`));
   assertEquals(asked().length, 8, "with many parts, one for each");
@@ -171,12 +175,29 @@ test("without internet it uses the vault and says so, and without either it does
   assertEquals(exa.asked, []);
 });
 
-test("something that fails on the way does not end it", async ({ ask, exa }) => {
+test("the same research again does not go out, and only what changes is asked for the next day", async (a) => {
+  const { ask, exa, astral } = a;
+  const out = () => exa.asked.splice(0).map((b) => b.query ?? b.urls[0]);
+  const page = "https://deno.com/blog/v3";
+  await ask(true);
+  assertEquals(out(), ["car insurance price", page, "Deno 3 news"], "a page is read once");
+  const again = await ask(true);
+  assertEquals(out(), []);
+  const web = again.astral.tools.filter((t: Any) => t.name.startsWith("web_"));
+  assert(web.length === 4 && web.every((t: Any) => t.kept && t.pages.length), "and it is told");
+  // As if a day had gone by.
+  astral.web.kept!.db.exec(`update web_kept set at = at - ${25 * 3_600_000}`);
+  await ask(true);
+  assertEquals(out(), ["car insurance price", page], "the price, and the page where it was seen");
+});
+
+test("something that fails on the way does not end it", async ({ ask, exa, astral }) => {
   exa.results = [{ title: "Broken", url: "https://roto.com/a", text: "Something is new in Deno 3." }];
   const answer = await ask(true);
   assertEquals(answer.choices[0].finish_reason, "stop");
   assertEquals(steps(answer).filter((s: string) => s === "web_fetch failed").length, 2);
   exa.credit = false;
+  astral.web.kept!.clear();
   const poor = await ask(true);
   assertEquals(
     steps(poor).filter((s: string) => s.startsWith("web_")),

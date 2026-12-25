@@ -35,7 +35,7 @@ flowchart LR
 | `src/compact/` | the summaries |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |
 | `src/voice/` | the spoken conversation |
-| `src/web/` | Exa, which searches and reads pages, and its key |
+| `src/web/` | Exa, which searches and reads pages, its key, and what is kept of what has been read (`kept.ts`) |
 | `src/device/` | what the machine with the models is like and how it is doing |
 | `src/ollama/` | the only part that talks to Ollama |
 | `src/store/` | SQLite: keys, usage, settings and the index of summaries |

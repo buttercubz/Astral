@@ -88,8 +88,8 @@ export class FakeOllama {
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
   parts = ["How much is the car insurance?", "What is new in Deno 3?"];
   searches = [
-    { part: 1, ask: "The price of the insurance", search: "car insurance price" },
-    { part: 2, ask: "The news of Deno", search: "Deno 3 news" },
+    { part: 1, ask: "The price of the insurance", search: "car insurance price", changes: true },
+    { part: 2, ask: "The news of Deno", search: "Deno 3 news", changes: false },
   ];
   notes: (asked: string) => { notes: { fact: string; text: number }[]; read?: number[] } = () => ({
     notes: [],

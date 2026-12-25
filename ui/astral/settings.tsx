@@ -7,6 +7,7 @@ import { api, type Failure, figureOf, type Settings as All, toneOf, type Usage }
 import { desk } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import { told } from "./failures.ts";
+import { sizeOf } from "./files.tsx";
 import { Markdown } from "./markdown.tsx";
 import { Command, Out, partsIn, useMissing } from "./needs.tsx";
 import { PAINTERS } from "./painters.tsx";
@@ -293,6 +294,12 @@ export function Internet({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   };
+  const forget = async () => {
+    setBusy(true);
+    setProblem("");
+    await desk.forgetWeb().catch((error) => setProblem(told(say, error as Failure)));
+    setBusy(false);
+  };
   const link = (href: string, words: string) => (
     <a
       href={href}
@@ -364,6 +371,20 @@ export function Internet({ onClose }: { onClose: () => void }) {
           </div>
         )}
       {web?.usage && (web.key || web.usage.searches > 0) && <Spent usage={web.usage} />}
+      {!!web?.kept && (
+        <section className="mt-6 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-medium">
+              {say("webKept")}{" "}
+              <span className="font-normal text-muted-foreground tabular-nums">{sizeOf(web.kept)}</span>
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">{say("webKeptText")}</p>
+          </div>
+          <Button onClick={() => forget()} disabled={busy} className="shrink-0 disabled:opacity-40">
+            {say("webKeptDelete")}
+          </Button>
+        </section>
+      )}
       {!asks && problem && <p role="alert" className="mt-2 text-sm text-destructive">{problem}</p>}
       {web?.key && (
         <Choice<"itself" | "asked">

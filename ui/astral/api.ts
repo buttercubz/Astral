@@ -120,6 +120,8 @@ export interface Step {
   found?: Found[];
   /** And the library of it where it has looked. */
   library?: string;
+  /** From the internet, but of another time. */
+  kept?: boolean;
 }
 
 /** A place in the vault: the page of a PDF, the second of a recording or the line of a text. */
@@ -277,7 +279,7 @@ export interface Status {
   oracle?: { name: string; sizeGB: number };
   problems: string[];
   /** Searching is done by Exa, with a key of the user. It never comes back here, only how it ends. */
-  web: { key: boolean; credit: boolean; hint?: string; usage?: Usage };
+  web: { key: boolean; credit: boolean; hint?: string; usage?: Usage; kept?: number };
 }
 
 /** What something needs, and how bringing it goes. Sizes in bytes. */
@@ -404,6 +406,7 @@ export const api = {
       .json(),
   files: (talk: string) => read<StoredFile[]>(`/app/conversations/${talk}/files`),
   /** Without one, it takes away the one there is. */
+  forgetWeb: async (): Promise<Status["web"]> => await (await ask("DELETE", "/app/web/kept")).json(),
   webKey: async (key?: string): Promise<Status["web"]> =>
     await (await ask(key ? "PUT" : "DELETE", "/app/web/key", key ? { key } : undefined)).json(),
   /** Null if there is nobody to keep them. */
