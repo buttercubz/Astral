@@ -87,7 +87,7 @@ export class FakeOllama {
   sorted: unknown = null;
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
   parts = ["How much is the car insurance?", "What is new in Deno 3?"];
-  searches = [
+  searches: { part: number; ask: string; things?: string[]; search: string; changes: boolean }[] = [
     { part: 1, ask: "The price of the insurance", search: "car insurance price", changes: true },
     { part: 2, ask: "The news of Deno", search: "Deno 3 news", changes: false },
   ];

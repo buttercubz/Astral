@@ -72,6 +72,14 @@ Seven questions about motorcycles with the workshop manuals in the vault, on the
 
 Half of the time goes in what it thinks before writing. With one or two parts it does not any more: the one of the spark plug went from 3 min 18 s to 26 s, with what it had read already kept, and says the same. Of those, what is kept takes away some 50 s, and all of the cost. Each part costs between 0.8 and 1 cent of a dollar in searches and pages.
 
+What a maintenance of a motorcycle needs, with its data sheet and its list of parts in the vault, against ten data of them: the oil, the coolant, the spark plug, the clearances, the pressures, the filter of the air, and every how long the oil, the spark plug, the brake fluid and the coolant are changed.
+
+| | Right |
+|---|---|
+| One search in the vault for each part, and 8 notes | 2 of 10. The oil was the one of a page, and the spark plug "was not found" |
+| Each thing by itself, also inside of its own documents, and 24 notes | 8 of 10 |
+| **And everything that is said of each thing, asked like that or not** | **10 of 10** |
+
 The one that reads matters: from the same pages, `gemma4-lite:e4b` took the headings of a table for the interval of the valves, and `gemma4:26b` found it in another page. It takes twice as long.
 
 ## What they know about the machine

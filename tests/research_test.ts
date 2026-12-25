@@ -3,6 +3,7 @@
 import { assert, assertEquals, assertMatch } from "@std/assert";
 import { family } from "../config/family.ts";
 import { closed, NOTHING_MORE } from "../src/research/json.ts";
+import { lookIn, tell } from "../src/research/look.ts";
 import { Citations, Sources } from "../src/research/sources.ts";
 import { Clerk } from "../src/vault/clerk.ts";
 import { start, until } from "./helpers.ts";
@@ -109,6 +110,25 @@ test("with a light Lupus the best one plans and reads, unless it is slow in this
   await ask(true);
   assertEquals(readers(fake.chats), ["gemma4:26b"], "it is remembered");
 }, { bases: { ...family.bases, gemma: { ...family.bases.gemma, memoryGB: 7 } } });
+
+test("in the vault each thing is looked for apart, and all that is noted counts", async ({ ask, keep, fake }) => {
+  const parts = Array.from({ length: 14 }, (_, i) => `- Spare part number ${i}: CODE${i}`);
+  await keep("Falcon 250 2021 (2020-2023).md", `# Spare parts of the Falcon\n\n${parts.join("\n")}\n`);
+  fake.searches = [{
+    part: 1,
+    ask: "What does the Falcon 250 2020 need?",
+    things: ["Spare parts Falcon 250 2020", "Oil Falcon 250 2020"],
+    search: "Falcon 250 parts",
+    changes: false,
+  }];
+  fake.notes = (asked) => ({
+    notes: [...asked.matchAll(/CODE\d+/g)].map(([fact]) => ({ fact, text: 1 })),
+  });
+  fake.script = [{ content: "Done." }];
+  await ask(["What does the Falcon need?", "And what else?"]);
+  const written = fake.chats.findLast((c) => !c.format)!.messages.at(-1).content;
+  for (let i = 0; i < 14; i++) assert(written.includes(`CODE${i}`), `the part ${i} is not left out`);
+});
 
 test("nothing of the vault goes out", async ({ ask, exa, fake, keep }) => {
   await keep("car.md", CAR);
@@ -288,4 +308,36 @@ Deno.test("what a model leaves half done is used as far as it goes", () => {
   assertEquals(read(`${one}}, {"text": 2, "fact": "it was in the mid`), { notes: [note] }, "cut in a word");
   assertEquals([...closed("I cannot do that")], []);
   assert(NOTHING_MORE.test(one + " \n".repeat(20)) && !NOTHING_MORE.test(one + "\n        "));
+});
+
+Deno.test("a document of another model is told by its name, and a general guide is not", () => {
+  const things = ["aceite Svartpilen 250 2020", "¿Qué bujía lleva la Svartpilen 250 del año 2020?"];
+  const sheet = "Husqvarna Svartpilen 250 2021 (2020-2023) - ficha técnica.md";
+  const names = [sheet, "Svartpilen 200 2021 (2020-2023).md", "KTM 690 SMC R 2020.pdf", "06-recambios.md"];
+  const { named, another } = tell(things, names);
+  assertEquals(names.map(named), [true, false, false, false]);
+  assertEquals(names.map(another), [false, true, true, false]);
+  // If there is nothing better, the closest one is not another. And with nothing in common, none is.
+  const closest = tell(things, names.slice(1));
+  assertEquals(names.slice(1).map(closest.another), [false, true, false]);
+  const other = tell(["the oil of my car"], names);
+  assertEquals([names.some(other.named), names.some(other.another)], [false, false]);
+});
+
+test("the pages of its own sheet come before the ones of other models", async ({ astral, keep }) => {
+  const sheet = (oil: string) =>
+    ["Engine oil", "Spark plug", "Tire pressure", "Chain tension"].map((thing) =>
+      `# ${thing}\n\n${thing} of the motorcycle: ${oil} ${"and so on ".repeat(40)}`
+    ).join("\n\n");
+  await keep("Falcon 250 2021 (2020-2023).md", sheet("MINE"));
+  for (const other of ["125", "200", "390"]) {
+    await keep(`Falcon ${other} 2020.md`, sheet("OTHER"));
+  }
+  const things = ["Engine oil", "Spark plug", "Tire pressure", "Chain tension"].map((t) =>
+    `${t} Falcon 250 2020`
+  );
+  const found = await lookIn(astral.vault, things, []);
+  const mine = found.filter((f) => f.text.includes("MINE"));
+  assertEquals(new Set(mine.map((f) => f.text.split("\n")[0])).size, 4, "all of its pages");
+  assert(found.slice(0, 4).every((f) => f.text.includes("MINE")), "and first");
 });
