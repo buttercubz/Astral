@@ -474,7 +474,7 @@ function report({ question, language }: Order, parts: string[], notes: Note[][])
 
 - Write in ${
       LANGUAGES[language]
-    }, in Markdown. Direct, without filler and without talking about the notes or about how it was done.
+    }, in Markdown. Direct and without filler. The user does not know that there are notes, so do not name them: what is not in them was not found.
 - Begin with the answer to the question, in one to five sentences and without a heading.
 - After that, only as long as the question needs. If it asks for one or two facts, a short paragraph with what matters about them is enough: no headings, no tables, and nothing said twice. If it asks for more, the detail, with a heading for each matter, and a table when different things are compared. That several sources say the same is not something to compare.
 - The user has accepted every part of the notes, also the ones that the question does not name: each one is answered in the report, or it says that nothing was found about it.
@@ -482,7 +482,7 @@ function report({ question, language }: Order, parts: string[], notes: Note[][])
 - Everything you say as a fact comes from the notes. If something that matters is missing, say that it was not found. If you add something you know or work out from them, say so.
 - Say what a source says, with its figure, and not only that it mentions it. If it is worth less than others, say that too.
 - If two sources do not agree, the beginning gives what the most trusted one says, and that others say something else. The detail gives both, and why one is more to be trusted: the manual of the maker counts more than a forum or a shop.
-- Only a manual that the user has, or the site of the maker, is official. What any other page says is said by that page, by its name, although it says that it is of the factory or of the manual. That a manual explains how to look for a fault does not mean that it happens often, or that owners complain about it.
+- Only a manual that the user has, or the site of the maker, is official. What any other page says is said by that page, by its name, although it says that it is of the factory or of the manual. If a figure to measure, tighten or fill by is only on a page like that, say next to it that it is not confirmed. That a manual explains how to look for a fault does not mean that it happens often, or that owners complain about it.
 - If a note is about another model or year than the one asked for, do not use it as if it were about that one.
 - Do not write a list of sources: it is added after yours.${
       empty.length ? `\n- End with a heading for what was not found.` : ""

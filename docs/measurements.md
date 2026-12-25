@@ -56,6 +56,23 @@ Without asking for it, only watching whether the model calls the tool. Ten quest
 
 What changed was one sentence in the instructions. Without it, Lupus said from memory who runs a company, and got it wrong. The 10 that Lupus searches for were measured with the current instructions; the rest, with almost identical sentences from a little earlier. The one thing Corvus searches for when it should not is who wrote *Don Quixote*.
 
+## Research
+
+Seven questions about motorcycles with the workshop manuals in the vault, on the M1 Max, with `gemma4:26b` as Draco. What could be checked was compared with the manuals:
+
+| | Parts | Time | |
+|---|---|---|---|
+| How much oil, with the filter | 1 | 1 min 5 s | right |
+| Which spark plug, and its gap | 2 | 2 min 55 s | right, and it says that a page gives another gap |
+| The pressure of a turbo that it does not have | 1 | 1 min 13 s | it does not invent it, and says that there is none |
+| Whether a piston fits another model, with its part numbers | 3 | 3 min 32 s | right |
+| When the valves are due in three models, and what each one costs | 4 | 5 min 14 s | the intervals right, the costs not found |
+| Why it stalls, in what order to look, and what to measure | 4 | 4 min 33 s | the figures of the manual right |
+
+Half of the time goes in what it thinks before writing. Without thinking the first one takes 32 s and says the same, but it goes on for longer than it is asked. Each part costs between 0.8 and 1 cent of a dollar in searches and pages.
+
+The one that reads matters: from the same pages, `gemma4-lite:e4b` took the headings of a table for the interval of the valves, and `gemma4:26b` found it in another page. It takes twice as long.
+
 ## What they know about the machine
 
 With the data of the M1 Max, Lupus and Corvus were asked which machine they run on, how much memory is left and whether a 30 GB model would fit: all six answers were good. Lupus did not mention the machine in the two questions that were not about it. With the current instructions, Corvus got who made Astral right in three of three, and looked up which machine it runs on in two of three.
