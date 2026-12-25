@@ -53,7 +53,7 @@ For a question that is not answered with one search. It is Astral that leads it,
 1. **The plan.** The question is split into 1 to 6 parts, and the user can change them. In a comparison, each part is one of the things that are compared.
 2. **The searches.** From one to three for each part, because figures, faults and prices are not on the same page. 12 at most in all.
 3. **Each search**, first in the vault and then on the internet: 5 results, and one or two pages read whole, the first 24,000 characters of each. From each group of texts it takes up to 8 notes, and each one keeps its source. Lupus plans and reads. If it is a light model, under 10 GB, the one that is going to write does it, as long as on this machine it reads more than 300 tokens per second.
-4. **The report.** Draco, or the model that the user has chosen, writes it only from the notes. Astral turns its numbers into links, takes out the ones that do not exist and adds the list of sources.
+4. **The report.** Draco, or the model that the user has chosen, writes it only from the notes. With one or two parts it does not think it over first, unless the effort is chosen. Astral turns its numbers into links, takes out the ones that do not exist and adds the list of sources.
 
 **What is in the vault does not go out.** The searches are written before the vault is opened, by a call that is only given what the user has written: neither the vault, nor what was answered before. After that nobody can change them, and only addresses that a search has given are opened. There is a test for it.
 

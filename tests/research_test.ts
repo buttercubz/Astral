@@ -142,6 +142,16 @@ test("the accepted parts are the ones that are done", async ({ ask, fake, exa })
   }
 });
 
+test("a short one is written without thinking it over, unless they ask for it", async ({ ask, fake }) => {
+  const thought = async (parts: number, more = {}) => {
+    await ask(Array.from({ length: parts }, (_, i) => `Part number ${i}`), more);
+    return fake.chats.at(-1).think;
+  };
+  assertEquals([await thought(2), await thought(3)], ["low", "medium"]);
+  assertEquals(await thought(2, { reasoning_effort: "high" }), "high");
+  assertEquals(await thought(3, { model: "astral-draco-low" }), "low");
+});
+
 test("a part that asks for several things is several searches, and not too many", async ({ ask, fake, exa, astral }) => {
   const of = (part: number, n: number) =>
     Array.from(

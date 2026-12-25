@@ -70,7 +70,7 @@ Seven questions about motorcycles with the workshop manuals in the vault, on the
 | Why it stalls, in what order to look, and what to measure | 4 | 4 min 33 s | the figures of the manual right |
 | Which of four to travel with, in power, weight, tank, faults and price | 4 | 7 min 34 s | what is in the manuals right, and it chooses one. For one of them it only found prices of Europe |
 
-Half of the time goes in what it thinks before writing. Without thinking the first one takes 32 s and says the same, but it goes on for longer than it is asked. Each part costs between 0.8 and 1 cent of a dollar in searches and pages.
+Half of the time goes in what it thinks before writing. With one or two parts it does not any more: the one of the spark plug went from 3 min 18 s to 26 s, with what it had read already kept, and says the same. Of those, what is kept takes away some 50 s, and all of the cost. Each part costs between 0.8 and 1 cent of a dollar in searches and pages.
 
 The one that reads matters: from the same pages, `gemma4-lite:e4b` took the headings of a table for the interval of the valves, and `gemma4:26b` found it in another page. It takes twice as long.
 

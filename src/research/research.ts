@@ -38,6 +38,8 @@ const MOST_READ = 2;
 /** The beginning of a long page. Some 7,000 tokens. */
 const PAGE = 24_000;
 const MOST_NOTES = 8;
+/** Up to these parts, it writes without thinking it over, unless they ask for it. */
+const BRIEF = 2;
 /** Of a part, in letters. The same as in the page and in `api/schema.ts`. */
 const LONGEST = 400;
 /** After this it writes with what it has. */
@@ -121,7 +123,9 @@ export async function study(astral: Astral, request: ChatRequest): Promise<Study
     throw new ApiError(503, "model_does_not_fit", "The models do not fit in the memory of this machine.");
   }
   const wanted = request.reasoning_effort as Effort | null | undefined;
-  const effort = inName ?? (wanted && EFFORTS.includes(wanted) ? wanted : writes.model.defaultEffort);
+  // With so little to put in order, thinking it over took three minutes and said the same.
+  const usual = Array.isArray(research) && research.length <= BRIEF ? "low" : writes.model.defaultEffort;
+  const effort = inName ?? (wanted && EFFORTS.includes(wanted) ? wanted : usual);
   const { think } = writes.model.efforts[effort];
   const chosen = Array.isArray(asked.vault) ? asked.vault : asked.libraries ?? [];
   const order: Order = {
