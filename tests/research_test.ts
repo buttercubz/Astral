@@ -84,7 +84,10 @@ test("each part is looked for in the vault and outside, and the report says wher
   assertEquals(answer.model, "astral-draco");
   const written = fake.chats.at(-1);
   assertEquals([written.model, written.format], ["muse-glimmer-1.5", undefined]);
-  assertMatch(written.messages.at(-1).content, /The user's own document: car\.md[\s\S]*deno\.com: Deno 3/);
+  assertMatch(
+    written.messages.at(-1).content,
+    /a document that the user has, "car\.md" \[1\]:\n- [\s\S]*Says deno\.com, a page on the internet, in "Deno 3" \[2\]:\n- /,
+  );
 });
 
 test("the best one reads, unless it is slow in this machine", async ({ ask, fake }) => {

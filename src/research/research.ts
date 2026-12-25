@@ -456,13 +456,18 @@ async function takeNotes(
 
 function report({ question, language }: Order, parts: string[], notes: Note[][]): OllamaMessage[] {
   const empty = parts.filter((_, i) => !notes[i].length);
-  const used = new Set(notes.flat().map((n) => n.source));
-  const from = [...used].sort((a, b) => a.n - b.n).map(({ n, title, url }) =>
-    `[${n}] ${url ? `${new URL(url).hostname}: ${title}` : `The user's own document: ${title}`}`
-  );
-  const found = parts.map((part, i) =>
-    `## ${part}\n${notes[i].map((n) => `- ${n.fact} [${n.source.n}]`).join("\n") || "(nothing was found)"}`
-  );
+  // Who says it goes next to what is said. In a list of its own, a shop that copies a manual ended up being the manual.
+  const from = ({ n, title, url }: Source) =>
+    url
+      ? `Says ${new URL(url).hostname}, a page on the internet, in "${title}" [${n}]:`
+      : `Says a document that the user has, "${title}" [${n}]:`;
+  const found = parts.map((part, i) => {
+    const sources = [...new Set(notes[i].map((n) => n.source))];
+    const said = sources.map((source) =>
+      [from(source), ...notes[i].filter((n) => n.source === source).map((n) => `- ${n.fact}`)].join("\n")
+    );
+    return `## ${part}\n\n${said.join("\n\n") || "(nothing was found)"}`;
+  });
   return [{
     role: "system",
     content: `You write the report of a research from the notes that others have taken. Today is ${today()}.
@@ -470,22 +475,21 @@ function report({ question, language }: Order, parts: string[], notes: Note[][])
 - Write in ${
       LANGUAGES[language]
     }, in Markdown. Direct, without filler and without talking about the notes or about how it was done.
-- Begin with the answer to the question, in two to five sentences and without a heading. Then the detail, with a heading for each matter, and a table when several things are compared.
+- Begin with the answer to the question, in one to five sentences and without a heading.
+- After that, only as long as the question needs. If it asks for one or two facts, a short paragraph with what matters about them is enough: no headings, no tables, and nothing said twice. If it asks for more, the detail, with a heading for each matter, and a table when different things are compared. That several sources say the same is not something to compare.
 - The user has accepted every part of the notes, also the ones that the question does not name: each one is answered in the report, or it says that nothing was found about it.
-- After each fact, the number of its source in brackets, as in the notes: [3], or [3][7]. Only the numbers that there are.
+- After each fact, the number of who says it in brackets: [3], or [3][7]. Two at most, the ones that are more to be trusted. Only the numbers that there are.
 - Everything you say as a fact comes from the notes. If something that matters is missing, say that it was not found. If you add something you know or work out from them, say so.
 - Say what a source says, with its figure, and not only that it mentions it. If it is worth less than others, say that too.
-- If two sources do not agree, give both, say which one is more to be trusted and why: the manual of the maker counts more than a forum or a shop.
-- Look at what each source is before saying who says it: the manual of the maker, an owner in a forum, a shop, another page. Only a manual that the user has, or the site of the maker, is official: another page that says it copies the manual is that page, and you name it. That a manual explains how to look for a fault does not mean that it happens often, or that owners complain about it.
+- If two sources do not agree, the beginning gives what the most trusted one says, and that others say something else. The detail gives both, and why one is more to be trusted: the manual of the maker counts more than a forum or a shop.
+- Only a manual that the user has, or the site of the maker, is official. What any other page says is said by that page, by its name, although it says that it is of the factory or of the manual. That a manual explains how to look for a fault does not mean that it happens often, or that owners complain about it.
 - If a note is about another model or year than the one asked for, do not use it as if it were about that one.
 - Do not write a list of sources: it is added after yours.${
       empty.length ? `\n- End with a heading for what was not found.` : ""
     }`,
   }, {
     role: "user",
-    content: `Question:\n${question}\n\nNotes:\n\n${found.join("\n\n")}\n\nWhat each source is:\n${
-      from.join("\n")
-    }`,
+    content: `Question:\n${question}\n\nNotes:\n\n${found.join("\n\n")}`,
   }];
 }
 
