@@ -28,7 +28,7 @@ import { closed, NOTHING_MORE } from "./json.ts";
 import { Citations, type Source, Sources } from "./sources.ts";
 
 /** As many as can be read in a quarter of an hour. */
-const MOST_PARTS = 6;
+const MOST_PARTS = 8;
 const RESULTS = 5;
 /** Of each part, the pages that are read whole. The rest only gives its extract. */
 const MOST_READ = 2;
@@ -331,7 +331,7 @@ async function plan(astral: Talks, { question, before, language, reader }: Order
     content:
       `You plan a research. Do not answer the question: split it into what has to be found out to answer it well. Today is ${today()}.
 
-- From 2 to ${MOST_PARTS} parts, only as many as it needs. Go through the question to its end: each thing that it asks is in some part, and none is left out. If it compares several things, one part for each of them. Do not add what nobody has asked.
+- From 2 to ${MOST_PARTS} parts, only as many as it needs. Go through the question to its end: each thing that it asks is in some part, and none is left out. If it compares several things, no part asks about two of them, neither what they cost: each one has its own, and the comparison is made afterwards. Do not add what nobody has asked.
 - Each part is one question that can be understood alone: it names in full what it is about, with its brand, model and year if they are known, and not "it" or "that one".
 - The most important ones first. None repeats another.
 - Write them in ${LANGUAGES[language]}.`,

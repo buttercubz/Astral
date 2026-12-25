@@ -50,7 +50,7 @@ What the user wants Astral to know, for every conversation: PDF, Word, Excel, Ma
 
 For a question that is not answered with one search. It is Astral that leads it, not a model: left to themselves they searched for the first thing they were asked and answered the rest from memory. Each call does one small thing, and what it reads is thrown away once it has taken its notes, so a long research fits in a small context.
 
-1. **The plan.** Lupus splits the question into 2 to 6 parts, and the user can change them.
+1. **The plan.** Lupus splits the question into 2 to 8 parts, and the user can change them.
 2. **The searches.** It writes one for each part.
 3. **Each part**, first in the vault and then on the internet: 5 results, and one or two pages read whole, the first 24,000 characters of each. From each group of texts it takes up to 8 notes, and each one keeps its source. The one that reads is the one that is going to write, if on this machine it reads more than 300 tokens per second, and if not, Lupus.
 4. **The report.** Draco, or the model that the user has chosen, writes it only from the notes. Astral turns its numbers into links, takes out the ones that do not exist and adds the list of sources.
