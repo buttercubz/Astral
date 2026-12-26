@@ -29,7 +29,7 @@ const COMMON: Partial<Record<Language, RegExp>> = {
   es: all(
     `el la los las un una unos unas que qué de del en es son por para con como cómo cual cuál cuanto cuánto cuantos
     cuántos quien quién donde dónde cuando cuándo hola gracias buenas si sí no pero mi tu te me lo le se y o al su esto
-    eso esta está estás hay haz hazme dime busca buscar buscalo búscalo puedes quiero eres más ahora bien muy ya explica explícame escribe escríbeme muestra ayuda dibuja resume dos tres frases`,
+    eso esta está estás hay haz hazme dime busca buscar buscalo búscalo diga pon ponlo ponle quita quítale cambia puedes quiero eres más ahora bien muy ya explica explícame escribe escríbeme muestra ayuda dibuja resume dos tres frases`,
   ),
   pt: all(
     `o a os as um uma uns umas que de do da dos das em no na nos nas é são por para com como qual quais quanto quantos
@@ -81,10 +81,15 @@ const SCRIPTS: [Language, RegExp][] = [
 /** Languages that share those letters and are not those. */
 const NEIGHBORS = /[іїєґўђћџјљњ]|[ٹڈڑںےپچژگ]|[װױײ]/iu;
 
+/** How many words more than the likely one, to be another. */
+const CLEAR = 2;
 const count = (text: string, what?: RegExp) => what ? text.match(what)?.length ?? 0 : 0;
 
-/** `other` is that it is clear, and none of the ones Astral knows. */
-export function languageOf(text: string): Language | "other" | undefined {
+/**
+ * `other` is that it is clear, and none of the ones Astral knows. With so few words, one that two languages share is
+ * enough to take one for the other: when it is that close, it is the `likely` one.
+ */
+export function languageOf(text: string, likely?: Language): Language | "other" | undefined {
   const words = text.replace(/```[\s\S]*?(?:```|$)|`[^`]*`|https?:\/\/\S+/g, " ");
   const latin = count(words, /\p{Script=Latin}/gu);
   for (const [language, script] of SCRIPTS) {
@@ -97,6 +102,8 @@ export function languageOf(text: string): Language | "other" | undefined {
   }).sort((a, b) => b[1] - a[1]);
   const [[best, most], [, second]] = scores;
   if (Math.max(...OTHERS.map((o) => count(words, o))) > most) return "other";
+  const its = scores.find(([language]) => language === likely)?.[1] ?? 0;
+  if (its && most - its < CLEAR) return likely;
   return most > second ? best : undefined;
 }
 
@@ -114,7 +121,7 @@ const ABOUT_LANGUAGES = new RegExp(
 export function speaking(asked: string[], chosen?: Language): Language | undefined {
   if (ABOUT_LANGUAGES.test(asked.at(-1) ?? "")) return;
   for (const text of asked.toReversed()) {
-    const language = languageOf(text);
+    const language = languageOf(text, chosen);
     if (language) return language === "other" ? undefined : language;
   }
   return chosen;

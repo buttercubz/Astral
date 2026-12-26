@@ -54,6 +54,10 @@ Deno.test("it is answered in the one that was chosen, unless they write in anoth
   assertEquals(speaking(["busca Kubernetes", "https://github.com/a/b"], "fr"), "es", before);
   assertEquals(speaking(["hola", "traduce al ingles: necesito que vengas"], "fr"), undefined);
   assertEquals(speaking(["ok"]), undefined);
+  // The words that two of them share do not take one for the other.
+  assertEquals(speaking(["que diga solo Cambio de bujía"], "es"), "es");
+  assertEquals(speaking(["o que é isso?"], "es"), "pt");
+  assertEquals(speaking(["hola"], "pt"), "es");
 });
 
 Deno.test("the small one is reminded of the language, and the others are not", async () => {
