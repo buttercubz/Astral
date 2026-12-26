@@ -22,6 +22,7 @@ import {
 } from "./api.ts";
 import type { Settings, Status, Talk } from "./api.ts";
 import { languageOf } from "./strings.ts";
+import { withItsNames } from "./title.ts";
 
 export const AUTO = "astral-auto";
 /** The step that writes an artifact. */
@@ -984,7 +985,7 @@ class Desk {
       for await (const piece of chat(request, new AbortController().signal)) {
         if (piece.type === "content") written += piece.text;
       }
-      title = String(JSON.parse(written).title).trim();
+      title = withItsNames(String(JSON.parse(written).title).trim(), said);
     } catch {
       return; // it keeps the first words
     }

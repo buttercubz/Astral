@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { asksToSearch, guess } from "../ui/astral/guess.ts";
+import { withItsNames } from "../ui/astral/title.ts";
 
 const alone: Record<string, string[]> = {
   image: [
@@ -92,4 +93,20 @@ Deno.test("asking to look on the internet is understood wherever it is said", ()
       "busca el fallo. Creo que está en la web que hice ayer",
     ]
   ) assertEquals(asksToSearch(text), false, text);
+});
+
+Deno.test("a title says the names as the user has written them", () => {
+  const said = "que necesito para un mantenimiento completo para mi svartpilen 250 2020";
+  for (const wrong of ["Schwarzer Pile", "Black Scholes VPI", "Schwefeldrachen"]) {
+    const title = withItsNames(`Mantenimiento completo para ${wrong} 250 2020`, said);
+    assertEquals(title, "Mantenimiento completo para Svartpilen 250 2020");
+  }
+  const fine = [
+    ["Válvulas de la Svartpilen 250", said],
+    ["Vitpilen 701 válvulas holgura", "holgura de válvulas de la vitpilen 701"],
+    ["Compara Dominar 400 vs Duke 390", "compara la dominar 400 con la duke 390"],
+    ["Presupuesto de 250 euros", "hazme un presupuesto de 250 euros"],
+    ["Regalo por 300", "algo bonito por 300"],
+  ];
+  for (const [title, message] of fine) assertEquals(withItsNames(title, message), title);
 });

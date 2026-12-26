@@ -54,6 +54,7 @@ On Windows and Linux, Ctrl instead of ⌘.
 | `figures.tsx` | the pictures of the documents: drawing them and showing them |
 | `reader.tsx`, `find.ts` | reading a PDF, and looking for something in it |
 | `guess.ts`, `make.ts` | understanding that an image or audio is being asked for, and how it is shown |
+| `title.ts` | the names of things in the title of a conversation, as the user has written them |
 | `voice.tsx`, `voice/` | [talking](images-and-voice.md#how-the-page-listens): listening, splitting, speaking and keeping track of turns |
 | `universe.tsx`, `universe/`, `stars.ts` | the sky |
 | `window.tsx` | what only happens in the window of the app: saving, moving it and the right click |
