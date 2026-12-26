@@ -1,13 +1,15 @@
 /** Reading, writing and searching the files of a conversation. */
 
 import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
+import { type Figures, REMINDER, tellFigures } from "../figures/figures.ts";
+import { titleOf } from "../artifacts/page.ts";
 import type { Desk, Tool } from "./tool.ts";
 
 const PART = 20_000;
 const MATCHES = 40;
 /** What can be written. The rest is not text, or the system would run it. */
-const WRITABLE =
-  /\.(txt|md|csv|tsv|json|jsonl|html|css|js|mjs|jsx|ts|tsx|py|sql|xml|svg|ya?ml|toml|ini|swift|c|h|cpp|go|rs|java|kt|rb|php|lua|r|tex|srt|vtt|ics|scad|gcode)$/i;
+export const WRITABLE =
+  /\.(txt|md|csv|tsv|json|jsonl|html|css|js|mjs|jsx|ts|tsx|py|sql|xml|svg|ya?ml|toml|ini|swift|c|h|cpp|go|rs|java|kt|rb|php|lua|r|tex|srt|vtt|ics|scad|gcode|mmd)$/i;
 const MOST_WRITTEN = 2_000_000;
 
 /** Without minding capitals: models do not always respect them. */
@@ -19,7 +21,7 @@ export function findFile({ files }: Desk, name: string): StoredFile {
   throw new Error(`There is no file called '${name}'. ${names ? `There are: ${names}` : "There are none"}`);
 }
 
-export function fileTools(shelf: Shelf): Tool[] {
+export function fileTools(shelf: Shelf, figures: Figures): Tool[] {
   const file = { type: "string", description: "Its name" } as const;
 
   return [
@@ -83,9 +85,19 @@ export function fileTools(shelf: Shelf): Tool[] {
         if (scanned.length) {
           text.push(`[Pages without text, to look at with view_image: ${scanned.join(", ")}]`);
         }
+        const read = sections.filter((s, i) =>
+          s.line <= at && (sections[i + 1]?.line ?? Infinity) > start + 1
+        );
+        const shown = pdf && desk.shows
+          ? await tellFigures(
+            figures,
+            read.map((s) => ({ id: found.id, name: found.name, page: Number(s.name) })),
+          )
+          : "";
         const where = page ? `, page ${page}` : line > 1 ? `, line ${line}` : "";
         return {
-          text: text.join("\n"),
+          text: text.join("\n") + shown,
+          reminder: shown ? REMINDER : undefined,
           vouched: found.origin === "user",
           target: found.name + where,
           read: { name: found.name, lines, from: start, to: at },
@@ -186,9 +198,17 @@ export function fileTools(shelf: Shelf): Tool[] {
             times ? `That text is ${times} times: include more around it` : "That text is not in the file",
           );
         }
-        const bytes = new TextEncoder().encode(text.replace(old_text, () => new_text));
+        const now = text.replace(old_text, () => new_text), bytes = new TextEncoder().encode(now);
         const { id, name: own, size } = (await shelf.put(desk.space, found.name, bytes)).file;
-        return { text: `${own} has been changed.`, target: own, file: { id, name: own, size } };
+        const changed = { target: own, file: { id, name: own, size } };
+        if (!desk.shows) return { ...changed, text: `${own} has been changed.` };
+        // Without saying it, the model writes the whole of it again after changing it.
+        return {
+          ...changed,
+          title: titleOf(own, now),
+          text:
+            `${own} has been changed, and the user already sees it as it is now. If there is nothing else to change, tell them in one sentence what is different, without writing it again.`,
+        };
       },
     },
   ];

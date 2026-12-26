@@ -16,12 +16,16 @@ import {
   type Notice,
   type Params,
   type Piece,
+  type Pointing,
+  type Step,
   type StoredFile,
 } from "./api.ts";
 import type { Settings, Status, Talk } from "./api.ts";
 import { languageOf } from "./strings.ts";
 
 export const AUTO = "astral-auto";
+/** The step that writes an artifact. */
+export const WRITES = "write_artifact";
 
 /** How to give a name to a conversation. Without examples and a fixed form, the small model answers the message. */
 const TITLE = {
@@ -82,6 +86,7 @@ export interface Sent {
   search?: boolean;
   vault?: string[];
   research?: boolean;
+  pointing?: Pointing;
   recorded?: Omit<Note, "file"> & { sound: Blob };
 }
 /** Written while another one was being answered. It is sent when that one ends, to whom they had chosen by then. */
@@ -105,6 +110,13 @@ export interface Spoken {
   onNotice: (notice: Notice) => void;
 }
 
+/** The artifact that is open next to its conversation: one that is there, or the one that is being written. */
+export interface View {
+  talk: string;
+  file?: StoredFile;
+  writing?: string;
+}
+
 export interface State {
   ready: boolean;
   /** Astral itself does not answer. */
@@ -124,6 +136,7 @@ export interface State {
   /** The messages that wait for their turn in each conversation. Only this page knows them. */
   queue: Record<string, Queued[]>;
   choice: Choice;
+  view: View | null;
   /** An image of the conversation that is going to be changed: the box takes it. */
   picked: StoredFile | null;
   /** The models that are going in or out of memory because the user has said so. */
@@ -161,6 +174,9 @@ const AT_HOME = [
   "open_vault",
 ];
 
+/** Where an artifact and its conversation fit one beside the other. */
+export const BESIDE = "(min-width: 64rem)";
+
 /** The conversation that the address says. */
 const addressed = () => location.hash.match(/^#\/c\/([0-9a-f-]{36})$/)?.[1] ?? null;
 /*
@@ -192,6 +208,7 @@ class Desk {
     live: {},
     queue: {},
     choice: { model: kept.model ?? AUTO, effort: kept.effort ?? "auto" },
+    view: null,
     picked: null,
     moving: {},
   };
@@ -386,10 +403,10 @@ class Desk {
       const was = Object.fromEntries(Object.keys(settings).map((k) => [k, before[k as keyof Settings]]));
       this.#set({ settings: { ...this.#state.settings, ...was } });
       keepHere(this.#state.settings);
-      this.#complain();
+      this.complain();
     }
   }
-  #complain = (why: "notSaved" | "notDeleted" = "notSaved") => this.#set({ trouble: { why } });
+  complain = (why: "notSaved" | "notDeleted" = "notSaved") => this.#set({ trouble: { why } });
   /** What can be chosen in it, and the memory it takes, are its own. */
   async paintWith(painter: Settings["painter"]) {
     await this.configure({ painter });
@@ -398,6 +415,22 @@ class Desk {
 
   pick(picked: StoredFile | null) {
     this.#set({ picked });
+  }
+
+  /** Opens an artifact next to its conversation, or closes the one there is. */
+  look(view: View | null) {
+    this.#set({ view });
+  }
+  /** One begins to be written. Where there is room for both, it opens by itself, and it can be closed. */
+  #watch(talk: string, writing: string) {
+    if (this.#state.open === talk && matchMedia(BESIDE).matches) this.look({ talk, writing });
+  }
+  /** It is whole, or there is another version of the one in view. */
+  #arrived(talk: string, { id, file }: Step) {
+    const { view } = this.#state;
+    if (!file || view?.talk !== talk) return;
+    const same = view.writing === id || !view.writing && view.file?.name === file.name;
+    if (same) this.look({ talk, file });
   }
 
   // Memory
@@ -440,7 +473,7 @@ class Desk {
     put(place);
     api.order(ids).catch(() => {
       put(new Map(ids.map((id) => [id, before.get(id) ?? null])));
-      this.#complain();
+      this.complain();
     });
   }
   /** One step, for whoever does not drag. */
@@ -473,7 +506,7 @@ class Desk {
     } catch (error) {
       if (!this.talk(id) || !isAway(error) && (error as Failure).code === "not_found") return; // deleted meanwhile
       put(Object.fromEntries(Object.keys(change).map((k) => [k, talk[k as keyof Talk]])));
-      this.#complain();
+      this.complain();
     }
   }
   rename(id: string, title: string) {
@@ -502,7 +535,7 @@ class Desk {
       this.#forget(id);
     } catch {
       this.#set({ talks: this.#sorted([talk, ...this.#state.talks]) });
-      this.#complain("notDeleted");
+      this.complain("notDeleted");
     }
   }
 
@@ -579,7 +612,7 @@ class Desk {
     id: string,
     text: string,
     files: File[],
-    { make, search, vault, research, recorded }: Sent,
+    { make, search, vault, research, pointing, recorded }: Sent,
     choice: Choice,
     fresh = false,
   ) {
@@ -604,7 +637,7 @@ class Desk {
       parent: this.talk(id)!.leaf,
       role: "user",
       content: text,
-      extra: { files: stored, make, search, vault, research: research ? "plan" : undefined, note },
+      extra: { files: stored, make, search, vault, research: research ? "plan" : undefined, pointing, note },
       at: now,
     };
     this.#put(id, message);
@@ -672,7 +705,7 @@ class Desk {
     try {
       await this.#alone(talk, () => api.saveMessage(talk, changed));
     } catch {
-      this.#complain();
+      this.complain();
       return false;
     }
     this.#put(talk, changed);
@@ -688,7 +721,7 @@ class Desk {
     try {
       await this.#alone(talk, () => api.saveMessage(talk, accepted));
     } catch {
-      return this.#complain();
+      return this.complain();
     }
     this.#put(talk, accepted);
     this.answer(talk, asked, this.#state.choice).catch((error) => console.error(error));
@@ -722,7 +755,7 @@ class Desk {
     this.#put(talk, message);
     this.#change(talk, { leaf: message.id, updated: Date.now() });
 
-    const { make: made, search, vault, research } = this.#state.messages[talk][parent].extra;
+    const { make: made, search, vault, research, pointing } = this.#state.messages[talk][parent].extra;
     const make = made === "video" ? undefined : made; // it was asked for when there were: now a model answers
     if (make && !this.#state.status?.makes?.[make]) {
       const { [talk]: _, ...others } = this.#state.live;
@@ -749,6 +782,9 @@ class Desk {
         libraries: vault ? undefined : this.#libraries(talk, parent),
         voice: spoken?.language,
         language: languageOf(this.#state.settings.language),
+        artifacts: spoken || make ? undefined : this.#written(talk, parent),
+        viewing: pointing?.file ?? (this.#state.view?.talk === talk ? this.#state.view.file?.id : undefined),
+        pointing: pointing && partOf(pointing),
       },
     };
     const ordered = { talk, id: message.id, parent, at: message.at };
@@ -813,11 +849,27 @@ class Desk {
           // If it is not the first, another one begins again.
           thinkingAt = 0;
           const { model, effort, why } = notice;
-          update({ model, effort, why, reasoning: undefined, thought: undefined, steps: undefined }, "");
+          const nothing = { reasoning: undefined, thought: undefined, steps: undefined, writing: undefined };
+          update({ model, effort, why, ...nothing }, "");
+        }
+        if (notice.event === "artifact") {
+          const { event: _, ...piece } = notice, before = message.extra.writing;
+          // Of a part, what is in view is still what there is until it is in its place.
+          const partly = !!this.#state.messages[talk]?.[message.parent!]?.extra.pointing;
+          if (before?.id !== piece.id && !partly) this.#watch(talk, piece.id);
+          if (thinkingAt && !message.extra.thought) update({ thought: Date.now() - thinkingAt });
+          update({
+            writing: before?.id === piece.id ? { ...before, text: before.text + piece.text } : piece,
+          });
+          if (this.#phase(talk) !== "answering") this.#live(talk, { phase: "answering" });
+          return;
         }
         if (notice.event === "tool") {
           const { event: _, ...step } = notice;
-          update({ steps: [...(message.extra.steps ?? []).filter((s) => s.id !== step.id), step] });
+          const writing = message.extra.writing?.id === step.id ? undefined : message.extra.writing;
+          update({ steps: [...(message.extra.steps ?? []).filter((s) => s.id !== step.id), step], writing });
+          if (step.status === "done") this.#arrived(talk, step);
+          if (step.name === WRITES) return; // it goes on answering
         }
         // It has just come into memory, and somebody else has probably left.
         if (notice.event === "painting" && this.#phase(talk) !== "painting") this.refresh();
@@ -850,6 +902,13 @@ class Desk {
         if (stop.signal.aborted) {
           await api.stop(message.id).catch(() => {});
           update({ end: "stopped" });
+          // What there was of an artifact is kept by Astral, so it is it who knows where.
+          if (message.extra.writing) {
+            const found = await api.open(talk).catch(() => undefined);
+            const kept = found?.messages.find((m) => m.id === message.id);
+            if (kept) message = kept;
+            for (const step of message.extra.steps ?? []) this.#arrived(talk, step);
+          }
           break;
         }
         let away = isAway(error);
@@ -889,13 +948,22 @@ class Desk {
 
   /** The branch that ends in a message, as the API wants it. */
   #history(talk: string, leaf: string): ChatRequest["messages"] {
-    const branch = path(this.#state.messages[talk], leaf).filter((m) => m.role === "user" || m.content);
+    const branch = path(this.#state.messages[talk], leaf).map((m) => {
+      // One that only wrote an artifact has said that.
+      const [made] = m.content ? [] : (m.extra.steps ?? []).filter((s) => s.name === WRITES);
+      return made ? { ...m, content: `→ ${made.file!.name}` } : m;
+    }).filter((m) => m.role === "user" || m.content);
     return branch.map(({ role, content, extra }) => {
       if (!extra.files?.length) return { role, content };
       const files = extra.files.map(({ id }) => ({ type: "file" as const, file: { file_id: id } }));
       return { role, content: [...files, ...(content ? [{ type: "text" as const, text: content }] : [])] };
     });
   }
+
+  /** The files that have been written until a message. */
+  #written = (talk: string, leaf: string): string[] =>
+    path(this.#state.messages[talk], leaf).flatMap((m) => m.extra.steps ?? [])
+      .flatMap((s) => s.file ? [s.file.id] : []).slice(-1_000);
 
   /** The last ones they chose to look in. */
   #libraries = (talk: string, leaf: string): string[] | undefined =>
@@ -923,6 +991,9 @@ class Desk {
     if (title && title.length <= 80 && this.talk(talk)?.title === before) this.rename(talk, title);
   }
 }
+
+const partOf = ({ from, to, words, only, last, about = words }: Pointing) =>
+  from !== undefined && to ? { from, to, words: only ? words : undefined, last } : { about, last };
 
 /** From the first message to this one. */
 export function path(messages: Record<string, Message>, leaf: string | null): Message[] {

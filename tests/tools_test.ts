@@ -108,6 +108,19 @@ test("a tool that fails is told to the model, and does not break the answer", as
   assertEquals(results(fake.chats[1]), ["Error: 'query' is missing", "There is no tool called nada"]);
 });
 
+test("a call that Ollama cannot read does not end the answer, and only so many times", async ({ ask, fake }) => {
+  const error = 'invalid arguments in call to tool "page.html": invalid character';
+  fake.script = [{ content: "Let me see.", error }, { content: "Here it is." }];
+  const answer = await ask({ messages: says("hello"), ...web });
+  assertEquals(answer.choices[0].message.content, "Let me see.\n\nHere it is.");
+  assertMatch(fake.chats.at(-1).messages.at(-1).content, /not a call to any of your tools/);
+  fake.script = Array(4).fill({ error });
+  assertEquals((await ask({ messages: says("hello"), ...web })).error.code, "model_failed");
+  assertEquals(fake.script.length, 1);
+  fake.script = [{ error: "out of memory" }, { content: "No." }];
+  assertEquals((await ask({ messages: says("hello"), ...web })).error.code, "model_failed");
+});
+
 test("a loop stops by itself, and the model answers with what it has", async ({ ask, fake }) => {
   const search = (query: string) => ({
     calls: [["web_search", { query }]] as [string, Record<string, unknown>][],

@@ -79,6 +79,17 @@ export function useMedia(query: string) {
   }, () => media.matches);
 }
 
+/** Whether the page is dark now. */
+export function useNight() {
+  const [night, set] = useState(document.documentElement.dataset.theme === "dark");
+  useEffect(() => {
+    const watch = new MutationObserver(() => set(document.documentElement.dataset.theme === "dark"));
+    watch.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    return () => watch.disconnect();
+  }, []);
+  return night;
+}
+
 /** `now` advances while `running`, to tell how long something has been going on. */
 export function useClock(running: boolean) {
   const [now, set] = useState(Date.now);

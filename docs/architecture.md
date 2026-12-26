@@ -30,6 +30,8 @@ flowchart LR
 | `src/agent/` | the loop of a model with tools |
 | `src/tools/` | the tools |
 | `src/files/` | the files of each conversation, reading PDF, Word and Excel, and keeping track of which part the model has seen (`coverage.ts`) |
+| `src/figures/` | the pictures that the documents have: where they are (`find.ts`), and keeping them and telling the models (`figures.ts`) |
+| `src/artifacts/` | artifacts: taking them out of what is written (`writing.ts`), keeping them and telling the models (`artifacts.ts`), changing only a part (`marks.ts`), and the page that runs them locked in (`page.ts`) |
 | `src/research/` | research: who leads it (`research.ts`), what is read of the vault (`look.ts`), where each fact comes from (`sources.ts`) and what is left half written (`json.ts`) |
 | `src/vault/` | the vault: storing and searching (`vault.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) and understanding which library is named (`named.ts`) |
 | `src/compact/` | the summaries |
@@ -73,7 +75,7 @@ The arithmetic is in [memory.ts](../src/scheduler/memory.ts), always in GB and n
 
 ## Preparing the vault
 
-**The page draws and the server understands.** Deno cannot draw a PDF or open an audio file without extra programs, and the browser can. The page draws each page of a document ([pdf.ts](../ui/pdf.ts), in a separate worker so that it does not freeze) and cuts recordings into pieces of less than half a minute, at the quietest moment ([parts.ts](../ui/astral/vault/parts.ts)). Whatever is still to be sent is sent the next time the page is open; whatever has already arrived is prepared by the server without it.
+**The page draws and the server understands.** Deno cannot draw a PDF or open an audio file without extra programs, and the browser can. Where the pictures of a PDF are is the exception, because nothing has to be drawn to know it: the server does it as soon as the document arrives. The page draws each page of a document ([pdf.ts](../ui/pdf.ts), in a separate worker so that it does not freeze) and cuts recordings into pieces of less than half a minute, at the quietest moment ([parts.ts](../ui/astral/vault/parts.ts)). Whatever is still to be sent is sent the next time the page is open; whatever has already arrived is prepared by the server without it.
 
 **Meanings are computed without the GPU**, so nobody has to leave memory. They are stored in SQLite and all of them are compared: with 20,000 chunks, about 8,000 pages, it takes 7 milliseconds.
 
@@ -102,7 +104,11 @@ Older chats may lack a message that never got saved: whatever came after it is l
 
 **Any website you visit can try to call `127.0.0.1`.** The interface needs three things at once: a cookie that only the page served from here receives (`HttpOnly`, `SameSite=Strict`), an address that really is this machine, and that whatever changes something comes from the page itself. **A public tunnel gets around the second one:** it makes every visit look as if it came from this machine.
 
-**The page loads nothing from outside** (CSP with `default-src 'none'`). What the models write is shown as text and never as HTML; outside images are linked without loading them.
+**The page loads nothing from outside** (CSP with `default-src 'none'`). What the models write is shown as text and never as HTML, except for artifacts; outside images are linked without loading them.
+
+**An artifact is code written by a model that may have read anything**, so it runs in a frame with an origin of its own ([page.ts](../src/artifacts/page.ts)). It cannot see the interface, its cookie nor its routes, open windows, or take its frame to another address, and its policy does not let it ask for anything, not even a picture. WebRTC is the exception: in Chromium the policy does not reach it, so it is taken away, and with it the frames inside, where there would be another one. A page that tried over 30 ways of getting out, in Chromium and in WebKit, took nothing out. What it keeps goes through the interface, which only takes texts and up to 1 MB, and it cannot make the interface believe that the user has pointed at something. A link in it only opens if the user presses it again outside, where the whole address is seen.
+
+**A diagram is drawn inside of the page, and shown as an image.** While it is drawn, what it says about how it has to be drawn is ignored, and the policy of the page stops any address in it. In an image nothing can be run nor asked for.
 
 **What comes from the internet or from a file is information, not orders**, and it is marked that way for the model. It can only open addresses that the user has written or that come from a search, a page or a file: if it could make one up, a deceptive website would use that to get data out. Documents are opened in a process with no permissions and a time limit.
 

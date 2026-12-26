@@ -22,7 +22,9 @@ import { sameModel } from "../ollama/client.ts";
 import { params } from "../engine/tuning.ts";
 import { MAX_FILE, pictureOf, publicFile, send, tooBig } from "../api/files.ts";
 import { kindOf } from "../files/shelf.ts";
+import { keeperOf } from "../artifacts/artifacts.ts";
 import { Answers } from "./answers.ts";
+import { artifactsApi, figuresApi } from "./artifacts.ts";
 import { Library, type MessageRow } from "./library.ts";
 import { onMac } from "../system.ts";
 import { read } from "./read.ts";
@@ -48,6 +50,7 @@ const POLICY = [
   "connect-src 'self'",
   "media-src 'self'",
   "manifest-src 'self'",
+  "frame-src 'self'", // the artifacts. It also stops them from taking their frame to another place
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
@@ -148,7 +151,10 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   } = astral;
   const session = new Session(options.port);
   const library = new Library(store.db);
-  const answers = new Answers(library);
+  const answers = new Answers(library, (talk, name, text) => {
+    if (!library.has(talk)) throw missing();
+    return keeperOf(shelf, talk)(name, text);
+  });
   astral.closing.signal.addEventListener("abort", () => {
     answers.close();
     supplies.close();
@@ -403,6 +409,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   });
 
   app.route("/app/vault", vaultApi(astral));
+  app.route("/app/artifacts", artifactsApi(astral, library));
+  app.route("/app/figures", figuresApi(astral));
 
   app.put("/app/order", async (c) => {
     library.arrange((await read(c, z.strictObject({ ids: z.array(uuid).max(10_000) }))).ids);
@@ -448,7 +456,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const { request, ...ordered } = await read(c, answer);
     const chat = parseChatRequest(request);
     if (!library.has(ordered.talk)) throw missing();
-    answers.begin({ ...ordered, voice: !!chat.astral?.voice }, (signal) => begin(chat, signal));
+    const how = { voice: !!chat.astral?.voice, partly: !!chat.astral?.pointing };
+    answers.begin({ ...ordered, ...how }, (signal) => begin(chat, signal));
     return await follow(c, ordered.id);
   });
   /** To go on with one, from another page or after losing the connection. */

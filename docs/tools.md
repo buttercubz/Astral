@@ -11,7 +11,7 @@ A request asks for them in `astral.tools`: by name, or `"all"`. Without that, As
 | `web_search`, `web_fetch` | search and read pages, if there is an Exa key |
 | `list_files`, `read_file`, `search_files`, `view_image` | read the files of the conversation: text, code, PDF, Word, Excel and images |
 | `search_vault`, `open_vault` | search [the vault](#the-vault) and read what is in it, if there is anything |
-| `create_file`, `edit_file` | write text files. The previous version is always kept, and there is no way to delete |
+| `create_file`, `edit_file` | write text files. The previous version is always kept, and there is no way to delete. In the interface, instead of `create_file` there are [artifacts](#artifacts) |
 | `create_image`, `edit_image` | paint and change images, if Pictor is running and has a model |
 | `device_status` | how the machine is doing now: time, memory, loaded models and the largest that fits, disk, battery and what the conversation has used so far |
 
@@ -45,6 +45,43 @@ What the user wants Astral to know, for every conversation: PDF, Word, Excel, Ma
 - **They say where each fact comes from**, with the page or the minute. In the interface, you click on that and it opens there.
 - **If a model also searches the internet**, it is asked not to put anything from the vault in the search. That is an instruction, not a barrier.
 - **In a spoken conversation, the vault is only searched by words:** the three places that Ollama has are taken, and one more model would push out the one that listens.
+
+## The pictures of the documents
+
+Asked how something is done, a manual answers with a photo of the button. So the answers can show the pictures that the PDFs already have: photos, drawings, exploded views.
+
+- **They are found once, when the document arrives** ([find.ts](../src/figures/find.ts)), and no model has to look at anything. A page of a PDF is a list of orders, and the ones that paint something say where. What is next to each other goes together: a drawing may be one photo with its numbers on top, or 1,300 strokes. Tables, frames, backgrounds, bands and small icons are left out. [It has been measured](measurements.md#the-pictures-of-the-documents): 6 ms for each page. What was in the vault from before is done in the background.
+- **What is kept is where they are**, with the title above and what is written beside, under and inside. That is all a model knows of each one: it has not seen it. That is why the page always shows, under the picture, which document and page it is from, and its title there.
+- **`search_vault`, `open_vault` and `read_file` list the ones of the pages they bring**, each one with a number, and the model puts `![what it shows](figure:123456)` where it helps. The numbers are not in a row, so one that is made up is not any other picture.
+- **If the model shows none**, the page puts under the answer the ones of the page that it cites.
+- **The page draws them**, only the part it needs, the first time that somebody sees them. The server keeps what it has drawn, so afterwards, and on a phone, it is a small image and not a whole manual.
+- **What it does not do yet:** the pictures inside Word documents, or telling apart the ones of a scanned page, which is shown whole.
+
+## Artifacts
+
+What is to be kept, used or looked at by itself, like a guide, a calculator, a diagram or a table, is written apart and opens next to the conversation.
+
+- **The model writes `<artifact name="guide.md">…</artifact>` in its answer**, and Astral takes it out of there while it is written ([writing.ts](../src/artifacts/writing.ts)). It is not a tool because Ollama only hands over a call when it is whole: it would be up to a minute with nothing to look at. Whoever forgets the tag and writes a whole page between ``` gets the same.
+- **Each one is a file of the conversation**, with its versions. It is changed with `edit_file` or by writing it again with the same name, and the user can change it by hand too. What is left half way is kept.
+- **The model knows which ones there are and what the one in view says**, so "make it shorter" does not have to say what.
+- **If what is asked for is clearly one** ([asks.ts](../src/artifacts/asks.ts)), it is reminded at the end of the message. With twenty pieces of a manual in front, the medium model forgot it.
+- **Corvus is not told about them** unless one is asked for: it made one even to say how many psi are 2.5 bar.
+- **The ones that run, HTML and SVG, run [locked in](architecture.md#security).** They load nothing and call nobody. The pictures of documents that they show go inside. If something in one fails, the page says what and offers to ask for it to be fixed.
+
+### Changing a part
+
+- **You point at something and say what has to change:** a title of a page, a step of a guide, or some words that you select. The model gets only that part, and Astral puts what it writes in its place ([marks.ts](../src/artifacts/marks.ts)). Nothing else can change by accident, and it takes some 4 seconds instead of writing it all again.
+- **Whatever else it writes is not taken.** The small models at times write the whole document again, and what they have not seen is made up. Of a step of a list that comes without its number, the number is put back.
+- **It is written without any tool**, except for looking in the vault if the question has to do with it. In Auto, Lupus does it.
+- **What a script makes is not written anywhere**, like a row of a table that is filled in. There the model gets the whole page, and writes the lines that make it as they are and as they have to be. If those lines are not in the page, or are there more than once, nothing changes and the card says so. A page of over 16,000 letters is changed with `edit_file`.
+
+### What it keeps
+
+A page can keep things, like the entries of a log or the best score, and they are there when it is opened again. It believes that it is using the `localStorage` of any browser, but it is Astral who keeps it, next to the file and for all of its versions: 1 MB at most for each artifact. It is deleted with the conversation, or with a button in "Code", which is there when it has kept something.
+
+### Diagrams
+
+The model writes what goes with what, in [Mermaid](https://mermaid.js.org) (`.mmd`), and Mermaid decides where everything goes: when a model draws it by itself, the arrows end up anywhere. A ```` ```mermaid ```` block in an answer is drawn too. The mistakes that models make, like a parenthesis that is not between quotes, are mended before drawing it ([mend.ts](../ui/astral/mend.ts)). It can be taken away as a drawing (SVG).
 
 ## Research
 
@@ -80,7 +117,7 @@ In their instructions, the models receive the date, which real model is behind t
 - The model can only open addresses that you have written or that come from a search, a page or one of your files. It cannot make one up, which is how a deceptive website would try to get information out.
 - What comes from outside arrives marked as information, not as orders.
 - Documents are opened in a process with no permissions at all and a time limit.
-- What a model writes is never executed, not even an HTML file.
+- What a model writes is only executed as an artifact, locked in a frame that reaches neither the interface nor the internet: see [security](architecture.md#security). Any other file, not even if it is HTML.
 
 ## The limits, in numbers
 

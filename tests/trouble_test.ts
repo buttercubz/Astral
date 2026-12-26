@@ -74,8 +74,8 @@ test("when a model cannot do what it has to and goes round in circles, its last 
 });
 
 test("without anybody to listen, a recording waits and the rest is looked at", async ({ astral, fake }) => {
-  const { vault, family, ollama, scheduler, catalog } = astral;
-  const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+  const { vault, figures, family, ollama, scheduler, catalog } = astral;
+  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
   fake.missing.add("lfm3-audio");
   const picture = await vault.add("boiler.png", new Uint8Array([1, 2, 3]));
   await vault.bring(picture, 1, 1, 0, new Uint8Array([1, 2, 3]));

@@ -122,6 +122,67 @@ export interface Step {
   library?: string;
   /** From the internet, but of another time. */
   kept?: boolean;
+  /** Of an artifact: what it calls itself, after how many letters of the answer it goes, and if it was left half way. */
+  title?: string;
+  at?: number;
+  cut?: boolean;
+  /** It is as it was: what was written could not go in its place. */
+  same?: boolean;
+}
+
+/** An artifact while it is being written. */
+export interface Writing {
+  id: string;
+  at: number;
+  name: string;
+  text: string;
+}
+/** One that is written, with all the versions there have been, the first one first. */
+export interface Artifact {
+  file: StoredFile;
+  title: string;
+  talk: string;
+  text: string;
+  versions: StoredFile[];
+  /** The pictures of documents that somebody has to draw before opening it. */
+  wants: number[];
+  /** It has something kept from other times. */
+  keeps: boolean;
+}
+/** Something in one that they want changed: where it is in what is written, or what it is like if a script makes it. */
+export interface Pointing {
+  file: string;
+  name: string;
+  /** What can be read in it. */
+  words: string;
+  from?: number;
+  to?: number;
+  /** Only some of its words. */
+  only?: boolean;
+  about?: string;
+  /** It was the last version. */
+  last?: boolean;
+}
+export type Listed = Pick<Artifact, "title" | "talk"> & { file: StoredFile & { at: number }; from: string };
+
+/** A picture that a document has: where it is, in parts of its page. */
+export interface Figure {
+  id: number;
+  source: string;
+  name: string;
+  kind: "pdf" | "image";
+  page: number;
+  /** What the document says above it, and around it. */
+  title: string;
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** How many times wider than high. 0 if it is not known yet. */
+  shape: number;
+  /** Somebody has drawn it already. */
+  drawn: boolean;
 }
 
 /** A place in the vault: the page of a PDF, the second of a recording or the line of a text. */
@@ -184,6 +245,8 @@ export interface Extra {
   search?: boolean;
   /** And in the vault: only in these libraries, or in all of it if there is none. */
   vault?: string[];
+  /** Of an artifact, what they were pointing at. */
+  pointing?: Pointing;
   /** To take the time to find it out: first only the plan, and then the parts they have accepted. */
   research?: "plan" | string[];
   /** In an answer: what it would find out, waiting for them to say yes. */
@@ -191,6 +254,7 @@ export interface Extra {
   cannot?: Made;
   files?: StoredFile[];
   steps?: Step[];
+  writing?: Writing;
   /** It was going round in circles, and had to answer with what it had. */
   limit?: "steps" | "time" | "repeated";
   /** The documents of which it has only read a part, from 0 to 1. */
@@ -325,6 +389,8 @@ export type Notice =
   | { event: "painting"; step: number; of: number }
   | { event: "plan"; parts: string[] }
   | ({ event: "tool" } & Step)
+  /** A piece of an artifact. The first one brings its name. */
+  | ({ event: "artifact" } & Writing)
   /** Coming back to an answer that has already begun: everything there is until now. */
   | { event: "so_far"; message: Pick<Message, "content" | "extra"> };
 
@@ -465,6 +531,22 @@ export const api = {
     read: (id: string) => read<{ item: Kept; texts: Understood[] }>(`/app/vault/${id}/text`),
     url: (id: string) => `/app/vault/${id}/file`,
   },
+  artifacts: () => read<Listed[]>("/app/artifacts"),
+  artifact: (id: string) => read<Artifact>(`/app/artifacts/${id}`),
+  /** Changed by hand: it is another version. */
+  writeArtifact: async (id: string, text: string): Promise<Artifact> =>
+    await (await ask("PUT", `/app/artifacts/${id}`, new Blob([text]))).json(),
+  /** What a page wants to find the next time. With nothing, it is forgotten. */
+  keepData: (id: string, data: Record<string, string>, keepalive = false) =>
+    ask("PUT", `/app/artifacts/${id}/kept`, data, { keepalive }),
+  figure: (id: number) => read<Figure>(`/app/figures/${id}`),
+  /** The ones of a page of a document. */
+  figures: (source: string, page: number) =>
+    read<Figure[]>(`/app/figures?${new URLSearchParams({ source, page: String(page) })}`),
+  keepFigure: (id: number, picture: Blob) => ask("PUT", `/app/figures/${id}/picture`, picture),
+  document: async (id: string): Promise<ArrayBuffer> =>
+    await (await ask("GET", id.startsWith("vault-") ? `/app/vault/${id}/file` : `/app/files/${id}`))
+      .arrayBuffer(),
   summary: async (file: string) =>
     await (await ask("GET", `/app/summaries/${encodeURIComponent(file)}`)).text(),
 };
@@ -505,6 +587,13 @@ export interface ChatRequest {
     voice?: string;
     /** The one of the page. The answer is in it unless they write in another. */
     language?: Language;
+    /** The ones there are, and that there can be more. */
+    artifacts?: string[];
+    viewing?: string;
+    pointing?: { from: number; to: number; words?: string; last?: boolean } | {
+      about: string;
+      last?: boolean;
+    };
   };
 }
 
@@ -597,3 +686,7 @@ export const isFilm = (name: string) => /\.mp4$/i.test(name);
 export const isPicture = (name: string) => /\.(png|jpe?g|webp)$/i.test(name);
 export const urlOf = ({ id }: StoredFile, download = false) =>
   `/app/files/${id}${download ? "?download" : ""}`;
+/** An artifact that runs, with the pictures it shows inside. And the same, to take it away. */
+export const pageOf = ({ id }: StoredFile, download = false) =>
+  `/app/artifacts/${id}/page${download ? "?download" : ""}`;
+export const figureUrl = (id: number) => `/app/figures/${id}/picture`;

@@ -1,18 +1,20 @@
 /** The vault: what the user wants the models to know, for all the conversations. */
 
-import { Archive, ChevronLeft, ChevronRight, Download, Plus, Trash2, X } from "lucide-react";
+import { Archive, Download, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import { api, type Found, type Kept, type Library, type Step, type Understood } from "../api.ts";
+import { PicturesOf } from "../figures.tsx";
 import { FileIcon, sizeOf } from "../files.tsx";
 import { Markdown } from "../markdown.tsx";
 import { Remove } from "../settings.tsx";
+import type { Box } from "../../boxes.ts";
+import { PdfReader } from "../reader.tsx";
 import type { Say } from "../strings.ts";
 import { Button, Dialog, focus, IconButton, useDesk, useSay } from "../ui.tsx";
 import { inWindow, keep } from "../window.tsx";
 import { keeper, useVault } from "./keeper.ts";
 import { Libraries, Place } from "./libraries.tsx";
-import { Pdf } from "./parts.ts";
 import { foundIn } from "./sources.ts";
 
 /** What the server takes at once, in megabytes. The same as in `src/app/vault.ts`. */
@@ -258,44 +260,65 @@ function where(say: Say, kind: Kept["kind"], place: number): string {
   return "";
 }
 
+const saveOf = (name: string, url: string) => {
+  if (inWindow) return void keep(name, url);
+  const link = document.createElement("a");
+  Object.assign(link, { href: `${url}?download`, download: name }).click();
+};
+
 /** The original next to what has been understood of it, from the place it is asked for. */
-export function Viewer({ id, name, place, onClose }: {
+export function Viewer({ id, name, place, mark, onClose }: {
   id: string;
   name: string;
   place?: number;
+  /** Something of that page to be found at a glance. */
+  mark?: Box;
   onClose: () => void;
 }) {
   const say = useSay();
   const [all, setAll] = useState<{ item: Kept; texts: Understood[] } | null>();
   useEffect(() => void api.vault.read(id).then(setAll, () => setAll(null)), [id]);
   const url = api.vault.url(id);
+  // What it says, by pages: what has been seen is also what a page that is a photo says.
+  const pages = useMemo(() => {
+    const own = new Map<number, Understood[]>();
+    for (const t of all?.texts ?? []) own.get(t.place)?.push(t) ?? own.set(t.place, [t]);
+    return own;
+  }, [all]);
+  if (/\.pdf$/i.test(name) && all !== null) {
+    const seen = (page: number) => pages.get(page)?.filter((t) => t.source === "seen") ?? [];
+    return (
+      <PdfReader
+        name={name}
+        load={() => api.document(id)}
+        first={place}
+        mark={mark}
+        seen={{
+          of: (page) => (pages.get(page) ?? []).map((t) => t.text).join(" "),
+          show: (page) => seen(page).length > 0 ? <Pieces key={page} texts={seen(page)} /> : undefined,
+        }}
+        onSave={() => saveOf(name, url)}
+        onClose={onClose}
+      />
+    );
+  }
   return (
     <Dialog title={name} onClose={onClose} wide>
       {all === null && <p className="text-muted-foreground">{say("vaultGone")}</p>}
       {all && (
         <>
           {all.item.about && <p className="mb-4 text-muted-foreground">{all.item.about}</p>}
-          {all.item.kind === "pdf"
-            ? <Pages {...all} first={place} />
-            : all.item.kind === "sound"
-            ? <Sound url={url} texts={all.texts} from={place} />
-            : (
-              <>
-                {all.item.kind === "image" && (
-                  <img src={url} alt={name} className="mx-auto mb-5 max-h-[60dvh] rounded-xl" />
-                )}
-                <Pieces texts={all.texts} place={all.item.kind === "text" ? place : undefined} />
-              </>
-            )}
+          {all.item.kind === "sound" ? <Sound url={url} texts={all.texts} from={place} /> : (
+            <>
+              {all.item.kind === "image" && (
+                <img src={url} alt={name} className="mx-auto mb-5 max-h-[60dvh] rounded-xl" />
+              )}
+              <Pieces texts={all.texts} place={all.item.kind === "text" ? place : undefined} />
+            </>
+          )}
           {!all.texts.length && <p className="mt-4 text-muted-foreground">{say("vaultNothing")}</p>}
           <div className="mt-6 flex items-center gap-3">
-            <Button
-              onClick={() => {
-                if (inWindow) return keep(name, url);
-                const link = document.createElement("a");
-                Object.assign(link, { href: `${url}?download`, download: name }).click();
-              }}
-            >
+            <Button onClick={() => saveOf(name, url)}>
               <Download strokeWidth={1.75} className="me-2 inline size-4" />
               {say("save")}
             </Button>
@@ -325,63 +348,6 @@ function Pieces({ texts, place }: { texts: Understood[]; place?: number }) {
         );
       })}
     </div>
-  );
-}
-
-/** For reading, not for a model: twice as many dots. */
-const TO_READ = 1_300 * 1_840;
-
-function Pages({ item, texts, first = 1 }: { item: Kept; texts: Understood[]; first?: number }) {
-  const say = useSay();
-  const [n, setN] = useState(first);
-  const [picture, setPicture] = useState<string>();
-  const [blind, setBlind] = useState(false);
-  const pdf = useRef<Promise<Pdf>>(undefined);
-  useEffect(() => {
-    const opened = api.vault.file(item.id).then((f) => f.arrayBuffer()).then(Pdf.open);
-    opened.catch(() => setBlind(true));
-    pdf.current = opened;
-    return () => void opened.then((p) => p.close(), () => {});
-  }, [item.id]);
-  useEffect(() => {
-    let late = false, url = "";
-    pdf.current!.then((p) => p.page(n, TO_READ)).then((blob) => {
-      if (late) return;
-      setPicture(url = URL.createObjectURL(blob));
-    }, () => late || setPicture(undefined)); // the one before would pass for this one
-    return () => {
-      late = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [n, item.id]);
-  const own = texts.filter((t) => t.place === n);
-  const seen = own.filter((t) => t.source === "seen");
-  return (
-    <>
-      {!blind && (
-        // The place is kept, so that nothing moves when it arrives.
-        <div className="grid min-h-[50dvh] place-items-center overflow-hidden rounded-xl bg-foreground/[0.04]">
-          {picture && <img src={picture} alt={say("page", { n })} className="w-full" />}
-        </div>
-      )}
-      <div className="mt-3 flex items-center justify-center gap-2">
-        <IconButton label={say("previousPage")} disabled={n <= 1} onClick={() => setN(n - 1)}>
-          <ChevronLeft strokeWidth={1.75} />
-        </IconButton>
-        <p className="min-w-32 text-center text-sm tabular-nums">
-          {say("pageOf", { n, of: item.parts })}
-        </p>
-        <IconButton label={say("nextPage")} disabled={n >= item.parts} onClick={() => setN(n + 1)}>
-          <ChevronRight strokeWidth={1.75} />
-        </IconButton>
-      </div>
-      {seen.length > 0 && (
-        <>
-          <h3 className="mt-5 mb-2 font-medium">{say("vaultSeen")}</h3>
-          <Pieces key={n} texts={seen} />
-        </>
-      )}
-    </>
   );
 }
 
@@ -437,8 +403,18 @@ export function FromVault({ steps, answer }: { steps?: Step[]; answer: string })
   const [open, setOpen] = useState<Found | null>(null);
   const found = useMemo(() => foundIn(steps, answer), [steps, answer]);
   if (!found.length) return null;
+  // Whoever answers may not have shown the pictures of the pages it takes it from. Only of the page that it says.
+  const bare = !/\(figure:\d{6}\)/.test(answer) && !steps?.some((s) => s.at !== undefined);
+  const pages = bare
+    ? found.filter((f) => f.place > 0 && kindOf(f.name, items, f.id) === "pdf").slice(0, 2)
+    : [];
   return (
     <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={say("vaultFrom")}>
+      {pages.length > 0 && (
+        <div className="flex w-full flex-wrap gap-2 empty:hidden">
+          {pages.map((f) => <PicturesOf key={f.id} source={f.id} page={f.place} />)}
+        </div>
+      )}
       {found.map((f) => {
         const at = where(say, kindOf(f.name, items, f.id), f.place);
         return (

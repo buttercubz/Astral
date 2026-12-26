@@ -13,6 +13,7 @@ import {
   Plus,
   Search,
   Settings2,
+  Shapes,
   Trash2,
   Volume2,
   VolumeX,
@@ -54,12 +55,13 @@ const row = cn(
 
 type Found = Talk & { snippet?: string };
 
-export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
+export function Sidebar({ onClose, onHide, onSettings, onVault, onArtifacts, onRemove }: {
   onClose: () => void;
   /** On a big screen, to have the whole sky. */
   onHide: () => void;
   onSettings: () => void;
   onVault: () => void;
+  onArtifacts: () => void;
   onRemove: (talk: Talk) => void;
 }) {
   const say = useSay();
@@ -130,7 +132,7 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
   return (
     <aside
       aria-label={say("conversation")}
-      className="astral-glass relative flex h-full w-full flex-col border-e border-border [--glass:color-mix(in_oklab,var(--side)_70%,transparent)] max-md:[--glass:color-mix(in_oklab,var(--side)_88%,transparent)]"
+      className="astral-side astral-glass relative flex h-full w-full flex-col border-e border-border [--glass:color-mix(in_oklab,var(--side)_70%,transparent)] max-md:[--glass:color-mix(in_oklab,var(--side)_88%,transparent)]"
     >
       <div className="flex h-15 shrink-0 items-center gap-2.5 pe-2 ps-5">
         <Constellation name={null} size={19} />
@@ -171,6 +173,10 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onRemove }: {
         <button type="button" onClick={onVault} className={row}>
           <Archive strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />
           {say("vault")}
+        </button>
+        <button type="button" onClick={onArtifacts} className={row}>
+          <Shapes strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />
+          {say("artifacts")}
         </button>
       </div>
       <motion.nav

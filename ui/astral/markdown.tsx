@@ -1,12 +1,15 @@
 /**
  * What the models write, as elements and never as HTML: of the tags they produce, the few that only give shape are read
  * as Markdown (see `tags.ts`) and the rest are shown as text. Only formulas are drawn in another way: see `formula.tsx`. Images from
- * outside are not loaded either, only linked, because asking for one would tell somebody that it was seen.
+ * outside are not loaded either, only linked, because asking for one would tell somebody that it was seen. The ones of the
+ * user's own documents are: see `figures.tsx`.
  */
 
 import type { Token, Tokens } from "marked";
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { CodeBlock } from "@/components/agents/code-block.tsx";
+import { DiagramIn } from "./diagram.tsx";
+import { FigureOf, isFigure } from "./figures.tsx";
 import { Formula } from "./formula.tsx";
 import { type Formulated, read } from "./math.ts";
 
@@ -34,7 +37,7 @@ export const Markdown = memo(function Markdown({ text: whole, live = false }: {
   live?: boolean;
 }) {
   const text = useSlower(whole, live && whole.length > LONG ? Math.min(400, whole.length / 200) : 0);
-  const blocks = useMemo(() => read(text), [text]);
+  const blocks = useMemo(() => read(tidyFigures(text, live)), [text, live]);
   return (
     <div className="astral-text" data-live={live || undefined}>
       {blocks.map((token, i) => (
@@ -43,6 +46,13 @@ export const Markdown = memo(function Markdown({ text: whole, live = false }: {
     </div>
   );
 });
+
+/** Some write more than the number of the picture, and one that has not arrived whole would be seen as signs. */
+const tidyFigures = (text: string, live: boolean) =>
+  (live ? text.replace(/!(?:\[[^\]\n]*(?:\](?:\([^)\n]*)?)?)?$/, "") : text)
+    .replace(/(!\[[^\]\n]*\]\()\s*<?figure:\s*(\d{6})(?!\))(?:[^()\n]|\([^()\n]*\))*\)/g, "$1figure:$2)")
+    // The full stop of the sentence it was in would be left alone under it.
+    .replace(/(\]\(figure:\d{6}\))[ \t]*[.,;:](?=\s|$)/g, "$1");
 
 /** While an answer grows, only its last block changes. */
 const Block = memo(
@@ -64,8 +74,8 @@ function block(token: Token, live = false): ReactNode {
     }
     case "paragraph":
       return <p dir="auto">{inline(token.tokens)}</p>;
-    case "code":
-      return (
+    case "code": {
+      const code = (
         <CodeBlock
           code={token.text}
           language={token.lang?.split(/\s/)[0] || "text"}
@@ -74,6 +84,10 @@ function block(token: Token, live = false): ReactNode {
           maxHeight={560}
         />
       );
+      return !live && /^mermaid\b/i.test(token.lang ?? "")
+        ? <DiagramIn code={token.text} otherwise={code} />
+        : code;
+    }
     case "blockquote":
       return (
         <blockquote dir="auto">
@@ -148,7 +162,9 @@ function span(token: Token): ReactNode {
     case "link":
       return <Link href={token.href}>{inline(token.tokens)}</Link>;
     case "image":
-      return <Link href={token.href}>{token.text || token.href}</Link>;
+      return isFigure(token.href)
+        ? <FigureOf reference={token.href} text={token.text} />
+        : <Link href={token.href}>{token.text || token.href}</Link>;
     case "text":
       return inline((token as Tokens.Text).tokens) ?? plain(token);
     case "escape":

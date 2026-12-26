@@ -136,6 +136,25 @@ A manual of 400 pages, 1,200 chunks: it is saved and drawn in 5 s, it can be sea
 
 Lupus did not mix up the manuals, gave the page, and said so when the answer was not there. Corvus got the facts right and embellished some with details that were not there, so in Auto it does not answer these questions. The ones that only ask for a fact go to Lupus even if they look hard: Draco gets them right too, but takes almost 30 s if it has to be loaded.
 
+## The pictures of the documents
+
+On an M4 Pro, on December 26, 2026, with a real vault: 109 documents, almost all of them manuals of motorcycles, with 5,602 pages.
+
+- **All of it took 33 seconds** and no model: some 6 ms for each page. It found 6,684 pictures. The longest manual, of 544 pages, took 4.3 seconds.
+- **78 pages of 12 manuals were looked at one by one.** It cuts out photos, drawings made of strokes and exploded views with their numbers. What it gets wrong: a paragraph that was drawn instead of written and a watermark passed for pictures, two photos one over the other come as one, and in a page with more than eight, the last ones are left out.
+- **With `gemma4-lite:e4b`**, in a question, a guide and a list of parts it showed six pictures. Five were what it said, and the other one was another screen of the dashboard. It has not seen them, and that is why the title of the document goes under each one.
+
+## Artifacts
+
+On the same day, with one try for each:
+
+- **`gemma4-lite:e4b`** was asked for nine things: a calculator, a guide, a diagram, a table and a game went in an artifact, and a figure, an explanation and an email did not. It put in one a piece of Python that would have been better in the answer. The tag was right in all of them.
+- **`lfm3`** put in one the answer to how many psi are 2.5 bar, so Corvus is only told about them when one is asked for.
+- **With pieces of a manual in front**, the medium one forgot to do it when asked for a guide "in a document". With the reminder at the end of the message, it did.
+- **Diagrams:** `gemma4-lite:e4b` wrote two in Mermaid in 7 s each. In one it forgot to say what kind it was, and it was mended.
+- **Changing only a part, with `gemma4-lite:e4b`:** from 3 to 8 seconds. In the last round, 8 out of 9 changes were right in a guide of seven steps, and the ninth had its marks the other way round, which is now understood. Before that it had lost the number of a step, had written the whole guide again with steps that it made up, and had called a tool that did not exist: that is why Astral takes only what goes in that part, and gives no tools.
+- **Changing what a script makes:** with `edit_file` it was right 4 times out of 6, because it wrote the call as if it were text. Asked for the lines before and after, without tools, 6 out of 6 in the same change and 9 out of 11 in one of several lines. One of the two that were missing had forgotten a mark, and that is now understood.
+
 ## Titles
 
 With the current format and examples, Corvus gave good titles to 10 first messages, twice each; in two it slipped into another language. Before, it answered the message instead of giving it a title in almost all of them.

@@ -39,6 +39,9 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `window_test.ts` | what is behind the window: saving, its size and finding another Astral |
 | `interface_test.ts`, `library_test.ts` | the routes of the page and what it stores |
 | `talk_test.ts`, `guess_test.ts`, `math_test.ts`, `tags_test.ts` | in the page: when to speak and when to be quiet, what is being asked for, formulas and HTML tags |
+| `artifacts_test.ts` | artifacts: finding them wherever the text is cut, their versions, changing only a part, what they keep, and that they run locked in. And the pictures of the documents, with a manual made for it (`manual.ts`) |
+| `diagram_test.ts` | in the page: mending a diagram, and which part of a text each thing comes from |
+| `reader_test.ts` | in the page: looking for something in a PDF, and reading a CSV |
 | `supplies_test.ts` | what is missing, downloading it, and what goes wrong meanwhile |
 | `trouble_test.ts` | what happens when something around Astral fails: Ollama dying, hanging or arriving late, two files with the same name, closing in the middle of an answer |
 | `usage_test.ts` | the tokens and the speed |

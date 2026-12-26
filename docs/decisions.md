@@ -24,6 +24,12 @@
 | **FLUX 3 paints, and FLUX.2 stays** | FLUX 3 gets text and hands right more often, but takes twice as long and its license limits commercial use. Anyone who prefers something else can choose |
 | **The models that paint are downloaded from Settings** | they used to take a long terminal command. Pictor does it, because it sits next to the models, and only for the two that have been tested |
 | **An app with a key cannot delete them** | those routes belong to the interface only |
+| **Artifacts are written in the answer, not with a tool** | Ollama hands over a call when it is whole, so there would be up to a minute with nothing to look at. The medium model got the tag right 6 times out of 6 |
+| **The pictures of the documents are found without a model** | a PDF says where it paints each thing. It takes 6 ms for each page, and looking at them with a model would take hours |
+| **An artifact cannot reach the internet** | it is code written by a model, and it may have your documents inside. It gives up maps and libraries from outside |
+| **To change a part, only that part is asked for** | writing a page of 200 lines took 20 s, and a part takes 4. The small models also change things that nobody asked for. Astral puts it in its place |
+| **The diagrams, with Mermaid** | when the medium model drew one as an SVG, the arrows were in the wrong place. It takes 3.5 MB, in a script that is only loaded when there is a diagram |
+| **What a page keeps, next to its file** | the storage of the browser would be lost in another browser or on the phone, and an artifact has none, because it is locked in |
 | **No videos** | Astral had them until December 23, 2026. A 5-second clip without sound took over a minute, or over two at a large size, with 10 GB of memory and 22 of disk, and open models are not good enough yet. They were removed in a single commit, so that they can be brought back |
 | **When speaking, only three models** | that is what Ollama keeps. With four, they pushed each other out and every sentence paid for a reload |
 | **The suggestions are not touched** | choosing another model is stored separately, and you can always go back |

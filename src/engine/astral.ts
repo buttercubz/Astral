@@ -9,12 +9,13 @@ import type { Machine } from "../device/machine.ts";
 import type { Ollama } from "../ollama/client.ts";
 import { Scheduler } from "../scheduler/scheduler.ts";
 import type { Store } from "../store/store.ts";
-import { Shelf } from "../files/shelf.ts";
+import { Figures, type Source } from "../figures/figures.ts";
+import { kindOf, Shelf } from "../files/shelf.ts";
 import { Toolbox } from "../tools/toolbox.ts";
 import { Painter } from "../painter/client.ts";
 import { Studio } from "../painter/studio.ts";
 import { Clerk } from "../vault/clerk.ts";
-import { Vault } from "../vault/vault.ts";
+import { kindOf as keptAs, Vault } from "../vault/vault.ts";
 import { Voice } from "../voice/voice.ts";
 import { Exa } from "../web/exa.ts";
 import { Web } from "../web/web.ts";
@@ -33,6 +34,7 @@ export interface Astral {
   compactor: Compactor;
   memory: Memory;
   shelf: Shelf;
+  figures: Figures;
   toolbox: Toolbox;
   painter: Painter;
   studio: Studio;
@@ -89,6 +91,8 @@ export function assemble(
   const studio = new Studio(family, ollama, catalog, painter, scheduler, shelf, store);
   const device = new Device(family, ollama, studio, machine);
   const vault = new Vault(folders.vault ?? `${folders.files}-vault`, store.db, ollama, family.vault.embeds);
+  const figures = new Figures(store.db, (id) => sourceIn(vault, shelf, id));
+  vault.onRemove = shelf.onRemove = (id) => figures.forget(id);
   const voice = new Voice(family, ollama, scheduler);
   vault.crowded = () => scheduler.held.length > 0;
   return {
@@ -101,7 +105,8 @@ export function assemble(
     compactor: new Compactor(family, ollama, scheduler, new SummaryFiles(folders.summaries, store)),
     memory: new Memory(),
     shelf,
-    toolbox: new Toolbox(family, web, shelf, studio, device, vault),
+    figures,
+    toolbox: new Toolbox(family, web, shelf, studio, device, vault, figures),
     painter,
     studio,
     tuning,
@@ -111,9 +116,28 @@ export function assemble(
     web,
     device,
     vault,
-    clerk: new Clerk(vault, family, ollama, scheduler, catalog, undefined, () => {
+    clerk: new Clerk(vault, figures, family, ollama, scheduler, catalog, undefined, () => {
       const chosen = store.setting("language") as string | undefined;
       return chosen && chosen in LANGUAGES ? chosen as Language : undefined;
     }),
+  };
+}
+
+/** A document that may have pictures, of the vault or of a conversation. */
+function sourceIn(vault: Vault, shelf: Shelf, id: string): Source | undefined {
+  const item = vault.get(id);
+  if (item) {
+    const kind = keptAs(item.name);
+    if (kind !== "pdf" && kind !== "image") return;
+    return { id, name: item.name, kind, folder: `${vault.folder}/${id}`, bytes: () => vault.bytes(item) };
+  }
+  const file = shelf.get(id), kind = file && kindOf(file.name);
+  if (!file || kind !== "pdf" && kind !== "image") return;
+  return {
+    id,
+    name: file.name,
+    kind,
+    folder: `${shelf.folder}/${file.space}`,
+    bytes: () => shelf.bytes(file),
   };
 }

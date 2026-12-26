@@ -11,7 +11,10 @@ A React page served by Astral itself. It uses `/v1` to chat, like any other app,
 - **Attach** images, PDF, Word, Excel, text and code, also by dragging. If a file was not read whole, the answer says at the foot which part was read.
 - **Create and change images:** from the start screen, from "+" or by writing it. What is not installed is marked, on the start screen and in "+", and pressing it takes you to where it is installed. If the beginning of the message makes it clear, a tag appears in the box, and a tap removes it. If FLUX 3 paints, the [quality](images-and-voice.md#who-paints) is chosen next to it.
 - **Search the internet:** from "+", or by writing it ("search the internet for…"), the "Internet" tag appears and that message always searches. In Settings → Internet you choose whether it also searches on its own.
-- **[Vault](tools.md#the-vault):** you drag files in and see how each one is going. They are divided into libraries, and what you add while a library is chosen goes to it. Each document opens with what Astral has understood from it: PDFs by page, and recordings with their text, which takes you to the moment when it is said. To ask about them, in "+" you choose one library, several or the whole vault, and they stay in the message like attachments.
+- **Illustrated answers:** if what you ask is in a document of yours, the answer brings [its pictures](tools.md#the-pictures-of-the-documents): the photo of the button, the exploded view of the clutch. Pressing one makes it as big as the window, and pressing where it comes from opens the document there, with the picture marked.
+- **[Artifacts](tools.md#artifacts):** a guide, a calculator, a game, a diagram or a table opens next to the conversation while it is written. You can go through its versions, see what is behind it, change it by hand, and take it away: a document also as a page with its pictures inside. If you ask for a change, the model knows which one you have in front. **To change only a part,** you point at it, or select some words, and say what you want. All of them are in the sidebar.
+- **Read a PDF**, of the vault or attached: all its pages one after another, with zoom (also with two fingers), going to a page, and looking for something in the whole document, without minding accents. The text can be selected and copied. On one side, what Astral has seen in each page.
+- **[Vault](tools.md#the-vault):** you drag files in and see how each one is going. They are divided into libraries, and what you add while a library is chosen goes to it. Each document opens with what Astral has understood from it: PDFs next to each page, and recordings with their text, which takes you to the moment when it is said. To ask about them, in "+" you choose one library, several or the whole vault, and they stay in the message like attachments.
 - **Dictate, send voice notes and hold a spoken conversation.** It recognizes whether you speak to it in Spanish or in English, and answers in the same language.
 - **See the files** of the conversation, sorted by type, and the images in large size.
 - **Titles:** Corvus writes them from the first message.
@@ -29,7 +32,8 @@ A React page served by Astral itself. It uses `/v1` to chat, like any other app,
 | ⌘K | search and quick commands |
 | ⌘⇧O | new conversation |
 | ⇧↵ | new line |
-| Esc | stop |
+| Esc | stop, or close the artifact |
+| ⌘F, ⌘+, ⌘−, ⌘0, ← → | in a PDF: look for something, bigger, smaller, as wide as it fits, previous and next page |
 
 On Windows and Linux, Ctrl instead of ⌘.
 
@@ -44,13 +48,18 @@ On Windows and Linux, Ctrl instead of ⌘.
 | `picks.tsx`, `dock.tsx`, `figure.tsx` | choosing model and effort, and the constellations as icons |
 | `memory.tsx`, `settings.tsx`, `painters.tsx`, `advanced.tsx`, `files.tsx` | the panels |
 | `pictures.tsx`, `gallery.tsx`, `video.tsx`, `note.tsx` | images, the viewer, the videos from before and voice notes |
+| `artifact.tsx`, `table.ts`, `standalone.ts` | the artifacts, a CSV as a table, and a document as a page to take away |
+| `point.ts` | which part of what is written each thing of a document comes from, to point at it |
+| `diagram.tsx`, `mend.ts` | the diagrams, and the mistakes that models make in them |
+| `figures.tsx` | the pictures of the documents: drawing them and showing them |
+| `reader.tsx`, `find.ts` | reading a PDF, and looking for something in it |
 | `guess.ts`, `make.ts` | understanding that an image or audio is being asked for, and how it is shown |
 | `voice.tsx`, `voice/` | [talking](images-and-voice.md#how-the-page-listens): listening, splitting, speaking and keeping track of turns |
 | `universe.tsx`, `universe/`, `stars.ts` | the sky |
 | `window.tsx` | what only happens in the window of the app: saving, moving it and the right click |
 | `inscription.tsx`, `sounds.tsx` | the script and the sounds |
 
-- **React 19, Tailwind 4 and `deno bundle`.** No Node and no Vite. The compiled page is one script, one style sheet and three fonts: nothing is loaded from outside.
+- **React 19, Tailwind 4 and `deno bundle`.** No Node and no Vite. The compiled page is one script, one style sheet and three fonts. What reads PDFs and what draws diagrams are apart, and are only loaded when there is one. Nothing is loaded from outside.
 - **The beUI, Panelo UI and OpenSource UI components are copied** into `ui/components` and `ui/lib`, not installed, and have been adapted. Their licenses are in [THIRD_PARTY.md](../THIRD_PARTY.md).
 - **Answers are shown with [markdown.tsx](../ui/astral/markdown.tsx)**, as elements and never as HTML. Temml turns LaTeX formulas (`$…$`, `\(…\)`, `$$…$$` and `\[…\]`) into MathML and the browser draws them, without fonts of their own. An amount such as "$5 and $10" is not a formula, and whatever is not understood stays as it was written.
 - **You can write while it answers.** The message waits above the box, where you can change it or remove it, and it goes out when the answer ends or is stopped, with the model that was chosen when you wrote it. If something fails, the others wait until you press send. The page keeps this queue: if you reload it, the queue is lost.

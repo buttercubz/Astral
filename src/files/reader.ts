@@ -3,7 +3,8 @@
  * write or connect to anything, and if it takes too long it is stopped.
  */
 
-import { extractImages, extractText, getDocumentProxy } from "unpdf";
+import { extractImages, extractText, getDocumentProxy, getResolvedPDFJS, registerImageDecoders } from "unpdf";
+import { type Figure, figuresIn } from "../figures/find.ts";
 import { excel, word } from "./office.ts";
 import { png } from "./png.ts";
 
@@ -15,9 +16,12 @@ export interface Document {
   scanned: number[];
 }
 
-export type Order = { kind: string; bytes: Uint8Array<ArrayBuffer>; page?: number };
+/** `page` is to have the picture of it, and `figures`, to know where the pictures of those pages are. */
+export type Order = { kind: string; bytes: Uint8Array<ArrayBuffer>; page?: number; figures?: number[] };
+export type Drawn = Record<number, Figure[]>;
 
-async function open({ kind, bytes, page }: Order): Promise<Document | Uint8Array> {
+async function open({ kind, bytes, page, figures }: Order): Promise<Document | Uint8Array | Drawn> {
+  if (kind === "pdf" && figures) return await drawn(bytes, figures);
   if (kind === "pdf") return page ? await picture(bytes, page) : await pdf(bytes);
   if (kind === "docx") return { lines: await word(bytes), sections: [], scanned: [] };
   if (kind === "xlsx") {
@@ -48,6 +52,23 @@ async function pdf(bytes: Uint8Array): Promise<Document> {
     // Some come in a single line, which could not be read in parts.
     for (const line of page.split("\n")) all.lines.push(...line.match(/.{1,300}(?:\s|$)|.{1,300}/g) ?? [""]);
   });
+  return all;
+}
+
+async function drawn(bytes: Uint8Array, pages: number[]): Promise<Drawn> {
+  registerImageDecoders();
+  const pdf = await getDocumentProxy(bytes, { verbosity: 0 }), { OPS } = await getResolvedPDFJS();
+  const all: Drawn = {};
+  for (const n of pages) {
+    // One that cannot be understood is one without pictures, and not a reason to leave the others.
+    try {
+      const page = await pdf.getPage(n);
+      all[n] = await figuresIn(page, OPS);
+      page.cleanup();
+    } catch {
+      all[n] = [];
+    }
+  }
   return all;
 }
 

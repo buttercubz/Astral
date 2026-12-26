@@ -26,6 +26,7 @@
     "@floating-ui/dom": "npm:@floating-ui/dom@^1",
     "@tanstack/react-virtual": "npm:@tanstack/react-virtual@^3",
     "marked": "npm:marked@^17",
+    "mermaid": "npm:mermaid@^11.17.2",
     "temml": "npm:temml@^0.14.1",
     "shiki": "./lib/shiki.ts",
     "shiki/": "npm:/shiki@^3/",

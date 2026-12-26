@@ -154,7 +154,7 @@ export function CodeBlock({
         className="overflow-auto pb-3 [scrollbar-width:thin]"
         style={{ maxHeight }}
       >
-        <pre className="m-0 min-w-max font-mono text-[13px] leading-[1.65] text-foreground/90">
+        <pre className={cn("m-0 font-mono text-[13px] leading-[1.65] text-foreground/90", !wrap && "min-w-max")}>
           <code>
             {lines.map((line, index) => {
               const lineNumber = index + 1;

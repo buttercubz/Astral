@@ -9,6 +9,7 @@
 
 import type { Base, Family } from "../../config/family.ts";
 import type { Catalog } from "../engine/catalog.ts";
+import type { Figures } from "../figures/figures.ts";
 import { type Ollama, OllamaError, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
 import { sounds } from "../voice/wav.ts";
@@ -37,10 +38,12 @@ export class Clerk {
   #looking = false;
   #indexing = false;
   #listening = false;
+  #illustrating = false;
   #triedAt = -Infinity;
 
   constructor(
     readonly vault: Vault,
+    readonly figures: Figures,
     readonly family: Family,
     readonly ollama: Ollama,
     readonly scheduler: Scheduler,
@@ -62,7 +65,22 @@ export class Clerk {
   /** Everything that can be done now. */
   async work() {
     // Looking at a whole book takes a while. Its text can be searched long before.
-    await Promise.all([this.#index(), this.#look()]);
+    await Promise.all([this.#index(), this.#look(), this.#illustrate()]);
+  }
+
+  /** Where the pictures of each PDF are. It takes no model, so it waits for nobody: 6 ms for each page, once. */
+  async #illustrate() {
+    if (this.#illustrating) return;
+    this.#illustrating = true;
+    try {
+      const left = () =>
+        this.vault.list().find((i) =>
+          kindOf(i.name) === "pdf" && i.parts && this.figures.left(i.id, i.parts)
+        );
+      for (let item; (item = left());) await this.figures.all(item.id, item.parts!);
+    } finally {
+      this.#illustrating = false;
+    }
   }
 
   /** It does not use the graphics card, but it takes one of the places that Ollama has: not while there are three others. */

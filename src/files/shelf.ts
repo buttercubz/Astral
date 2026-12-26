@@ -59,6 +59,8 @@ const KEPT = 12;
 
 export class Shelf {
   #open = new Map<string, Promise<Document>>();
+  /** Whoever keeps something about it. */
+  onRemove: (id: string) => void = () => {};
 
   constructor(readonly folder: string, readonly db: DatabaseSync) {
     db.exec(`
@@ -79,6 +81,18 @@ export class Shelf {
   list(space: string): StoredFile[] {
     return this.db.prepare("select * from files where space = ? and current = 1 order by at, rowid")
       .all(space) as unknown as StoredFile[];
+  }
+  /** What the models have written, in all the conversations. */
+  written(): StoredFile[] {
+    return this.db.prepare(
+      "select * from files where origin = 'astral' and current = 1 order by at desc, rowid desc",
+    )
+      .all() as unknown as StoredFile[];
+  }
+  /** All the ones there have been of a file, the first one first. */
+  versions({ space, name }: StoredFile): StoredFile[] {
+    return this.db.prepare("select * from files where space = ? and name = ? order by at, rowid")
+      .all(space, name) as unknown as StoredFile[];
   }
   get(id: string): StoredFile | undefined {
     return this.db.prepare("select * from files where id = ?").get(id) as unknown as StoredFile | undefined;
@@ -180,10 +194,12 @@ export class Shelf {
     await Deno.remove(`${this.folder}/${file.path}`).catch(() => {});
     await Deno.remove(`${this.folder}/${file.space}`).catch(() => {}); // only if it is left empty
     this.db.prepare("delete from files where id = ?").run(file.id);
+    this.onRemove(file.id);
   }
   async removeAll(space: string) {
     await Deno.remove(`${this.folder}/${space}`, { recursive: true }).catch(() => {});
-    this.db.prepare("delete from files where space = ?").run(space);
+    const all = this.db.prepare("delete from files where space = ? returning id").all(space);
+    all.forEach(({ id }) => this.onRemove(id as string));
   }
 }
 

@@ -2,13 +2,29 @@
 
 import { subjectOf } from "../vault/asks.ts";
 import { told } from "../vault/named.ts";
+import { type Figures, REMINDER, tellFigures } from "../figures/figures.ts";
 import { type Found, type Library, placeOf, type Vault } from "../vault/vault.ts";
 import type { Tool } from "./tool.ts";
 
 /** Pieces for one answer. Some 5,000 tokens. */
 const MOST = 20;
 
-export function vaultTools(vault: Vault): Tool[] {
+export function vaultTools(vault: Vault, figures: Figures): Tool[] {
+  /** The ones of the pages that are given, for whoever can show them. Without them the answer is the same as always. */
+  const pictures = async (
+    shows: boolean | undefined,
+    places: { id: string; name: string; place: number }[],
+  ) =>
+    shows
+      ? await tellFigures(
+        figures,
+        places.filter((p) => figures.find(p.id)).map(({ id, name, place }) => ({
+          id,
+          name,
+          page: place || 1,
+        })),
+      )
+      : "";
   const which = (name: string, only: Library[]) => {
     const item = vault.named(name, only);
     if (item) return item;
@@ -65,10 +81,12 @@ export function vaultTools(vault: Vault): Tool[] {
           ]
           : found;
         const seen = [...new Map(all.map((f) => [f.name + f.place + f.text, f])).values()].slice(0, MOST);
+        const shown = await pictures(desk.shows, seen);
         return {
           library: document ? undefined : names || undefined,
+          reminder: shown ? REMINDER : undefined,
           text: seen.length
-            ? seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") +
+            ? seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") + shown +
               "\n\n[If something they have asked you is missing here, search again for that alone before saying that it is not there. You can also read more with open_vault]"
             : `There is nothing about that in ${names || "the vault"}.`,
           vouched: true,
@@ -92,17 +110,23 @@ export function vaultTools(vault: Vault): Tool[] {
       required: ["document"],
       outside: true,
       timeout: 30_000,
-      run({ document, from = 0 as never }, desk) {
+      async run({ document, from = 0 as never }, desk) {
         const item = which(document, desk.libraries), minutes = placeOf(item.name, 0).startsWith("minute");
         const { text, next } = vault.open(item, minutes ? from * 60 : from);
         if (!text) throw new Error(`There is nothing there in ${item.name}`);
         const more = next && `[There is more. Go on with from=${minutes ? Math.floor(next / 60) : next}]`;
-        return Promise.resolve({
-          text: [`${item.name}`, text, more].filter(Boolean).join("\n\n"),
+        const pages = [...text.matchAll(/^\[page (\d+)\]$/gm)].map((m) => Number(m[1]));
+        const shown = await pictures(
+          desk.shows,
+          (pages.length ? pages : [1]).map((place) => ({ id: item.id, name: item.name, place })),
+        );
+        return {
+          reminder: shown ? REMINDER : undefined,
+          text: [`${item.name}`, text + shown, more].filter(Boolean).join("\n\n"),
           vouched: true,
           target: item.name,
           found: [{ id: item.id, name: item.name, place: minutes ? from * 60 : from }],
-        });
+        };
       },
     },
   ];

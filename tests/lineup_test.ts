@@ -262,8 +262,8 @@ test("one with a slash in its name, that only reads, does not leave the family b
   assertEquals((await ask({ model: "astral-lupus" })).model, "astral-lupus");
 
   // The vault is looked at by whoever can.
-  const { vault, ollama, scheduler, catalog, family } = astral;
-  const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+  const { vault, figures, ollama, scheduler, catalog, family } = astral;
+  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
   await until(() => !scheduler.status().busy);
   const photo = await vault.add("photo.png", new TextEncoder().encode("png"));
   await vault.bring(photo, 1, 1, 0, new TextEncoder().encode("jpeg"));

@@ -26,9 +26,9 @@ const wav = (loud: number) => {
 type All = Awaited<ReturnType<typeof start>> & { clerk: Clerk };
 const test = (name: string, run: (a: All) => Promise<void>) =>
   Deno.test(name, async () => {
-    const all = await start(), { vault, family, ollama, scheduler, catalog } = all.astral;
+    const all = await start(), { vault, figures, family, ollama, scheduler, catalog } = all.astral;
     // Without waiting for a quiet moment.
-    const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+    const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
     try {
       await run({ ...all, clerk });
     } finally {
@@ -449,8 +449,8 @@ Deno.test("under the answer goes what it says it comes from, by its page", () =>
 });
 
 Deno.test("it does not take a big model from whoever may still be talking to it, and the small one does not count", async () => {
-  const all = await start(), { vault, family, ollama, scheduler, catalog } = all.astral;
-  const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 60_000 });
+  const all = await start(), { vault, figures, family, ollama, scheduler, catalog } = all.astral;
+  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 60_000 });
   const photo = await vault.add("photo.png", bytes("png"));
   await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
   await all.client.chat.completions.create({ model: "astral-draco", messages: says("hello") });

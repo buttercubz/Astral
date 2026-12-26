@@ -5,9 +5,21 @@
  */
 
 import { toApiError } from "../api/errors.ts";
+import { WRITES } from "../artifacts/artifacts.ts";
+import { titleOf } from "../artifacts/page.ts";
+import { nameFor } from "../artifacts/writing.ts";
 import type { Piece } from "../engine/run.ts";
+import type { StoredFile } from "../files/shelf.ts";
 import { speedOf } from "../engine/usage.ts";
 import type { Library, MessageRow } from "./library.ts";
+
+/** An artifact that is being written. If it is left half way, it is kept as it is. */
+interface Unfinished {
+  id: string;
+  at: number;
+  name: string;
+  text: string;
+}
 
 /** If Astral itself is closed half way, no more than this is lost. */
 const SAVE_MS = 5_000;
@@ -21,9 +33,11 @@ export interface Ordered {
   at: number;
   /** It is going to be heard. */
   voice: boolean;
+  /** It only writes a part of an artifact, and half of it is of no use. */
+  partly?: boolean;
 }
 
-interface Live {
+interface Live extends Pick<Ordered, "partly"> {
   talk: string;
   message: MessageRow;
   stop: AbortController;
@@ -38,16 +52,21 @@ interface Follower {
 export class Answers {
   #live = new Map<string, Live>();
 
-  constructor(readonly library: Library, readonly saveMs = SAVE_MS) {}
+  constructor(
+    readonly library: Library,
+    readonly keep: (talk: string, name: string, text: string) => Promise<StoredFile>,
+    readonly saveMs = SAVE_MS,
+  ) {}
 
   /** Starts it, and it goes on by itself. Doing it twice with the same one is harmless. */
   begin(
-    { talk, id, parent, at, voice }: Ordered,
+    { talk, id, parent, at, voice, partly }: Ordered,
     start: (signal: AbortSignal) => Promise<AsyncGenerator<Piece>>,
   ) {
     if (this.#live.has(id)) return;
     const live: Live = {
       talk,
+      partly,
       message: { id, parent, role: "assistant", content: "", extra: voice ? { voice } : {}, at },
       stop: new AbortController(),
       followers: new Set(),
@@ -116,6 +135,28 @@ export class Answers {
     } catch { /* there is nowhere to keep it */ }
   }
 
+  /** They have stopped it in the middle of an artifact. What there is of it can still be read, and gone on with. */
+  async #leave({ talk, partly, message: { extra } }: Live) {
+    const { writing } = extra as { writing?: Unfinished };
+    delete extra.writing;
+    if (!writing?.text.trim() || partly) return;
+    const { id, at, name, text } = writing;
+    try {
+      const { id: file, name: own, size } = await this.keep(talk, nameFor(name, text), text);
+      const step = {
+        id,
+        name: WRITES,
+        target: own,
+        title: titleOf(own, text),
+        status: "done",
+        file: { id: file, name: own, size },
+        at,
+        cut: true,
+      };
+      extra.steps = [...extra.steps as unknown[] ?? [], step];
+    } catch { /* the conversation has just been deleted, with its folder */ }
+  }
+
   async #write(live: Live, start: (signal: AbortSignal) => Promise<AsyncGenerator<Piece>>) {
     const { message, stop: { signal } } = live;
     const { extra } = message;
@@ -140,7 +181,7 @@ export class Answers {
           const { event, ...rest } = piece.notice;
           if (event === "routed") {
             // If it is not the first, another one begins again.
-            for (const old of ["reasoning", "thought", "steps"]) delete extra[old];
+            for (const old of ["reasoning", "thought", "steps", "writing"]) delete extra[old];
             message.content = "";
             thinkingAt = 0;
             Object.assign(extra, rest);
@@ -151,6 +192,14 @@ export class Answers {
               s.id !== step.id
             );
             extra.steps = [...others, step];
+            if ((extra.writing as Unfinished | undefined)?.id === step.id) delete extra.writing;
+          }
+          if (event === "artifact") {
+            thought();
+            const { text, ...more } = rest as Unfinished, before = extra.writing as Unfinished | undefined;
+            extra.writing = before?.id === more.id
+              ? { ...before, text: before.text + text }
+              : { ...more, text };
           }
         } else if (piece.type === "end") {
           const { reason, usage, compacted, limit, read, plan } = piece;
@@ -182,6 +231,7 @@ export class Answers {
     }
     clearInterval(timer);
     thought();
+    await this.#leave(live);
     save(extra.end ?? (signal.reason === CLOSING ? "lost" : "stopped"));
     this.#keep(() => this.library.answered(live.talk, extra.model as string | undefined));
     this.#live.delete(message.id);

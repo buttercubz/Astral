@@ -1,5 +1,6 @@
 /** What the server cannot do by itself: it has nothing to draw a PDF with, nor to decode a recording. The page has. */
 
+import type { Box, Written } from "../../boxes.ts";
 import type { Reply } from "../../pdf.ts";
 import { shrink } from "../image.ts";
 import { wav } from "../voice/ear.ts";
@@ -12,10 +13,13 @@ export class Pdf {
   #worker = new Worker("/pdf.js", { type: "module" });
   #waiting = new Map<number, (reply: Reply) => void>();
   #last = 0;
+  /** Of each page, in points. */
+  sizes: [width: number, height: number][] = [];
 
   private constructor() {
     this.#worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-      this.#waiting.get(data.id)?.(data);
+      if (!this.#waiting.has(data.id)) return data.bitmap?.close(); // it came too late
+      this.#waiting.get(data.id)!(data);
       this.#waiting.delete(data.id);
     };
     this.#worker.onerror = () => {
@@ -26,22 +30,36 @@ export class Pdf {
   static async open(bytes: ArrayBuffer): Promise<Pdf> {
     const pdf = new Pdf();
     try {
-      await pdf.#ask({ open: bytes }, [bytes]);
+      pdf.sizes = (await pdf.#ask({ open: bytes }, [bytes])).sizes!;
       return pdf;
     } catch (error) {
       pdf.close();
       throw error;
     }
   }
-  async page(page: number, pixels: number): Promise<Blob> {
-    return (await this.#ask({ page, pixels })).picture!;
+  async page(page: number, pixels: number, box?: Box): Promise<Blob> {
+    return (await this.#ask({ page, pixels, box })).picture!;
+  }
+  /** To put it on the screen, `width` pixels wide. Nothing, if they stop waiting for it. */
+  async show(page: number, width: number, signal: AbortSignal): Promise<ImageBitmap | undefined> {
+    return (await this.#ask({ show: page, width }, [], signal)).bitmap;
+  }
+  /** What is written in a page, and where. */
+  async read(page: number, signal?: AbortSignal): Promise<Written[]> {
+    return (await this.#ask({ read: page }, [], signal)).written ?? [];
   }
   close = () => this.#worker.terminate();
 
-  #ask(what: object, give: Transferable[] = []): Promise<Reply> {
+  #ask(what: object, give: Transferable[] = [], signal?: AbortSignal): Promise<Reply> {
     const id = ++this.#last;
     return new Promise((resolve, reject) => {
+      if (signal?.aborted) return resolve({ id });
       this.#waiting.set(id, (r) => r.problem ? reject(new Error(r.problem)) : resolve(r));
+      signal?.addEventListener("abort", () => {
+        if (!this.#waiting.delete(id)) return;
+        this.#worker.postMessage({ id, forget: id });
+        resolve({ id });
+      }, { once: true });
       this.#worker.postMessage({ id, ...what }, give);
     });
   }

@@ -2,6 +2,7 @@
 
 import type { Family, Model } from "../../config/family.ts";
 import type { Device } from "../device/device.ts";
+import type { Figures } from "../figures/figures.ts";
 import type { Shelf } from "../files/shelf.ts";
 import type { Studio } from "../painter/studio.ts";
 import type { Web } from "../web/web.ts";
@@ -40,12 +41,13 @@ export class Toolbox {
     readonly studio: Studio,
     device: Device,
     readonly vault: Vault,
+    figures: Figures,
   ) {
     this.#all = [
       ...webTools(web),
-      ...fileTools(shelf),
+      ...fileTools(shelf, figures),
       ...pictureTools(studio, shelf),
-      ...vaultTools(vault),
+      ...vaultTools(vault, figures),
       ...deviceTools(device),
     ];
   }

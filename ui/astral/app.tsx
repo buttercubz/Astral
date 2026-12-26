@@ -7,6 +7,7 @@ import {
   Plus,
   Rocket,
   Settings2,
+  Shapes,
   Sun,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -19,7 +20,7 @@ import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@/
 import { LocaleProvider } from "@/lib/i18n.tsx";
 import { SoundProvider } from "@/lib/sound.tsx";
 import { cn } from "@/lib/utils.ts";
-import { figureOf, type Talk, toneOf } from "./api.ts";
+import { type Figure, figureOf, type Talk, toneOf } from "./api.ts";
 import { Advanced } from "./advanced.tsx";
 import { Composer } from "./composer.tsx";
 import { Conversation } from "./conversation.tsx";
@@ -28,6 +29,8 @@ import { ModelDock } from "./dock.tsx";
 import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
 import { nameOf, useShown } from "./picks.tsx";
+import { ArtifactPanel, Artifacts } from "./artifact.tsx";
+import { OpenDocument } from "./figures.tsx";
 import { Files } from "./files.tsx";
 import { Needs, type Part } from "./needs.tsx";
 import { Painters } from "./painters.tsx";
@@ -38,10 +41,10 @@ import { Place, UniverseView } from "./universe.tsx";
 import { NAMES } from "./universe/scene.ts";
 import { Kept } from "./window.tsx";
 import { keeper } from "./vault/keeper.ts";
-import { Vault } from "./vault/vault.tsx";
+import { Vault, Viewer } from "./vault/vault.tsx";
 import { Voice } from "./voice.tsx";
 import { directionOf, languageOf, piecesIn, speaker, type Strings } from "./strings.ts";
-import { Button, IconButton, number, SayContext, useDesk, useSay } from "./ui.tsx";
+import { Button, IconButton, number, SayContext, useDesk, useNight, useSay } from "./ui.tsx";
 
 export function App() {
   const { settings } = useDesk("settings");
@@ -105,16 +108,6 @@ function useEdgeLight() {
   }, []);
 }
 
-function useNight() {
-  const [night, set] = useState(document.documentElement.dataset.theme === "dark");
-  useEffect(() => {
-    const watch = new MutationObserver(() => set(document.documentElement.dataset.theme === "dark"));
-    watch.observe(document.documentElement, { attributeFilter: ["data-theme"] });
-    return () => watch.disconnect();
-  }, []);
-  return night;
-}
-
 /**
  * Where an element is, whenever that changes: also in each step of the menu coming and going, and that is why it is told
  * straight to the universe. Drawing the whole page again each time would be too much.
@@ -149,21 +142,26 @@ const comes = () => {
 
 function Page() {
   const say = useSay();
-  const { choice, open, talks, live, lost, status, settings: chosen } = useDesk(
+  const { choice, open, talks, live, lost, status, view, settings: chosen } = useDesk(
     "choice",
     "open",
     "talks",
     "live",
     "lost",
     "status",
+    "view",
     "settings",
   );
+  /** The artifact of this conversation. The one of another waits there. */
+  const beside = open && view?.talk === open ? view : null;
   const reduce = useReducedMotion();
   const night = useNight();
   const [arriving, setArriving] = useState(comes);
   const [voice, setVoice] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem("astral-side") === "hidden");
+  /** Only the menu slides. If the columns did it with the artifact too, the whole conversation would move meanwhile. */
+  const [sliding, setSliding] = useState(false);
   const [stage, room] = useRoom();
   const shown = useShown();
   const unseen = NAMES.filter((name) => !shown.includes(`astral-${name}`));
@@ -174,6 +172,8 @@ function Page() {
   const hide = (yes: boolean) => {
     localStorage.setItem("astral-side", yes ? "hidden" : "shown");
     setHidden(yes);
+    setSliding(true);
+    setTimeout(() => setSliding(false), 600);
   };
   useEffect(() => {
     if (chosen.arrival) {
@@ -187,6 +187,8 @@ function Page() {
   const [painters, setPainters] = useState(false);
   const [files, setFiles] = useState(false);
   const [vault, setVault] = useState(false);
+  const [artifacts, setArtifacts] = useState(false);
+  const [page, setPage] = useState<Figure | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Talk | null>(null);
   const talk = talks.find((t) => t.id === open);
@@ -194,7 +196,7 @@ function Page() {
   const [needs, setNeeds] = useState<{ about?: Part } | null>(null);
   const need = useCallback((about?: Part) => setNeeds({ about }), []);
   const quiet = voice || advanced || settings || palette || internet || painters || files || vault ||
-    !!needs ||
+    artifacts || !!page || !!needs ||
     !!summary || !!removing;
 
   // Something may have been left half way.
@@ -211,7 +213,10 @@ function Page() {
       const writing = e.target instanceof Element && e.target.closest("input, textarea, select");
       const other = e.isComposing || e.keyCode === 229 || document.querySelector("dialog[open]") ||
         writing && !("composer" in (writing as HTMLElement).dataset);
-      if (!other) menu ? setMenu(false) : open && desk.stop(open);
+      if (other) return;
+      if (menu) setMenu(false);
+      else if (open && desk.get().live[open]) desk.stop(open);
+      else desk.look(null);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
@@ -256,6 +261,13 @@ function Page() {
       group: say("commands"),
       icon: Archive,
       onSelect: () => setVault(true),
+    },
+    {
+      id: "artifacts",
+      label: say("artifacts"),
+      group: say("commands"),
+      icon: Shapes,
+      onSelect: () => setArtifacts(true),
     },
     {
       id: "settings",
@@ -304,8 +316,13 @@ function Page() {
         data-arriving={arriving}
         className={cn(
           // The row never grows: with many conversations, the list would push the box to write in out of the window.
-          "astral-page pointer-events-none relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] transition-[grid-template-columns] duration-500 ease-out",
-          hidden ? "md:grid-cols-[0rem_minmax(0,1fr)]" : "md:grid-cols-[17rem_minmax(0,1fr)]",
+          "astral-page pointer-events-none relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]",
+          sliding && "transition-[grid-template-columns] duration-500 ease-out",
+          hidden ? "md:grid-cols-[0rem_minmax(0,1fr)_0fr]" : "md:grid-cols-[17rem_minmax(0,1fr)_0fr]",
+          beside &&
+            (hidden
+              ? "lg:grid-cols-[0rem_minmax(0,1fr)_minmax(0,1.15fr)]"
+              : "lg:grid-cols-[17rem_minmax(0,1fr)_minmax(0,1.15fr)]"),
         )}
       >
         <div className="max-md:absolute md:min-w-0">
@@ -332,6 +349,7 @@ function Page() {
               onHide={() => hide(true)}
               onSettings={() => setSettings(true)}
               onVault={() => setVault(true)}
+              onArtifacts={() => setArtifacts(true)}
               onRemove={setRemoving}
             />
           </div>
@@ -372,12 +390,14 @@ function Page() {
           {open
             ? (
               <div className="pointer-events-auto flex min-h-0 flex-1 flex-col">
-                <Conversation
-                  talk={open}
-                  onSummary={setSummary}
-                  onPainter={() => setPainters(true)}
-                  onNeed={need}
-                />
+                <OpenDocument value={setPage}>
+                  <Conversation
+                    talk={open}
+                    onSummary={setSummary}
+                    onPainter={() => setPainters(true)}
+                    onNeed={need}
+                  />
+                </OpenDocument>
               </div>
             )
             : (
@@ -425,6 +445,13 @@ function Page() {
             </div>
           )}
         </main>
+        {beside && (
+          <div className="min-w-0 max-lg:fixed max-lg:inset-0 max-lg:z-40">
+            <OpenDocument value={setPage}>
+              <ArtifactPanel key={open} view={beside} />
+            </OpenDocument>
+          </div>
+        )}
       </div>
 
       <Kept />
@@ -435,6 +462,16 @@ function Page() {
             setVault(false);
             need("vault");
           }}
+        />
+      )}
+      {artifacts && <Artifacts onClose={() => setArtifacts(false)} />}
+      {page && (
+        <Viewer
+          id={page.source}
+          name={page.name}
+          place={page.page}
+          mark={page}
+          onClose={() => setPage(null)}
         />
       )}
       <AnimatePresence>

@@ -57,6 +57,8 @@ The story it tells is that an advanced civilization from the stars left it as a 
 |---|---|
 | **Chat** | Answers as they are written, which you can stop, edit, regenerate or give to another model. Each change opens a branch and nothing is lost. If you close the page, the answer goes on and is there when you come back |
 | **Vault** | Keep PDF, Word, Excel, text, pictures and recordings, in libraries if you like. The models search them by meaning and cite the page or the minute |
+| **Illustrated answers** | Ask how something is done and the answer brings the photos, the drawings and the exploded views of your own manuals, each one in its step |
+| **Artifacts** | Guides, calculators, games, diagrams and tables open next to the conversation, with their versions. Point at a part to change only that. They keep what you write in them, and run locked in, without internet |
 | **Files** | Attach documents and ask about them, also long ones that do not fit whole. It writes and changes files of its own, keeping the previous versions |
 | **Voice** | Dictation, voice notes, and spoken conversations that you can interrupt |
 | **Pictures** | Create pictures and change the ones you have, with FLUX 3 or FLUX.2, in three levels of quality |

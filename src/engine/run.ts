@@ -2,6 +2,7 @@
 
 import { basename } from "node:path";
 import { type Limit, type Step, takeTurn } from "../agent/loop.ts";
+import { keeperOf, placerOf, titlerOf, withArtifacts } from "../artifacts/artifacts.ts";
 import { estimateTools } from "../compact/conversation.ts";
 import type { Part } from "../files/coverage.ts";
 import { sameModel, type ToolCall } from "../ollama/client.ts";
@@ -22,6 +23,8 @@ export type Notice =
   | Progress
   /** What a research is going to find out, for the user to change it or accept it. */
   | { event: "plan"; parts: string[] }
+  /** An artifact that is being written: first its name, and then each piece of it. `at` is where it goes in the answer. */
+  | { event: "artifact"; id: string; at: number; name: string; text: string }
   | ({ event: "tool"; status: "running" | "done" | "failed" } & Omit<Step, "ok">)
   /** For the page, when it comes back to an answer that has already begun. */
   | { event: "so_far"; message: { content: string; extra: Record<string, unknown> } };
@@ -99,7 +102,16 @@ export async function* run(
       usage,
       signal,
     );
-    for await (const piece of turn) {
+    const { shelf } = astral, { desk: { space }, part } = route;
+    const pieces = route.artifacts
+      ? withArtifacts(
+        turn,
+        part ? placerOf(shelf, space, part) : keeperOf(shelf, space),
+        part && titlerOf(shelf),
+        part?.file.name,
+      )
+      : turn;
+    for await (const piece of pieces) {
       if (piece.type !== "turn") {
         if (piece.type === "content") answer += piece.text;
         yield piece;

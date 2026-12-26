@@ -480,8 +480,10 @@ export function SummaryOf({ file, onClose }: { file: string; onClose: () => void
   );
 }
 
-export function Remove({ name, text, onClose, onConfirm }: {
-  name: string;
+export function Remove({ name = "", title, text, onClose, onConfirm }: {
+  name?: string;
+  /** What it is called, if it is not all of the thing with that name. */
+  title?: string;
   /** What is lost, if it is not a conversation. */
   text?: string;
   onClose: () => void;
@@ -489,7 +491,7 @@ export function Remove({ name, text, onClose, onConfirm }: {
 }) {
   const say = useSay();
   return (
-    <Dialog title={say("removeTitle", { name })} onClose={onClose}>
+    <Dialog title={title ?? say("removeTitle", { name })} onClose={onClose}>
       <p className="text-muted-foreground">{text ?? say("removeText")}</p>
       <div className="mt-6 flex justify-end gap-2">
         <Button onClick={onClose} data-first>{say("cancel")}</Button>

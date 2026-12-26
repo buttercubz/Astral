@@ -22,6 +22,8 @@ export interface Desk {
   libraries: Library[];
   /** What they ask for, if it is several things: each one is looked for in the vault, once. */
   asks: string[];
+  /** Whoever asks can show the pictures of the documents, so they are offered. */
+  shows?: boolean;
   /** For what takes long: how far it has got. */
   tell: (progress: Progress) => void;
   signal: AbortSignal;
@@ -38,6 +40,8 @@ export interface Outcome {
   target?: string;
   pages?: { title: string; url: string }[];
   file?: { id: string; name: string; size: number };
+  /** What that file calls itself, if it is one to be looked at. */
+  title?: string;
   /** What it is taken from in the vault. `place` is a page, a second or a line. */
   found?: { id: string; name: string; place: number }[];
   /** Where in the vault it has looked, if it is not in all of it. */
@@ -45,6 +49,8 @@ export interface Outcome {
   /** The lines that it shows of a document, and the documents where it has looked for something. */
   read?: Seen;
   searched?: string[];
+  /** Said after it by Astral, as with the one of the tool. */
+  reminder?: string;
   /** The answer can end here, with these words: nobody has to read the result. */
   words?: string;
 }

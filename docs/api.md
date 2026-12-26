@@ -45,8 +45,11 @@ Compatible with OpenAI's, at `http://127.0.0.1:8787/v1`. It asks for a key: `Aut
 | `vault` | `true` to make the model look in the [vault](tools.md#the-vault) before answering, or a list of library names to make it look only in those. Without this field, it looks if `tools` allows it and the question has to do with what is there |
 | `libraries` | if the model does look in the vault, it looks only in these. This does not force it to look |
 | `research` | take the time to find it out and write a report with its sources. `"plan"` only says into what parts it would split it, a list of 1 to 8 parts does those, and `true` does both at once. See [research](tools.md#research). It cannot go together with `make`, `search`, `voice`, `tools` of your own or `response_format`, nor with attached files |
+| `artifacts` | `true` if you can show [artifacts](tools.md#artifacts) and [the pictures of the documents](tools.md#the-pictures-of-the-documents). With a list, these are the ones there are already, by the ids of their files, and no other is told to the model |
+| `viewing` | the artifact that the user has in front, by the id of its file: the model gets what it says |
+| `pointing` | the part of `viewing` that has to be changed: `from` and `to`, in letters of what it says, and `words` if only some have been marked. With `last`, it is of the last version, and if there is another since it goes in that one. The model is asked only for that part, and Astral puts it in its place. Or `about`, also with `last`: what it is like, if a script makes it and it is not written there |
 | `voice` | `true`, `"en"` or `"es"`: the answer is going to be said out loud. `true` is English |
-| `language` | the language to answer in, unless the user writes in another: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de` or `ja`. Without it, always the one of the user |
+| `language` | the language to answer in, unless the user writes in another: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de`, `ja` or `he`. Without it, always the one of the user |
 | `events` | when streaming, also report what is happening |
 
 When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, `found` and `library` if it looked in the vault, and `kept` if what it brings from the internet was already on this machine), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, `searched` if it searched for words in all of it) and `plan` (the parts of a research, if that is all that was asked for).
@@ -62,6 +65,7 @@ With `events`, other chunks arrive between those of the answer. They have an emp
 | `loading` | `model` and the `seconds` that it usually takes |
 | `compacting` | `model` |
 | `tool` | `id`, `name`, `target`, `status` (`running`, `done`, `failed`) and, at the end, `file` or `pages` |
+| `artifact` | `id`, `at` (after how many letters of the answer it goes), and `name` in the first one or a piece of its `text` in the others. When it ends, a `tool` arrives with that `id`, `write_artifact` as `name`, its `file`, its `title`, `cut` if it was left half way, and `same` if what it wrote could not go in its place, and nothing has changed |
 | `plan` | `parts`: what a research is going to find out |
 | `painting` | `step` and `of`. Step 0 is making room and loading |
 
@@ -128,6 +132,12 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | `PUT /app/vault/<id>/problem` | say that a document could not be read, or could not be drawn |
 | `GET /app/vault/<id>/file`, `/text` | the original, and what has been understood from it |
 | `POST /app/vault/libraries`, `PUT`, `DELETE /app/vault/libraries/<id>` | create a library, rename it (`{"name"}`) or delete it |
+| `GET /app/artifacts` | the artifacts of all the conversations |
+| `GET`, `PUT /app/artifacts/<id>` | one of them, with its `versions`, the pictures that somebody has to draw before opening it (`wants`) and whether it `keeps` something, or another version, written by hand |
+| `PUT /app/artifacts/<id>/kept` | what a page wants to find when it is opened again: names with their texts, up to 1 MB. With none, it is forgotten |
+| `GET /app/artifacts/<id>/page` | an HTML or an SVG, locked in, to be shown in a frame. With `?download`, to take it away |
+| `GET /app/figures?source=&page=`, `/app/figures/<id>` | the pictures of a page of a document, or one of them: where it is, and whether it has been `drawn` |
+| `GET`, `PUT /app/figures/<id>/picture` | the picture itself, and leaving it once it has been drawn |
 | `PUT /app/order` | the manual order |
 | `GET /app/search?q=` | search in all of them |
 | `GET /app/summaries/<file>` | a summary |

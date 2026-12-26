@@ -225,6 +225,14 @@
       border-color: var(--line);
       margin-block: 1.5rem;
     }
+    /* A picture of a document, with what it shows and where it comes from under it. */
+    .astral-figure-of {
+      display: block;
+      margin-block: 0.875rem;
+    }
+    p > .astral-figure-of:first-child {
+      margin-top: 0.25rem;
+    }
     /* Formulas. The browser draws them, with the mathematical letter that each system has. */
     math {
       font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Latin Modern Math", math;
@@ -488,9 +496,10 @@
 }
 
 /* In a window of its own the three buttons of the Mac float over the corner, and the strip next to them moves it. */
-[data-window] aside {
+[data-window] .astral-side {
   padding-top: 2.25rem;
 }
-[data-window] .astral-page header {
+[data-window] .astral-page > main > header,
+[data-window] .astral-artifact > header {
   margin-top: 2.125rem;
 }

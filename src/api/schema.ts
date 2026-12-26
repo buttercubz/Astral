@@ -126,6 +126,28 @@ const chatRequest = z.strictObject({
     voice: z.union([z.boolean(), z.enum(SPOKEN)]).optional(),
     /** The language to answer in, unless the user writes in another one. */
     language: z.enum(Object.keys(LANGUAGES) as Language[]).optional(),
+    /**
+     * What is to be kept or used by itself, like a guide or a page, is written apart, as a file of the `space`, and the
+     * pictures of the documents are shown in the answer as `![…](figure:123456)`. For whoever knows how to show both.
+     * With a list, it has those already, by the identifiers of their files, and no other one is told to the model.
+     */
+    artifacts: z.union([z.boolean(), z.array(z.string().max(100)).max(1_000)]).optional(),
+    /** The artifact that the user has in front, by the identifier of its file. */
+    viewing: z.string().max(100).optional(),
+    /**
+     * What they point at in it, to have only that changed: where it is in what that file says, in letters, and the words
+     * they have marked, if it is not all of it. Or what it is like, if it is not written there: a script makes it.
+     */
+    pointing: z.union([
+      z.strictObject({
+        from: z.int().min(0),
+        to: z.int().min(1),
+        words: z.string().max(2_000).optional(),
+        /** It was the last version when they did. If there is another since, and this is still in it, it goes there. */
+        last: z.boolean().optional(),
+      }),
+      z.strictObject({ about: z.string().min(1).max(4_000), last: z.boolean().optional() }),
+    ]).optional(),
     /** In a stream, also say what is going on: who answers, what is being loaded... */
     events: z.boolean().optional(),
   }).nullish(),

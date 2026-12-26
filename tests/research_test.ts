@@ -21,8 +21,9 @@ const CAR = `# Insurance of the car\n\nThe insurance of the car costs 412 euros.
 
 const test = (name: string, run: (a: All) => Promise<void>, changes?: Parameters<typeof start>[0]) =>
   Deno.test(name, async () => {
-    const all = await start(changes, true), { vault, family, ollama, scheduler, catalog } = all.astral;
-    const clerk = new Clerk(vault, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+    const all = await start(changes, true),
+      { vault, figures, family, ollama, scheduler, catalog } = all.astral;
+    const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
     const keep = async (name: string, text: string) => {
       await vault.add(name, new TextEncoder().encode(text));
       await clerk.work();

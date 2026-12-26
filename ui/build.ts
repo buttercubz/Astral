@@ -1,4 +1,4 @@
-/** Builds the page into dist/: one script, another one that draws PDFs, one stylesheet and two fonts. Nothing is ever loaded from outside. */
+/** Builds the page into dist/: one script, another one that draws PDFs and another for diagrams, one stylesheet and two fonts. Nothing is ever loaded from outside. */
 
 const root = `${import.meta.dirname}/../`;
 const fonts = `${root}node_modules/@fontsource-variable`;
@@ -18,6 +18,7 @@ export async function build({ minify = true, dist = `${root}dist` } = {}) {
   await Promise.all([
     run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/app.js`, "main.tsx"]),
     run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/pdf.js`, "pdf.ts"]),
+    run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/diagram.js`, "diagram.ts"]),
     run(["run", "-A", "npm:@tailwindcss/cli@^4", "-i", "app.css", "-o", `${dist}/app.css`, ...small]),
     ...["index.html", "theme.js", "voice-worklet.js", "icon.svg"].map((f) =>
       Deno.copyFile(`${root}ui/public/${f}`, `${dist}/${f}`)

@@ -3,6 +3,15 @@
 import { type Base, type Effort, EFFORTS, type Model, type Think } from "../../config/family.ts";
 import { ApiError, unsupported } from "../api/errors.ts";
 import type { ChatRequest } from "../api/schema.ts";
+import {
+  GUIDE as ARTIFACTS,
+  isArtifact,
+  type Pointed,
+  tellArtifacts,
+  tellPart,
+  WHOLE,
+} from "../artifacts/artifacts.ts";
+import { asksForArtifact } from "../artifacts/asks.ts";
 import { type Conversation, estimateTools } from "../compact/conversation.ts";
 import { kindOf, type Shelf } from "../files/shelf.ts";
 import { type OllamaChat, type OllamaMessage, sameModel, type ToolSpec } from "../ollama/client.ts";
@@ -18,7 +27,8 @@ import {
   SORTER_TOKENS,
 } from "../router/auto.ts";
 import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts";
-import { guide, PAINTING, READING, TOOL_NAMES, WEB } from "../tools/toolbox.ts";
+import { guide, PAINTING, READING, TOOL_NAMES, VAULT, WEB } from "../tools/toolbox.ts";
+import { GUIDE as FIGURES, SHOWS } from "../figures/figures.ts";
 import type { Make } from "../painter/studio.ts";
 import { asksIn } from "../vault/asks.ts";
 import type { Spoken } from "../voice/voice.ts";
@@ -75,7 +85,14 @@ export interface Route {
   address?: string;
   /** Who goes on if this one runs out of room before saying anything. */
   relay?: () => Promise<Route>;
-  desk: Pick<Desk, "space" | "files" | "libraries" | "asks">;
+  desk: Pick<Desk, "space" | "files" | "libraries" | "asks" | "shows">;
+  /** What is to be kept is written apart, and which ones there are already, to tell the model. */
+  artifacts: boolean;
+  written?: string;
+  /** They have asked for something to be kept. */
+  keeps?: boolean;
+  /** The part of an artifact that is all that has to be changed. */
+  part?: Pointed;
   compact: boolean;
   request: ChatRequest;
 }
@@ -140,9 +157,25 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       libraries = [];
     }
   }
+  const artifacts = !!request.astral?.artifacts && !spoken && !chosen;
+  const points = artifacts ? request.astral?.pointing : undefined,
+    viewed = shelf.get(request.astral?.viewing ?? "");
+  const seen = viewed?.space === space && isArtifact(viewed) ? viewed : undefined;
+  // What a script makes is looked for in the whole of it. A long one has to be read with the tools.
+  const part: Pointed | undefined = !points || !seen
+    ? undefined
+    : "about" in points
+    ? seen.size <= WHOLE.usual ? { ...points, from: 0, to: 0, file: seen } : undefined
+    : points.from < points.to
+    ? { ...points, file: seen }
+    : undefined;
+  // With tools at hand, it tried to call one that was named like the file. To write a part it only needs to know things.
+  if (part) names.forEach((n) => VAULT.includes(n) || names.delete(n));
+  if (artifacts) names.delete("create_file"); // it would be another way of doing the same, and nobody would see it grow
   if (asksVault) names.add("search_vault").add("open_vault");
   const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
     (asksVault || !searches && !isPolite(question) && !!(await vault.near(about, libraries)).length);
+  if (part && !inVault) VAULT.forEach((n) => names.delete(n));
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
   const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);
@@ -156,7 +189,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 
   // After a picture, what comes next is probably about it, and whoever sorts only sees the last message.
   const painted = known?.painted ? studio.latest(space)?.name : undefined;
-  const sorted = !chosen && !spoken && (asked === AUTO || passes && paints)
+  // To write a part again there is no need to ask how hard it is.
+  const sorted = !chosen && !spoken && !part && (asked === AUTO || passes && paints)
     ? await decide(astral, talk, {
       before: known?.level,
       attached: attached.map((a) => a.file.name),
@@ -165,9 +199,14 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       searches,
       passes,
       vault: inVault,
+      viewing: artifacts && !!request.astral?.viewing,
     }, signal)
     : undefined;
-  const auto = asked === AUTO || sorted?.make ? sorted : undefined;
+  const auto = part && asked === AUTO
+    ? { ...LEVELS[2], level: Math.max(2, known?.level ?? 0), why: "document", make: undefined }
+    : asked === AUTO || sorted?.make
+    ? sorted
+    : undefined;
   const make = chosen ?? auto?.make;
   const at = talk.current.findLastIndex((m) => m.role === "user");
   const looks = !make && talk.current.slice(at).some((m) => m.images);
@@ -237,6 +276,18 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 
   const { think } = model.efforts[effort];
   const small = !!model.tools;
+  const keeps = artifacts && !make && !part && asksForArtifact(question);
+  const written = part
+    ? await tellPart(shelf, part)
+    : artifacts && !make
+    ? await tellArtifacts(shelf, space, {
+      only: Array.isArray(request.astral?.artifacts) ? request.astral.artifacts : undefined,
+      viewing: request.astral?.viewing,
+      about: points && "about" in points ? points.about : undefined,
+      edits: picked.some((t) => t.name === "edit_file"),
+      small,
+    })
+    : undefined;
   const speaks = request.astral?.language;
   const writes = request.astral ? speaking(users, speaks) : undefined;
   const passesOn = asked === AUTO && small && !!think && !make && !request.tools?.length;
@@ -290,6 +341,9 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
         picked.some((t) => t.name === "search_vault") ? vault.tell(libraries) : "",
         libraries,
       ),
+      // The small one would make one of anything. If it writes a whole page, it is one all the same.
+      artifacts && !make && !part && (!small || keeps) && ARTIFACTS,
+      artifacts && picked.some((t) => SHOWS.includes(t.name)) && FIGURES,
       own.instructions,
       spoken && spokenIn(spoken),
       spoken && picked.some((t) => PAINTING.includes(t.name)) && PAINTS,
@@ -297,7 +351,11 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       "\n\n",
     ),
     own,
-    desk: { space, files, libraries, asks: asksIn(about) },
+    desk: { space, files, libraries, asks: asksIn(about), shows: artifacts },
+    artifacts: artifacts && !make,
+    written,
+    keeps,
+    part,
     compact,
     request,
   };
@@ -306,7 +364,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 async function decide(
   astral: Astral,
   talk: Conversation,
-  { before, attached, painted, paints, searches, passes, vault }: {
+  { before, attached, painted, paints, searches, passes, vault, viewing }: {
     before?: number;
     attached: string[];
     /** The picture it has just made. */
@@ -314,6 +372,8 @@ async function decide(
     paints: boolean;
     searches: boolean;
     vault: boolean;
+    /** They have an artifact open, and it may be about it. */
+    viewing: boolean;
     /** Only to know if it is a picture, so without sorting there is nothing to do. */
     passes: boolean;
   },
@@ -326,7 +386,7 @@ async function decide(
     messages,
     tokens: talk.tokens(),
     before,
-    files: attached.length > 0,
+    files: attached.length > 0 || viewing,
     paints,
     picture,
     searches,
@@ -367,8 +427,13 @@ async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
 }
 
 /** At the end and not in the instructions, or a long conversation would have to be read again. */
-function noted(messages: OllamaMessage[], { search, video, language }: Route): OllamaMessage[] {
+function noted(
+  messages: OllamaMessage[],
+  { search, video, language, written, keeps }: Route,
+): OllamaMessage[] {
   const notes = [
+    written,
+    keeps && "[This is something to be kept: write it as an artifact, with its tag.]",
     search === true && "[Search the internet with web_search before answering: the user has asked for it.]",
     search && search !== true &&
     "[The user has asked to search the internet, but it is not possible now. Answer with what you know and say that you have not checked it.]",

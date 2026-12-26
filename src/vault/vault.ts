@@ -76,6 +76,8 @@ const TOGETHER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
 export class Vault {
   /** Whether there is somebody to search by meaning. It is not known until it is tried. */
   meaning = true;
+  /** Whoever keeps something about it. */
+  onRemove: (id: string) => void = () => {};
   /** Talking, the places that Ollama has are all taken: one more would put out whoever listens. Then, by words. */
   crowded: () => boolean = () => false;
   #vectors?: { ids: number[]; all: Float32Array; size: number };
@@ -215,6 +217,7 @@ export class Vault {
     this.#erase("item = ?", id);
     this.db.prepare("delete from vault_parts where item = ?").run(id);
     this.db.prepare("delete from vault where id = ?").run(id);
+    this.onRemove(id);
   }
 
   // What is not text comes in parts: a picture of each page, or fragments of a recording.

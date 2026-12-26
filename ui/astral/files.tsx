@@ -21,6 +21,7 @@ import { api, isFilm, isPicture, type StoredFile, urlOf } from "./api.ts";
 import { Gallery, save } from "./gallery.tsx";
 import { Clip } from "./video.tsx";
 import { Markdown } from "./markdown.tsx";
+import { PdfReader } from "./reader.tsx";
 import { Button, Dialog, focus, IconButton, number, useSay } from "./ui.tsx";
 import { inWindow } from "./window.tsx";
 
@@ -110,6 +111,16 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
       return r.text();
     }).then(setText, () => setBroken(true));
   }, [file.id]);
+  if (kind === "pdf") {
+    return (
+      <PdfReader
+        name={file.name}
+        load={() => api.document(file.id)}
+        onSave={() => save(file)}
+        onClose={onClose}
+      />
+    );
+  }
   return (
     <Dialog title={file.name} onClose={onClose} wide>
       {isPicture(file.name) && (
@@ -125,19 +136,6 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
           <Download strokeWidth={1.75} className="me-2 inline size-4" />
           {say("save")}
         </Button>
-        {kind === "pdf" && (
-          <a
-            href={urlOf(file)}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(
-              "flex h-10 items-center rounded-xl border border-border px-4 text-[15px] font-medium hover:bg-foreground/[0.05] max-sm:h-11",
-              focus,
-            )}
-          >
-            {say("open")}
-          </a>
-        )}
         <p className="ms-1 text-sm text-muted-foreground">
           {file.origin && `${say(file.origin === "astral" ? "byAstral" : "byYou")}, `}
           {sizeOf(file.size)}

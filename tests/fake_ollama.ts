@@ -83,6 +83,8 @@ export class FakeOllama {
     calls?: [name: string, args: Record<string, unknown>][];
     /** It runs out of room. */
     cut?: boolean;
+    /** And after saying that, Ollama gives up. */
+    error?: string;
   }[] = [];
   sorted: unknown = null;
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
@@ -286,6 +288,12 @@ export class FakeOllama {
           if (scene) {
             if (scene.thinking) line({ message: { thinking: scene.thinking }, done: false });
             if (scene.content) line({ message: { content: scene.content }, done: false });
+            if (scene.error) {
+              controller.enqueue(encoder.encode(JSON.stringify({ error: scene.error }) + "\n"));
+              closed = true;
+              free();
+              return controller.close();
+            }
             const tool_calls = scene.calls?.map(([name, args]) => ({ function: { name, arguments: args } }));
             line({ message: { content: "", tool_calls }, done: false });
             const done_reason = scene.cut ? "length" : "stop";

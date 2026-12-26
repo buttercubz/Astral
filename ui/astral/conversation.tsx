@@ -6,13 +6,14 @@ import {
   ChevronRight,
   Globe,
   Library as Books,
+  MousePointerClick,
   Pencil,
   RotateCcw,
   Shuffle,
   Telescope,
   WandSparkles,
 } from "lucide-react";
-import { memo, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useMemo, useRef, useState } from "react";
 import { AgentActivity, type AgentActivityItem } from "@/components/agents/agent-activity/index.tsx";
 import type { CitationItem } from "@/components/agents/citations.tsx";
 import {
@@ -34,11 +35,13 @@ import {
   type Step,
   type StoredFile,
   toneOf,
+  type Writing,
 } from "./api.ts";
 import { told } from "./failures.ts";
+import { ArtifactCard } from "./artifact.tsx";
 import { FileCard } from "./files.tsx";
 import { Gallery, Thumbnail } from "./gallery.tsx";
-import { AUTO, type Choice, desk, type Live, path } from "./desk.ts";
+import { AUTO, type Choice, desk, type Live, path, WRITES } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
 import { lookOf } from "./make.ts";
@@ -189,7 +192,7 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
 }) {
   const say = useSay();
   const [draft, setDraft] = useState<string | null>(null);
-  const { files = [], make, search, vault, research } = message.extra;
+  const { files = [], make, search, vault, research, pointing } = message.extra;
   const Asks = make ? lookOf(make).icon : research ? Telescope : search ? Globe : undefined;
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -232,6 +235,12 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
           <p className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Books strokeWidth={1.75} className="size-4" />
             {vault.join(", ") || say("vaultWhole")}
+          </p>
+        )}
+        {pointing && (
+          <p className="mb-1.5 flex max-w-[88%] items-center gap-1.5 text-sm text-muted-foreground sm:max-w-[78%]">
+            <MousePointerClick aria-hidden strokeWidth={1.75} className="size-4 shrink-0" />
+            <span dir="auto" className="truncate">«{pointing.words}»</span>
           </p>
         )}
         {draft === null
@@ -329,6 +338,34 @@ const writtenIn = (steps: Step[] = []): StoredFile[] => [
   ...new Map(steps.flatMap((s) => s.file ? [[s.file.name, s.file]] : [])).values(),
 ];
 
+/** What is said, cut where each artifact was written: before, after and between them. */
+function Said(
+  { talk, message: { content, extra }, live }: { talk: string; message: Message; live: boolean },
+) {
+  const made = (extra.steps ?? []).filter((s) => s.name === WRITES && s.file);
+  const all = [...made, ...(extra.writing ? [extra.writing] : [])].sort((a, b) => a.at! - b.at!);
+  let from = 0;
+  const parts = all.map((one) => {
+    const before = content.slice(from, one.at);
+    from = one.at!;
+    return (
+      <Fragment key={one.id}>
+        {before.trim() && <Markdown text={before} />}
+        {"file" in one
+          ? <ArtifactCard talk={talk} step={one as Step} />
+          : <ArtifactCard talk={talk} writing={one as Writing} />}
+      </Fragment>
+    );
+  });
+  const rest = content.slice(from);
+  return (
+    <>
+      {parts}
+      {rest.trim() && <Markdown text={rest} live={live} />}
+    </>
+  );
+}
+
 /** What went wrong, in the language of the page if it is known. */
 function wrong(say: Say, { error = "", code = "" }: Message["extra"]): string {
   const blind = error.match(/^(astral-\w+) cannot see images/)?.[1];
@@ -381,7 +418,7 @@ const Answered = memo(function Answered({
   const { extra } = message;
   const sources = useMemo(() => sourcesOf(extra.steps), [extra.steps]);
   const [pictures, films, written] = useMemo(() => {
-    const all = writtenIn(extra.steps);
+    const all = writtenIn(extra.steps?.filter((s) => s.name !== WRITES));
     const others = all.filter((f) => !isPicture(f.name));
     return [
       all.filter((f) => isPicture(f.name)),
@@ -459,7 +496,7 @@ const Answered = memo(function Answered({
           >
             {!live && extra.plan
               ? <Plan talk={talk} message={message} busy={busy} />
-              : message.content && <Markdown text={message.content} live={!!live} />}
+              : <Said talk={talk} message={message} live={!!live} />}
             {painting?.event === "painting" && (
               <Painting step={painting.step} of={painting.of} like={asked} />
             )}
@@ -473,8 +510,14 @@ const Answered = memo(function Answered({
               />
             ))}
             {!live && written.length > 0 && (
-              <div className="mt-4 flex max-w-md flex-col gap-2">
-                {written.map((f) => <FileCard key={f.id} file={f} />)}
+              <div className="max-w-md">
+                {written.map((f) => (
+                  <ArtifactCard
+                    key={f.id}
+                    talk={talk}
+                    step={{ id: f.id, name: "", status: "done", file: f }}
+                  />
+                ))}
               </div>
             )}
             {!live && <FromVault steps={extra.steps} answer={message.content} />}
@@ -657,7 +700,9 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
   const say = useSay();
   // What it thinks is for whoever wants to read it. What it does is always in sight.
   const [open, setOpen] = useState(false);
-  const { reasoning, thought, model, steps = [] } = message.extra;
+  const { reasoning, thought, model } = message.extra;
+  // An artifact already says it where it is.
+  const steps = (message.extra.steps ?? []).filter((s) => s.name !== WRITES);
   const working = !!live && live.phase !== "answering";
   if (!working && !reasoning && !steps.length) return null;
   // The place where the image is painted, and then the image, already say it.

@@ -30,12 +30,29 @@ export async function keep(name: string, url: string) {
   }
 }
 
+/** Something that has been made here. */
+export async function keepBytes(name: string, bytes: Uint8Array) {
+  if (inWindow) {
+    try {
+      tell({ name: await bindings!.save(name, bytes) });
+    } catch {
+      tell({ failed: true });
+    }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** What is under the bar that is not seen, in pixels. */
 const STRIP = 64;
 const USED = "button, a, input, textarea, select, [role=dialog], [role=slider], [contenteditable]";
 const handle = (e: MouseEvent) =>
   e.button === 0 && e.target instanceof Element && !e.target.closest(USED) &&
-  (e.clientY < STRIP || !!e.target.closest(".astral-page header, .astral-page aside > :first-child"));
+  (e.clientY < STRIP || !!e.target.closest(
+    ".astral-page > main > header, .astral-artifact > header, .astral-side > :first-child",
+  ));
 
 /** The page takes the mouse before the bar of the window does, so it is the page that moves it, by its top. */
 export function moveByTheTop() {
