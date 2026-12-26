@@ -30,7 +30,7 @@ import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts
 import { guide, PAINTING, READING, TOOL_NAMES, VAULT, WEB } from "../tools/toolbox.ts";
 import { GUIDE as FIGURES, SHOWS } from "../figures/figures.ts";
 import type { Make } from "../painter/studio.ts";
-import { asksIn } from "../vault/asks.ts";
+import { asksIn, inContext } from "../vault/asks.ts";
 import type { Spoken } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { attach, type Attached, ROOM } from "./attached.ts";
@@ -57,6 +57,8 @@ export interface Route {
   about: string;
   /** It has to look in the vault: the user has asked for it, or there seems to be something about it. */
   vault: boolean;
+  /** How to think, or not, when what is found there may be enough. Not if somebody has chosen how much to think. */
+  quick?: Think;
   /** It asks for a video, or it may: Astral does not make them, and this is whether it can offer a picture instead. */
   video?: "picture" | "nothing";
   /** The words of the last question, without what is attached. */
@@ -85,7 +87,7 @@ export interface Route {
   address?: string;
   /** Who goes on if this one runs out of room before saying anything. */
   relay?: () => Promise<Route>;
-  desk: Pick<Desk, "space" | "files" | "libraries" | "asks" | "shows">;
+  desk: Pick<Desk, "space" | "files" | "libraries" | "asks" | "about" | "shows">;
   /** What is to be kept is written apart, and which ones there are already, to tell the model. */
   artifacts: boolean;
   written?: string;
@@ -141,7 +143,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const users = messages.filter((m) => m.role === "user").map((m) => m.content);
   const given = request.astral?.vault, says = vault.mentioned(question);
   const those = (names: string[] = []) => names.flatMap((name) => vault.library(name) ?? []);
-  const about = says?.rest ?? question;
+  const alone = says?.rest ?? question;
+  const about = vault.empty ? alone : inContext(alone, users.slice(0, -1), vault.list().map((i) => i.name));
   const asksVault = (!!given || !!says) && !chosen;
   let libraries = [...those(Array.isArray(given) ? given : []), ...says?.libraries ?? []];
   if (!asksVault) {
@@ -152,7 +155,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       : users.slice(0, -1).map((said) => vault.mentioned(said)?.libraries ?? []).findLast((l) => l.length) ??
         [];
     if (
-      libraries.length && !(await vault.near(about, libraries)).length && (await vault.near(about)).length
+      libraries.length && !(await vault.near(alone, libraries)).length && (await vault.near(alone)).length
     ) {
       libraries = [];
     }
@@ -174,7 +177,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (artifacts) names.delete("create_file"); // it would be another way of doing the same, and nobody would see it grow
   if (asksVault) names.add("search_vault").add("open_vault");
   const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
-    (asksVault || !searches && !isPolite(question) && !!(await vault.near(about, libraries)).length);
+    (asksVault || !searches && !isPolite(question) && !!(await vault.near(alone, libraries)).length);
   if (part && !inVault) VAULT.forEach((n) => names.delete(n));
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
@@ -315,6 +318,11 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     spoken: !!spoken,
     search,
     vault: inVault && picked.some((t) => t.name === "search_vault"),
+    // What is hard, or is going to be kept, is thought over.
+    quick: wanted || inName || own.effort || small || part || keeps || (auto?.level ?? 0) > 2 ||
+        model.efforts.low.think === think
+      ? undefined
+      : model.efforts.low.think,
     video,
     question,
     about,
@@ -351,7 +359,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       "\n\n",
     ),
     own,
-    desk: { space, files, libraries, asks: asksIn(about), shows: artifacts },
+    desk: { space, files, libraries, asks: asksIn(about), about, shows: artifacts },
     artifacts: artifacts && !make,
     written,
     keeps,

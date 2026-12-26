@@ -3,7 +3,7 @@
 import { assert, assertEquals, assertMatch } from "@std/assert";
 import { family } from "../config/family.ts";
 import { closed, NOTHING_MORE } from "../src/research/json.ts";
-import { lookIn, tell } from "../src/research/look.ts";
+import { lookIn, tell } from "../src/vault/look.ts";
 import { Citations, Sources } from "../src/research/sources.ts";
 import { Clerk } from "../src/vault/clerk.ts";
 import { start, until } from "./helpers.ts";
@@ -323,6 +323,19 @@ Deno.test("a document of another model is told by its name, and a general guide 
   assertEquals(names.slice(1).map(closest.another), [false, true, false]);
   const other = tell(["the oil of my car"], names);
   assertEquals([names.some(other.named), names.some(other.another)], [false, false]);
+});
+
+Deno.test("two that are compared are both what they ask about, and one with its number is enough", () => {
+  const names = [
+    "390 Duke 2024 - sheet.md",
+    "390 SMC R 2025 - sheet.md",
+    "390 Duke 2020 - sheet.md",
+    "R3 manual.pdf",
+  ];
+  const both = tell(["compare the 390 Duke 2024 with the 390 SMC R 2025: oil and torque"], names);
+  assertEquals(names.map(both.named), [true, true, false, false]);
+  assertEquals(names.map(both.another), [false, false, true, false]);
+  assertEquals(names.map(tell(["valve clearance of the R3"], names).named), [false, false, false, true]);
 });
 
 test("the pages of its own sheet come before the ones of other models", async ({ astral, keep }) => {

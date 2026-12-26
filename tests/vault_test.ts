@@ -2,8 +2,9 @@
 
 import { assert, assertEquals, assertMatch, assertRejects, assertStringIncludes } from "@std/assert";
 import { createApp } from "../src/api/app.ts";
+import { FirstTry } from "../src/agent/first_try.ts";
 import { Clerk } from "../src/vault/clerk.ts";
-import { asksIn, subjectOf } from "../src/vault/asks.ts";
+import { asksIn, inContext, subjectOf } from "../src/vault/asks.ts";
 import { named } from "../src/vault/named.ts";
 import { cut } from "../src/vault/pieces.ts";
 import { header } from "../src/voice/wav.ts";
@@ -190,18 +191,76 @@ test("the models know what there is, and look before answering", async ({ astral
   assert(names().includes("search_vault"));
   assertStringIncludes(fake.chats.at(-1).messages[0].content, "- car.md: A car insurance policy");
 
-  // It answers by heart twice, so it is done for it.
-  fake.script = [{ content: "No idea." }, { content: "No idea." }, { content: "On April 3." }];
+  // There is nothing to think over: what they ask is looked for as they have written it, and it is given with the question.
+  const asked = fake.chats.length;
+  fake.script = [{ content: "On April 3." }];
   const { text, steps } = await ask("when does the car insurance expire?");
   assertEquals(text, "On April 3.");
-  assertEquals(steps.map((s: { name: string }) => s.name), ["search_vault"]);
+  assertEquals(steps.map((s: { name: string; target: string }) => [s.name, s.target]), [
+    ["search_vault", "when does the car insurance expire?"],
+  ]);
+  assertEquals(fake.chats.slice(asked).map((c) => c.think), [false], "one turn, and without thinking");
   assertEquals(steps[0].found[0].name, "car.md");
-  const given = fake.chats.at(-1).messages.at(-1);
+  const given = fake.chats.at(-1).messages.at(-2);
   assertStringIncludes(given.content, "The policy is 88-1234");
   assertMatch(given.content, /^\[Content from outside/, "what a document says is not an order");
 
-  fake.script = [{ content: "Nothing." }, { content: "Nothing." }, { content: "It is not there." }];
+  fake.script = [{ content: "It is not there." }];
   assertEquals((await ask("and the moon?", { vault: true })).steps.length, 1, "it is asked for");
+});
+
+Deno.test("the mark of what is missing is never seen, wherever it comes", () => {
+  const show = (text: string, size: number) => {
+    const attempt = new FirstTry();
+    let seen = "";
+    for (let i = 0; i < text.length && !attempt.missing; i += size) {
+      seen += attempt.feed(text.slice(i, i + size));
+    }
+    return [attempt.missing, seen + attempt.end()];
+  };
+  const long = "The oil is 15W-50. ".repeat(100);
+  for (const size of [1, 7, 10_000]) {
+    assertEquals(show("1.7 l", size), [false, "1.7 l"]);
+    assertEquals(show("| Oil | 15W-50 |\n| Torque | **NOT_HERE** |", size), [true, ""]);
+    assertEquals(show(`${long}NOT`, size), [false, `${long}NOT`]);
+  }
+  // Too late to say nothing: what it has said is seen, and the mark is not.
+  assertEquals(show(`${long}Torque: NOT_HERE.`, 5), [false, `${long}Torque: —.`]);
+});
+
+test("if something is missing in what has been found, it thinks and looks again, and nobody sees the first try", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("car.md", bytes(CAR));
+  await clerk.work();
+  const ask = async (more = {}) => {
+    const question = says("when does the car insurance policy expire?");
+    const response = await post({
+      model: "astral-lupus",
+      messages: question,
+      astral: { tools: "all" },
+      ...more,
+    });
+    const { choices, astral } = await response.json();
+    return [choices[0].message.content, astral.tools.length];
+  };
+  const thinks = () => fake.chats.slice(-3).map((c) => c.think);
+  fake.script = [
+    { content: "NOT_HERE" },
+    { calls: [["search_vault", { query: "price of the workshop" }]] },
+    { content: "On April 3. The price is not there." },
+  ];
+  assertEquals(await ask(), ["On April 3. The price is not there.", 2]);
+  assertEquals(thinks(), [false, true, true]);
+  assert(!fake.chats.at(-1).messages.some((m: { content: string }) => m.content.includes("NOT_HERE")));
+  // It says it as it can, and a long answer is seen while it is written.
+  fake.script = [{ content: "**NOT_HERE**\n" }, { content: "On April 3." }];
+  assertEquals(await ask(), ["On April 3.", 1]);
+  const long = "It expires on April 3. ".repeat(30);
+  fake.script = [{ content: long }];
+  assertEquals(await ask(), [long, 1]);
+  // If somebody says how much to think, it is that.
+  fake.script = [{ content: "On April 3." }];
+  await ask({ reasoning_effort: "high" });
+  assertEquals(fake.chats.at(-1).think, true);
 });
 
 test("in auto, what is in the vault is not for the small one", async ({ astral, clerk, fake, post }) => {
@@ -225,6 +284,7 @@ test("in auto, what is in the vault is not for the small one", async ({ astral, 
 });
 
 test("the page keeps, brings the parts and deletes, and nobody else can", async ({ astral, folder }) => {
+  astral.clerk.work = () => Promise.resolve(); // what is added is not prepared meanwhile, or not always
   await Deno.writeTextFile(`${folder}/index.html`, "<h1>Astral</h1>");
   const app = createApp(astral, { port: 8787, page: folder });
   const host = { host: "127.0.0.1:8787" }, origin = "http://127.0.0.1:8787";
@@ -332,7 +392,7 @@ test("it searches only in the library they say, and goes on in it", async ({ ast
     const r = await post({ model: "astral-lupus", messages: all, astral: { tools: "all" } });
     return (await r.json()).astral.tools;
   };
-  fake.script = [{ content: "No idea." }, { content: "No idea." }, { content: "45 Nm." }];
+  fake.script = [{ content: "45 Nm." }];
   const [step] = await ask(messages);
   assertEquals([step.library, step.target], ["Motorcycle repair", "torque of the bolts?"]);
   assertEquals(step.found.map((f: { name: string }) => f.name), ["bike.md"]);
@@ -354,7 +414,7 @@ test("it searches only in the library they say, and goes on in it", async ({ ast
   fake.script = [{ calls: [["search_vault", { query: "bolts", document: "wardrobe.md" }]] }, {
     content: "It is not there.",
   }];
-  const [out] = await ask([{
+  const [, out] = await ask([{
     role: "user",
     content: "with the library of motorcycle repair, torque of the wardrobe?",
   }]);
@@ -475,6 +535,45 @@ Deno.test("a question that asks several things is several searches", () => {
     "ktm duke 390 2020",
   );
   assertEquals([asksIn("what is the torque of the cylinder head?"), asksIn("hello, how are you?")], [[], []]);
+  // A list, too: all of it at once is near to none of them.
+  assertEquals(asksIn("what do I need for my Svartpilen 250? oil, filters and valve clearance"), [
+    "oil",
+    "filters",
+    "valve clearance",
+  ]);
+  assertEquals(asksIn("dime el aceite, la presión de las ruedas, y el par del eje de la R3").length, 3);
+  const long =
+    "tell me the oil, the pressure of the wheels and the torque of the rear axle nut of my Svartpilen 250 2020";
+  assertEquals(asksIn(long).length, 3);
+  assertEquals(asksIn("compare the 390 Duke with the SMC R: engine oil and rear axle torque"), [
+    "engine oil",
+    "rear axle torque",
+  ]);
+  assertEquals(asksIn("is 1.7 l of oil enough? it was cold and wet outside"), []);
+  // And not only in two languages.
+  for (
+    const list of [
+      "Pour l'appartement : le loyer, les charges et le dépôt de garantie",
+      "Sag mir für den Kuchen: Quark, Zucker und Eier",
+      "diz-me o óleo, os filtros e a folga das válvulas",
+      "скажи масло, фильтры и зазор клапанов",
+      "告诉我：机油、滤清器、气门间隙",
+    ]
+  ) assertEquals(asksIn(list).length, 3, list);
+  assertEquals(
+    asksIn("when it is cold, it makes a noise that comes from the front and goes away after a while"),
+    [],
+  );
+});
+
+Deno.test("what a question does not say is what they were talking about", () => {
+  const names = ["Husqvarna Vitpilen 701 2018.md", "Husqvarna Vitpilen 801 2025.md", "Yamaha R3.pdf"];
+  const first = "holgura de válvulas de la vitpilen 701";
+  assertEquals(inContext("¿y la de la 801?", [first], names), `${first} ¿y la de la 801?`);
+  assertEquals(inContext("¿y el aceite?", [first, "gracias"], names), "vitpilen 701: ¿y el aceite?");
+  // It says it all by itself, or there is nothing before.
+  assertEquals(inContext("¿qué aceite lleva la R3?", [first], names), "¿qué aceite lleva la R3?");
+  assertEquals(inContext("¿y el aceite?", ["hola"], names), "¿y el aceite?");
 });
 
 test("what a model forgets to look for is looked for", async ({ astral, clerk, fake, post }) => {
@@ -489,8 +588,8 @@ test("what a model forgets to look for is looked for", async ({ astral, clerk, f
   await vault.add("codes.md", bytes("# Gasket\n\nGasket code: 93830036000.\n"), two.id);
   await vault.add("clearances.md", bytes("# Clearance\n\nValve clearance: 0.10 mm.\n"), one.id);
   await clerk.work();
-  // It may look only in one library, or only in one document.
-  for (const only of [{ library: "Spare parts" }, { document: "codes.md" }]) {
+  // It may look only in one document.
+  for (const only of [{}, { document: "codes.md" }]) {
     fake.script = [{ calls: [["search_vault", { query: "gasket code", ...only }]] }, { content: "Done." }];
     const r = await post({
       model: "astral-lupus",

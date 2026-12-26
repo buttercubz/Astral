@@ -10,7 +10,8 @@
     "dev": "deno run -A --watch=src,config ui/dev.ts",
     "build": "deno run -A ui/build.ts",
     "test": "deno test --parallel --no-prompt --allow-net=127.0.0.1 --allow-env --allow-read --allow-write tests/",
-    "check": "deno fmt --check && deno lint && deno check src tests config ui scripts"
+    "eval": "deno run -A eval/answers.ts",
+    "check": "deno fmt --check && deno lint && deno check src tests config ui scripts eval"
   },
   "desktop": {
     "app": {

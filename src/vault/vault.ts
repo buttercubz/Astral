@@ -70,6 +70,16 @@ const BY_WORDS = 1 / 4;
  */
 const NEAR = .27;
 const LETTERS = 16_000;
+/** Of what goes with what has been found. In letters: one piece more, or two small ones. */
+const BESIDE = 1_400;
+/** Of the words of what is said about it, this part may be in its name already. */
+const REPEATED = .4;
+/** "Yamaha R3 - workshop manual.pdf" needs no explanation, and it would be read in every answer. "scan001.pdf" does. */
+function saysMore({ name, about }: Pick<Item, "name" | "about">): boolean {
+  const wordsOf = (text: string) => (plain(text).match(/[\p{L}\p{N}]{3,}/gu) ?? []).map(stem);
+  const own = new Set(wordsOf(name)), all = wordsOf(about ?? "").filter((w) => !EMPTY.has(w));
+  return !all.length || all.filter((w) => own.has(w)).length / all.length < REPEATED;
+}
 /** Written without spaces between words. */
 const TOGETHER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]{2,}/gu;
 
@@ -464,6 +474,29 @@ export class Vault {
     return [...new Set(near.map(([id]) => name.get(id)!.name as string))];
   }
 
+  /** What is beside it in the same page or under the same title, up to so many letters: first what comes after. */
+  besides({ id, name, place, text, near }: Found, most = BESIDE): Found[] {
+    const all = this.db.prepare(
+      "select place, title, text from vault_pieces where item = ? and source = 'text' order by id",
+    ).all(id) as unknown as Piece[];
+    const at = all.findIndex((p) => p.place === place && text.endsWith(p.text));
+    if (at < 0) return [];
+    const same = (p?: Piece) =>
+      !!p && (kindOf(name) === "pdf" ? p.place === place : p.title === all[at].title);
+    const next: Piece[] = [], before: Piece[] = [];
+    let size = 0;
+    const fits = (p: Piece) => (size += p.text.length) <= most;
+    for (let i = at + 1; same(all[i]) && fits(all[i]); i++) next.push(all[i]);
+    for (let i = at - 1; same(all[i]) && fits(all[i]); i--) before.unshift(all[i]);
+    return [...next, ...before].map((p) => ({
+      id,
+      name,
+      place: p.place,
+      text: p.title ? `${p.title}\n${p.text}` : p.text,
+      near,
+    }));
+  }
+
   /** Its text in order, from a page, a line or a second on. `next` is where it goes on. */
   open(item: Item, from = 0, most = LETTERS): { text: string; next?: number } {
     const all = this.db.prepare(`
@@ -489,7 +522,7 @@ export class Vault {
     const libraries = only.length ? only : this.libraries();
     const each = Math.max(5, Math.floor(most / (libraries.length + 1)));
     const lines = (own: Item[]) => [
-      ...own.slice(0, each).map((i) => `- ${i.name}${i.about ? `: ${i.about}` : ""}`),
+      ...own.slice(0, each).map((i) => `- ${i.name}${i.about && saysMore(i) ? `: ${i.about}` : ""}`),
       ...(own.length > each ? [`- and ${own.length - each} more`] : []),
     ];
     const loose = lines(all.filter((i) => !i.library));

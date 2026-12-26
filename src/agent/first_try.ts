@@ -1,0 +1,45 @@
+/**
+ * What a model answers at once, without thinking, with what Astral has found for it. If something is missing it writes a
+ * mark, and then it is asked again as always. Nobody sees the mark, nor an answer that is not going to be the one.
+ */
+
+const MISSING = "NOT_HERE";
+export const IF_IT_IS_HERE =
+  `[A note from Astral, not from the user] If everything they ask is in what has been found, and it is about the very thing they ask, answer them now, saying from which document and page each fact comes. If any part of what they ask is missing there, do not answer the rest nor say what is missing: write only ${MISSING}, and it will be looked for.`;
+/** With this many letters it is an answer, and a long one is seen while it is written. */
+const HELD = 1_500;
+
+export class FirstTry {
+  #waiting = "";
+  #shows = false;
+
+  /** It will not do, and there is no need to wait until it ends. */
+  get missing() {
+    return !this.#shows && this.#waiting.includes(MISSING);
+  }
+
+  /** What can be shown already. */
+  feed(text: string): string {
+    this.#waiting += text;
+    if (!this.#shows && (this.missing || this.#waiting.length < HELD)) return "";
+    this.#shows = true;
+    // The mark may be arriving in pieces.
+    let end = this.#waiting.length;
+    for (let size = MISSING.length - 1; size > 0; size--) {
+      if (this.#waiting.endsWith(MISSING.slice(0, size))) {
+        end -= size;
+        break;
+      }
+    }
+    const ready = this.#waiting.slice(0, end).replaceAll(MISSING, "—");
+    this.#waiting = this.#waiting.slice(end);
+    return ready;
+  }
+
+  /** What is left to show. */
+  end(): string {
+    const rest = this.missing ? "" : this.#waiting.replaceAll(MISSING, "—");
+    this.#waiting = "";
+    return rest;
+  }
+}

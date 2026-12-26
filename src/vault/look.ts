@@ -1,11 +1,11 @@
-/** Looking in the vault for a research: several things about something, each one by itself, and in its own documents. */
+/** Looking in the vault for an answer or a research: each thing by itself, and in the documents that are about it. */
 
-import { EMPTY, plain } from "../vault/named.ts";
-import type { Found, Item, Library, Vault } from "../vault/vault.ts";
+import { EMPTY, plain } from "./named.ts";
+import type { Found, Item, Library, Vault } from "./vault.ts";
 
 /** How much something has to do with what is looked for to be read. The same as in `vault.ts`. */
 const NEAR = .27;
-/** The places that are taken for each thing, and in all. Some 8,000 tokens. */
+/** The places that are taken for each thing, and in all for a research. Some 8,000 tokens. */
 const OF_EACH = 4;
 const MOST = 24;
 /** The documents that are looked into. */
@@ -16,8 +16,13 @@ const MOST_ABOUT = 3;
  * the pressures: nothing was near enough to everything at once. And one by one, the sheets of the other models, which
  * say the same words, took their place.
  */
-export async function lookIn(vault: Vault, things: string[], libraries: Library[]): Promise<Found[]> {
-  const search = async (thing: string, most: number, only: Library[] | Item) => {
+export async function lookIn(
+  vault: Vault,
+  things: string[],
+  libraries: Library[],
+  most = MOST,
+): Promise<Found[]> {
+  const search = async (thing: string, most: number, only: Library[]) => {
     const near = (await vault.search(thing, most, only)).filter((f) => f.near >= NEAR || !f.near);
     // What only shares a word with it is of use next to something that is about it, or when words are all there is.
     return !vault.meaning || near.some((f) => f.near) ? near : [];
@@ -30,31 +35,52 @@ export async function lookIn(vault: Vault, things: string[], libraries: Library[
   // The documents that are about this, and each thing is looked for inside of them too: the ones that say it in their
   // name, like its data sheet, and the ones that come up for most of the things, like a list of parts of every model.
   const items = vault.list().filter((i) => !libraries.length || libraries.some((l) => l.id === i.library));
-  const { named, another } = tell(things, items.map((i) => i.name));
+  const { named, another, says } = tell(things, items.map((i) => i.name));
   const times = (item: Item) => all.filter((own) => own.some((f) => f.id === item.id)).length;
-  const about = items
-    .filter((i) => named(i.name) || !another(i.name) && things.length > 2 && times(i) > things.length / 2)
-    .sort((a, b) => times(b) - times(a)).slice(0, MOST_ABOUT);
+  const own = items.filter((i) =>
+    named(i.name) || !another(i.name) && things.length > 2 && times(i) > things.length / 2
+  );
+  // When two are compared, each one with its own documents: the ones of one of them took all the places.
+  const sides = Object.values(Object.groupBy(own, (i) => says(i.name).join(" ")));
+  const each = Math.max(2, Math.floor(MOST_ABOUT / sides.length));
+  const about = sides.flatMap((side) =>
+    side!.sort((a, b) => times(b) - times(a)).slice(0, sides.length > 1 ? each : MOST_ABOUT)
+  )
+    .slice(0, 2 * MOST_ABOUT);
   const inside: Found[][] = [];
+  // Inside of the sheet of a motorcycle its name says nothing, and it took the place of what is looked for.
+  const known = new Set(about.flatMap((i) => says(i.name)));
   // One thing after another, because it remembers what the last one means.
   for (const thing of about.length ? things : []) {
-    for (const item of about) inside.push(await search(thing, OF_EACH + 1, item));
+    for (const item of about) inside.push(await vault.search(without(thing, known), OF_EACH + 1, item));
   }
 
   const found = new Map<string, Found>();
+  const keep = (f: Found) => {
+    if (found.size < most) found.set(`${f.id} ${f.place} ${f.text}`, f);
+  };
   /** The best of each list, then the second of each one, so that no thing is left without its own. */
   const take = (lists: Found[][]) => {
     for (let rank = 0; rank < 2 * OF_EACH; rank++) {
       for (const f of lists.flatMap((own) => own[rank] ?? [])) {
-        if (found.size < MOST) found.set(`${f.id} ${f.place} ${f.text}`, f);
+        keep(f);
+        // A table does not fit in one piece, and what they ask may be in the next one.
+        if (!rank && !goesOn.has(f.id + f.place)) {
+          goesOn.add(f.id + f.place);
+          vault.besides(f).forEach(keep);
+        }
       }
     }
   };
+  const goesOn = new Set<string>();
   take([...inside, ...all.map((own) => own.filter((f) => !another(f.name)))]);
   take(all.map((own) => own.filter((f) => another(f.name))));
   return [...found.values()];
 }
 
+const without = (thing: string, words: Set<string>) =>
+  thing.replace(/[\p{L}\p{M}\p{N}]+/gu, (w) => words.has(plain(w)) ? "" : w)
+    .replace(/^[\s:,.-]+/, "").replace(/\s+/g, " ").trim() || thing;
 const wordsOf = (text: string) => new Set(plain(text).match(/[\p{L}\p{N}]+/gu));
 /** With the years in between: one of 2020-2023 is also of 2022. */
 const nameOf = (name: string) =>
@@ -71,14 +97,20 @@ const nameOf = (name: string) =>
 export function tell(things: string[], names: string[]) {
   const [first, ...rest] = things.map(wordsOf);
   const shared = [...first ?? []].filter((w) => !EMPTY.has(w) && rest.every((r) => r.has(w)));
-  const count = (name: string) => {
+  const said = new Map(names.map((name) => {
     const own = nameOf(name);
-    return shared.filter((w) => own.has(w)).length;
-  };
-  const best = Math.max(0, ...names.map(count));
+    return [name, new Set(shared.filter((w) => own.has(w)))];
+  }));
+  // One word in common, like the year, may be chance. Not "R3", or "NS200".
+  const enough = (own: Set<string>) => own.size > 1 || [...own].some((w) => /\p{L}/u.test(w) && /\d/.test(w));
+  const known = [...said.values()].filter(enough);
+  /** Another one says all that this one says, and more. When two are compared, each one says something of its own. */
+  const isLess = (own: Set<string>) => known.some((k) => k.size > own.size && own.isSubsetOf(k));
+  const of = (name: string) => said.get(name) ?? new Set<string>();
   return {
-    // One word in common, like the year, may be chance.
-    named: (name: string) => best > 1 && count(name) === best,
-    another: (name: string) => count(name) > 0 && count(name) < best,
+    /** The words that they have asked with and that are in its name. */
+    says: (name: string) => [...of(name)],
+    named: (name: string) => enough(of(name)) && !isLess(of(name)),
+    another: (name: string) => of(name).size > 0 && isLess(of(name)),
   };
 }

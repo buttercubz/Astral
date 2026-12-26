@@ -4,7 +4,9 @@
  * The tools of the client are not run here: they are handed over, and the turn goes on when the results come back.
  */
 
+import type { Think } from "../../config/family.ts";
 import type { Astral } from "../engine/astral.ts";
+import { FirstTry, IF_IT_IS_HERE } from "./first_try.ts";
 import { following } from "../engine/following.ts";
 import type { Notice } from "../engine/run.ts";
 import { addUsage, type Usage, usageOf } from "../engine/usage.ts";
@@ -13,7 +15,6 @@ import { Coverage, type Part } from "../files/coverage.ts";
 import { type OllamaChat, OllamaError, type OllamaMessage, type ToolCall } from "../ollama/client.ts";
 import { addressesIn } from "../tools/web.ts";
 import { check, type Desk, type Outcome, type Tool, Unavailable } from "../tools/tool.ts";
-import { told } from "../vault/named.ts";
 
 const MOST_STEPS = 15;
 const MOST_MS = 10 * 60_000;
@@ -61,11 +62,13 @@ export interface Turn {
   tools: Tool[];
   /** Names of the client's tools. */
   theirs: Set<string>;
-  desk: Pick<Desk, "space" | "files" | "libraries" | "asks" | "shows">;
+  desk: Pick<Desk, "space" | "files" | "libraries" | "asks" | "about" | "shows">;
   /** It has to look at the internet before answering, or this is why it cannot. */
   search?: true | Unavailable["why"];
   /** It has to look in the vault before answering. */
   vault?: boolean;
+  /** How to think, or not, if what is found in the vault may be enough. Nothing if it always has to think the same. */
+  quick?: Think;
   /** What was asked, without what is attached. */
   question: string;
   /** The same, without saying in which library. */
@@ -78,7 +81,7 @@ export interface Turn {
   limit: number;
   count: (messages: OllamaMessage[]) => number;
   /** With the exact figure of the first pass. */
-  onFirst: (exact: Usage) => void;
+  onFirst: (exact: Usage, messages: OllamaMessage[]) => void;
   /** After a tool that has needed the memory of the model. */
   comeBack: () => Promise<void>;
 }
@@ -92,6 +95,7 @@ export async function* takeTurn(
     desk: place,
     search,
     vault,
+    quick,
     question,
     about = question,
     address,
@@ -128,14 +132,11 @@ export async function* takeTurn(
       call: { name: "web_search", arguments: { query: question.trim().slice(0, 300) } },
     }]
     : [];
-  if (vault && own.has("search_vault")) {
-    const within = place.libraries.length ? ` in ${told(place.libraries)}` : "";
-    owes.unshift({
-      done: ({ name }) => name === "search_vault" || name === "open_vault",
-      insist: `You have not searched the user's vault yet. Use search_vault${within} now, before answering.`,
-      call: { name: "search_vault", arguments: { query: about.trim().slice(0, 600) } },
-    });
-  }
+  // Astral looks in the vault before asking the model, and for what they have asked as they have written it. The model took a
+  // whole turn to think over what to look for, and at times it left out the document where it was.
+  const looks = vault && own.has("search_vault")
+    ? { name: "search_vault", arguments: { query: about.trim().slice(0, 600) } }
+    : undefined;
   if (address) {
     owes.push({
       done: ({ name }) => name === "web_fetch",
@@ -161,7 +162,13 @@ export async function* takeTurn(
 
   for (let pass = 0;; pass++) {
     if (brake) owes.length = 0; // there are no more tools to do it with
-    const last: OllamaMessage[] = brake ? [{ role: "user", content: ENOUGH }] : [];
+    // With what has been found in front, most of the answers need no thinking. If something is missing, it is done as always.
+    const quickly = quick !== undefined && !!looks && pass === 1 && !owes.length;
+    const last: OllamaMessage[] = brake
+      ? [{ role: "user", content: ENOUGH }]
+      : quickly
+      ? [{ role: "user", content: IF_IT_IS_HERE }]
+      : [];
     const messages = lighten(
       [...chat.messages, ...said, ...last],
       limit - Number(chat.options.num_predict ?? 0),
@@ -172,47 +179,66 @@ export async function* takeTurn(
     if (displaced) await comeBack();
     displaced = false;
     let reason = "";
-    try {
-      for await (
-        const chunk of ollama.chat({ ...chat, messages, tools: brake ? undefined : chat.tools }, signal)
-      ) {
-        const { thinking, content, tool_calls } = chunk.message ?? {};
-        if (thinking) {
-          if (thought && !answer.thinking) yield { type: "reasoning", text: "\n\n" };
-          answer.thinking += thinking;
-          yield { type: "reasoning", text: thinking };
+    const attempt = quickly ? new FirstTry() : undefined;
+    if (!pass && looks) calls.push({ id: newId(), function: looks });
+    else {
+      try {
+        for await (
+          const chunk of ollama.chat({
+            ...chat,
+            messages,
+            think: quickly ? quick : chat.think,
+            tools: brake ? undefined : chat.tools,
+          }, signal)
+        ) {
+          const { thinking, content, tool_calls } = chunk.message ?? {};
+          if (thinking) {
+            if (thought && !answer.thinking) yield { type: "reasoning", text: "\n\n" };
+            answer.thinking += thinking;
+            yield { type: "reasoning", text: thinking };
+          }
+          if (content) {
+            // What it says, or thinks, before and after a tool are different paragraphs.
+            if (!owes.length && spoke && !answer.content) yield { type: "content", text: "\n\n" };
+            answer.content += content;
+            if (attempt) {
+              const ready = attempt.feed(content);
+              if (attempt.missing) break;
+              if (ready) yield { type: "content", text: ready };
+            } else if (!owes.length) yield { type: "content", text: content };
+            else if (answer.content.length > ANSWERING) break; // it is not going to do it: there is no need to wait
+          }
+          for (const call of tool_calls ?? []) {
+            const given = call.function.arguments;
+            calls.push({
+              id: call.id || newId(),
+              function: {
+                name: call.function.name,
+                arguments: given && typeof given === "object" ? given as Record<string, unknown> : {},
+              },
+            });
+          }
+          if (!chunk.done) continue;
+          reason = chunk.done_reason ?? "";
+          const exact = usageOf(chunk);
+          if (first) onFirst(exact, messages);
+          first = false;
+          addUsage(usage, exact);
         }
-        if (content) {
-          // What it says, or thinks, before and after a tool are different paragraphs.
-          if (!owes.length && spoke && !answer.content) yield { type: "content", text: "\n\n" };
-          answer.content += content;
-          if (!owes.length) yield { type: "content", text: content };
-          else if (answer.content.length > ANSWERING) break; // it is not going to do it: there is no need to wait
-        }
-        for (const call of tool_calls ?? []) {
-          const given = call.function.arguments;
-          calls.push({
-            id: call.id || newId(),
-            function: {
-              name: call.function.name,
-              arguments: given && typeof given === "object" ? given as Record<string, unknown> : {},
-            },
-          });
-        }
-        if (!chunk.done) continue;
-        reason = chunk.done_reason ?? "";
-        const exact = usageOf(chunk);
-        if (first) onFirst(exact);
-        first = false;
-        addUsage(usage, exact);
+      } catch (error) {
+        if (signal.aborted || brake || ++misused > MOST_MISUSED || !isBadCall(error)) throw error;
+        if (attempt) continue;
+        // It has called something that is not a tool, and Ollama gives up. What it has said so far stays.
+        spoke ||= !!answer.content && !owes.length;
+        if (answer.content) said.push({ role: "assistant", content: answer.content });
+        said.push({ role: "user", content: BAD_CALL });
+        continue;
       }
-    } catch (error) {
-      if (signal.aborted || brake || ++misused > MOST_MISUSED || !isBadCall(error)) throw error;
-      // It has called something that is not a tool, and Ollama gives up. What it has said so far stays.
-      spoke ||= !!answer.content && !owes.length;
-      if (answer.content) said.push({ role: "assistant", content: answer.content });
-      said.push({ role: "user", content: BAD_CALL });
-      continue;
+    }
+    if (attempt) {
+      if (!calls.length && (attempt.missing || !answer.content.trim())) continue;
+      const rest = attempt.end();
+      if (rest) yield { type: "content", text: rest };
     }
     const [owed] = owes;
     if (owed && !brake && !calls.length) {

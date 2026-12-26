@@ -1,0 +1,95 @@
+[
+  {
+    "id": "figure",
+    "ask": "what water pressure does my Norda 30 boiler need when it is cold?",
+    "needs": ["1\\.5 ?bar"],
+    "never": ["1\\.2 ?bar"],
+    "from": [{ "name": "Norda 30" }]
+  },
+  {
+    "id": "code",
+    "ask": "the Norda 24 shows F11, what do I do?",
+    "needs": ["gas tap|gas valve", "reset"],
+    "from": [{ "name": "Norda 24" }]
+  },
+  {
+    "id": "list",
+    "ask": "tell me the cold pressure, the diameter of the flue and the spare filter of the Norda 24",
+    "needs": ["1\\.2 ?bar", "60 ?mm", "nd-2417"],
+    "never": ["80 ?mm"],
+    "from": [{ "name": "Norda 24" }]
+  },
+  {
+    "id": "compare",
+    "ask": "compare the Norda 24 with the Norda 30: hot water and flue",
+    "needs": ["13\\.5", "17\\.2", "60 ?mm", "80 ?mm"],
+    "from": [{ "name": "Norda 30" }]
+  },
+  {
+    "id": "follow-up",
+    "ask": ["how much hot water does the Norda 24 give?", "and the 30?"],
+    "needs": ["17\\.2"],
+    "from": [{ "name": "Norda 30" }]
+  },
+  {
+    "id": "year",
+    "ask": "what is the deductible for water damage in this year's home insurance, 2026?",
+    "needs": ["200"],
+    "never": ["150 ?eur"],
+    "from": [{ "name": "Home insurance 2026" }]
+  },
+  {
+    "id": "spanish",
+    "ask": "me han robado en casa, ¿a qué teléfono llamo del seguro de 2026 y hasta cuánto cubre?",
+    "needs": ["900 ?555 ?077", "5[., ]?500"],
+    "from": [{ "name": "Home insurance 2026" }]
+  },
+  {
+    "id": "french",
+    "ask": "Quel est le préavis pour quitter l'appartement de Lyon, et le dépôt de garantie ?",
+    "needs": ["trois mois|3 mois", "1[., ]?680"],
+    "from": [{ "name": "Contrat de location" }]
+  },
+  {
+    "id": "french-list",
+    "ask": "Pour l'appartement de Lyon : le loyer, les charges et le dépôt de garantie",
+    "needs": ["840", "65", "1[., ]?680"],
+    "from": [{ "name": "Contrat de location" }]
+  },
+  {
+    "id": "german",
+    "ask": "Wie lange und bei wie viel Grad backe ich Omas Käsekuchen?",
+    "needs": ["170", "55"],
+    "from": [{ "name": "Omas Rezepte" }]
+  },
+  {
+    "id": "german-list",
+    "ask": "Sag mir für den Käsekuchen: Quark, Zucker und Eier",
+    "needs": ["750", "180", "4"],
+    "from": [{ "name": "Omas Rezepte" }]
+  },
+  {
+    "id": "other-name",
+    "ask": "how long is the guarantee of the washing machine's motor?",
+    "needs": ["(ten|10) years"],
+    "never": ["(three|3) years (for|on) the motor"],
+    "from": [{ "name": "scan-0412" }]
+  },
+  {
+    "id": "other-language",
+    "ask": "how do I treat aphids in my vegetable garden?",
+    "needs": ["20 ?ml", "soap"],
+    "from": [{ "name": "Notas del huerto" }]
+  },
+  {
+    "id": "absent",
+    "ask": "what is the noise level in decibels of the Norda 24?",
+    "absent": true,
+    "never": ["\\d ?(db|decibel)"]
+  },
+  {
+    "id": "absent-thing",
+    "ask": "¿cuándo se siembran las patatas en mi huerto, según mis notas?",
+    "absent": true
+  }
+]

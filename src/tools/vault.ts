@@ -1,13 +1,16 @@
 /** Searching the vault, and reading what is in it. */
 
-import { subjectOf } from "../vault/asks.ts";
+import { asksIn, subjectOf } from "../vault/asks.ts";
 import { told } from "../vault/named.ts";
 import { type Figures, REMINDER, tellFigures } from "../figures/figures.ts";
-import { type Found, type Library, placeOf, type Vault } from "../vault/vault.ts";
+import { lookIn } from "../vault/look.ts";
+import { type Library, placeOf, type Vault } from "../vault/vault.ts";
 import type { Tool } from "./tool.ts";
 
-/** Pieces for one answer. Some 5,000 tokens. */
-const MOST = 20;
+/** Pieces for one answer, if they ask for one thing and if they ask for several. Some 3,500 and 6,000 tokens. */
+const USUAL = 10, MOST = 20;
+/** And of the document that the model has chosen. */
+const OF_ONE = 5;
 
 export function vaultTools(vault: Vault, figures: Figures): Tool[] {
   /** The ones of the pages that are given, for whoever can show them. Without them the answer is the same as always. */
@@ -33,12 +36,6 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
     }
     throw new Error(`There is no '${name}'. There are:\n${vault.tell(only)}`);
   };
-  const shelf = (name: string) => {
-    const library = vault.library(name);
-    if (library) return library;
-    const names = vault.libraries().map((l) => l.name).join(", ");
-    throw new Error(`There is no library '${name}'. ${names ? `There are: ${names}` : "There are none"}`);
-  };
   return [
     {
       name: "search_vault",
@@ -46,48 +43,39 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
         "Search the vault: the user's own documents, notes, pictures and recordings. It searches by meaning, so ask it with a whole question or sentence, about one thing each time.",
       parameters: {
         query: { type: "string", description: "What to find out, as a question, in the user's language" },
-        library: {
-          type: "string",
-          description: "Only in this library, by its name. In all of them by default",
-        },
         document: { type: "string", description: "Only in this document, by its name" },
       },
       required: ["query"],
       outside: true,
       timeout: 60_000,
-      async run({ query, library, document }, desk) {
-        // If they have said in which ones, it is in all of those, whatever the model says.
-        const given = desk.libraries,
-          own = document || given.length ? given : library ? [shelf(library)] : [];
-        const names = own.map((l) => l.name).join(", ");
-        const only = document ? which(document, given) : own;
-        const found = await vault.search(query, 8, only);
-        // The first time, also what they ask for that the model has not thought of looking for. The best of each goes first.
-        const others: Found[][] = [];
-        // Also if it only looks in one document: the rest of what they ask for may be in another one.
-        const places = document && !given.length || !own.length ? [[]] : own.map((l) => [l]);
-        const asks = desk.asks.splice(0);
-        const about = subjectOf(asks.join(" "), vault.list().map((i) => i.name));
-        for (const ask of asks) {
-          for (const place of places) {
-            others.push(await vault.search(`${about}: ${ask}`, 2, place));
-          }
-        }
-        const all = others.length
-          ? [
-            ...found.slice(0, 6),
-            ...[0, 1].flatMap((i) => others.flatMap((o) => o[i] ?? [])),
-            ...found.slice(6),
-          ]
-          : found;
-        const seen = [...new Map(all.map((f) => [f.name + f.place + f.text, f])).values()].slice(0, MOST);
+      async run({ query, document }, desk) {
+        // Only in what the user has chosen. The model chose libraries too, and it left out the one where it was.
+        const given = desk.libraries, names = given.map((l) => l.name).join(", ");
+        // The first time, also what they ask for that the model has not thought of looking for. And if it has put several
+        // things in the same search, each one of those.
+        const titles = vault.list().map((i) => i.name), theirs = desk.asks.splice(0);
+        const own = theirs.length ? theirs : asksIn(query), about = theirs.length ? desk.about ?? "" : query;
+        const subject = subjectOf(about, titles) || subjectOf(desk.about ?? "", titles);
+        const things = own.map((ask) => subject ? `${subject}: ${ask}` : ask);
+        const found = await lookIn(
+          vault,
+          things.length ? things : [query],
+          given,
+          things.length ? MOST : USUAL,
+        );
+        // It has chosen a document, and it may be the wrong one: it would say that it is not in any.
+        // And if nothing is near enough, the nearest: the model tells whether it is of any use.
+        const chosen = document || !found.length
+          ? await vault.search(query, OF_ONE, document ? which(document, given) : given)
+          : [];
+        const seen = [...new Map([...chosen, ...found].map((f) => [f.id + f.place + f.text, f])).values()];
         const shown = await pictures(desk.shows, seen);
         return {
           library: document ? undefined : names || undefined,
           reminder: shown ? REMINDER : undefined,
           text: seen.length
             ? seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") + shown +
-              "\n\n[If something they have asked you is missing here, search again for that alone before saying that it is not there. You can also read more with open_vault]"
+              "\n\n[Before saying that something is not there, read all of this again: it may be called by another name, or be in another language. If it is really missing, search again for that alone. You can also read more with open_vault]"
             : `There is nothing about that in ${names || "the vault"}.`,
           vouched: true,
           target: query,

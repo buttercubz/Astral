@@ -32,8 +32,8 @@ flowchart LR
 | `src/files/` | the files of each conversation, reading PDF, Word and Excel, and keeping track of which part the model has seen (`coverage.ts`) |
 | `src/figures/` | the pictures that the documents have: where they are (`find.ts`), and keeping them and telling the models (`figures.ts`) |
 | `src/artifacts/` | artifacts: taking them out of what is written (`writing.ts`), keeping them and telling the models (`artifacts.ts`), changing only a part (`marks.ts`), and the page that runs them locked in (`page.ts`) |
-| `src/research/` | research: who leads it (`research.ts`), what is read of the vault (`look.ts`), where each fact comes from (`sources.ts`) and what is left half written (`json.ts`) |
-| `src/vault/` | the vault: storing and searching (`vault.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) and understanding which library is named (`named.ts`) |
+| `src/research/` | research: who leads it (`research.ts`), where each fact comes from (`sources.ts`) and what is left half written (`json.ts`) |
+| `src/vault/` | the vault: storing and searching (`vault.ts`), what is given of it for a question (`look.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) and understanding which library is named (`named.ts`) |
 | `src/compact/` | the summaries |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |
 | `src/voice/` | the spoken conversation |
@@ -43,7 +43,7 @@ flowchart LR
 | `src/store/` | SQLite: keys, usage, settings and the index of summaries |
 | `ui/` | the page. See [interface](interface.md) |
 | `painter/` | Pictor, in Python |
-| `tests/`, `eval/` | the tests, and the measurement of the levels |
+| `tests/`, `eval/` | the tests, and [whether the answers are right](development.md#whether-the-answers-are-right) |
 | `scripts/` | starting, compiling and making the installers, with the permissions of the program |
 | `site/` | the page that presents Astral |
 

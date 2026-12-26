@@ -4,7 +4,10 @@ export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, 
 /** They are everywhere, so they do not help to find anything. */
 export const EMPTY = new Set(
   plain(
-    "a al algo ante como con cual cuales cuando cuanto cuanta cuantos cuantas de del desde donde e el ella en entre era es esta este esto fue ha hace hacer han hasta hay la las le les lo los mas me mi mis mucho muy no nos o para pero por porque puede puedo que quien se ser si sin sobre son su sus tan tengo tiene tienen un una unos unas y ya yo the of to and in is it for on what when where who how are was were my your do does did",
+    "a al algo ante como con cual cuales cuando cuanto cuanta cuantos cuantas de del desde donde e el ella en entre era es esta este esto fue ha hace hacer han hasta hay la las le les lo los mas me mi mis mucho muy no nos o para pero por porque puede puedo que quien se ser si sin sobre son su sus tan tengo tiene tienen un una unos unas y ya yo the of to and in is it for on what when where who how are was were my your do does did " +
+      "le les du des et est pour avec dans sur qui que quoi quel quelle quels quelles combien comment quand ou au aux mon ma mes l d " +
+      "der die das den dem ein eine einen und oder ist sind fur mit wie viel wann wo was welche welcher welches im auf von zu mein meine ich " +
+      "o os as um uma do da dos das em no na nos nas e ou qual quais quanto quando onde meu minha seu sua com",
   ).split(" "),
 );
 /** Without its ending, so that the plural is the same as the singular. */

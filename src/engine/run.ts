@@ -85,6 +85,7 @@ export async function* run(
         theirs: route.theirs,
         search: route.search,
         vault: route.vault,
+        quick: route.quick,
         question: route.question,
         about: route.about,
         address: route.address,
@@ -92,9 +93,10 @@ export async function* run(
         desk: route.desk,
         limit: route.limit,
         count: (messages) => talk.tokens(messages) + estimateTools(route.specs),
-        onFirst: (exact) => {
-          read = exact.promptTokens;
-          talk.learn(chat.messages, route.specs, read);
+        onFirst: (exact, messages) => {
+          talk.learn(messages, route.specs, exact.promptTokens);
+          // What has been found in the vault is not of the conversation.
+          read = Math.max(0, exact.promptTokens - talk.tokens(messages) + talk.tokens(chat.messages));
           memory.remember(talk, { density: talk.density, level: route.level });
         },
         comeBack: () => scheduler.makeRoom(route.base, tokens, signal),

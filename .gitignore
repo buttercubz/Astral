@@ -3,6 +3,7 @@ node_modules/
 __pycache__/
 *.sqlite*
 eval/results/
+eval/own/
 dist/
 .dev/
 /astral

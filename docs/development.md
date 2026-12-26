@@ -10,6 +10,7 @@
 | `deno task windows`, `deno task linux` | the installers for the other systems, from any of them |
 | `deno task test` | the tests, in seconds |
 | `deno task check` | formatting, common mistakes and types |
+| `deno task eval <questions.json>` | [whether the answers are right](#whether-the-answers-are-right), with the real models |
 | `python3 painter/test_pictor.py` | the image service |
 
 **Before calling something done:** `check`, `test` and, if you touched a service, its test.
@@ -47,6 +48,31 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `usage_test.ts` | the tokens and the speed |
 
 **What they cannot tell is whether a model does something well.** The instructions for the models (sorting, asking for an image, speaking) were tested with the real ones, and [the measurements](measurements.md) say with how many cases. If you change them, that has to be repeated.
+
+## Whether the answers are right
+
+The tests say that the program works, not that what it answers is true. For that there are questions about documents of the vault whose answer is known, because somebody has looked at the page. [eval/answers.ts](../eval/answers.ts) asks them as the app does, with the models that are chosen in it, without the internet and over a copy of the database: nothing of the user is touched.
+
+```json
+[
+  {
+    "id": "boiler-pressure",
+    "ask": "what pressure does the boiler need?",
+    "needs": ["1\\.5 ?bar"],
+    "never": ["3 ?bar"],
+    "from": [{ "name": "boiler manual", "at": [12, 40] }]
+  }
+]
+```
+
+- **`needs` and `never`** are regular expressions over the answer without accents nor marks, in lower case, with the figures always written in the same way: "1,50 bar" is "1.5 bar". `never` is for the figure of another model. With `"absent": true` it has to say that it is not there, and with `shows` it has to show a picture of one of those pages. If `ask` is a list, it is a conversation, and the last answer counts. They are all in [grade.ts](../eval/grade.ts).
+- **It says three things:** whether what the model was given had the answer in it, whether it says that it comes from there, and whether it is right. So it is known what to mend: the search or the reading.
+- **`--search` takes seconds** and asks no model: only whether the search finds the page. It is for any change in the vault. The whole of it takes some 12 seconds for each question.
+- `--only r3,oil` asks only the ones with those words in their `id`, `--times 3` asks each one several times, because a model does not always answer the same, and `--effort` and `--model` change who answers.
+- **There is a small vault to begin with**, in [eval/sample](../eval/sample): two boilers that look alike, the insurance of two years, a lease in French, recipes in German, notes in Spanish and a file whose name says nothing. `deno task eval eval/sample/questions.json --documents eval/sample/documents` takes some 3 minutes. With `--documents`, of what you have in Astral only the models are used.
+- **The questions about your documents are yours:** `eval/own/` is not in git.
+
+Do it when nobody is using Astral, because both share the same Ollama. A question that was wrong once stays in the list.
 
 ## Code conventions
 

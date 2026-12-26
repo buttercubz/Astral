@@ -26,7 +26,7 @@ import { Unavailable } from "../tools/tool.ts";
 import type { Library } from "../vault/vault.ts";
 import { DAY, type Kept, MONTH } from "../web/kept.ts";
 import { closed, NOTHING_MORE } from "./json.ts";
-import { lookIn } from "./look.ts";
+import { lookIn } from "../vault/look.ts";
 import { Citations, type Source, Sources } from "./sources.ts";
 
 /** As many as can be read in a quarter of an hour. */

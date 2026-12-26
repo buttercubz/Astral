@@ -99,6 +99,26 @@ The same questions and the same files, with Lupus, before and after [not letting
 | A table from an Excel file of 649,000 characters and 34 sheets | the first sheet and part of another, with comments cut short, 77 s | the first sheet, exact, and it asks about the others, 36 s |
 | A specific sheet of that Excel file | – | its 6 rows, exact, 25 s |
 
+## Whether the answers are right
+
+On an M4 Pro with 24 GB, on December 26, 2026: 46 questions about the 109 manuals of a real vault, whose answer had been looked up in its page, with Auto (`gemma4-lite:e4b`, and `gemma4:26b` for the hard ones) and without the internet. They are asked with [`deno task eval`](development.md#whether-the-answers-are-right).
+
+| | Before | Now |
+|---|---|---|
+| 36 questions about one figure, a part, a fault, or something that is not there | 33 right, 13 s | 35 right, 8 s, and the other one after that |
+| 13 hard ones: several things at once, two motorcycles, manuals in English | 18 of 26 (two times each), 19 s, and up to 89 | 13 of 13, 15 s, and up to 30 |
+
+The seconds are the median. With [the small vault of the project](../eval/sample), of 8 documents in four languages and nothing about motorcycles, all 15 are right now and all 15 were before: with few documents that do not look alike there is nothing to mistake. There it only takes less, 9 s instead of 14.
+
+What was wrong, and what mended it:
+
+- **The page was found and the model said that it was not there.** It had chosen by itself to look only in one library, or it did not see that a "rear wheel shaft nut" is the nut of the rear axle. Now it cannot choose a library, Astral searches before asking it, and what is about the same motorcycle goes first.
+- **Several things in one search found none of them.** "The oil, the filters and the valve clearance" gave six times the table of the maintenance. Now each one is looked for by itself, and inside of the sheet of that motorcycle without repeating its name, which took the place of what was looked for.
+- **"And the 801?" was searched for as it was written.** Now it goes with the question before.
+- **Most of the time went in thinking what to look for.** The search with the question as it was written finds the page in 43 of 43. Of a simple answer of 9 s, 6 go in reading 6,200 tokens and 3 in writing.
+
+Thinking still matters when something is missing, when it is hard, and when a document is written: there it goes on as before. An answer without thinking says less often from which page it comes: 37 of 43.
+
 ## The vault
 
 On the M4 Pro with 24 GB, on December 23, 2026.
@@ -254,5 +274,5 @@ On December 23, 2026, on an M4 Pro with other programs open and swap already in 
 - Conversations that really reach the limit of Lupus or Draco.
 - Summarizing a long conversation without losing facts: there is only one short test, 10 of 10.
 - Auto and voice with a model other than the one Lupus comes with.
-- The vault with real manuals of hundreds of pages (the one in the test was made up), with long recordings and with `gemma4:26b` looking at the pages.
+- The vault with long recordings and with `gemma4:26b` looking at the pages.
 - Any machine other than those two.

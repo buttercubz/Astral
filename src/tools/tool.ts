@@ -22,6 +22,8 @@ export interface Desk {
   libraries: Library[];
   /** What they ask for, if it is several things: each one is looked for in the vault, once. */
   asks: string[];
+  /** The question that they come from, which says what they are about. */
+  about?: string;
   /** Whoever asks can show the pictures of the documents, so they are offered. */
   shows?: boolean;
   /** For what takes long: how far it has got. */
