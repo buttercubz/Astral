@@ -17,8 +17,12 @@ const SIZES: Record<string, number> = {
   "someone/text:4b": 6,
   "plain": 5,
   "huge": 30,
+  "someone/lfm3-lite": 1.3,
 };
-const INFO: Record<string, { window: number; values: unknown[]; capabilities: string[] }> = {
+const INFO: Record<
+  string,
+  { window: number; values: unknown[]; capabilities: string[]; shape?: [string, number, number] }
+> = {
   "lfm3": { window: 262_144, values: [true, false], capabilities: ["completion", "tools", "thinking"] },
   "small": {
     window: 128_000,
@@ -50,6 +54,13 @@ const INFO: Record<string, { window: number; values: unknown[]; capabilities: st
     values: [false, true],
     capabilities: ["completion", "tools", "thinking"],
   },
+  // A lighter build of one that has been measured, with another name.
+  "someone/lfm3-lite": {
+    window: 262_144,
+    values: [true, false],
+    capabilities: ["completion", "tools", "thinking"],
+    shape: ["lfm3", 24, 2_048],
+  },
   "plain": { window: 32_768, values: [], capabilities: ["completion"] },
   "huge": { window: 262_144, values: ["low", "high"], capabilities: ["completion", "tools", "thinking"] },
 };
@@ -69,6 +80,8 @@ export class FakeOllama {
   /** What is loaded and its size in GB. */
   loaded = new Map<string, number>();
   missing = new Set<string>();
+  /** It is there only in the tests that bring it. */
+  brought = new Set<string>();
   // deno-lint-ignore no-explicit-any
   chats: any[] = [];
   /** `load x`, `unload x`, `chat x`, in order. */
@@ -117,6 +130,7 @@ export class FakeOllama {
   mostGB = 0;
   mostAtOnce = 0;
   #now = 0;
+  #away = (m: string) => this.missing.has(m) || m === "someone/lfm3-lite" && !this.brought.has(m);
   #server = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, (r) => this.#answer(r));
   url = `http://127.0.0.1:${this.#server.addr.port}`;
 
@@ -154,7 +168,7 @@ export class FakeOllama {
       return Response.json({ models });
     }
     if (path === "/api/tags") {
-      const here = Object.keys(INFO).filter((m) => !this.missing.has(m));
+      const here = Object.keys(INFO).filter((m) => !this.#away(m));
       const models = here.map((m) => ({ name: m.includes(":") ? m : `${m}:latest`, size: SIZES[m] * 1e9 }));
       return Response.json({ models });
     }
@@ -183,7 +197,7 @@ export class FakeOllama {
         { headers: { "content-type": "audio/pcm" } },
       );
     }
-    if (!INFO[body.model] || this.missing.has(body.model)) {
+    if (!INFO[body.model] || this.#away(body.model)) {
       return Response.json({ error: `model '${body.model}' not found` }, { status: 404 });
     }
     if (path === "/api/embed") {
@@ -192,11 +206,17 @@ export class FakeOllama {
       return Response.json({ embeddings: body.input.map(meaning) });
     }
     if (path === "/api/show") {
-      const { window, values, capabilities } = INFO[body.model];
+      const { window, values, capabilities, shape: [architecture, layers, width] = ["x", 40, 2_560] } =
+        INFO[body.model];
       return Response.json({
         capabilities,
         thinking: { values },
-        model_info: { "x.context_length": window, "x.block_count": 40, "x.embedding_length": 2_560 },
+        model_info: {
+          "general.architecture": architecture,
+          [`${architecture}.context_length`]: window,
+          [`${architecture}.block_count`]: layers,
+          [`${architecture}.embedding_length`]: width,
+        },
       });
     }
     if (path === "/api/generate") {

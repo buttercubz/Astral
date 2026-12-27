@@ -48,7 +48,7 @@ async function open() {
     store.close();
     await Deno.remove(folder, { recursive: true });
   };
-  return { fake, boot, close };
+  return { fake, store, boot, close };
 }
 const test = (
   name: string,
@@ -119,6 +119,34 @@ test("another one for Lupus: it is loaded once to measure it, and auto and the v
   assertEquals((await next.call("GET", "/app/state"))[1].models[1].ollama, "gemma4:26b");
   await next.put("draco", "new:4b");
   assertEquals(fake.events.filter((e) => e === "load new:4b").length, before);
+});
+
+test("a lighter build of one that has been measured fills the memory like it, whatever it is called", async (a) => {
+  const { fake, boot, put, astral, store } = a;
+  const { cache, thinkingTokens } = astral.family.bases.lfm3;
+  const corvus = (from: typeof astral) => from.family.bases[from.family.models["astral-corvus"].base];
+  fake.brought.add("someone/lfm3-lite");
+  await put("corvus", "someone/lfm3-lite");
+  assertEquals([corvus(astral).cache, corvus(astral).thinkingTokens], [cache, thinkingTokens]);
+
+  // Chosen when it was not known: what was kept with it was a guess.
+  const saved = store.setting("lineup") as Any;
+  const { base } = saved.chosen["astral-corvus"];
+  base.cache = { bytesPerToken: 81_920, fixedGB: 0 };
+  delete base.thinkingTokens;
+  store.saveSetting("lineup", saved);
+  const next = (await boot()).astral;
+  assertEquals([corvus(next).ollama, corvus(next).cache, corvus(next).thinkingTokens], [
+    "someone/lfm3-lite",
+    cache,
+    thinkingTokens,
+  ]);
+});
+
+test("it is measured just loaded, without the conversations it had", async ({ fake, put }) => {
+  fake.loaded.set("new:4b", 12);
+  await put("lupus", "new:4b");
+  assertEquals(fake.events.slice(0, 2), ["unload new:4b", "load new:4b"]);
 });
 
 test("two names can share a model, and each one says its effort in the words of that model", async ({ fake, put, ask }) => {

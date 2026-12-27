@@ -50,6 +50,16 @@ export interface Base {
   thinkingTokens?: number;
 }
 
+/**
+ * A model that has been measured, by its shape. A lighter build of it, or one with another name, fills the memory the
+ * same with a conversation and gets lost the same, and Ollama tells the shape of any of them.
+ */
+export interface Shape extends Pick<Base, "cache" | "thinkingTokens"> {
+  architecture: string;
+  layers: number;
+  width: number;
+}
+
 export interface Model {
   base: string;
   /** How it introduces itself: "You are <name>, <role> of Astral". */
@@ -89,6 +99,8 @@ export interface Family {
   /** Whose model does the small things: titles and orders for the painter. If it is small, it is always in memory. */
   scribe: string;
   bases: Record<string, Base>;
+  /** What is known of those that are not in `bases`, whatever they are called. */
+  shapes: Shape[];
   models: Record<string, Model>;
   /** Who paints. It is not in Ollama, but it uses the same memory. */
   painter: {
@@ -114,6 +126,11 @@ export interface Family {
   };
 }
 
+// All it got right in Spanish and in facts took under 4,000, and none of the 9 that went over 16,000 was right.
+const lfm3 = { cache: { bytesPerToken: 6 * 2 * 4 * 128 * 2, fixedGB: 0 }, thinkingTokens: 4_500 };
+const gemma26 = { cache: { bytesPerToken: 5 * 2 * 2 * 512 * 2, fixedGB: 0.21 } };
+const muse = { cache: { bytesPerToken: 13 * 2 * 2 * 128 * 2, fixedGB: 0.08 } };
+
 export const family: Family = {
   gpuGB: 26.3, // M1 Max with 32 GB
   marginGB: 2,
@@ -128,23 +145,34 @@ export const family: Family = {
       memoryGB: 1.8,
       loadSeconds: 1.1,
       resident: true,
-      cache: { bytesPerToken: 6 * 2 * 4 * 128 * 2, fixedGB: 0 },
-      // All it got right in Spanish and in facts took under 4,000, and none of the 9 that went over 16,000 was right.
-      thinkingTokens: 4_500,
+      ...lfm3,
     },
     gemma: {
       ollama: "gemma4:26b",
       memoryGB: 16.7,
       loadSeconds: 4.1,
-      cache: { bytesPerToken: 5 * 2 * 2 * 512 * 2, fixedGB: 0.21 },
+      ...gemma26,
     },
     muse: {
       ollama: "muse-glimmer-1.5",
       memoryGB: 19.7,
       loadSeconds: 5.7,
-      cache: { bytesPerToken: 13 * 2 * 2 * 128 * 2, fixedGB: 0.08 },
+      ...muse,
     },
   },
+
+  // Filled with 32,600 tokens, the 26B of Gemma 4 took 16.5 GB, and this says 16.5. The E4B, with 52,800, 6.8 and 6.9.
+  shapes: [
+    { architecture: "lfm3", layers: 24, width: 2_048, ...lfm3 },
+    { architecture: "gemma4", layers: 30, width: 2_816, ...gemma26 },
+    {
+      architecture: "gemma4",
+      layers: 42,
+      width: 2_560,
+      cache: { bytesPerToken: 4 * 2 * 2 * 512 * 2, fixedGB: 0.1 },
+    },
+    { architecture: "muse_glimmer", layers: 52, width: 6_656, ...muse },
+  ],
 
   // Pictor is the constellation of the painter's easel. FLUX.2 klein 4B and FLUX 3 Image Klein in 8 bits, measured with
   // mflux 0.25.0. With 8 steps FLUX.2 makes the same mistakes in twice the time, and with 4 FLUX 3 leaves letters half

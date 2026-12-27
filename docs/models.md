@@ -49,7 +49,7 @@ Five levels, relative to each model: `low`, `medium`, `high`, `extra` and `max`.
 
 Corvus goes up to `medium` when it has tools, and in the interface it always has them. Without thinking, it says that it has looked something up when it has not: it searched in 3 of 20 attempts, and when thinking, in 12 of 12.
 
-**Corvus has a cap of 4,500 tokens when it thinks** (`thinkingTokens`, in [config/family.ts](../config/family.ts)); the others, 26,000. Everything it gets right in Spanish and in facts fits in 4,000, and of the 9 answers that went over 16,000 it got none right. The cap belongs to LFM3 and not to the role: if you give Corvus another model, it does not apply. What you ask for in `max_tokens` or in the settings always wins.
+**Corvus has a cap of 4,500 tokens when it thinks** (`thinkingTokens`, in [config/family.ts](../config/family.ts)); the others, 26,000. Everything it gets right in Spanish and in facts fits in 4,000, and of the 9 answers that went over 16,000 it got none right. The cap belongs to LFM3, in any of its builds, and not to the role: if you give Corvus another model, it does not apply. What you ask for in `max_tokens` or in the settings always wins.
 
 The levels that are the same as the previous one today are waiting for techniques that have not been built: cutting the reasoning, reviewing the answer or making several attempts. `/v1/models` says so by showing the same `think`, and so does the interface.
 
@@ -128,7 +128,15 @@ The summaries are in `~/Astral/summaries/`. SQLite only holds where each file is
 | Lupus | 262,144 | 218,112 |
 | Draco and Cetus | 1,048,576 | 162,816 |
 
-The limit comes from the memory that is left free and from what each token uses according to the architecture of the model, with a 25% margin. **It has been checked against only one model**, LFM3-VL, which is no longer in the family: about 14 KB per token in practice, against 12.3 calculated. A long conversation has yet to be really filled in Lupus and in Draco. Also, Draco reads at about 150 tokens per second: reaching the limit would take it about 18 minutes.
+The limit comes from the memory that is left free and from what each token uses according to the architecture of the model, with a 25% margin. It has been checked by filling them on an M4 Pro with 24 GB, with Ollama 0.40.26:
+
+| | Tokens | Calculated | In practice |
+|---|---|---|---|
+| LFM3 1.7B | 54,000 | 2.1 GB | 2.0 GB |
+| Gemma 4 E4B | 52,800 | 6.9 GB | 6.8 GB |
+| Gemma 4 26B | 32,600 | 16.5 GB | 16.5 GB |
+
+**A lighter build of these takes the same per token, whatever it is called.** Astral knows them by their shape: the architecture, the layers and the width that Ollama tells (`shapes`, in [config/family.ts](../config/family.ts)). Of any other model it supposes that every layer keeps the whole conversation, which can be four times too much: it is safe, but the conversation is shorter than it could be. On the M1 Max, Draco reads at about 150 tokens per second: reaching the limit would take it about 18 minutes.
 
 Two things about Ollama 0.40.25 are the reason why Astral has to take care of this:
 

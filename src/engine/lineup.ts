@@ -1,10 +1,18 @@
 /**
  * Which model is behind each name. `family.ts` suggests one for each, and the user can put any other that is installed in
  * Ollama. Without either of them, the ones there are get shared out by their size. What is known about one that is not in
- * `family.ts` is what Ollama says, what it takes once loaded, and a guess.
+ * `family.ts` is what Ollama says, what it takes once loaded, and what fills it: the same as the one that has been measured
+ * with its shape, or a guess.
  */
 
-import { type Base, type Effort, type Family, type Model, type Think } from "../../config/family.ts";
+import {
+  type Base,
+  type Effort,
+  type Family,
+  type Model,
+  type Shape,
+  type Think,
+} from "../../config/family.ts";
 import { ApiError } from "../api/errors.ts";
 import { type Ollama, OllamaError, type OllamaInfo, sameModel } from "../ollama/client.ts";
 import { tokensThatFit } from "../scheduler/memory.ts";
@@ -109,12 +117,18 @@ export class Lineup {
   async #present(all: Saved["chosen"]) {
     const chosen = { ...all };
     const gone: [ollama: string, id: string][] = [];
-    for (const [id, { base }] of Object.entries(all)) {
-      const missing = await this.ollama.info(base.ollama)
-        .then(() => false, (error) => error instanceof OllamaError && error.kind === "missing");
-      if (!missing) continue;
-      delete chosen[id];
-      gone.push([base.ollama, id]);
+    for (const [id, { base, values }] of Object.entries(all)) {
+      let info: OllamaInfo;
+      try {
+        info = await this.ollama.info(base.ollama);
+      } catch (error) {
+        if (!(error instanceof OllamaError) || error.kind !== "missing") continue;
+        delete chosen[id];
+        gone.push([base.ollama, id]);
+        continue;
+      }
+      // It may have been chosen when nobody had measured one like it.
+      chosen[id] = { base: { ...base, ...shapeOf(info, this.family.shapes) }, values };
     }
     return { chosen, gone };
   }
@@ -162,7 +176,7 @@ export class Lineup {
       const info = await this.catalog.info(name).catch(() => null);
       if (!info || !talks(info) || sameModel(name, family.voice.hears.ollama)) return [];
       const known = this.#known(name);
-      const base = known ?? guess(name, sizeGB, info, measured[name]);
+      const base = known ?? this.#guess(name, sizeGB, info, measured[name]);
       // By itself: if the small one is in the way, it stops staying in memory all the time.
       const team = { ...family, bases: { [name]: base } };
       return [{
@@ -215,7 +229,7 @@ export class Lineup {
     if (!talks(info) || sameModel(name, this.family.voice.hears.ollama)) {
       throw new ApiError(409, "cannot_chat", `${name} is not made to hold a conversation.`, "ollama");
     }
-    const base = this.#known(name) ?? guess(found.name, found.sizeGB, info, measured[found.name]);
+    const base = this.#known(name) ?? this.#guess(found.name, found.sizeGB, info, measured[found.name]);
     return { base, values: valuesOf(info) };
   }
 
@@ -223,6 +237,10 @@ export class Lineup {
   async #measure(base: Base, signal: AbortSignal): Promise<number> {
     await this.scheduler.makeRoom(base, LEAST_TOKENS, signal);
     try {
+      // If it is there already, it has the conversations of before on top.
+      if ((await this.ollama.loaded()).some((m) => sameModel(m.name, base.ollama))) {
+        await this.ollama.unload(base.ollama);
+      }
       await this.ollama.load(base.ollama, "5m");
     } catch (error) {
       const why = error instanceof OllamaError ? error.message : "it does not answer";
@@ -249,6 +267,10 @@ export class Lineup {
     }
   }
 
+  #guess = (name: string, sizeGB: number, info: OllamaInfo, measured?: number): Base => ({
+    ...guess(name, sizeGB, info, measured),
+    ...shapeOf(info, this.family.shapes),
+  });
   #known = (name: string) => Object.values(this.#factory.bases).find((b) => sameModel(b.ollama, name));
 
   #saved(): Saved {
@@ -288,12 +310,23 @@ const printOf = (all: { name: string; sizeGB: number; print?: string }[]) =>
 const talks = (info: OllamaInfo) => info.capabilities.includes("completion");
 const valuesOf = (info: OllamaInfo): Think[] => info.thinking?.values ?? [];
 
+const numberOf = (info: OllamaInfo, key: string) => {
+  const [, value] = Object.entries(info.model_info ?? {}).find(([k]) => k.endsWith(`.${key}`)) ?? [];
+  return typeof value === "number" ? value : undefined;
+};
+
+/** What has been measured with one of the same shape, if there is any. */
+function shapeOf(info: OllamaInfo, shapes: Shape[]): Pick<Base, "cache" | "thinkingTokens"> | undefined {
+  const same = shapes.find((s) =>
+    s.architecture === info.model_info?.["general.architecture"] &&
+    s.layers === numberOf(info, "block_count") && s.width === numberOf(info, "embedding_length")
+  );
+  return same && { cache: same.cache, ...(same.thinkingTokens && { thinkingTokens: same.thinkingTokens }) };
+}
+
 /** Prudent on purpose: guessing too much only makes conversations shorter, and too little fills the memory. */
 function guess(ollama: string, sizeGB: number, info: OllamaInfo, measured?: number): Base {
-  const own = (key: string) => {
-    const [, value] = Object.entries(info.model_info ?? {}).find(([k]) => k.endsWith(`.${key}`)) ?? [];
-    return typeof value === "number" ? value : undefined;
-  };
+  const own = (key: string) => numberOf(info, key);
   // As if every layer kept the whole conversation. A quarter of the heads is the usual when it does not say.
   const heads = own("attention.head_count"), kept = own("attention.head_count_kv");
   const share = heads && kept ? kept / heads : 1 / 4;
