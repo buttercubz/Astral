@@ -55,12 +55,12 @@ For the [vault](tools.md#the-vault) to understand what is asked, you also need `
 
 ### On a 24 GB Mac
 
-Muse does not fit whole. This set has been tested on an M4 Pro with 24 GB:
+Muse does not fit whole. This set works on an M4 Pro with 24 GB. It was tested at length with `gemma4-lite:e4b`, and `e4b-mini` is a smaller build of the same model:
 
 | | Model | Disk |
 |---|---|---|
 | Corvus | `lfm3` | 1.7 GB |
-| Lupus | `buttercubz/gemma4-lite:e4b` | 6.8 GB |
+| Lupus | `buttercubz/gemma4-lite:e4b-mini` | 5.6 GB |
 | Draco and Cetus | `gemma4:26b` | 16.1 GB |
 
 Astral works out the memory they can use, 19.1 GB. The large one only fits alone and leaves little memory for other programs, so it is a good idea to keep it in memory for only a few minutes. [How it performs](measurements.md#on-a-24-gb-mac). There is also a build of Muse that does fit, only for text: [models](models.md#sets-that-work-well).

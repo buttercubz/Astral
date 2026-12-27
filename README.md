@@ -89,14 +89,14 @@ These are the ones the author uses. They are a starting point, not a requirement
 | | Corvus | Lupus | Draco and Cetus |
 |---|---|---|---|
 | **M1 Max, 32 GB** | `lfm3` | `gemma4:26b` | `muse-glimmer-1.5` |
-| **M4 Pro, 24 GB** | `lfm3` | `buttercubz/gemma4-lite:e4b` | `gemma4:26b` |
+| **M4 Pro, 24 GB** | `lfm3` | `buttercubz/gemma4-lite:e4b-mini` | `gemma4:26b` |
 
 And these are builds of open models that the author has made smaller for Macs with Apple silicon and published in Ollama:
 
 | | What it is | Memory | Speed |
 |---|---|---|---|
-| [`buttercubz/gemma4-lite:e4b`](https://ollama.com/buttercubz/gemma4-lite) | Gemma 4 E4B with 2.5 GB less, and it still sees images | 7.0 GB | 96 tokens/s |
-| [`buttercubz/gemma4-lite:e4b-text`](https://ollama.com/buttercubz/gemma4-lite) | the same, only for text | 6.1 GB | 96 tokens/s |
+| [`buttercubz/gemma4-lite:e4b-mini`](https://ollama.com/buttercubz/gemma4-lite) | Gemma 4 E4B with 3.8 GB less, and it still sees images | 5.7 GB | the same as `e4b` |
+| [`buttercubz/gemma4-lite:e4b`](https://ollama.com/buttercubz/gemma4-lite) | the same, closer to the original | 7.0 GB | 96 tokens/s |
 | [`buttercubz/muse-glimmer-1.5-text:fast-lite`](https://ollama.com/buttercubz/muse-glimmer-1.5-text) | Muse Glimmer 1.5 30B, only for text, with its draft model: it fits in 24 GB | 16.7 GB | 30 tokens/s |
 | [`buttercubz/muse-glimmer-1.5-text:flash`](https://ollama.com/buttercubz/muse-glimmer-1.5-text) | the same, closer to the original | 17.7 GB | 28 tokens/s |
 
