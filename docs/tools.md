@@ -44,6 +44,7 @@ What the user wants Astral to know, for every conversation: PDF, Word, Excel, Ma
 - **If what is found is enough, they answer without thinking**, which takes a third of the time. If anything is missing they write a mark that is never seen, and then they think and search as always. Not if somebody has chosen how much to think.
 - **What is about the same thing comes first** ([look.ts](../src/vault/look.ts)). The names of the documents say what they are about: for "Svartpilen 250 2020", the sheet of the 250 of 2020-2023 is looked into by itself, and the one of the 200, which says the same words, goes last. And with each thing that is found goes what is next to it in the same page or the same table, because a table does not fit in one piece.
 - **If a question asks for several things, each one is searched for** ([asks.ts](../src/vault/asks.ts)), with the words that say what it is about. Also if it is a list: "the oil, the filters and the valve clearance" is near to none of the three. The models used to search only for the first and say that the rest was not there. And if several libraries are chosen, each one contributes its share.
+- **What the model searches for by itself goes with what the question is about.** It asked "which oil does it take?", and by itself that is of any motorcycle: a table of two of them took seven searches and four minutes.
 - **They say where each fact comes from**, with the page or the minute. In the interface, you click on that and it opens there.
 - **If a model also searches the internet**, it is asked not to put anything from the vault in the search. That is an instruction, not a barrier.
 - **In a spoken conversation, the vault is only searched by words:** the three places that Ollama has are taken, and one more model would push out the one that listens.
@@ -53,7 +54,7 @@ What the user wants Astral to know, for every conversation: PDF, Word, Excel, Ma
 Asked how something is done, a manual answers with a photo of the button. So the answers can show the pictures that the PDFs already have: photos, drawings, exploded views.
 
 - **They are found once, when the document arrives** ([find.ts](../src/figures/find.ts)), and no model has to look at anything. A page of a PDF is a list of orders, and the ones that paint something say where. What is next to each other goes together: a drawing may be one photo with its numbers on top, or 1,300 strokes. Tables, frames, backgrounds, bands and small icons are left out. [It has been measured](measurements.md#the-pictures-of-the-documents): 6 ms for each page. What was in the vault from before is done in the background.
-- **What is kept is where they are**, with the title above and what is written beside, under and inside. That is all a model knows of each one: it has not seen it. That is why the page always shows, under the picture, which document and page it is from, and its title there.
+- **What is kept is where they are**, with the title or the whole step above, and what is written beside, under and inside. If it is right under a step, only that step is said: with its last line, "nut 2", and what is in the other column of the page, the picture of a cover went with how to align the wheel. That is all a model knows of each one: it has not seen it. That is why the page always shows, under the picture, which document and page it is from, and its title there.
 - **`search_vault`, `open_vault` and `read_file` list the ones of the pages they bring**, each one with a number, and the model puts `![what it shows](figure:123456)` where it helps. The numbers are not in a row, so one that is made up is not any other picture.
 - **If the model shows none**, the page puts under the answer the ones of the page that it cites.
 - **The page draws them**, only the part it needs, the first time that somebody sees them. The server keeps what it has drawn, so afterwards, and on a phone, it is a small image and not a whole manual.
@@ -66,7 +67,7 @@ What is to be kept, used or looked at by itself, like a guide, a calculator, a d
 - **The model writes `<artifact name="guide.md">…</artifact>` in its answer**, and Astral takes it out of there while it is written ([writing.ts](../src/artifacts/writing.ts)). It is not a tool because Ollama only hands over a call when it is whole: it would be up to a minute with nothing to look at. Whoever forgets the tag and writes a whole page between ``` gets the same.
 - **Each one is a file of the conversation**, with its versions. It is changed with `edit_file` or by writing it again with the same name, and the user can change it by hand too. What is left half way is kept.
 - **The model knows which ones there are and what the one in view says**, so "make it shorter" does not have to say what.
-- **If what is asked for is clearly one** ([asks.ts](../src/artifacts/asks.ts)), it is reminded at the end of the message. With twenty pieces of a manual in front, the medium model forgot it.
+- **If what is asked for is clearly one** ([asks.ts](../src/artifacts/asks.ts)), it is reminded at the end of the message. With twenty pieces of a manual in front, the medium model forgot it. And what is drawn by writing it, like a diagram or an SVG, never goes to a painter, which cannot write the names of the parts.
 - **Corvus is not told about them** unless one is asked for: it made one even to say how many psi are 2.5 bar.
 - **The ones that run, HTML and SVG, run [locked in](architecture.md#security).** They load nothing and call nobody. The pictures of documents that they show go inside. If something in one fails, the page says what and offers to ask for it to be fixed.
 
@@ -80,6 +81,8 @@ What is to be kept, used or looked at by itself, like a guide, a calculator, a d
 ### What it keeps
 
 A page can keep things, like the entries of a log or the best score, and they are there when it is opened again. It believes that it is using the `localStorage` of any browser, but it is Astral who keeps it, next to the file and for all of its versions: 1 MB at most for each artifact. It is deleted with the conversation, or with a button in "Code", which is there when it has kept something.
+
+**A page that somebody is going to press is a program, and it looks right when it is not.** Asked for a log of maintenance, three of eleven pages of Lupus deleted another entry, lost what was edited or did not keep anything. So in Auto Draco writes them (`asksForProgram`), and all of them are told how to keep entries: each one with its own id, and the days as the user's clock says them (`GUIDE` in [artifacts.ts](../src/artifacts/artifacts.ts)). As not all of them do it, the frame also sees to the days: for a browser, 2026-12-20 is midnight in Greenwich, and in America it was shown as the 19th (`DAYS` in [page.ts](../src/artifacts/page.ts)).
 
 ### Diagrams
 
@@ -141,6 +144,7 @@ In their instructions, the models receive the date, which real model is behind t
 Each conversation has its folder in `~/Astral/conversations/<id>/`. It holds the attachments, what the models write, the images, the videos from before and the voice notes.
 
 - **When a file changes, the previous one is kept** in `.versions/`, and whoever had its identifier still sees that one.
+- **If a file cannot be written, the one there was stays as it was**, and what an artifact had so far goes in the answer itself.
 - **Two files with the same name do not overwrite each other:** the second one gets a number.
 - **The models do not see voice notes or videos.** What a note says is already written in the message.
 - **Deleting a conversation deletes its folder** and its summaries.

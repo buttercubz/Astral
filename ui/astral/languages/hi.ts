@@ -569,6 +569,7 @@ export const hi: Strings = {
   artifactDrawing: "चित्र",
   artifactTable: "तालिका",
   artifactSee: "पूर्वावलोकन",
+  artifactWidth: "पैनल की चौड़ाई: खींचकर बदलें, या वापस लाने के लिए दो बार क्लिक करें",
   artifactAsPage: "पेज के रूप में, चित्रों सहित (.html)",
   artifactAsText: "जैसा लिखा है वैसा ही (.{kind})",
   artifactPictures: "चित्र तैयार हो रहे हैं…",

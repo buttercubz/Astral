@@ -574,6 +574,7 @@ export const ja: Strings = {
   artifactDrawing: "図",
   artifactTable: "表",
   artifactSee: "プレビュー",
+  artifactWidth: "パネルの幅：ドラッグで変更、ダブルクリックで元に戻す",
   artifactAsPage: "画像付きのページとして (.html)",
   artifactAsText: "書かれたまま (.{kind})",
   artifactPictures: "画像を準備しています…",

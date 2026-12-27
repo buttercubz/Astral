@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import type { Effort } from "../../config/family.ts";
+import { asksForProgram } from "../artifacts/asks.ts";
 import type { Ollama, OllamaChat, OllamaMessage } from "../ollama/client.ts";
 import type { Make } from "../painter/studio.ts";
 
@@ -275,6 +276,9 @@ export function choose(
   }
   if (paints && request?.new_picture) atLeast(2, "image"); // among other things, and the small one does not paint
   if (request?.main === "code" || coded || last.includes("```")) atLeast(3, "code");
+  // "A page to write down what I do to my motorcycles" is for whoever sorts a file. Three of eleven of Lupus did not work.
+  const program = asksForProgram(last);
+  if (program) atLeast(3, "code");
   if (request?.main === "browse") atLeast(3, "browse");
   if (request?.main === "files" || request?.document) atLeast(2, "document");
   // If nobody draws, and nothing speaks or listens yet, somebody has to explain it.
@@ -285,7 +289,7 @@ export function choose(
   if (files) atLeast(2, "document");
   if (vault) atLeast(2, "vault");
   // What is difficult is to know it, and it is written there.
-  if (vault && level === 3 && LOOKING.includes(request?.main ?? "") && looksUp(last)) {
+  if (vault && level === 3 && !program && LOOKING.includes(request?.main ?? "") && looksUp(last)) {
     [level, why] = [2, "vault"];
   }
   if (messages.some((m) => m.images)) atLeast(2, "image");

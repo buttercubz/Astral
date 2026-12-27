@@ -49,7 +49,7 @@ interface Anchor {
   top: number;
 }
 
-export function PdfReader({ name, load, first = 1, mark, seen, onSave, onClose }: {
+export function PdfReader({ name, load, first: wanted = 1, mark, seen, onSave, onClose }: {
   name: string;
   /** The document itself. It is asked for once. */
   load: () => Promise<ArrayBuffer>;
@@ -62,6 +62,7 @@ export function PdfReader({ name, load, first = 1, mark, seen, onSave, onClose }
   onClose: () => void;
 }) {
   const say = useSay();
+  const first = Math.max(1, Math.trunc(wanted) || 1); // some answers from before say that it is the page 0
   const dialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<Pdf>();
@@ -109,7 +110,7 @@ export function PdfReader({ name, load, first = 1, mark, seen, onSave, onClose }
     return all[all.length >> 1] ?? 1;
   }, [pdf]);
   const inner = Math.max(1, room.width - 2 * EDGE), fits = Math.min(inner, COMFORTABLE) / usual;
-  const scaleOf = (n: number) => zoom ?? Math.min(fits, inner / sizes[n - 1][0]);
+  const scaleOf = (n: number) => zoom ?? Math.min(fits, inner / (sizes[n - 1]?.[0] ?? usual));
   const scale = pdf ? scaleOf(Math.min(page, sizes.length)) : 1;
   /** Where each page begins, and at the end, where all of them do. */
   const tops = useMemo(() => {
@@ -163,7 +164,7 @@ export function PdfReader({ name, load, first = 1, mark, seen, onSave, onClose }
   useLayoutEffect(() => {
     if (started.current || !pdf || !room.width) return;
     started.current = true;
-    const y = mark ? Math.max(0, mark.y * sizes[first - 1][1] * scaleOf(first) - 60) : 0;
+    const y = mark && sizes[first - 1] ? Math.max(0, mark.y * sizes[first - 1][1] * scaleOf(first) - 60) : 0;
     scroller.current!.scrollTop = tops[Math.min(first, sizes.length) - 1] - GAP + y;
     scroller.current!.focus({ preventScroll: true });
     seenNow();
@@ -251,8 +252,9 @@ export function PdfReader({ name, load, first = 1, mark, seen, onSave, onClose }
       const all: Hit[] = [], order = sizes.map((_, i) => (i + page - 1) % sizes.length + 1);
       let told = performance.now();
       for (const n of order) {
-        const found = hitsIn(n, await wordsOf(n), wanted, wideOf);
+        const written = await wordsOf(n);
         if (late) return;
+        const found = hitsIn(n, written, wanted, wideOf);
         if (found.length) all.push(...found);
         else if (seen && plainOf(seen.of(n)).includes(wanted)) all.push({ page: n, boxes: [] });
         if (performance.now() - told < 150) continue;

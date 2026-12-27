@@ -44,6 +44,11 @@ const alone: Record<string, string[]> = {
     "haz un programa para editar fotos",
     "crea un script que pase texto a audio",
     "genera un resumen de este audio",
+    // Whoever writes draws these: a painter cannot put the names of the parts.
+    "Dibújame en SVG un esquema sencillo de un freno de disco con el nombre de cada parte",
+    "dibújame un diagrama de cómo arranca una moto",
+    "Draw me a flowchart of the login",
+    "hazme un dibujo en SVG de un pistón",
   ],
 };
 const withPicture: Record<string, string[]> = {

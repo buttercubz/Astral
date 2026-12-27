@@ -550,6 +550,13 @@ Deno.test("a question that asks several things is several searches", () => {
     "rear axle torque",
   ]);
   assertEquals(asksIn("is 1.7 l of oil enough? it was cold and wet outside"), []);
+  // Of two, and what is asked for is not something to look for.
+  assertEquals(
+    asksIn(
+      "Hazme una tabla CSV con el aceite, la presión de las ruedas y la holgura de válvulas de la yamaha r3 y la svartpilen 250",
+    ),
+    ["el aceite", "la presión de las ruedas", "la holgura de válvulas de la yamaha r3", "la svartpilen 250"],
+  );
   // And not only in two languages.
   for (
     const list of [
@@ -576,6 +583,24 @@ Deno.test("what a question does not say is what they were talking about", () => 
   assertEquals(inContext("¿y el aceite?", ["hola"], names), "¿y el aceite?");
 });
 
+test("what a model looks for without saying of what is about what they are talking about", async ({ astral, clerk, fake, post }) => {
+  for (const name of ["Yamaha R3", "Dominar 400", "Loncin motor YF300", "Voge 300", "Monster 937"]) {
+    await astral.vault.add(`${name}.md`, bytes(`# Data\n\nThe motor oil it takes is ${name.length} l.\n`));
+  }
+  await clerk.work();
+  fake.script = [
+    { calls: [["search_vault", { query: "which motor oil does it take?" }]] },
+    { calls: [["search_vault", { query: "which motor oil does the Dominar 400 take?" }]] },
+    { content: "Done." },
+  ];
+  const r = await post({
+    model: "astral-draco",
+    messages: says("write a table with the data of my yamaha r3"),
+    astral: { tools: "all", vault: true, events: true },
+  });
+  const found = (await r.json()).astral.tools.map((s: { found: { name: string }[] }) => s.found[0].name);
+  assertEquals(found.slice(-2), ["Yamaha R3.md", "Dominar 400.md"]);
+});
 test("what a model forgets to look for is looked for", async ({ astral, clerk, fake, post }) => {
   const { vault } = astral,
     one = vault.addLibrary("Workshop"),

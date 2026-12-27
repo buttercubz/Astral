@@ -568,6 +568,7 @@ export const ar: Strings = {
   artifactDrawing: "رسم",
   artifactTable: "جدول",
   artifactSee: "معاينة",
+  artifactWidth: "عرض اللوحة: اسحبها، أو انقر مرتين لإعادتها كما كانت",
   artifactAsPage: "كصفحة مع صورها (.html)",
   artifactAsText: "كما هو مكتوب (.{kind})",
   artifactPictures: "جارٍ تجهيز الصور…",

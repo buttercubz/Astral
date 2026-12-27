@@ -20,7 +20,7 @@ import type { Piece } from "../engine/run.ts";
 import type { Route } from "../engine/route.ts";
 import { type Usage, usageOf } from "../engine/usage.ts";
 import type { Step } from "../agent/loop.ts";
-import type { OllamaChat, OllamaMessage } from "../ollama/client.ts";
+import { type OllamaChat, OllamaError, type OllamaMessage } from "../ollama/client.ts";
 import { AUTO } from "../router/auto.ts";
 import { Unavailable } from "../tools/tool.ts";
 import type { Library } from "../vault/vault.ts";
@@ -255,20 +255,28 @@ async function* run(
       const [id, running] = begin("search_vault", ask);
       yield running;
       const found = await lookIn(vault, [ask, ...things], libraries);
-      if (found.length) {
-        await take(
-          found.map((f) => ({
-            source: sources.of({ kind: "vault", id: f.id, title: f.name, place: f.place }),
-            text: f.text,
-          })),
-          false,
-        );
+      let ok = true;
+      try {
+        if (found.length) {
+          await take(
+            found.map((f) => ({
+              source: sources.of({ kind: "vault", id: f.id, title: f.name, place: f.place }),
+              text: f.text,
+            })),
+            false,
+          );
+        }
+      } catch (error) {
+        signal.throwIfAborted();
+        // What cannot be read of it is not the end of the rest. Without a model there is no rest.
+        if (error instanceof OllamaError && ["unreachable", "missing"].includes(error.kind)) throw error;
+        ok = false;
       }
       yield finish({
         id,
         name: "search_vault",
         target: ask,
-        ok: true,
+        ok,
         library: libraries.map((l) => l.name).join(", ") || undefined,
         found: found.map(({ id, name, place }) => ({ id, name, place })),
       });

@@ -3,6 +3,7 @@
  * among its versions, and whoever had it by its identifier still has that one.
  */
 
+import { together } from "../store/together.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { Document, Order } from "./reader.ts";
 
@@ -120,46 +121,76 @@ export class Shelf {
     }
   }
 
-  /** Writes a file, keeping what there was. */
+  /** The writes of each conversation, one after another. */
+  #writing = new Map<string, Promise<unknown>>();
+
+  /** Writes a file, keeping what there was. If it cannot be written, what there was stays as it was. */
   async put(
     space: string,
     name: string,
     bytes: Uint8Array,
   ): Promise<{ file: StoredFile; replaced: boolean }> {
-    const before = this.#named(space, safe(name));
-    if (before) {
-      const path = `${space}/.versions/${before.id}-${before.name}`;
-      await Deno.mkdir(`${this.folder}/${space}/.versions`, { recursive: true });
-      await Deno.rename(`${this.folder}/${before.path}`, `${this.folder}/${path}`);
-      this.db.prepare("update files set path = ?, current = 0 where id = ?").run(path, before.id);
+    const work = (this.#writing.get(space) ?? Promise.resolve()).catch(() => {})
+      .then(() => this.#replace(space, name, bytes));
+    this.#writing.set(space, work);
+    try {
+      return await work;
+    } finally {
+      if (this.#writing.get(space) === work) this.#writing.delete(space);
     }
-    const file = await this.#write(space, before?.name ?? safe(name), bytes, "astral");
+  }
+  async #replace(space: string, name: string, bytes: Uint8Array) {
+    const before = this.#named(space, safe(name)), own = before?.name ?? safe(name);
+    const file = this.#new(space, own, bytes.length, "astral");
+    const at = (path: string) => `${this.folder}/${path}`;
+    // First all of it with another name: a full disk half way would leave neither the new one nor the old one.
+    const whole = at(`${space}/.${file.id}`), old = `${space}/.versions/${(before ?? file).id}-${own}`;
+    await Deno.mkdir(at(`${space}/.versions`), { recursive: true });
+    try {
+      await Deno.writeFile(whole, bytes, { createNew: true });
+      // Somebody may have deleted it by hand, or have left another one there with the same name.
+      await Deno.rename(at(file.path), at(old)).catch((error) => {
+        if (!(error instanceof Deno.errors.NotFound)) throw error;
+      });
+      await Deno.rename(whole, at(file.path));
+    } catch (error) {
+      await Deno.remove(whole).catch(() => {});
+      await Deno.rename(at(old), at(file.path)).catch(() => {}); // if it had gone already
+      throw error;
+    }
+    together(this.db, () => {
+      if (before) this.db.prepare("update files set path = ?, current = 0 where id = ?").run(old, before.id);
+      this.#note(file);
+    });
     return { file, replaced: !!before };
   }
 
+  #new(space: string, name: string, size: number, origin: StoredFile["origin"]): StoredFile {
+    const id = `file-${crypto.randomUUID()}`;
+    return { id, space, name, path: `${space}/${name}`, size, origin, at: Date.now() };
+  }
+  #note({ id, space, name, path, size, origin, at }: StoredFile) {
+    this.db.prepare(
+      "insert into files (id, space, name, path, size, origin, at) values (?, ?, ?, ?, ?, ?, ?)",
+    )
+      .run(id, space, name, path, size, origin, at);
+  }
   async #write(
     space: string,
     name: string,
     bytes: Uint8Array,
     origin: StoredFile["origin"],
   ): Promise<StoredFile> {
-    const id = `file-${crypto.randomUUID()}`;
-    const file: StoredFile = {
-      id,
-      space,
-      name,
-      path: `${space}/${name}`,
-      size: bytes.length,
-      origin,
-      at: Date.now(),
-    };
+    const file = this.#new(space, name, bytes.length, origin);
     await Deno.mkdir(`${this.folder}/${space}`, { recursive: true });
     // Only if it did not exist: a link put there by hand could lead anywhere.
-    await Deno.writeFile(`${this.folder}/${file.path}`, bytes, { createNew: true });
-    this.db.prepare(
-      "insert into files (id, space, name, path, size, origin, at) values (?, ?, ?, ?, ?, ?, ?)",
-    )
-      .run(id, space, name, file.path, file.size, origin, file.at);
+    await Deno.writeFile(`${this.folder}/${file.path}`, bytes, { createNew: true }).catch(async (error) => {
+      if (!(error instanceof Deno.errors.AlreadyExists)) {
+        await Deno.remove(`${this.folder}/${file.path}`).catch(() => {}); // half of it is worth nothing
+      }
+      throw error;
+    });
+    this.#note(file);
     return file;
   }
 
@@ -195,6 +226,13 @@ export class Shelf {
     await Deno.remove(`${this.folder}/${file.space}`).catch(() => {}); // only if it is left empty
     this.db.prepare("delete from files where id = ?").run(file.id);
     this.onRemove(file.id);
+  }
+  /** The files that other apps have sent with a question: they send them again each time, and nobody deletes them. */
+  async tidy(before: number) {
+    const old = this.db.prepare(
+      "select space from files where space like 'data-%' group by space having max(at) < ?",
+    ).all(before) as { space: string }[];
+    for (const { space } of old) await this.removeAll(space);
   }
   async removeAll(space: string) {
     await Deno.remove(`${this.folder}/${space}`, { recursive: true }).catch(() => {});

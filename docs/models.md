@@ -64,7 +64,7 @@ Lupus sorts the request in about 0.7 seconds, and that decides who answers:
 | 3 | programming, planning | Draco `medium` |
 | 4 | debugging something hard, proving | Draco `high` |
 
-- **What can be seen at a glance can only raise the level:** code goes to Draco; an image, a document or more than 6,000 tokens never go to Corvus. "Think it through" goes to Cetus.
+- **What can be seen at a glance can only raise the level:** code goes to Draco, and so does a page, a calculator or a game; an image, a document or more than 6,000 tokens never go to Corvus. "Think it through" goes to Cetus.
 - **A conversation never goes down a level**, so that a "yes, do it" does not end up with Corvus.
 - **If Corvus reaches its cap without having said anything**, Lupus `medium` answers from scratch. This happens only in Auto; if you chose Corvus yourself, you are told and another model is offered.
 - **If Draco is in memory, it answers** without sorting, except for long texts. This is not measured.

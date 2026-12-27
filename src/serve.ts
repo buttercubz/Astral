@@ -48,6 +48,8 @@ const isThere = (path: string) => {
 
 /** What it waits for whoever is being answered when it is closed. */
 const LEAVING_MS = 2_000;
+/** How long the files that other apps send with a question are kept. */
+const SENT_MS = 7 * 24 * 60 * 60_000;
 
 export interface Serving {
   finished: Promise<void>;
@@ -99,6 +101,7 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   }
 
   astral.clerk.start();
+  astral.shelf.tidy(Date.now() - SENT_MS).catch(() => {});
 
   const server = Deno.serve({
     // Only this machine. With 0.0.0.0 other devices can use the API with a key, but the interface stays here.
@@ -111,7 +114,9 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   server.finished.then(finish);
   const close = async () => {
     astral.closing.abort(new ApiError(503, "closing", "Astral is being closed."));
-    await Promise.race([server.shutdown(), new Promise((next) => setTimeout(next, LEAVING_MS))]);
+    // Without a page open the server ends at once, and what was being written still has to be kept.
+    const all = Promise.all([server.shutdown(), ...astral.leaving]);
+    await Promise.race([all, new Promise((next) => setTimeout(next, LEAVING_MS))]);
     finish();
   };
   return { finished, close };

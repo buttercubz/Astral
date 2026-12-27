@@ -23,6 +23,24 @@ export const LOCKED = [
 ].join("; ");
 
 /**
+ * A day like 2026-12-20 is midnight in Greenwich, and in America that is still the 19th: whatever a model writes shows the
+ * day before. And at night, the day of today is already tomorrow. In here a day is the one of the user's clock.
+ */
+export const DAYS = `
+  window.Date = new Proxy(window.Date, { construct(own, all, as) {
+    const one = Reflect.construct(own, all, as), behind = one.getTimezoneOffset();
+    const day = all.length === 1 && typeof all[0] === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(all[0]);
+    if (day && behind > 0) one.setTime(one.getTime() + behind * 60000);
+    return one;
+  } });
+  const day = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "valueAsDate");
+  if (day?.set) Object.defineProperty(HTMLInputElement.prototype, "valueAsDate", { ...day, set(one) {
+    if (this.type !== "date" || !one || !(one.getTime() % 86400000)) return day.set.call(this, one);
+    const two = (n) => String(n).padStart(2, "0");
+    this.value = one.getFullYear() + "-" + two(one.getMonth() + 1) + "-" + two(one.getDate());
+  } });
+`;
+/**
  * What a page expects from a browser and there is not in here: somewhere to keep things, which goes to the server through
  * the interface, and notices. And it says what fails, so that it can be fixed, and which link has been pressed, because it is
  * the user who opens it. When they want to point at something, it says what they have pressed.
@@ -39,6 +57,7 @@ const HELPER = `(() => {
   const tell = (what) => parent.postMessage({ artifact: what }, "*");
   addEventListener("error", (e) => e.message && tell({ problem: e.message + (e.lineno ? " (" + e.lineno + ")" : "") }));
   addEventListener("unhandledrejection", (e) => tell({ problem: String(e.reason?.message ?? e.reason) }));
+  try { ${DAYS} } catch {}
   for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
     try { Object.defineProperty(window, name, { value: undefined }); } catch {}
   }

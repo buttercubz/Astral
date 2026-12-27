@@ -117,18 +117,20 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
 }) {
   const say = useSay();
   const reduce = useReducedMotion();
-  const { choice, open, live, handing, queue, models, status, lost, picked, settings } = useDesk(
-    "choice",
-    "open",
-    "live",
-    "handing",
-    "queue",
-    "models",
-    "status",
-    "lost",
-    "picked",
-    "settings",
-  );
+  const { choice, open, live, handing, queue, models, status, lost, picked, settings, ready: loaded } =
+    useDesk(
+      "choice",
+      "open",
+      "live",
+      "handing",
+      "queue",
+      "models",
+      "status",
+      "lost",
+      "picked",
+      "settings",
+      "ready",
+    );
   // What was half written in each conversation stays there, with everything that goes with it.
   const [kept] = useState(keptDrafts);
   const drafts = useRef(kept);
@@ -165,7 +167,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
     !models.find((m) => m.id === choice.model)?.sees;
   const reachable = !!status?.web.key && status.web.credit;
   const looks = !make && !research && reachable && (search ?? asksToSearch(text));
-  const able = !sending && !blind && !lost && status?.running !== false;
+  const able = loaded && !sending && !blind && !lost && status?.running !== false;
   const written = !!text.trim() || added.length > 0 || shrinking > 0;
   // With nothing written, it sends the ones that were left waiting when something went wrong.
   const ready = (written || !busy && waiting.length > 0) && able;
@@ -207,6 +209,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
         drafts.current.set(last.current, latest.current);
         put(drafts.current.get(open) ?? EMPTY);
         setProblem("");
+        wanted.current = null; // it was for the other one, and there it waits
       }
       last.current = open;
     }
@@ -288,7 +291,9 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
 
   /** What was written, and what was said after it if there is a voice note. */
   const send = async (note?: Said) => {
-    if (note ? !able : !ready) return;
+    // What has been said is not lost: it waits in the box.
+    if (note && !able) return dictated(note.text);
+    if (!note && !ready) return;
     if (!note && !written) return void desk.next(open!);
     if (shrinking) return void (wanted.current = { note });
     const words = [text.trim(), note?.text].filter(Boolean).join("\n\n");

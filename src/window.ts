@@ -167,8 +167,10 @@ function create(home: string, closed: () => void): Deno.BrowserWindow {
   window.addEventListener("resize", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const [width, height] = window.getSize();
-      Deno.writeTextFileSync(kept, JSON.stringify({ width, height }));
+      try {
+        const [width, height] = window.getSize();
+        Deno.writeTextFileSync(kept, JSON.stringify({ width, height }));
+      } catch { /* the size of the window is not a reason to end */ }
     }, 500);
   });
   window.addEventListener("close", () => {

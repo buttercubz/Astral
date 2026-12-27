@@ -156,7 +156,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     return keeperOf(shelf, talk)(name, text);
   });
   astral.closing.signal.addEventListener("abort", () => {
-    answers.close();
+    astral.leaving.push(answers.close());
     supplies.close();
   });
   const app = new Hono();

@@ -44,7 +44,10 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `diagram_test.ts` | in the page: mending a diagram, and which part of a text each thing comes from |
 | `reader_test.ts` | in the page: looking for something in a PDF, and reading a CSV |
 | `supplies_test.ts` | what is missing, downloading it, and what goes wrong meanwhile |
-| `trouble_test.ts` | what happens when something around Astral fails: Ollama dying, hanging or arriving late, two files with the same name, closing in the middle of an answer |
+| `trouble_test.ts` | what happens when something around Astral fails: Ollama dying, hanging or arriving late, two files with the same name, a disk that is full, a document that cannot be read, closing in the middle of an answer |
+| `soak_test.ts` | everything at once for a moment: conversations that are read, left, stopped and deleted, an Ollama that dies, and documents that come and go. At the end nothing hangs nor is left behind |
+| `desk_test.ts` | what the page keeps of the conversations: asking while they load, and a change that arrives while something is being edited |
+| `eval_test.ts` | how [the answers are graded](#whether-the-answers-are-right) |
 | `usage_test.ts` | the tokens and the speed |
 
 **What they cannot tell is whether a model does something well.** The instructions for the models (sorting, asking for an image, speaking) were tested with the real ones, and [the measurements](measurements.md) say with how many cases. If you change them, that has to be repeated.

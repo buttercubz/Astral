@@ -3,6 +3,7 @@
 import {
   type CSSProperties,
   Fragment,
+  memo,
   useEffect,
   useRef,
   useState,
@@ -156,7 +157,7 @@ export function useAgentCodeTokens(
   return null;
 }
 
-export function AgentCodeLine({
+export const AgentCodeLine = memo(function AgentCodeLine({
   code,
   tokens,
   className,
@@ -188,7 +189,7 @@ export function AgentCodeLine({
       {rest}
     </span>
   );
-}
+});
 
 export function AgentCode({
   code,

@@ -245,8 +245,17 @@ class Desk {
     const choice = { model, effort: settings.effort ?? this.#defaultEffort(model, models) };
     keepHere(settings);
     this.#set({ settings });
-    this.#set({ models, talks: this.#sorted(conversations), status, choice, ready: true, lost: false });
+    this.#set({ models, talks: this.#merged(conversations), status, choice, ready: true, lost: false });
     await this.#follow();
+  }
+
+  /**
+   * The conversations that the server says. It said it a moment ago, so it may not know yet of one that has just begun: the
+   * ones where something is going on are as this page knows them.
+   */
+  #merged(found: Talk[]): Talk[] {
+    const busy = this.#state.talks.filter((t) => this.#busy(t.id)), own = new Set(busy.map((t) => t.id));
+    return this.#sorted([...busy, ...found.filter((t) => !own.has(t.id))]);
   }
 
   /** What was done in another window meanwhile. What is going on in this one is what this one knows. */
@@ -255,10 +264,9 @@ class Desk {
     if (!this.#state.ready || this.#state.lost) return;
     const found = await api.talks().catch(() => null);
     if (!found) return;
-    const busy = (id: string) => !!this.#state.live[id] || !!this.#state.handing[id];
-    const before = new Map(this.#state.talks.map((t) => [t.id, t]));
-    const now = found.map((t) => busy(t.id) ? before.get(t.id) ?? t : t);
-    this.#set({ talks: this.#sorted(now) });
+    const busy = this.#busy, before = new Map(this.#state.talks.map((t) => [t.id, t]));
+    const now = this.#merged(found);
+    this.#set({ talks: now });
     const gone = this.#state.open && !busy(this.#state.open) && !this.talk(this.#state.open);
     if (gone && before.has(this.#state.open!)) return this.show(null);
     // The ones that are here already may be old. The one in sight is read again, and the others when they are opened.
@@ -294,7 +302,7 @@ class Desk {
       this.#set({ status, lost: false });
       if (other) {
         const { models, conversations } = await api.state();
-        this.#set({ models, talks: this.#sorted(conversations) });
+        this.#set({ models, talks: this.#merged(conversations) });
       }
       // It could not be read when it was opened.
       if (open && !messages[open] && !this.#state.handing[open]) await this.#follow();
@@ -422,16 +430,18 @@ class Desk {
   look(view: View | null) {
     this.#set({ view });
   }
+  /** They are changing by hand the one there is: if another one took its place, what they have written would be lost. */
+  holds = false;
   /** One begins to be written. Where there is room for both, it opens by itself, and it can be closed. */
   #watch(talk: string, writing: string) {
-    if (this.#state.open === talk && matchMedia(BESIDE).matches) this.look({ talk, writing });
+    if (!this.holds && this.#state.open === talk && matchMedia(BESIDE).matches) this.look({ talk, writing });
   }
   /** It is whole, or there is another version of the one in view. */
   #arrived(talk: string, { id, file }: Step) {
     const { view } = this.#state;
     if (!file || view?.talk !== talk) return;
     const same = view.writing === id || !view.writing && view.file?.name === file.name;
-    if (same) this.look({ talk, file });
+    if (same && !this.holds) this.look({ talk, file });
   }
 
   // Memory
@@ -564,7 +574,9 @@ class Desk {
 
   /** It ends when the question is there, not when it is answered. */
   async send(text: string, files: File[], sent: Sent = {}) {
-    const { open, choice } = this.#state;
+    const { open, choice, ready } = this.#state;
+    // Until it is known which conversations there are, it would be taken for one that has been deleted.
+    if (!ready) throw new Failure("Astral has not loaded yet", "unreachable", 0);
     if (open && (this.#busy(open) || this.#state.queue[open]?.length)) {
       this.#line(open, (all) => [...all, { ...sent, id: uuid(), text, files, choice }]);
       this.next(open);

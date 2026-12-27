@@ -25,6 +25,12 @@ Deno.test("something is found in a page without minding accents, spaces nor wher
   assertAlmostEquals(box.w, .13 * 5 / 13, 1e-9);
 });
 
+Deno.test("a letter that takes two places does not move the ones after it", () => {
+  const page = [line("🔧𝑥 = 35 mm", .1), line("the end", .2)];
+  assertEquals(hitsIn(1, page, "the end").length, 1, "looking for the last thing of a page failed");
+  assertEquals(hitsIn(1, page, "35 mm")[0].boxes.length, 1);
+});
+
 Deno.test("two columns are not read as one word", () => {
   const page = [line("Peso", .1, .1), line("total", .1, .5)];
   assertEquals(hitsIn(1, page, "pesototal"), []);

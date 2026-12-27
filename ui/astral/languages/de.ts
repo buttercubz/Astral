@@ -589,6 +589,7 @@ export const de: Strings = {
   artifactDrawing: "Zeichnung",
   artifactTable: "Tabelle",
   artifactSee: "Vorschau",
+  artifactWidth: "Breite des Bereichs: ziehen, oder doppelklicken zum Zurücksetzen",
   artifactAsPage: "Als Seite, mit ihren Bildern (.html)",
   artifactAsText: "So, wie es geschrieben ist (.{kind})",
   artifactPictures: "Die Bilder werden vorbereitet…",

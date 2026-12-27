@@ -11,7 +11,7 @@ import {
   tellPart,
   WHOLE,
 } from "../artifacts/artifacts.ts";
-import { asksForArtifact } from "../artifacts/asks.ts";
+import { asksForArtifact, isWritten } from "../artifacts/asks.ts";
 import { type Conversation, estimateTools } from "../compact/conversation.ts";
 import { kindOf, type Shelf } from "../files/shelf.ts";
 import { type OllamaChat, type OllamaMessage, sameModel, type ToolSpec } from "../ollama/client.ts";
@@ -183,7 +183,10 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const { tools: few } = family.models[asked] ?? {};
   const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);
   const asksVideo = !chosen && asksForVideo(question);
-  const paints = (chosen || (asked === AUTO || passes) && names.has("create_image") && !asksVideo) &&
+  // A diagram, or anything with the names of its parts, is written: a painter would only make the drawing.
+  const byWriting = artifacts && isWritten(question);
+  const paints =
+    (chosen || (asked === AUTO || passes) && names.has("create_image") && !asksVideo && !byWriting) &&
     await studio.open();
   if (chosen && !paints) throw new ApiError(503, "painter_unavailable", await studio.why());
   if (chosen === "edit" && !(await studio.sources(talk.current, space, true)).length) {

@@ -20,9 +20,13 @@ const AND = "y|e|and|or|et|ou|und|oder|и|или|और|या";
 const BETWEEN = new RegExp(`\\s*[,،，、]\\s*(?:(?:${AND})\\s+)?|\\s+(?:${AND})\\s+`, "iu");
 /**
  * Words of each thing of a list. With more it is a sentence, and its commas are of another kind. The last one also says of
- * what they are: "and the torque of the rear axle nut of my motorcycle".
+ * what they are: "and the torque of the rear axle nut of my motorcycle". Or the one before, if they are of two: "… of the
+ * R3 and the Svartpilen".
  */
 const LONGEST = 7, LAST = 16;
+/** "Make me a CSV table with the oil": what is looked for is the oil. */
+const TO_MAKE =
+  /^[\s¿¡]*\p{L}+(?:\s+\p{L}{1,3})?\s+(?:\p{L}{1,4}\s+)?(?:tablas?|tables?|tabellen?|tabelas?|listas?|lists?|csvs?|fichas?|res[uú]men(?:es)?|informes?|reports?|summary|documentos?|documents?|gu[ií]as?|guides?)(?:\s+(?:csv|markdown|excel))?\s+(?:con|with|de|of|del|sobre|about|avec|com|mit)\s+/iu;
 /** "the oil, the filters and the valve clearance": all of it at once is near to none of the three. */
 function listIn(question: string): string[] {
   for (const { 0: sentence, index } of question.matchAll(/(?:[^?¿!¡;:.\n。？！；：؟؛।]|\.(?=\S))+/g)) {
@@ -31,10 +35,13 @@ function listIn(question: string): string[] {
     if (least > 2 && !/[,،，、]/.test(sentence)) continue;
     const things = sentence.split(BETWEEN).map((t) => t.trim()).filter(isSomething);
     // What goes before the first one is of the sentence: "tell me the oil, …".
+    const fits = (own: string[]) =>
+      own.slice(1).every((t, i) => t.split(/\s+/).length <= (i === own.length - 2 ? LAST : LONGEST));
+    // The last one may be only the other name.
+    const names = /\p{Lu}|\d/u.test(things.at(-1)?.slice(1) ?? "");
     if (
-      things.length >= least &&
-      things.slice(1).every((t, i) => t.split(/\s+/).length <= (i === things.length - 2 ? LAST : LONGEST))
-    ) return things;
+      things.length >= least && (fits(things) || names && things.length > least && fits(things.slice(0, -1)))
+    ) return [things[0].replace(TO_MAKE, "") || things[0], ...things.slice(1)];
   }
   return [];
 }
@@ -45,6 +52,12 @@ export function asksIn(question: string): string[] {
   if (parts.length < 3) return listIn(question).slice(0, MOST);
   return parts.slice(0, MOST).map((part, i) => i ? `${parts[i - 1]}, ${part}` : part);
 }
+
+/** Whether it says something besides what it is about: "the Svartpilen 250" alone is nothing to look for. */
+export const says = (ask: string, subject: string): boolean => {
+  const own = new Set(plain(subject).split(" "));
+  return (plain(ask).match(/[\p{L}\p{N}]+/gu) ?? []).some((w) => !EMPTY.has(w) && !own.has(w));
+};
 
 /** What it is about, in the words that the names of the documents have too: "KTM 390 Duke 2020". */
 export function subjectOf(question: string, names: string[]): string {
@@ -60,8 +73,7 @@ export function subjectOf(question: string, names: string[]): string {
  * "and the oil?" is about the same motorcycle. Astral searches with the question as it is written, and alone it finds nothing.
  */
 export function inContext(question: string, before: string[], names: string[]): string {
-  const subject = subjectOf(question, names), own = new Set(plain(subject).split(" "));
-  const thing = (plain(question).match(/[\p{L}\p{N}]+/gu) ?? []).some((w) => !EMPTY.has(w) && !own.has(w));
+  const subject = subjectOf(question, names), thing = says(question, subject);
   if (subject && thing) return question;
   const last = before.findLast((said) => subjectOf(said, names));
   if (!last) return question;

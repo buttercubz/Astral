@@ -85,24 +85,46 @@ export interface LoadedModel {
 
 /** Loading the biggest model from a slow disk takes minutes. */
 const LOADING_MS = 10 * 60_000;
+/** A slow computer that reads a whole book, or that writes a long file in one call to a tool, says nothing for many minutes. */
+const SILENCE_MS = 30 * 60_000;
 
 export class Ollama {
   /** `patienceMs` is for what it answers at once. Without it, an Ollama that has hung would hang the whole page. */
-  constructor(readonly url = "http://127.0.0.1:11434", readonly patienceMs = 10_000) {}
+  constructor(
+    readonly url = "http://127.0.0.1:11434",
+    readonly patienceMs = 10_000,
+    /** How long it may say nothing. After that it has hung, and whoever is waiting for the turn would wait for ever. */
+    readonly silenceMs = SILENCE_MS,
+  ) {}
 
   /** Streams one turn. Aborting the signal closes the connection, and that is what stops the model. */
   async *chat(chat: OllamaChat, signal: AbortSignal): AsyncGenerator<OllamaChunk> {
-    // Without these two, a conversation that does not fit loses its beginning and nobody is told.
-    const response = await this.#send(
-      "/api/chat",
-      { ...chat, stream: true, truncate: false, shift: false },
-      signal,
-    );
+    const silent = new AbortController(), either = AbortSignal.any([signal, silent.signal]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const listen = () => {
+      timer = setTimeout(
+        () => silent.abort(new DOMException("Ollama says nothing", "TimeoutError")),
+        this.silenceMs,
+      );
+    };
     let finished = false;
-    for await (const chunk of linesOf<OllamaChunk & { error?: string }>(response, signal)) {
-      if (chunk.error) throw new OllamaError("failed", chunk.error);
-      finished ||= chunk.done;
-      yield chunk;
+    try {
+      listen();
+      // Without these two, a conversation that does not fit loses its beginning and nobody is told.
+      const response = await this.#send(
+        "/api/chat",
+        { ...chat, stream: true, truncate: false, shift: false },
+        either,
+      );
+      for await (const chunk of linesOf<OllamaChunk & { error?: string }>(response, signal)) {
+        clearTimeout(timer);
+        if (chunk.error) throw new OllamaError("failed", chunk.error);
+        finished ||= chunk.done;
+        yield chunk;
+        listen();
+      }
+    } finally {
+      clearTimeout(timer);
     }
     if (!finished) {
       throw new OllamaError("failed", "Ollama closed the connection before finishing the answer");

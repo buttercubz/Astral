@@ -10,7 +10,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Drawn } from "../files/reader.ts";
 import { read } from "../files/shelf.ts";
 import { together } from "../store/together.ts";
-import type { Box } from "./find.ts";
+import { type Box, isStep } from "./find.ts";
 
 export interface Shown extends Box {
   id: number;
@@ -33,6 +33,8 @@ export interface Source {
 }
 
 const WHOLE = { x: 0, y: 0, w: 1, h: 1, shape: 0, title: "", label: "" };
+/** It goes up when what is said of a picture changes. The ones there were are told again, and they keep their number. */
+const TOLD = 1;
 /** So many pages at once: a long manual takes seconds, and what is done is not lost. */
 const ROUND = 100;
 
@@ -58,6 +60,8 @@ export class Figures {
         primary key (source, page)
       ) strict;
     `);
+    const has = db.prepare("select 1 from pragma_table_info('figures_pages') where name = 'told'").get();
+    if (!has) db.exec("alter table figures_pages add column told integer not null default 0");
   }
 
   get(id: number): Shown | undefined {
@@ -81,14 +85,15 @@ export class Figures {
 
   #left(source: string, pages: number[]): number[] {
     const done = new Set(
-      this.db.prepare("select page from figures_pages where source = ?").all(source).map((r) => r.page),
+      this.db.prepare("select page from figures_pages where source = ? and told = ?").all(source, TOLD)
+        .map((r) => r.page),
     );
     return pages.filter((n) => !done.has(n));
   }
   /** Whether there is something left to look at in it. */
   left = (source: string, of: number): boolean =>
-    (this.db.prepare("select count(*) as n from figures_pages where source = ?").get(source)!.n as number) <
-      of;
+    (this.db.prepare("select count(*) as n from figures_pages where source = ? and told = ?")
+      .get(source, TOLD)!.n as number) < of;
 
   /** All of it, by rounds. */
   async all(source: string, of: number, signal?: AbortSignal) {
@@ -99,7 +104,7 @@ export class Figures {
   }
 
   async look(id: string, pages: number[]) {
-    await this.#looking.get(id);
+    while (this.#looking.has(id)) await this.#looking.get(id); // of the ones that wait, only one goes on
     const left = this.#left(id, pages);
     if (!left.length) return;
     const work = this.#look(id, left).finally(() => this.#looking.delete(id));
@@ -120,13 +125,19 @@ export class Figures {
     const add = this.db.prepare(
       "insert into figures (id, source, page, x, y, w, h, shape, title, label) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
-    const mark = this.db.prepare("insert or ignore into figures_pages (source, page) values (?, ?)");
+    const again = this.db.prepare(
+      "update figures set title = ?, label = ? where source = ? and page = ? and abs(x - ?) + abs(y - ?) + abs(w - ?) + abs(h - ?) < .001",
+    );
+    const mark = this.db.prepare(
+      "insert or replace into figures_pages (source, page, told) values (?, ?, ?)",
+    );
     together(this.db, () => {
       for (const page of pages) {
         for (const { x, y, w, h, shape, title, label } of found[page] ?? []) {
+          if (again.run(title, label, id, page, x, y, w, h).changes) continue;
           add.run(this.#newId(), id, page, x, y, w, h, shape, title, label);
         }
-        mark.run(id, page);
+        mark.run(id, page, TOLD);
       }
     });
   }
@@ -168,7 +179,7 @@ export const referenceOf = ({ id }: Pick<Shown, "id">) => `figure:${id}`;
 /** The tools whose results bring them. */
 export const SHOWS = ["search_vault", "open_vault", "read_file"];
 export const GUIDE =
-  "Some results list the pictures that those pages have: photos, drawings and exploded views of the user's own documents. Whenever one of them helps to follow what you explain, such as a procedure, where something is or which part it is, show it: put it by itself on a line, right after the step or the sentence that it illustrates, like ![what it shows](figure:123456), with its own number and saying in the brackets what it shows. The same works inside an artifact. You cannot see them: choose by the title they are under and by what is written beside them. Only the ones that you have been given, only if they are about what you explain, and each one once.";
+  "Some results list the pictures that those pages have: photos, drawings and exploded views of the user's own documents. Whenever one of them helps to follow what you explain, such as a procedure, where something is or which part it is, show it: put it by itself on a line, right after the step or the sentence that it illustrates, like ![what it shows](figure:123456), with its own number and saying in the brackets what it shows. The same works inside an artifact. You cannot see them: choose by the step or the title they are under and by what is written beside them. Only the ones that you have been given, only if they are about what you explain, and each one once.";
 
 /** After each result that brings some. Without it, with so much to read in between, it was forgotten half of the times. */
 export const REMINDER =
@@ -197,7 +208,8 @@ export async function tellFigures(
     const own = found[ids.indexOf(id)].filter((f) => f.page === page).slice(0, OF_EACH);
     for (const one of own.slice(0, MOST - lines.length)) {
       const where = figures.find(id)?.kind === "image" ? name : `${name}, page ${page}`;
-      const under = one.title && `, under the title "${one.title}"`;
+      const under = one.title &&
+        `, ${isStep(one.title) ? "right under the step" : "under the title"} "${one.title}"`;
       lines.push(`- ${referenceOf(one)}, in ${where}${under}${one.label ? `. ${one.label}` : ""}`);
     }
   }

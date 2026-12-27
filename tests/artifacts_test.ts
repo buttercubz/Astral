@@ -2,12 +2,12 @@
 
 import { assert, assertEquals, assertMatch, assertNotMatch, assertStringIncludes } from "@std/assert";
 import { Writing, type Written } from "../src/artifacts/writing.ts";
-import { asksForArtifact } from "../src/artifacts/asks.ts";
+import { asksForArtifact, asksForProgram } from "../src/artifacts/asks.ts";
 import { changed, MARK, marked, replaced } from "../src/artifacts/marks.ts";
-import { pageOf, titleOf } from "../src/artifacts/page.ts";
+import { DAYS, pageOf, titleOf } from "../src/artifacts/page.ts";
 import { createApp } from "../src/api/app.ts";
 import { says, start } from "./helpers.ts";
-import { manual } from "./manual.ts";
+import { manual, STEPS } from "./manual.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -66,6 +66,13 @@ Deno.test("an artifact is found in what is written, wherever the pieces are cut"
       "\n",
       [["notes.md", "Hello\n", false], ["Plan B.md", "# B\n", false]],
     ],
+    // Closed twice, and talking about how it is closed.
+    ['<artifact name="a.md">\n# A\n</artifact>\n</artifact>\nThere.', "\n\nThere.", [[
+      "a.md",
+      "# A\n",
+      false,
+    ]]],
+    ["It ends with `</artifact>`, always.", null as never, []],
     // Left half way.
     ['Look <artifact name="a.md">\n# Half\n\nIt was', "Look ", [["a.md", "# Half\n\nIt was\n", true]]],
     [`<artifact name="a.html">\n${PAGE}`, "", [["a.html", `${PAGE}\n`, false]]],
@@ -371,6 +378,9 @@ Deno.test("it is known when they ask for something to be kept, in the languages 
       "Haz una calculadora web de presión",
       "explícamelo en un documento",
       "I need a small report about it",
+      "Hazme una tabla CSV con el aceite de la R3",
+      "make me a CSV of the prices",
+      "erstelle mir eine CSV mit den Preisen",
       "Build me a snake game",
       "Fais-moi un guide pour changer l'huile",
       "Faça uma calculadora de juros",
@@ -386,6 +396,8 @@ Deno.test("it is known when they ask for something to be kept, in the languages 
   for (
     const text of [
       "Haz un resumen de este documento",
+      "haz un resumen del csv",
+      "crea una tabla con tres impresoras",
       "¿Qué dice la guía sobre el aceite?",
       "escríbeme un correo corto",
       "What tools do I need?",
@@ -394,6 +406,25 @@ Deno.test("it is known when they ask for something to be kept, in the languages 
       "总结这份文档",
     ]
   ) assert(!asksForArtifact(text), text);
+  // Of them, the ones that somebody presses.
+  for (
+    const text of [
+      "Hazme una página para llevar el registro de mis motos",
+      "hazme una calculadora de desarrollo",
+      "Build me a snake game",
+      "Сделай калькулятор процентов",
+      "帮我做一个计算器",
+    ]
+  ) assert(asksForProgram(text), text);
+  for (
+    const text of [
+      "Hazme una guía paso a paso para la cadena",
+      "Hazme una tabla CSV con el aceite",
+      "¿qué dice la página 97?",
+      "write me a report about games",
+      "オイル交換のガイドを作ってください",
+    ]
+  ) assert(!asksForProgram(text), text);
 });
 
 Deno.test("each element of a page knows which part of the original it is", () => {
@@ -595,4 +626,47 @@ test("whoever looks in the vault is told which pictures there are, if they can b
     r: Response,
   ) => r.text());
   assertNotMatch(JSON.stringify(fake.chats.at(-1)), /figure:/);
+});
+
+test("a picture says the whole step it is under, and the ones there were are told again", async ({ astral }) => {
+  const { vault, figures } = astral, item = await vault.add("chain.pdf", manual(STEPS));
+  const [one] = await figures.of(item.id, [1]);
+  assertEquals(one.title, "1. Remove the cover of the chain tensioner and then loosen the axle nut 2.");
+  // As it was kept before: the guides that show it know it by its number.
+  figures.db.prepare("update figures set title = 'nut 2.'").run();
+  figures.db.prepare("update figures_pages set told = 0").run();
+  assert(figures.left(item.id, 1));
+  assertEquals(await figures.of(item.id, [1]), [one]);
+  assert(!figures.left(item.id, 1));
+});
+
+Deno.test("a day is the one of the user's clock, and not the one of Greenwich", () => {
+  const at = (behind: number) => {
+    class Here extends Date {
+      override getTimezoneOffset = () => behind;
+    }
+    class Field {
+      type = "date";
+      value = "";
+      get valueAsDate() {
+        return null;
+      }
+      set valueAsDate(_: Date | null) {
+        this.value = "as always";
+      }
+    }
+    const window = { Date: Here };
+    new Function("window", "HTMLInputElement", DAYS)(window, Field);
+    return { Date: window.Date, field: new Field() };
+  };
+  const day = "2026-12-20", west = at(240), east = at(-120);
+  assertEquals(new west.Date(day).toISOString(), "2026-12-20T04:00:00.000Z");
+  assertEquals(new east.Date(day).toISOString(), "2026-12-20T00:00:00.000Z");
+  assertEquals(new west.Date("2026-12-20T10:00:00Z").toISOString(), "2026-12-20T10:00:00.000Z");
+  assert(new west.Date() instanceof Date && west.Date.now() > 0);
+  const now = new Date(2026, 11, 26, 22, 30, 5, 1);
+  west.field.valueAsDate = now;
+  assertEquals(west.field.value, "2026-12-26");
+  west.field.valueAsDate = new Date(day);
+  assertEquals(west.field.value, "as always");
 });

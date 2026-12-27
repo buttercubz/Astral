@@ -12,8 +12,12 @@ import { Scheduler } from "../src/scheduler/scheduler.ts";
 import { Store } from "../src/store/store.ts";
 import { Clerk } from "../src/vault/clerk.ts";
 import { Vault } from "../src/vault/vault.ts";
+import { FakeVault } from "./fake_exa.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { says, start, until } from "./helpers.ts";
+import { manual } from "./manual.ts";
+import { Exa, ExaError } from "../src/web/exa.ts";
+import { Web } from "../src/web/web.ts";
 
 type Astral = Awaited<ReturnType<typeof start>>;
 // deno-lint-ignore no-explicit-any
@@ -178,6 +182,25 @@ Deno.test("two files with the same name at the same time are two files", async (
   await Deno.remove(folder, { recursive: true });
 });
 
+test("a document that is deleted while it is looked for does not end the answer", async ({ astral: { vault, clerk, ollama } }) => {
+  const add = (name: string) => vault.add(name, new TextEncoder().encode("# Boiler\n\nIt needs 1.5 bar.\n"));
+  const [one, two] = [await add("one.md"), await add("two.md")];
+  await add("new.md");
+  await clerk.work();
+  // It goes just when what they ask has been understood, and before what is near is read.
+  const embed = ollama.embed.bind(ollama), gone = [one, two];
+  ollama.embed = async (...how) => {
+    const vectors = await embed(...how);
+    await vault.remove(gone.shift()!.id);
+    return vectors;
+  };
+  assertEquals((await vault.search("what does the boiler need?")).map((f) => f.name).sort(), [
+    "new.md",
+    "two.md",
+  ]);
+  assertEquals(await vault.near("how much does the boiler need?"), ["new.md"]);
+});
+
 Deno.test("something going wrong while the vault is written does not leave the rest without being kept", async () => {
   const folder = await Deno.makeTempDir({ prefix: "astral-" });
   const store = new Store(":memory:");
@@ -208,7 +231,11 @@ Deno.test("what a text takes is counted by how it is written", () => {
   near("मॉडल आपके कंप्यूटर पर चलते हैं और कुछ भी बाहर नहीं जाता। ".repeat(100), 5_700 / 2.4);
 });
 
-Deno.test("closing Astral keeps what was being written, and does not wait for it", async () => {
+/** A page that asks, and what has been kept of the answer when Astral is closed in the middle of it. */
+async function leaving(
+  what: string,
+  prepare: (astral: ReturnType<typeof assemble>, talk: string) => void = () => {},
+) {
   const fake = new FakeOllama();
   const folder = await Deno.makeTempDir({ prefix: "astral-" });
   await Deno.writeTextFile(`${folder}/index.html`, "<h1>Astral</h1>");
@@ -231,18 +258,161 @@ Deno.test("closing Astral keeps what was being written, and does not wait for it
     updated: 1,
     pinned: 0,
   });
-  const request = { model: "astral-lupus", messages: says("forever"), stream: true };
+  const request = {
+    model: "astral-lupus",
+    messages: says(what),
+    stream: true,
+    astral: { space: talk, artifacts: true },
+  };
+  prepare(astral, talk);
   const r = await send("POST", "/app/answers", { talk, id, parent, at: 2, request });
   await new Promise((resolve) => setTimeout(resolve, 200));
   astral.closing.abort();
-  await until(() => fake.stopped > 0 && !astral.scheduler.status().busy);
+  // Without a page open, this is all that the program waits for before it ends.
+  assertEquals(astral.leaving.length, 1);
+  await Promise.all(astral.leaving);
   const { content, extra } = store.db.prepare("select content, extra from messages where id = ?").get(
     id,
   ) as Any;
-  assertMatch(content, /^a{5,}$/);
-  assertEquals(JSON.parse(extra).end, "lost");
+  const kept = await Promise.all(
+    astral.shelf.list(talk).map((f) => Deno.readTextFile(`${folder}/files/${f.path}`)),
+  );
   await r.body!.cancel().catch(() => {});
   await fake.close();
   store.close();
   await Deno.remove(folder, { recursive: true });
+  return { content, extra: JSON.parse(extra), files: kept };
+}
+
+Deno.test("closing Astral keeps what was being written, and does not wait for it", async () => {
+  const { content, extra } = await leaving("forever");
+  assertMatch(content, /^a{5,}$/);
+  assertEquals(extra.end, "lost");
+});
+
+/** A model that is in the middle of an artifact, and goes on until it is stopped. */
+function writes(astral: ReturnType<typeof assemble>) {
+  astral.ollama.chat = async function* (_: unknown, signal: AbortSignal): Any {
+    yield { message: { content: 'Here it is.\n<artifact name="plan.md">\n# Plan\nDrain it\n' }, done: false };
+    await new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+  };
+}
+
+Deno.test("an artifact that was half written is not lost, whether or not there is where to keep it", async () => {
+  const whole = await leaving("write the plan", writes);
+  assertMatch(whole.files.join(), /# Plan\nDrain it/);
+  assertEquals(whole.extra.steps.at(-1).cut, true);
+  const full = await leaving("write the plan", (astral) => {
+    writes(astral);
+    astral.shelf.put = () => Promise.reject(new Error("No space left on device"));
+  });
+  assertEquals(full.files, []);
+  assertMatch(full.content, /Here it is\.\s+# Plan\nDrain it/);
+});
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+
+test("whoever stops answering in the middle does not keep everybody waiting", async ({ fake }) => {
+  const held = Promise.withResolvers<Response>();
+  const mute = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, () => held.promise);
+  const exa = new Exa(`http://127.0.0.1:${mute.addr.port}`, 50);
+  const error = await assertRejects(
+    () => exa.search("key", "a", 1, () => {}, new AbortController().signal),
+    ExaError,
+  );
+  assertEquals(error.kind, "unreachable");
+  held.resolve(new Response());
+  await mute.shutdown();
+
+  const ollama = new Ollama(fake.url, 10_000, 100), how = { model: "lfm3", messages: says("silent") };
+  const listen = async () => {
+    for await (const _ of ollama.chat(how as Any, new AbortController().signal)) { /* nothing arrives */ }
+  };
+  assertEquals((await assertRejects(listen, OllamaError)).kind, "unreachable");
+  assertEquals((await assertRejects(listen, OllamaError)).kind, "unreachable", "and it can be asked again");
+});
+
+test("a system that asks for a password before giving the key keeps nobody waiting", async ({ exa, store }) => {
+  let asked = 0, answer = (_: string) => {};
+  const slow = {
+    ...new FakeVault(),
+    read: () => (asked++, new Promise<string>((resolve) => answer = resolve)),
+  };
+  const web = new Web(new Exa(exa.url), slow as Any, store, undefined, 20);
+  assertEquals(await Promise.all([web.offline(), web.offline()]), ["no_key", "no_key"]);
+  assertEquals(asked, 1, "it is asked once");
+  answer("good-key-1234");
+  await until(() => web.status().then((s) => s.key) as Any);
+  assertEquals(await web.offline(), undefined);
+});
+
+test("a file that cannot be written leaves the one there was, and can be written later", async ({ astral: { shelf } }) => {
+  const space = crypto.randomUUID(),
+    text = async () => new TextDecoder().decode(await shelf.bytes(shelf.list(space)[0]));
+  await shelf.put(space, "a.md", bytes("one"));
+  const write = Deno.writeFile;
+  Deno.writeFile = async (path, all, how) => {
+    await write(path, (all as Uint8Array).slice(0, 1), how);
+    throw new Error("No space left on device");
+  };
+  await assertRejects(() => shelf.put(space, "a.md", bytes("two")), Error, "No space").finally(() =>
+    Deno.writeFile = write
+  );
+  assertEquals([shelf.list(space).length, await text()], [1, "one"]);
+  // Two at once, and one that somebody has left there by hand.
+  await Promise.all(["three", "four"].map((t) => shelf.put(space, "a.md", bytes(t))));
+  assertEquals([shelf.versions(shelf.list(space)[0]).length, await text()], [3, "four"]);
+  await Deno.writeFile(`${shelf.folder}/${space}/b.md`, bytes("stray"));
+  assertEquals((await shelf.put(space, "b.md", bytes("mine"))).replaced, false);
+  const left = [...Deno.readDirSync(`${shelf.folder}/${space}`)].map((e) => e.name).sort();
+  assertEquals(left, [".versions", "a.md", "b.md"]);
+  const kept = [...Deno.readDirSync(`${shelf.folder}/${space}/.versions`)].map((e) => e.name);
+  assertEquals(kept.filter((n) => n.endsWith("b.md")).length, 1, "what was not ours is not lost");
+  // And one that somebody has deleted by hand.
+  await Deno.remove(`${shelf.folder}/${space}/a.md`);
+  assertEquals((await shelf.put(space, "a.md", bytes("five"))).replaced, true);
+});
+
+test("what other apps send with a question does not stay for ever", async ({ astral: { shelf } }) => {
+  await shelf.add("data-1", "a.txt", bytes("a"), "user");
+  await shelf.add(crypto.randomUUID(), "b.txt", bytes("b"), "user");
+  await shelf.tidy(Date.now() - 1_000);
+  assertEquals(shelf.list("data-1").length, 1, "it has just arrived");
+  await shelf.tidy(Date.now() + 1_000);
+  assertEquals([...Deno.readDirSync(shelf.folder)].filter((e) => e.name.startsWith("data-")).length, 0);
+  assertEquals([...Deno.readDirSync(shelf.folder)].length, 1);
+});
+
+test("a piece that cannot be read does not keep the others from being found", async ({ astral: { vault, clerk, ollama } }) => {
+  const embed = ollama.embed.bind(ollama);
+  let broken = false;
+  ollama.embed = (model, input, ...how) => {
+    if (broken || input.some((t) => t.includes("poison"))) {
+      return Promise.reject(new OllamaError("failed", "NaN"));
+    }
+    return embed(model, input, ...how);
+  };
+  const bad = await vault.add("bad.md", bytes("# Bad\n\nThis is poison.\n"));
+  const good = await vault.add("good.md", bytes("# Boiler\n\nIt needs 1.5 bar.\n"));
+  broken = true;
+  await clerk.work();
+  assertEquals(
+    [bad, good].map((i) => vault.progress(i).blind),
+    [1, 1],
+    "if it can do none, it is not their fault",
+  );
+  broken = false;
+  await clerk.work();
+  assertEquals([bad, good].map((i) => vault.progress(i).blind), [0, 0]);
+  assertEquals(await vault.near("what does the boiler need?"), ["good.md"]);
+});
+
+test("whoever waits for somebody to look at a document does not look at it again", async ({ astral: { vault, figures } }) => {
+  const { id } = await vault.add("manual.pdf", manual());
+  await Promise.all([1, 2, 3, 4].map(() => figures.look(id, [1, 2, 3, 4])));
+  const once = figures.db.prepare("select count(*) as n from figures").get()!.n;
+  await figures.look(id, [1, 2, 3, 4]);
+  const places =
+    figures.db.prepare("select count(*) as n from (select distinct page, x, y from figures)").get()!.n;
+  assertEquals([once, figures.db.prepare("select count(*) as n from figures").get()!.n], [places, places]);
 });

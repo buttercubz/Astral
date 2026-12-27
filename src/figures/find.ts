@@ -50,7 +50,7 @@ const APART = 18;
 const LEAST = { side: 42, area: 3_600 };
 /** The most of a page: they are in the order in which they are read. */
 const MOST = 8;
-const LABEL = 140, TITLE = 90;
+const LABEL = 140, TITLE = 120;
 
 const apply = ([a, b, c, d, e, f]: Matrix, x: number, y: number) =>
   [a * x + c * y + e, b * x + d * y + f] as const;
@@ -296,6 +296,33 @@ const tidy = (words: Words[]) =>
     Math.abs(a.rect[1] - b.rect[1]) > 4 ? a.rect[1] - b.rect[1] : a.rect[0] - b.rect[0]
   )
     .map((w) => w.text).join(" ").replace(/\s+/g, " ").trim();
+/** A word that was divided at the end of a line. */
+const whole = (text: string) => text.replace(/(\p{Ll})- (?=\p{Ll})/gu, "$1");
+
+/** How a sentence begins. In the languages without capitals it cannot be told, and one line is enough. */
+const BEGINS = /^(?:[^\p{Ll}]|\p{Ll}[.)](?:\s|$))/u;
+/** "2. Loosen the nut", or "b) Turn it". */
+export const isStep = (text: string) => /^(?:\d{1,2}|\p{L})[.)]\s+\S/u.test(text);
+/** The lines of a step that are read back at most. */
+const STEP = 5;
+/**
+ * The last title or step of some words. The end of a step says nothing by itself, like "nut 2": the picture of the cover of
+ * the chain went with how to align the wheel. So it is read from where it begins.
+ */
+function lastSaid(words: Words[]): string {
+  const said: string[] = [];
+  let left = words, top = Infinity;
+  while (left.length && said.length < STEP) {
+    const next = left.reduce((a, b) => b.rect[3] > a.rect[3] ? b : a);
+    if (said.length && top - next.rect[3] > high(next.rect)) break; // it is another paragraph
+    const own = left.filter((w) => Math.abs(w.rect[1] - next.rect[1]) < 4);
+    said.unshift(tidy(own));
+    if (BEGINS.test(said[0])) break;
+    top = Math.min(...own.map((w) => w.rect[1]));
+    left = left.filter((w) => !own.includes(w) && w.rect[3] <= top + 2);
+  }
+  return whole(said.join(" "));
+}
 
 /**
  * To know which one it is. In a manual the title is above and the steps beside it, and what is right under it may be
@@ -310,12 +337,14 @@ function sayingOf(rect: Rect, words: Words[]): Pick<Figure, "title" | "label"> {
     const best = all.toSorted((a, b) => first(a) - first(b))[0];
     return tidy(best ? all.filter((w) => Math.abs(w.rect[1] - best.rect[1]) < 4) : []);
   };
-  const above = line(across.filter((w) => w.rect[3] <= y0 + 2 && w.rect[3] > y0 - 160), (w) => -w.rect[3]);
+  const above = lastSaid(across.filter((w) => w.rect[3] <= y0 + 2 && w.rect[3] > y0 - 160));
   const below = line(across.filter((w) => w.rect[1] >= y1 - 2 && w.rect[1] < y1 + 30), (w) => w.rect[1]);
   const rows = others.filter((w) => w.rect[1] < y1 && w.rect[3] > y0);
   const right = rows.filter((w) => w.rect[0] >= x1 - 2), left = rows.filter((w) => w.rect[2] <= x0 + 2);
-  const beside = tidy(right.length ? right : left);
+  const beside = whole(tidy(right.length ? right : left));
   const own = tidy(inside.filter((w) => w.text.length > 2));
+  // It is of the step it is under, and what is beside it is the other column of the page, which is about something else.
+  if (isStep(above)) return { title: cut(above, TITLE), label: own && `in it: ${cut(own, 60)}` };
   const said = [
     beside && `beside it: ${cut(beside, LABEL)}`,
     own && `in it: ${cut(own, 60)}`,

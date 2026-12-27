@@ -48,6 +48,8 @@ export interface Astral {
   clerk: Clerk;
   /** Astral is being closed: whoever is answering stops. */
   closing: AbortController;
+  /** What has to be kept before going. */
+  leaving: Promise<unknown>[];
 }
 
 export interface Folders {
@@ -97,6 +99,7 @@ export function assemble(
   vault.crowded = () => scheduler.held.length > 0;
   return {
     closing: new AbortController(),
+    leaving: [],
     family,
     ollama,
     store,

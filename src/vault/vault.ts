@@ -287,8 +287,8 @@ export class Vault {
         count(*) filter (where state = 'failed') as failed from vault_parts where item = ?
     `).get(item.id) as { looked: number; waiting: number; failed: number };
     const { pieces, blind } = this.db.prepare(
-      "select count(*) as pieces, count(*) filter (where vector is null) as blind from vault_pieces where item = ?",
-    ).get(item.id) as { pieces: number; blind: number };
+      "select count(*) as pieces, count(*) filter (where vector is null and id not in (select value from json_each(?))) as blind from vault_pieces where item = ?",
+    ).get(this.#setAside(), item.id) as { pieces: number; blind: number };
     return { looked, waiting, failed, pieces, blind: this.meaning ? blind : 0 };
   }
 
@@ -332,29 +332,52 @@ export class Vault {
   describe = (id: string, about: string) =>
     this.db.prepare("update vault set about = ? where id = ?").run(about, id);
 
+  /** The pieces that Ollama does not know how to read, until Astral is opened again. */
+  #aside = new Set<number>();
+  #setAside = () => JSON.stringify([...this.#aside]);
+
   /** Gives their vector to some of the pieces that do not have it. Says whether there are more. */
   async index(most = 16): Promise<boolean> {
     const blind = this.db.prepare(`
       select p.id, p.title, p.text, v.name from vault_pieces p join vault v on v.id = p.item
-      where p.vector is null order by v.at desc, p.id limit ?
-    `).all(most) as { id: number; title: string; text: string; name: string }[];
+      where p.vector is null and p.id not in (select value from json_each(?)) order by v.at desc, p.id limit ?
+    `).all(this.#setAside(), most) as { id: number; title: string; text: string; name: string }[];
     if (!blind.length) return false;
-    const vectors = await this.#embed(
-      blind.map((p) => `title: ${[p.name, p.title].filter(Boolean).join(" > ")} | text: ${p.text}`),
-      "1m",
-      5 * 60_000,
+    const texts = blind.map((p) =>
+      `title: ${[p.name, p.title].filter(Boolean).join(" > ")} | text: ${p.text}`
     );
+    const vectors: (number[] | undefined)[] | null = await this.#embed(texts, "1m", 5 * 60_000) ??
+      await this.#oneByOne(texts);
     if (!vectors) return false;
     const save = this.db.prepare("update vault_pieces set vector = ? where id = ?");
     together(this.db, () => {
-      blind.forEach(({ id }, i) => save.run(new Uint8Array(Float32Array.from(vectors[i]).buffer), id));
+      blind.forEach(({ id }, i) => {
+        if (vectors[i]) save.run(new Uint8Array(Float32Array.from(vectors[i]).buffer), id);
+        else this.#aside.add(id);
+      });
     });
     this.#vectors = undefined;
     return blind.length === most;
   }
 
+  /** Something in one of them may be the reason, and then all the others would wait behind it for ever. */
+  async #oneByOne(texts: string[]): Promise<(number[] | undefined)[] | null> {
+    // If it cannot do this one either, it is not because of them.
+    if (!this.#refused || !await this.#embed(["title: none | text: hello"], "1m", 60_000)) return null;
+    const all: (number[] | undefined)[] = [];
+    for (const text of texts) {
+      const [vector] = await this.#embed([text], "1m", 60_000) ?? [];
+      if (!vector && !this.#refused) return null; // it has gone meanwhile
+      all.push(vector);
+    }
+    return all;
+  }
+
+  /** Whether the last time it answered that it could not, instead of not being there. */
+  #refused = false;
   /** Null if there is nobody to do it. It does not use the graphics card, so nobody has to leave to make room for it. */
   async #embed(input: string[], keep: string, patienceMs: number): Promise<number[][] | null> {
+    this.#refused = false;
     if (this.crowded()) return null;
     try {
       const vectors = await this.ollama.embed(this.embeds.ollama, input, keep, patienceMs);
@@ -363,6 +386,7 @@ export class Vault {
     } catch (error) {
       if (!(error instanceof OllamaError)) throw error;
       if (error.kind === "missing") this.meaning = false;
+      this.#refused = error.kind === "failed" || error.kind === "rejected";
       return null;
     }
   }
@@ -456,9 +480,11 @@ export class Vault {
     const about = this.db.prepare(
       "select v.id, v.name, p.place, p.title, p.text from vault_pieces p join vault v on v.id = p.item where p.id = ?",
     );
-    return [...chosen].map(([id, near]) => {
-      const { title, ...found } = about.get(id) as { title: string } & Omit<Found, "near">;
-      return { ...found, text: title ? `${title}\n${found.text}` : found.text, near };
+    return [...chosen].flatMap(([id, near]) => {
+      const piece = about.get(id) as { title: string } & Omit<Found, "near"> | undefined;
+      if (!piece) return []; // its document has been deleted meanwhile
+      const { title, ...found } = piece;
+      return [{ ...found, text: title ? `${title}\n${found.text}` : found.text, near }];
     });
   }
 
@@ -471,7 +497,7 @@ export class Vault {
     const name = this.db.prepare(
       "select v.name from vault_pieces p join vault v on v.id = p.item where p.id = ?",
     );
-    return [...new Set(near.map(([id]) => name.get(id)!.name as string))];
+    return [...new Set(near.flatMap(([id]) => name.get(id)?.name as string ?? []))];
   }
 
   /** What is beside it in the same page or under the same title, up to so many letters: first what comes after. */

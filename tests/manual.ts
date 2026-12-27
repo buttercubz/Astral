@@ -10,7 +10,7 @@ const drawing = Array.from({ length: 40 }, (_, i) => {
   return `${x} ${y} m ${x + 10} ${y + 25} ${x + 20} ${y - 5} ${x + 30} ${y + 20} c S`;
 });
 
-const PAGES = [
+const MANUAL = [
   [
     "0.6 g 0 770 600 30 re f 0 g", // the band at the top
     text(50, 700, "7.1 Reset of the service light", 14),
@@ -42,7 +42,16 @@ const PAGES = [
   ],
 ];
 
-export function manual(): Uint8Array<ArrayBuffer> {
+/** A step that takes two lines, and right under it the picture of it. */
+export const STEPS = [[
+  text(50, 760, "PERIODIC MAINTENANCE"),
+  text(50, 700, "1. Remove the cover of the chain tensioner and then loosen the axle"),
+  text(50, 688, "nut 2."),
+  photo(50, 520, 200, 150),
+  text(50, 500, "2. Adjust the slack."),
+]];
+
+export function manual(PAGES = MANUAL): Uint8Array<ArrayBuffer> {
   const objects: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     `<< /Type /Pages /Count ${PAGES.length} /Kids [${PAGES.map((_, i) => `${5 + 2 * i} 0 R`).join(" ")}] >>`,

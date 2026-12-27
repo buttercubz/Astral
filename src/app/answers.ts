@@ -123,9 +123,14 @@ export class Answers {
     );
   }
 
-  /** Astral is being closed. What there is so far is kept, as what it is: an answer that was never finished. */
-  close() {
-    for (const live of this.#live.values()) live.stop.abort(CLOSING);
+  /**
+   * Astral is being closed. What there is so far is kept, as what it is: an answer that was never finished. It is over when
+   * all of it has been kept.
+   */
+  async close() {
+    const all = [...this.#live.values()];
+    for (const live of all) live.stop.abort(CLOSING);
+    await Promise.all(all.map((l) => l.done));
   }
 
   /** The conversation may have just been deleted, or Astral may be closing. The answer goes on for whoever reads it. */
@@ -136,7 +141,8 @@ export class Answers {
   }
 
   /** They have stopped it in the middle of an artifact. What there is of it can still be read, and gone on with. */
-  async #leave({ talk, partly, message: { extra } }: Live) {
+  async #leave({ talk, partly, message }: Live) {
+    const { extra } = message;
     const { writing } = extra as { writing?: Unfinished };
     delete extra.writing;
     if (!writing?.text.trim() || partly) return;
@@ -154,7 +160,10 @@ export class Answers {
         cut: true,
       };
       extra.steps = [...extra.steps as unknown[] ?? [], step];
-    } catch { /* the conversation has just been deleted, with its folder */ }
+    } catch {
+      // The conversation may have just been deleted, and then nobody will see it. If it is the disk, at least it can be read.
+      message.content = `${message.content.slice(0, at)}\n\n${text}\n\n${message.content.slice(at)}`.trim();
+    }
   }
 
   async #write(live: Live, start: (signal: AbortSignal) => Promise<AsyncGenerator<Piece>>) {

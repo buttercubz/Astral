@@ -1,9 +1,9 @@
 /** Searching the vault, and reading what is in it. */
 
-import { asksIn, subjectOf } from "../vault/asks.ts";
+import { asksIn, says, subjectOf } from "../vault/asks.ts";
 import { told } from "../vault/named.ts";
 import { type Figures, REMINDER, tellFigures } from "../figures/figures.ts";
-import { lookIn } from "../vault/look.ts";
+import { lookIn, tell } from "../vault/look.ts";
 import { type Library, placeOf, type Vault } from "../vault/vault.ts";
 import type { Tool } from "./tool.ts";
 
@@ -55,14 +55,15 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
         // things in the same search, each one of those.
         const titles = vault.list().map((i) => i.name), theirs = desk.asks.splice(0);
         const own = theirs.length ? theirs : asksIn(query), about = theirs.length ? desk.about ?? "" : query;
-        const subject = subjectOf(about, titles) || subjectOf(desk.about ?? "", titles);
-        const things = own.map((ask) => subject ? `${subject}: ${ask}` : ask);
-        const found = await lookIn(
-          vault,
-          things.length ? things : [query],
-          given,
-          things.length ? MOST : USUAL,
-        );
+        // The model asks "which oil does it take?", and by itself that is of any of them. A word in common, like "motor",
+        // does not say of which one.
+        const { named } = tell([about], titles), itself = titles.some(named);
+        const subject = itself ? subjectOf(about, titles) : subjectOf(`${desk.about ?? ""} ${about}`, titles);
+        const whole = (ask: string) => subject ? `${subject}: ${ask}` : ask;
+        const things = own.length
+          ? own.filter((ask) => !subject || says(ask, subject)).map(whole)
+          : [itself ? query : whole(query)];
+        const found = await lookIn(vault, things.length ? things : [query], given, own.length ? MOST : USUAL);
         // It has chosen a document, and it may be the wrong one: it would say that it is not in any.
         // And if nothing is near enough, the nearest: the model tells whether it is of any use.
         const chosen = document || !found.length
@@ -113,7 +114,8 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
           text: [`${item.name}`, text + shown, more].filter(Boolean).join("\n\n"),
           vouched: true,
           target: item.name,
-          found: [{ id: item.id, name: item.name, place: minutes ? from * 60 : from }],
+          // From the beginning is the first page, and there is none before it.
+          found: [{ id: item.id, name: item.name, place: minutes ? from * 60 : from || 1 }],
         };
       },
     },

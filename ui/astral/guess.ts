@@ -1,5 +1,6 @@
 /** Understanding, from how a message begins, that it does not ask for words. */
 
+import { isWritten } from "../../src/artifacts/asks.ts";
 import type { Make } from "./api.ts";
 
 // JavaScript's own word limits do not know accents.
@@ -45,7 +46,8 @@ export function guess(text: string, withPicture: boolean): Make | null {
   if (withPicture) return changes.test(text) ? "edit" : null;
   if (films.test(text)) return null; // Astral makes none, and a model has to say it: painting it would be wrong
   if (speaks.test(text)) return "audio";
-  return draws.test(text) || pictures.test(text) ? "image" : null;
+  // "Draw me a diagram" is for whoever writes it: a painter cannot write the names of the parts.
+  return (draws.test(text) || pictures.test(text)) && !isWritten(text) ? "image" : null;
 }
 
 /** Whether it says that it has to look on the internet. Asking how to do it is not asking for it. */

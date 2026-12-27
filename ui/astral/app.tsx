@@ -11,7 +11,15 @@ import {
   Sun,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ContextMeter } from "@/components/agents/context-meter.tsx";
 import { type CommandItem, CommandPalette } from "@/components/motion/command-palette.tsx";
 import { DeleteButton } from "@/components/motion/delete-button.tsx";
@@ -20,11 +28,13 @@ import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@/
 import { LocaleProvider } from "@/lib/i18n.tsx";
 import { SoundProvider } from "@/lib/sound.tsx";
 import { cn } from "@/lib/utils.ts";
+import { Boundary } from "./boundary.tsx";
 import { type Figure, figureOf, type Talk, toneOf } from "./api.ts";
 import { Advanced } from "./advanced.tsx";
 import { Composer } from "./composer.tsx";
 import { Conversation } from "./conversation.tsx";
 import { desk, path } from "./desk.ts";
+import { Divider, useShare } from "./divider.tsx";
 import { ModelDock } from "./dock.tsx";
 import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
@@ -78,7 +88,9 @@ export function App() {
       <LocaleProvider locale={language} messages={pieces}>
         <SoundProvider enabled={settings.sound !== false} volume={.4}>
           <Sounds />
-          <Page />
+          <Boundary className="mx-auto mt-24 max-w-xl">
+            <Page />
+          </Boundary>
         </SoundProvider>
       </LocaleProvider>
     </SayContext.Provider>
@@ -162,6 +174,7 @@ function Page() {
   const [hidden, setHidden] = useState(() => localStorage.getItem("astral-side") === "hidden");
   /** Only the menu slides. If the columns did it with the artifact too, the whole conversation would move meanwhile. */
   const [sliding, setSliding] = useState(false);
+  const [share, setShare] = useShare();
   const [stage, room] = useRoom();
   const shown = useShown();
   const unseen = NAMES.filter((name) => !shown.includes(`astral-${name}`));
@@ -321,9 +334,10 @@ function Page() {
           hidden ? "md:grid-cols-[0rem_minmax(0,1fr)_0fr]" : "md:grid-cols-[17rem_minmax(0,1fr)_0fr]",
           beside &&
             (hidden
-              ? "lg:grid-cols-[0rem_minmax(0,1fr)_minmax(0,1.15fr)]"
-              : "lg:grid-cols-[17rem_minmax(0,1fr)_minmax(0,1.15fr)]"),
+              ? "lg:grid-cols-[0rem_minmax(0,1fr)_clamp(320px,calc(100%*var(--beside)),calc(100%-420px))]"
+              : "lg:grid-cols-[17rem_minmax(0,1fr)_clamp(320px,calc((100%-17rem)*var(--beside)),calc(100%-17rem-420px))]"),
         )}
+        style={{ "--beside": share } as CSSProperties}
       >
         <div className="max-md:absolute md:min-w-0">
           <button
@@ -446,33 +460,42 @@ function Page() {
           )}
         </main>
         {beside && (
-          <div className="min-w-0 max-lg:fixed max-lg:inset-0 max-lg:z-40">
+          <div className="relative min-w-0 max-lg:fixed max-lg:inset-0 max-lg:z-40">
+            <Divider share={share} onChange={setShare} />
             <OpenDocument value={setPage}>
-              <ArtifactPanel key={open} view={beside} />
+              <Boundary of={beside} className="h-full bg-background">
+                <ArtifactPanel key={open} view={beside} />
+              </Boundary>
             </OpenDocument>
           </div>
         )}
       </div>
 
       <Kept />
-      {vault && (
-        <Vault
-          onClose={() => setVault(false)}
-          onNeed={() => {
-            setVault(false);
-            need("vault");
-          }}
-        />
-      )}
-      {artifacts && <Artifacts onClose={() => setArtifacts(false)} />}
+      <Boundary of={vault} instead={null} onFail={() => setVault(false)}>
+        {vault && (
+          <Vault
+            onClose={() => setVault(false)}
+            onNeed={() => {
+              setVault(false);
+              need("vault");
+            }}
+          />
+        )}
+      </Boundary>
+      <Boundary of={artifacts} instead={null} onFail={() => setArtifacts(false)}>
+        {artifacts && <Artifacts onClose={() => setArtifacts(false)} />}
+      </Boundary>
       {page && (
-        <Viewer
-          id={page.source}
-          name={page.name}
-          place={page.page}
-          mark={page}
-          onClose={() => setPage(null)}
-        />
+        <Boundary of={page} instead={null} onFail={() => setPage(null)}>
+          <Viewer
+            id={page.source}
+            name={page.name}
+            place={page.page}
+            mark={page}
+            onClose={() => setPage(null)}
+          />
+        </Boundary>
       )}
       <AnimatePresence>
         {voice && <Voice model={choice.model} onClose={() => setVoice(false)} onNeed={() => need("voice")} />}

@@ -44,3 +44,16 @@ export function mend(given: string): string {
     return which < 0 ? all : `${around[which][0]}${quoted(texts[which])}${around[which][1]}`;
   });
 }
+
+/**
+ * The pictures of the documents, as they have to be written: ![what it shows](figure:123456). Some write more than the
+ * number, or leave out a part of it, and the user would see signs instead of the picture. While it is being written, the
+ * last one may not have arrived whole.
+ */
+export const mendFigures = (text: string, live = false) =>
+  (live ? text.replace(/!(?:\[[^\]\n]*(?:\](?:\([^)\n]*)?)?)?$/, "") : text)
+    .replace(/!\[([^\]\n]*?)[ \t]*\(?figure:[ \t]*(\d{6})\)?[ \t]*\](?!\()/g, "![$1](figure:$2)")
+    .replace(/(!\[[^\]\n]*\]\()\s*<?figure:\s*(\d{6})(?!\))(?:[^()\n]|\([^()\n]*\))*\)/g, "$1figure:$2)")
+    .replace(/(?<![\]\p{L}])\(figure:\s*(\d{6})\)/gu, "![](figure:$1)")
+    // The full stop of the sentence it was in would be left alone under it.
+    .replace(/(\]\(figure:\d{6}\))[ \t]*[.,;:](?=\s|$)/g, "$1");

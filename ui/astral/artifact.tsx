@@ -160,6 +160,11 @@ export function ArtifactPanel({ view }: { view: View }) {
     setPoints(false);
     setPicked(null);
   };
+  const holds = editing !== null && editing !== there?.text;
+  useEffect(() => {
+    desk.holds = holds;
+    return () => void (desk.holds = false);
+  }, [holds]);
   const change = async (wish: string) => {
     const pointing = { ...picked!, file: id!, name, last: at === there!.versions.length - 1 };
     try {
@@ -700,8 +705,8 @@ function Running({ artifact: { file, title, talk, wants }, points, onPick, onKee
     if (data) api.keepData(file.id, data, leaving).catch(() => leaving || desk.complain());
   };
   const keep = (data: Record<string, string>) => {
-    clearTimeout(waiting.current?.timer);
-    waiting.current = { data, timer: setTimeout(flush, KEEP_MS) };
+    // One that never stops writing is kept now and then too.
+    waiting.current = { data, timer: waiting.current?.timer ?? setTimeout(flush, KEEP_MS) };
     onKeep(Object.keys(data).length > 0);
   };
   useEffect(() => {
@@ -709,7 +714,7 @@ function Running({ artifact: { file, title, talk, wants }, points, onPick, onKee
     addEventListener("pagehide", leave);
     return () => {
       removeEventListener("pagehide", leave);
-      leave();
+      flush();
     };
   }, []);
 

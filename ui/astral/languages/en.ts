@@ -579,6 +579,7 @@ export const en = {
   artifactDrawing: "Drawing",
   artifactTable: "Table",
   artifactSee: "Preview",
+  artifactWidth: "Width of the panel: drag it, or double-click to put it back",
   artifactAsPage: "As a page, with its pictures (.html)",
   artifactAsText: "As it is written (.{kind})",
   artifactPictures: "Preparing the pictures…",

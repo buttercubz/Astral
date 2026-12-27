@@ -44,13 +44,26 @@ const BY_SIGNS =
 const NAMED =
   /(?<!\p{L})(?:(?:en|como) un (?:documento|art[ei]facto?)|(?:in|as) an? (?:document|artifact)|dans un document|em um documento|in einem dokument|в документе|במסמך|في مستند)(?!\p{L})|文档里|文書で/iu;
 
+/** The same in any language. */
+const TABLE = "csvs?|spreadsheets?|hojas? de c[aá]lculo";
 const asked = BY_WORDS.map(([verbs, things]) =>
   // A word or two may come before: "una pequeña guía", "an illustrated guide".
   new RegExp(
-    `(?<!\\p{L})(?:${verbs})\\s+(?:\\p{L}{1,4}\\s+){0,2}(?:\\p{L}+\\s+)?(?:${things})(?!\\p{L})`,
+    `(?<!\\p{L})(?:${verbs})\\s+(?:\\p{L}{1,4}\\s+){0,2}(?:\\p{L}+\\s+)?(?:${things}|${TABLE})(?!\\p{L})`,
     "iu",
   )
 );
 
 export const asksForArtifact = (text: string): boolean =>
   text.length < 4_000 && (NAMED.test(text) || BY_SIGNS.test(text) || asked.some((r) => r.test(text)));
+
+/** Of all that, what somebody is going to press: it is a program, and whether it is well written is not seen by looking. */
+const WORKS =
+  /(?<!\p{L})(?:web|pages?|websites?|p[aá]ginas?|sites?|seiten?|webseiten?|calcul(?:ators?|adoras?|atrices?)|rechner|games?|juegos?|jeux?|jogos?|spiele?|tools?|herramientas?|outils?|ferramentas?|werkzeuge?|apps?|aplicaci[oó]n|aplicativos?|dashboards?|страниц\p{L}*|сайт\p{L}*|калькулятор\p{L}*|игр\p{L}*|инструмент\p{L}*)(?!\p{L})|网页|网站|计算器|游戏|工具|ページ|サイト|計算機|電卓|ゲーム|ツール|पेज|वेबसाइट|कैलकुलेटर|गेम|टूल|صفحة|موقع|حاسبة|لعبة|أداة|דף|אתר|מחשבון|משחק|כלי/iu;
+export const asksForProgram = (text: string): boolean =>
+  text.length < 4_000 && [BY_SIGNS, ...asked].some((r) => WORKS.test(text.match(r)?.[0] ?? ""));
+
+/** What is drawn by writing it, and no painter can: with its names, its arrows and its figures. */
+const WRITTEN =
+  /(?<!\p{L})(?:svg|mermaid|diagramas?|diagrams?|diagrammes?|diagramme?n?|esquemas?|schematics?|sch[ée]mas?|organigramas?|flow ?charts?|charts?|gr[aá]fic[oa]s?|gr[áa]ficos?|mapas? (?:mental(?:es)?|conceptual(?:es)?)|mind ?maps?|схем\p{L}*|диаграмм\p{L}*)(?!\p{L})|图表|流程图|示意图|フローチャート|図解|मानचित्र|आरेख|مخطط|תרשים/iu;
+export const isWritten = (text: string) => text.length < 2_000 && WRITTEN.test(text);

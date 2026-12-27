@@ -567,6 +567,7 @@ export const he: Strings = {
   artifactDrawing: "ציור",
   artifactTable: "טבלה",
   artifactSee: "תצוגה",
+  artifactWidth: "רוחב הלוח: גררו, או לחצו פעמיים כדי להחזיר",
   artifactAsPage: "כדף, עם התמונות שלו (.html)",
   artifactAsText: "כמו שהוא כתוב (.{kind})",
   artifactPictures: "מכין את התמונות…",

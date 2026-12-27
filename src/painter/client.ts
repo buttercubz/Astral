@@ -41,6 +41,8 @@ export interface Canvas {
 
 /** It ends the step it is in, and with the biggest pictures one takes over half a minute. */
 const UNLOADING_MS = 2 * 60_000;
+/** The slowest picture there is takes some minutes. After this it has hung, and nobody else would be answered. */
+const PAINTING_MS = 30 * 60_000;
 
 export class Painter {
   /** What it takes while it paints. It depends on the order, so whoever asks for it says it before. */
@@ -72,7 +74,11 @@ export class Painter {
   async *paint(canvas: Canvas, signal: AbortSignal): AsyncGenerator<Progress | Uint8Array<ArrayBuffer>> {
     let response: Response;
     try {
-      response = await fetch(`${this.url}/paint`, { method: "POST", body: JSON.stringify(canvas), signal });
+      response = await fetch(`${this.url}/paint`, {
+        method: "POST",
+        body: JSON.stringify(canvas),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(PAINTING_MS)]),
+      });
     } catch {
       signal.throwIfAborted();
       throw new PainterError(`${this.name} does not answer`);

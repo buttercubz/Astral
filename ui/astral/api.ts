@@ -538,7 +538,10 @@ export const api = {
     await (await ask("PUT", `/app/artifacts/${id}`, new Blob([text]))).json(),
   /** What a page wants to find the next time. With nothing, it is forgotten. */
   keepData: (id: string, data: Record<string, string>, keepalive = false) =>
-    ask("PUT", `/app/artifacts/${id}/kept`, data, { keepalive }),
+    // The browser refuses to go on with something this big once the page has gone.
+    ask("PUT", `/app/artifacts/${id}/kept`, data, {
+      keepalive: keepalive && JSON.stringify(data).length < 20_000,
+    }),
   figure: (id: number) => read<Figure>(`/app/figures/${id}`),
   /** The ones of a page of a document. */
   figures: (source: string, page: number) =>

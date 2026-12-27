@@ -296,6 +296,12 @@ Deno.test("looking something up in the vault is not difficult, and working on it
   }
   assertEquals(who("compara los dos contratos y dime cuál me conviene", "chat", 3), "astral-draco");
   assertEquals([who(torque, "code", 3), who(torque, "chat", 3, 3)], ["astral-draco", "astral-draco"]);
+  // What somebody is going to press is a program, whatever there is about it in the vault.
+  const log = "make me a page to write down what I do to my motorcycles, and that keeps it";
+  assertEquals([who(log, "files", 2), who("make me a guide of the chain", "files", 2)], [
+    "astral-draco",
+    "astral-lupus",
+  ]);
 });
 
 Deno.test("being polite is not asking for anything", () => {

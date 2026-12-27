@@ -20,9 +20,11 @@ export interface Found {
 export type Spent = (dollars: number) => void;
 
 const PATIENCE_MS = 15_000;
+/** The longest that anything it does has taken is a few seconds. After this it has hung, and a research would hang with it. */
+const SILENCE_MS = 45_000;
 
 export class Exa {
-  constructor(readonly url = "https://api.exa.ai") {}
+  constructor(readonly url = "https://api.exa.ai", readonly silenceMs = SILENCE_MS) {}
 
   async search(
     key: string,
@@ -71,7 +73,10 @@ export class Exa {
   async #ask(path: string, key: string, body: object, spent: Spent, signal: AbortSignal): Promise<Answer> {
     const response = await this.#send(path, key, body, signal);
     if (response.ok) {
-      const answer: Answer = await response.json();
+      const answer: Answer = await response.json().catch(() => {
+        signal.throwIfAborted();
+        throw new ExaError("unreachable", "Exa has stopped in the middle of an answer");
+      });
       const total = answer.costDollars?.total;
       spent(typeof total === "number" && total > 0 ? total : 0);
       return answer;
@@ -88,7 +93,7 @@ export class Exa {
         method: "POST",
         headers,
         body: JSON.stringify(body),
-        signal,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(this.silenceMs)]),
         redirect: "error",
       });
     } catch {

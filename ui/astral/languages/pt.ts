@@ -581,6 +581,7 @@ export const pt: Strings = {
   artifactDrawing: "Desenho",
   artifactTable: "Tabela",
   artifactSee: "Prévia",
+  artifactWidth: "Largura do painel: arraste, ou clique duas vezes para voltar ao normal",
   artifactAsPage: "Como página, com suas imagens (.html)",
   artifactAsText: "Como está escrito (.{kind})",
   artifactPictures: "Preparando as imagens…",

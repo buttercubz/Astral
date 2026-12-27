@@ -24,6 +24,8 @@ const CLOSE = /<\/(?:ant)?artifact\s*>/i,
   CLOSE_PART = /<\/(?:(?:ant)?artifact|part)\s*>/i,
   CLOSE_NEW = /<\/new\s*>/i,
   CLOSE_FILE = /<\/(?:(?:ant)?artifact|part|file)\s*>/i;
+/** Some close it twice, and the second one closes nothing. */
+const AGAIN = /<\/(?:(?:ant)?artifact|part)\s*>/i;
 /** The line that opens a piece of code, without its end, which is where what is inside begins. */
 const FENCE = /(?<=^|\n)[ \t]*```[^\n`]*(?=\n)/;
 const FENCED = /\n[ \t]*```[ \t]*(?=\n)/;
@@ -107,6 +109,15 @@ export class Writing {
     ) {
       this.#say(all, tag.index!);
       this.#tagged(all, tag);
+      return true;
+    }
+    const again = this.#waiting.match(AGAIN);
+    if (
+      again && !(fence && fence.index! < again.index!) &&
+      (this.#waiting[again.index! - 1] ?? this.#last) !== "`"
+    ) {
+      this.#say(all, again.index!);
+      this.#waiting = this.#waiting.slice(again[0].length);
       return true;
     }
     if (fence) {

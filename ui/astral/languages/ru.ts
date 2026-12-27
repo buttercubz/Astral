@@ -579,6 +579,7 @@ export const ru: Strings = {
   artifactDrawing: "Рисунок",
   artifactTable: "Таблица",
   artifactSee: "Просмотр",
+  artifactWidth: "Ширина панели: перетащите или дважды щёлкните, чтобы вернуть",
   artifactAsPage: "Как страница, с картинками (.html)",
   artifactAsText: "Как написано (.{kind})",
   artifactPictures: "Готовим картинки…",

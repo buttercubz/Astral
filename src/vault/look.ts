@@ -78,9 +78,15 @@ export async function lookIn(
   return [...found.values()];
 }
 
-const without = (thing: string, words: Set<string>) =>
-  thing.replace(/[\p{L}\p{M}\p{N}]+/gu, (w) => words.has(plain(w)) ? "" : w)
-    .replace(/^[\s:,.-]+/, "").replace(/\s+/g, " ").trim() || thing;
+/** Without the names, nor what they leave loose: "the valve clearance of the" is nearer to another clearance. */
+const without = (thing: string, words: Set<string>) => {
+  const left = thing.replace(/[\p{L}\p{M}\p{N}]+/gu, (w) => words.has(plain(w)) ? "" : w)
+    .replace(/^[\s:,.-]+/, "").trim().split(/\s+/);
+  const empty = (word?: string) => !!word && EMPTY.has(plain(word));
+  while (empty(left[0])) left.shift();
+  while (empty(left.at(-1))) left.pop();
+  return left.join(" ") || thing;
+};
 const wordsOf = (text: string) => new Set(plain(text).match(/[\p{L}\p{N}]+/gu));
 /** With the years in between: one of 2020-2023 is also of 2022. */
 const nameOf = (name: string) =>

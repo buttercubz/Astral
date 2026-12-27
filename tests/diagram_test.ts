@@ -1,7 +1,7 @@
 /** What is mended in the diagrams that the models write. That they are drawn can only be seen in a browser. */
 
 import { assertEquals } from "@std/assert";
-import { bare, mend } from "../ui/astral/mend.ts";
+import { bare, mend, mendFigures } from "../ui/astral/mend.ts";
 import { placesIn } from "../ui/astral/point.ts";
 
 Deno.test("the texts of a diagram go between quotes, and what is right stays as it is", () => {
@@ -41,4 +41,21 @@ Deno.test("it is known which part of the original each paragraph and each item i
     ["| a |\n|---|\n| 1 |", []],
     ["End", []],
   ]);
+});
+
+Deno.test("a picture of a document is seen, however its number is written", () => {
+  const right = "Loosen it.\n![the cover](figure:634409)\nAnd then";
+  for (
+    const said of [
+      right,
+      "Loosen it.\n![the cover figure:634409]\nAnd then",
+      "Loosen it.\n![the cover (figure:634409)]\nAnd then",
+      "Loosen it.\n![the cover](figure:634409, page 97)\nAnd then",
+      "Loosen it.\n![the cover](figure:634409).\nAnd then",
+    ]
+  ) assertEquals(mendFigures(said), right, said);
+  assertEquals(mendFigures("![figure:634409]"), "![](figure:634409)");
+  assertEquals(mendFigures("Loosen the nut. (figure:634409)"), "Loosen the nut. ![](figure:634409)");
+  assertEquals(mendFigures("[the cover](figure:634409)"), "[the cover](figure:634409)");
+  assertEquals(mendFigures("Look: ![the cov", true), "Look: ");
 });

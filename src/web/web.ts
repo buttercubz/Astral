@@ -38,17 +38,34 @@ export class Web {
   #refused = false;
   #emptyAt = -Infinity;
 
-  constructor(readonly exa: Exa, readonly vault: Vault, readonly ledger: Ledger, readonly kept?: Kept) {}
+  #reading: Promise<void> | undefined;
+
+  constructor(
+    readonly exa: Exa,
+    readonly vault: Vault,
+    readonly ledger: Ledger,
+    readonly kept?: Kept,
+    readonly patienceMs = 5_000,
+  ) {}
 
   async #read(): Promise<string | undefined> {
     if (Date.now() < this.#known) return this.#key;
+    // The system may be asking the user for a password. Meanwhile nobody else waits, and it is not asked twice.
+    this.#reading ??= this.#look().finally(() => this.#reading = undefined);
+    let timer: ReturnType<typeof setTimeout>;
+    const enough = new Promise<void>((resolve) => timer = setTimeout(resolve, this.patienceMs));
+    await Promise.race([this.#reading, enough]).finally(() => clearTimeout(timer));
+    return this.#key;
+  }
+  async #look() {
     try {
-      this.#key = await this.vault.read();
+      const key = await this.vault.read();
+      if (this.#known === Infinity) return; // meanwhile they have given another one
+      this.#key = key;
       this.#known = Infinity;
     } catch {
       this.#known = Date.now() + LOOK_AGAIN_MS; // it may be locked, or not be a Mac
     }
-    return this.#key;
   }
 
   async status(): Promise<WebStatus> {

@@ -91,7 +91,10 @@ export function artifactsApi({ shelf, figures }: Astral, library: Library) {
     if (!Object.keys(data).length) await Deno.remove(path).catch(() => {});
     else {
       await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
-      await Deno.writeTextFile(path, JSON.stringify(data));
+      // Two at once, from the window and from the browser, would leave it half written.
+      const whole = `${path}.${crypto.randomUUID()}`;
+      await Deno.writeTextFile(whole, JSON.stringify(data));
+      await Deno.rename(whole, path);
     }
     return c.body(null, 204);
   });

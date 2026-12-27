@@ -29,7 +29,8 @@ export function hitsIn(
     for (const c of letters) {
       if (c === " " && (!whole || whole.endsWith(" "))) continue;
       whole += c;
-      from.push([piece, letter]);
+      // An emoji, or a letter of a formula, takes two places in a text.
+      for (let i = 0; i < c.length; i++) from.push([piece, letter]);
     }
   };
   written.forEach(({ text, x, y }, i) => {

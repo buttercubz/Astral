@@ -562,6 +562,7 @@ export const zh: Strings = {
   artifactDrawing: "图画",
   artifactTable: "表格",
   artifactSee: "预览",
+  artifactWidth: "面板宽度：拖动调整，双击恢复",
   artifactAsPage: "存为网页，含图片 (.html)",
   artifactAsText: "保持原文 (.{kind})",
   artifactPictures: "正在准备图片……",

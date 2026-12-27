@@ -503,3 +503,13 @@
 [data-window] .astral-artifact > header {
   margin-top: 2.125rem;
 }
+
+/* While the edge between the conversation and an artifact is dragged. A page in its frame would keep the pointer. */
+[data-dragging] {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-dragging] .astral-artifact {
+  pointer-events: none;
+}

@@ -37,6 +37,7 @@ import {
   toneOf,
   type Writing,
 } from "./api.ts";
+import { Boundary } from "./boundary.tsx";
 import { told } from "./failures.ts";
 import { ArtifactCard } from "./artifact.tsx";
 import { FileCard } from "./files.tsx";
@@ -117,27 +118,29 @@ export function Conversation({ talk, onSummary, onPainter, onNeed }: {
           const go = (by: number) => desk.goTo(talk, others[turn.index + by].id);
           return m.role === "user"
             ? (
-              <Asked
-                key={m.id}
-                {...turn}
-                go={go}
-                first={i === 0}
-                last={i === branch.length - 1}
-                skipped={branch[i + 1]?.role === "user"}
-                busy={busy}
-              />
+              <Boundary key={m.id} of={m} instead={<Unseen text={m.content} />}>
+                <Asked
+                  {...turn}
+                  go={go}
+                  first={i === 0}
+                  last={i === branch.length - 1}
+                  skipped={branch[i + 1]?.role === "user"}
+                  busy={busy}
+                />
+              </Boundary>
             )
             : (
-              <Answered
-                key={m.id}
-                {...turn}
-                go={go}
-                busy={busy}
-                live={running?.message === m.id ? running : undefined}
-                onSummary={onSummary}
-                onPainter={onPainter}
-                onNeed={onNeed}
-              />
+              <Boundary key={m.id} of={m} instead={<Unseen text={m.content} />}>
+                <Answered
+                  {...turn}
+                  go={go}
+                  busy={busy}
+                  live={running?.message === m.id ? running : undefined}
+                  onSummary={onSummary}
+                  onPainter={onPainter}
+                  onNeed={onNeed}
+                />
+              </Boundary>
             );
         })}
       </MessageScroller>
@@ -318,6 +321,11 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
     </Row>
   );
 }, (a, b) => a.last === b.last && a.skipped === b.skipped && sameTurn(a, b));
+
+/** A message that cannot be drawn can be read all the same. */
+const Unseen = ({ text }: { text: string }) => (
+  <p className="my-4 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
+);
 
 /** The pages it read. If it only searched, the ones it found. */
 function sourcesOf(steps: Step[] = []): CitationItem[] {

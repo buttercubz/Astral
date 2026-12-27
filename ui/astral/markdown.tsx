@@ -8,10 +8,12 @@
 import type { Token, Tokens } from "marked";
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { CodeBlock } from "@/components/agents/code-block.tsx";
+import { Boundary } from "./boundary.tsx";
 import { DiagramIn } from "./diagram.tsx";
 import { FigureOf, isFigure } from "./figures.tsx";
 import { Formula } from "./formula.tsx";
 import { type Formulated, read } from "./math.ts";
+import { mendFigures } from "./mend.ts";
 
 /** Longer than this, reading it all again with each word is noticed. */
 const LONG = 12_000;
@@ -32,12 +34,22 @@ function useSlower(text: string, everyMs: number): string {
   return shown.current.text;
 }
 
-export const Markdown = memo(function Markdown({ text: whole, live = false }: {
+/** If it cannot be drawn, because a model goes on writing ">" for ever, at least it can be read. */
+export const Markdown = (all: { text: string; live?: boolean }) => (
+  <Boundary
+    of={all.text}
+    instead={<p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{all.text}</p>}
+  >
+    <Drawn {...all} />
+  </Boundary>
+);
+
+const Drawn = memo(function Drawn({ text: whole, live = false }: {
   text: string;
   live?: boolean;
 }) {
   const text = useSlower(whole, live && whole.length > LONG ? Math.min(400, whole.length / 200) : 0);
-  const blocks = useMemo(() => read(tidyFigures(text, live)), [text, live]);
+  const blocks = useMemo(() => read(mendFigures(text, live)), [text, live]);
   return (
     <div className="astral-text" data-live={live || undefined}>
       {blocks.map((token, i) => (
@@ -46,13 +58,6 @@ export const Markdown = memo(function Markdown({ text: whole, live = false }: {
     </div>
   );
 });
-
-/** Some write more than the number of the picture, and one that has not arrived whole would be seen as signs. */
-const tidyFigures = (text: string, live: boolean) =>
-  (live ? text.replace(/!(?:\[[^\]\n]*(?:\](?:\([^)\n]*)?)?)?$/, "") : text)
-    .replace(/(!\[[^\]\n]*\]\()\s*<?figure:\s*(\d{6})(?!\))(?:[^()\n]|\([^()\n]*\))*\)/g, "$1figure:$2)")
-    // The full stop of the sentence it was in would be left alone under it.
-    .replace(/(\]\(figure:\d{6}\))[ \t]*[.,;:](?=\s|$)/g, "$1");
 
 /** While an answer grows, only its last block changes. */
 const Block = memo(
