@@ -56,6 +56,7 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 - **The engine is Safari's.** With Chromium's, granting permission for the microphone freezes the app ([#36635](https://github.com/denoland/deno/issues/36635)).
 - **The page cannot download anything** ([#37021](https://github.com/denoland/deno/issues/37021)). It hands the file to the app, which saves it.
 - **The transparent title bar does not work in the first window**, and the page gets the mouse before the bar does: the page itself moves the window, from the top.
+- **Each key that the page does not use makes the alert sound of the Mac**: WebKit gives it back and nobody takes it. With `NSResponder` watched from inside, it was any letter while nothing was being written, and Escape always. The page takes them after everybody has seen them ([hush.ts](../src/artifacts/hush.ts)), also inside of the artifacts, where the keys of a game do not reach the interface. The shortcuts with ⌘ that nobody has still make it, as in any other app.
 - **Closing a window cannot be prevented**, and the program ends with the last one. There is another window of one pixel, off the screen, that avoids this.
 - **The menu belongs to each window**, so both have it.
 - **`no-legacy-abort` only works with `deno run`.** Once compiled, as an app or an executable, Deno also reports as cut off a response that ended well, and says so in the log. Astral has already counted it as finished, so nothing happens.

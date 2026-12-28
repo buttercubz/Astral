@@ -44,7 +44,7 @@ import { standalone } from "./standalone.ts";
 import type { Strings } from "./strings.ts";
 import { rowsIn } from "./table.ts";
 import { Button, composing, Dialog, focus, IconButton, number, tongue, useDesk, useSay } from "./ui.tsx";
-import { inWindow, keep, keepBytes } from "./window.tsx";
+import { inWindow, keep, keepBytes, onMac } from "./window.tsx";
 
 type Kind = "document" | "page" | "diagram" | "drawing" | "table" | "code";
 const KINDS: Record<Kind, { icon: LucideIcon; name: keyof Strings; is: RegExp }> = {
@@ -694,7 +694,8 @@ function Running({ artifact: { file, title, talk, wants }, points, onPick, onKee
   // Only if they are pointing at something: a page cannot say by itself that they have.
   const picks = useRef(onPick);
   picks.current = (picked) => points && onPick(picked);
-  const point = () => frame.current?.contentWindow?.postMessage({ point: points }, "*");
+  const point = () =>
+    frame.current?.contentWindow?.postMessage({ point: points, quiet: inWindow && onMac }, "*");
   useEffect(point, [points]);
 
   const waiting = useRef<{ data: Record<string, string>; timer: ReturnType<typeof setTimeout> }>(undefined);

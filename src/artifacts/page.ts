@@ -5,6 +5,7 @@
  */
 
 import { REFERENCE } from "../figures/figures.ts";
+import { hush } from "./hush.ts";
 import { MARK } from "./marks.ts";
 
 /** `sandbox` is also here for whoever opens the address by itself. And the interface only lets its frames come here. */
@@ -47,6 +48,8 @@ export const DAYS = `
  *
  * A page asks the user something with `confirm` and waits, and in here nobody can wait: it is answered that no. So when
  * they say yes, what they had pressed is pressed again for them, and then it is answered that yes.
+ *
+ * In the window of the Mac, it is told to take the keys that nobody uses, so that they do not make a sound.
  *
  * It also takes away the calls between browsers, WebRTC: the policy forbids them, but Chromium does not look at it, and
  * in a frame of its own there would be another one. That is why there are none.
@@ -175,7 +178,8 @@ const HELPER = `(() => {
   window.prompt = (text, preset) => ask(text, String(preset ?? ""));
   const frame = document.createElement("div");
   frame.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #3b82f6;border-radius:6px;background:#3b82f61f;transition:all .08s";
-  let points = false;
+  let points = false, quiet = false;
+  const hush = ${hush};
   const target = (e) => e.target instanceof Element && e.target !== document.documentElement ? e.target : null;
   const show = (one) => {
     if (!one || one === document.body) return frame.remove();
@@ -186,6 +190,7 @@ const HELPER = `(() => {
   addEventListener("message", ({ source, data }) => {
     if (source !== parent || !data || typeof data.point !== "boolean") return;
     points = data.point;
+    if (data.quiet && !quiet) { quiet = true; hush(window); }
     document.documentElement.style.cursor = points ? "crosshair" : "";
     show(null);
   });

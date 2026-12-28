@@ -15,6 +15,7 @@ declare global {
 }
 
 export const inWindow = "bindings" in globalThis;
+export const onMac = /Mac/.test(navigator.userAgent);
 
 type News = { name: string } | { failed: true } | { trouble: "notSaved" | "notDeleted" };
 let tell: (news: News) => void = () => {};
