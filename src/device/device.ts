@@ -82,7 +82,7 @@ const gb = (n: number) => `${n.toFixed(1)} GB`;
 const whole = (bytes: number) => `${Math.round(bytes / 2 ** 30)} GB`;
 
 /** With the difference to UTC and not the name of the zone, which says where the user lives. */
-function time(now: Date): string {
+export function time(now: Date): string {
   const zone = -now.getTimezoneOffset() / 60;
   const day = now.toLocaleDateString("en-GB", {
     weekday: "long",

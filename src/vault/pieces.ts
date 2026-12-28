@@ -34,14 +34,15 @@ export function cut({ lines, sections }: Document, pages: boolean): Piece[] {
   };
   let code = false;
   lines.forEach((line, i) => {
-    if (sections[section]?.line === i + 1) {
+    // An empty sheet begins in the same line as the next one.
+    while (sections[section]?.line === i + 1) {
       end(i + 1);
       section++;
       [head, table] = ["", []];
     }
     // Only words: a number of page or a line of figures says nothing.
     if (pages && !head && /\p{L}{3}/u.test(line)) head = line.trim().length <= 120 ? line.trim() : " ";
-    if (/^\s*\|?\s*:?-{3,}/.test(line) && lines[i - 1]?.includes("|")) table = [lines[i - 1], line];
+    if (/^\s*(?:\|\s*)?:?-{3,}/.test(line) && lines[i - 1]?.includes("|")) table = [lines[i - 1], line];
     else if (!line.includes("|")) table = [];
     if (/^\s*```/.test(line)) code = !code;
     const [, level, title] = !code && line.match(/^(#{1,6})\s+(.+)/) || [];

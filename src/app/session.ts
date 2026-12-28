@@ -4,6 +4,8 @@
  * Any web page the user visits can try to call 127.0.0.1, so it takes three things: a cookie that only the page served
  * from here gets and other sites cannot send, an address that is really this machine (another name could be made to
  * point to it) and, to change anything, that the request comes from the page itself.
+ *
+ * If Astral is open to the network, others can write any address they like, so who calls has to be this machine too.
  */
 
 import type { Context } from "hono";
@@ -22,6 +24,8 @@ export class Session {
 
   /** The address bar says this machine, not a name that points to it. */
   isHere(c: Context): boolean {
+    const from = (c.env as { remoteAddr?: { hostname?: string } } | undefined)?.remoteAddr?.hostname;
+    if (from && !/^(?:::ffff:)?127\.|^::1$/.test(from)) return false;
     return this.#hosts.includes(c.req.header("host") ?? "");
   }
 

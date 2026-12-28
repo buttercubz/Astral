@@ -28,14 +28,17 @@ async function open({ kind, bytes, page, figures }: Order): Promise<Document | U
     const all: Document = { lines: [], sections: [], scanned: [] };
     for (const { sheet, lines } of await excel(bytes)) {
       all.sections.push({ name: sheet, line: all.lines.length + 1 });
-      all.lines.push(...lines);
+      // One by one: as arguments, a hundred thousand do not fit. An empty sheet has its line too, like an empty page.
+      for (const line of lines.length ? lines : [""]) all.lines.push(line);
     }
     return all;
   }
-  // Files from old programs are not in UTF-8.
+  // Windows saves some in UTF-16, and says so in the first two bytes. Files from old programs are not in UTF-8 either.
+  const start = bytes[0] << 8 | bytes[1];
+  const encoding = start === 0xfffe ? "utf-16le" : start === 0xfeff ? "utf-16be" : "utf-8";
   let text: string;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
   } catch {
     text = new TextDecoder("windows-1252").decode(bytes);
   }

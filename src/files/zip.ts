@@ -1,10 +1,13 @@
 /** Word and Excel files are zips with XML inside. This opens them, and reads only what is asked. */
 
 const LIMIT = 200 * 1024 * 1024;
+const BIT = 16 * 1024;
 
 export class Zip {
   #entries = new Map<string, { method: number; start: number; packed: number; size: number }>();
   #taken = 0;
+  /** The ones that were not read to the end. */
+  readonly cut = new Set<string>();
 
   constructor(readonly bytes: Uint8Array<ArrayBuffer>) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -26,7 +29,8 @@ export class Zip {
     }
   }
 
-  async text(name: string): Promise<string | undefined> {
+  /** With `part`, of one that is too big comes what fits. */
+  async text(name: string, part = false): Promise<string | undefined> {
     const entry = this.#entries.get(name);
     if (!entry) return;
     const packed = this.bytes.slice(entry.start, entry.start + entry.packed);
@@ -35,11 +39,19 @@ export class Zip {
     // The size it declares may be a lie: what counts is what comes out.
     const decoder = new TextDecoder();
     let text = "";
-    for await (
-      const chunk of new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"))
-    ) {
-      if ((this.#taken += chunk.length) > LIMIT) throw new Error("It is too big once open");
-      text += decoder.decode(chunk, { stream: true });
+    // Little by little: what goes in at once comes out at once, up to a thousand times bigger.
+    const bits = ReadableStream.from(function* () {
+      for (let at = 0; at < packed.length; at += BIT) yield packed.subarray(at, at + BIT);
+    }());
+    for await (const chunk of bits.pipeThrough(new DecompressionStream("deflate-raw"))) {
+      const room = LIMIT - this.#taken;
+      this.#taken += chunk.length;
+      text += decoder.decode(chunk.subarray(0, Math.max(0, room)), { stream: true });
+      if (chunk.length > room) {
+        if (!part) throw new Error("It is too big once open");
+        this.cut.add(name);
+        break;
+      }
     }
     return text + decoder.decode();
   }

@@ -47,7 +47,9 @@ function listIn(question: string): string[] {
 }
 
 /** None if it asks for one thing. Each one goes with the one before, which says what it is about: "and how tight?". */
-export function asksIn(question: string): string[] {
+export function asksIn(written: string): string[] {
+  // Thousands of spaces together, as in something pasted, would be tried from each one of them.
+  const question = written.replace(/\s+/g, (s) => s.includes("\n") ? "\n" : " ");
   const parts = question.split(BREAK).map((p) => p?.trim() ?? "").filter(isSomething);
   if (parts.length < 3) return listIn(question).slice(0, MOST);
   return parts.slice(0, MOST).map((part, i) => i ? `${parts[i - 1]}, ${part}` : part);

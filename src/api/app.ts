@@ -56,6 +56,13 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
   app.use(async (c, next) => {
     c.set("request", crypto.randomUUID());
     c.header("x-request-id", c.get("request"));
+    // A form that is cut short or badly written is not a failure of Astral.
+    const parse = c.req.parseBody.bind(c.req) as (options?: unknown) => Promise<never>;
+    c.req.parseBody = (options?: unknown) =>
+      parse(options).catch((error) => {
+        if (!(error instanceof TypeError)) throw error;
+        throw new ApiError(400, "invalid_form", "The body is not a valid form.");
+      });
     await next();
   });
 

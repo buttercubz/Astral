@@ -32,6 +32,7 @@ import { GUIDE as FIGURES, SHOWS } from "../figures/figures.ts";
 import type { Make } from "../painter/studio.ts";
 import { asksIn, inContext } from "../vault/asks.ts";
 import { SURE } from "../vault/vault.ts";
+import { time } from "../device/device.ts";
 import type { Spoken } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { leastOf, levelIn, thinkAt } from "./effort.ts";
@@ -462,7 +463,7 @@ async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
 /** At the end and not in the instructions, or a long conversation would have to be read again. */
 function noted(
   messages: OllamaMessage[],
-  { search, video, language, written, keeps }: Route,
+  { search, video, language, written, keeps, question }: Route,
 ): OllamaMessage[] {
   const notes = [
     written,
@@ -471,12 +472,19 @@ function noted(
     search && search !== true &&
     "[The user has asked to search the internet, but it is not possible now. Answer with what you know and say that you have not checked it.]",
     video && NO_VIDEOS[video],
+    question.length < 300 && HOURS.test(question) && `[It is ${time(new Date())} now.]`,
     language && `[Answer in ${LANGUAGES[language]}.]`,
   ].filter(Boolean);
   if (!notes.length) return messages;
   const at = messages.findLastIndex((m) => m.role === "user");
   return messages.with(at, { ...messages[at], content: [messages[at].content, ...notes].join("\n\n") });
 }
+/**
+ * It may be about the time, in the languages of the page. There is a tool that tells it, and Lupus said that it could not
+ * know it: 1 right out of 3. If it was about something else, a line more does no harm.
+ */
+const HOURS =
+  /(?<!\p{L})(?:horas?|hours?|time|heures?|uhr|uhrzeit|spät|час\p{L}*|врем\p{L}*|(?:ال)?ساعة|(?:ال)?وقت|ה?שעה|समय|बजे)(?!\p{L})|几点|幾點|时间|時間|何時/iu;
 const NO_VIDEOS = {
   picture:
     "[Astral does not make videos or animations. If that is what you are asked for, say so in one sentence and offer a picture instead, without creating it yet.]",

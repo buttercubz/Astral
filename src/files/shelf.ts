@@ -241,12 +241,16 @@ export class Shelf {
   }
 }
 
-/** A name for a file and nothing else: no folders, nothing hidden and nothing the system does not take. */
+/**
+ * A name for a file and nothing else: no folders, nothing hidden and nothing the system does not take. In Hindi, Thai or
+ * Arabic the vowels are marks, and without them it is another word.
+ */
 export function safe(name: string): string {
-  const own = name.normalize("NFC").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()+,&'-]+/gu, " ").replace(
-    /\s+/g,
-    " ",
-  )
+  const own = name.normalize("NFC").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{M}\p{N} ._()+,&'-]+/gu, " ")
+    .replace(
+      /\s+/g,
+      " ",
+    )
     .replace(/^[. ]+/, "").trim();
   const extension = own.match(/\.[\p{L}\p{N}]{1,10}$/u)?.[0] ?? "";
   return (own.slice(0, own.length - extension.length).slice(0, 100).trim() || "file") + extension;

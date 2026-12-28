@@ -28,9 +28,9 @@ const windowed = canBeWindow() && !quiet && !Deno.args.includes("--browser");
 
 // Everything is in one folder and there is nothing to configure.
 const home = Deno.env.get("ASTRAL_HOME") ?? `${userHome()}/Astral`;
-await Deno.mkdir(home, { recursive: true });
+await Deno.mkdir(home, { recursive: true }).catch(cannotStart);
 if (Deno.args[0] === "key") {
-  Deno.exit(await keys(new Store(`${home}/astral.sqlite`), Deno.args.slice(1)));
+  Deno.exit(await keys(openStore(), Deno.args.slice(1)).catch(cannotStart));
 }
 if (canBeWindow()) holdFirst(windowed);
 
@@ -44,7 +44,7 @@ if (await running()) {
   }
 } else {
   if (windowed) await wakeOllama();
-  const store = new Store(`${home}/astral.sqlite`);
+  const store = openStore();
   const { finished, close } = await serve(home, store).catch(cannotOpen);
   for (const signal of os === "windows" ? ["SIGINT"] as const : ["SIGINT", "SIGTERM"] as const) {
     Deno.addSignalListener(signal, close);
@@ -56,9 +56,25 @@ if (await running()) {
   Deno.exit(0);
 }
 
+function openStore(): Store {
+  try {
+    return new Store(`${home}/astral.sqlite`);
+  } catch (error) {
+    return cannotStart(error);
+  }
+}
+
+/** Without this it would end as if everything had gone well: what is not caught is only written down. */
+function cannotStart(error: unknown): never {
+  const reason = error instanceof Error ? error.message : String(error);
+  const why = `Astral cannot start with the folder ${home}: ${reason}`;
+  console.error(JSON.stringify({ level: "error", why }));
+  Deno.exit(1);
+}
+
 /** Another program may have the port, and it is one that many developers use. An app that does not open says nothing. */
 async function cannotOpen(error: unknown): Promise<never> {
-  if (!(error instanceof Deno.errors.AddrInUse)) throw error;
+  if (!(error instanceof Deno.errors.AddrInUse)) return cannotStart(error);
   const why = `Another program is using port ${PORT}, which Astral needs. Close it and open Astral again.`;
   console.error(JSON.stringify({ level: "error", why }));
   if (windowed) await sayTaken();

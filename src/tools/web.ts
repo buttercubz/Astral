@@ -68,10 +68,15 @@ const plain = (url: string) =>
   url.replace(/#.*$/, "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "")
     .toLowerCase();
 
-/** Written in a sentence or in Markdown, an address drags whatever comes behind it. */
+/**
+ * Written in a sentence or in Markdown, an address drags whatever comes behind it. It is only looked for where a word
+ * begins: from each of its letters, a long one without spaces would take minutes.
+ */
 export function addressesIn(text: string): string[] {
-  const found = text.match(/(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#][^\s<>"'`\\]*)?/gi) ?? [];
-  return found.flatMap((u) => [u, u.replace(/[)\].,;:!?*_|]+$/, "")]).map(plain);
+  const found = text.match(
+    /(?<![\w-])(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#][^\s<>"'`\\]*)?/gi,
+  ) ?? [];
+  return found.flatMap((u) => [u, u.replace(/(?<![)\].,;:!?*_|])[)\].,;:!?*_|]+$/, "")]).map(plain);
 }
 
 /**

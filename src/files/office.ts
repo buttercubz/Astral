@@ -29,7 +29,7 @@ export async function word(bytes: Uint8Array<ArrayBuffer>): Promise<string[]> {
       if (rows.length) {
         const row = rows.at(-1)!;
         row[row.length - 1] = [row.at(-1), text.trim()].filter(Boolean).join(" ");
-      } else lines.push(...line.split("\n"));
+      } else for (const l of line.split("\n")) lines.push(l);
       [text, prefix] = ["", ""];
     } else if (name === "tr") {
       if (!closes) rows.push([]);
@@ -39,11 +39,21 @@ export async function word(bytes: Uint8Array<ArrayBuffer>): Promise<string[]> {
   return lines;
 }
 
-/** Days since the end of 1899, which is how Excel counts. */
-const dateOf = (days: number) => {
+/** Days since the end of 1899, which is how Excel counts, up to the year 9999. What is not a date stays as it is. */
+const dateOf = (value: string, shift: number) => {
+  const days = +value + shift;
+  if (!(days >= 0 && days < 2_958_466)) return value;
   const text = new Date(Math.round((days - 25569) * 86_400_000)).toISOString();
   return days % 1 ? text.slice(0, 16).replace("T", " ") : text.slice(0, 10);
 };
+/** Some files, from old Macs, count from 1904. */
+const FROM_1904 = 1_462;
+
+/** What is read of a file, in rows and in letters. With more, the memory could run out, and that closes Astral. */
+const MOST_ROWS = 300_000, MOST_LETTERS = 50_000_000;
+/** What Excel lets in a cell. */
+const MOST_IN_CELL = 32_767;
+type Left = { rows: number; letters: number };
 
 export async function excel(bytes: Uint8Array<ArrayBuffer>): Promise<{ sheet: string; lines: string[] }[]> {
   const zip = new Zip(bytes);
@@ -55,13 +65,14 @@ export async function excel(bytes: Uint8Array<ArrayBuffer>): Promise<{ sheet: st
   if (!book || !links) throw new Error("It is not an Excel file");
 
   const shared: string[] = [];
-  let reads = false;
+  /** In Japanese a cell may also say how it is pronounced, which is not part of its text. */
+  let reads = false, spoken = false;
   for (const piece of walk(strings ?? "")) {
     if (typeof piece === "string") {
       if (reads) shared[shared.length - 1] += piece;
     } else if (piece.name === "si" && !piece.closes) shared.push("");
-    else if (piece.name === "t") reads = !piece.closes && !piece.empty;
-    else if (piece.name === "rPh" && !piece.closes) reads = false;
+    else if (piece.name === "rPh") spoken = !piece.closes && !piece.empty;
+    else if (piece.name === "t") reads = !piece.closes && !piece.empty && !spoken;
   }
 
   // A date is only a number with the format of a date.
@@ -90,18 +101,37 @@ export async function excel(bytes: Uint8Array<ArrayBuffer>): Promise<{ sheet: st
     }
   }
   const sheets: { sheet: string; lines: string[] }[] = [];
+  const left: Left = { rows: MOST_ROWS, letters: MOST_LETTERS };
+  let shift = 0;
   for (const piece of walk(book)) {
-    if (typeof piece === "string" || piece.name !== "sheet") continue;
+    if (typeof piece === "string") continue;
+    if (piece.name === "workbookPr" && /^(1|true)$/.test(piece.attributes("date1904") ?? "")) {
+      shift = FROM_1904;
+    }
+    if (piece.name !== "sheet" || piece.closes) continue;
     const target = targets.get(piece.attributes("id") ?? "") ?? "";
-    const xml = await zip.text(target.startsWith("/") ? target.slice(1) : `xl/${target}`);
-    if (xml) sheets.push({ sheet: piece.attributes("name") ?? "", lines: rowsOf(xml, shared, dates) });
+    const path = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+    const xml = await zip.text(path, true);
+    if (xml === undefined) continue;
+    const { lines, whole } = rowsOf(xml, shared, dates, shift, left);
+    if (!whole || zip.cut.has(path)) {
+      lines.push("[The rest of this sheet was left out: the file is too big for Astral to read all of it]");
+    }
+    sheets.push({ sheet: piece.attributes("name") ?? "", lines });
   }
   return sheets;
 }
 
-function rowsOf(xml: string, shared: string[], dates: boolean[]): string[] {
+function rowsOf(xml: string, shared: string[], dates: boolean[], shift: number, left: Left) {
   const lines: string[] = [];
-  let row: string[] = [], number = 0, value = "", type = "", style = 0, column = 0, reads = false;
+  let row: string[] = [],
+    number = 0,
+    value = "",
+    type = "",
+    style = 0,
+    column = 0,
+    reads = false,
+    spoken = false;
   for (const piece of walk(xml)) {
     if (typeof piece === "string") {
       if (reads) value += piece;
@@ -114,21 +144,27 @@ function rowsOf(xml: string, shared: string[], dates: boolean[]): string[] {
       const letters = attributes("r")?.match(/^[A-Z]+/)?.[0];
       column = letters ? [...letters].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1 : row.length;
     }
-    if (name === "v" || name === "t") reads = !closes && !empty;
+    if (name === "rPh") spoken = !closes && !empty;
+    if (name === "v" || name === "t") reads = !closes && !empty && !spoken;
     if (name === "c" && (closes || empty) && value !== "" && column < 1_000) {
       while (row.length < column) row.push("");
-      row[column] = type === "s"
+      const cell = type === "s"
         ? shared[+value] ?? ""
         : type === "b"
         ? value === "1" ? "TRUE" : "FALSE"
         : !type && dates[style]
-        ? dateOf(+value)
+        ? dateOf(value, shift)
         : value;
+      row[column] = cell.slice(0, MOST_IN_CELL);
       value = "";
     }
     if (name === "row" && (closes || empty) && row.some(Boolean)) {
-      lines.push(`${number} | ${row.map((c) => c.trim().replaceAll("\n", " ")).join(" | ")}`);
+      if (left.rows <= 0 || left.letters <= 0) return { lines, whole: false };
+      const line = `${number} | ${row.map((c) => c.trim().replaceAll("\n", " ")).join(" | ")}`;
+      lines.push(line);
+      left.rows--;
+      left.letters -= line.length;
     }
   }
-  return lines;
+  return { lines, whole: true };
 }

@@ -10,8 +10,11 @@ import { ApiError, unsupported } from "./errors.ts";
 const textPart = z.strictObject({ type: z.literal("text"), text: z.string() });
 const imagePart = z.strictObject({
   type: z.literal("image_url"),
-  // Images go to the model as they come, which is what `high` asks for.
-  image_url: z.strictObject({ url: z.string(), detail: z.enum(["auto", "high"]).optional() }),
+  // Images go to the model as they come, whatever the detail: `low` is only to spend less.
+  image_url: z.strictObject({
+    url: z.string(),
+    detail: z.enum(["auto", "low", "high", "original"]).nullish(),
+  }),
 });
 const filePart = z.strictObject({
   type: z.literal("file"),
@@ -26,10 +29,14 @@ const filePart = z.strictObject({
 });
 const words = z.union([z.string(), z.array(textPart).min(1)]);
 
+/** Who says it, when there are several. The models are not told. */
+const name = z.string().nullish();
+
 const message = z.discriminatedUnion("role", [
-  z.strictObject({ role: z.enum(["system", "developer"]), content: words }),
+  z.strictObject({ role: z.enum(["system", "developer"]), content: words, name }),
   z.strictObject({
     role: z.literal("user"),
+    name,
     content: z.union([
       z.string(),
       z.array(z.discriminatedUnion("type", [textPart, imagePart, filePart])).min(1),
@@ -38,19 +45,27 @@ const message = z.discriminatedUnion("role", [
   // Clients send back the message they were given, with everything it had.
   z.strictObject({
     role: z.literal("assistant"),
+    name,
     content: words.nullish(),
     reasoning: z.string().nullish(),
     refusal: z.null().optional(),
+    function_call: z.null().optional(),
+    /** The same content, already read by OpenAI's library. */
+    parsed: z.unknown().optional(),
     annotations: z.array(z.never()).nullish(),
     audio: z.null().optional(),
     tool_calls: z.array(z.strictObject({
       id: z.string(),
       type: z.literal("function"),
-      function: z.strictObject({ name: z.string(), arguments: z.string() }),
+      function: z.strictObject({
+        name: z.string(),
+        arguments: z.string(),
+        parsed_arguments: z.unknown().optional(),
+      }),
       index: z.int().optional(),
     })).nullish(),
   }),
-  z.strictObject({ role: z.literal("tool"), tool_call_id: z.string(), content: words }),
+  z.strictObject({ role: z.literal("tool"), tool_call_id: z.string(), content: words, name }),
 ]);
 
 const tool = z.strictObject({
