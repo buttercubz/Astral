@@ -119,7 +119,6 @@ export const de: Strings = {
   chooseEffort: "Denkaufwand",
   autoEffort: "Die Sterne entscheiden bei jeder Frage",
   byDefault: "Standard",
-  sameAsBefore: "Vorerst wie {level}",
   off: "Antwortet sofort, ohne nachzudenken",
   on: "Denkt vor der Antwort nach",
   low: "Denkt kurz nach",

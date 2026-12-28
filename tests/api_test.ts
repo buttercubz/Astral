@@ -70,7 +70,8 @@ test("every effort reaches the model as its own thinking", async ({ post, fake }
   };
   assertEquals(await all("astral-corvus"), [false, true, true, true, true]);
   assertEquals(await all("astral-draco"), ["low", "medium", "high", "xhigh", "xhigh"]);
-  assertEquals(await all("astral-cetus"), ["high", "xhigh", "xhigh", "xhigh", "xhigh"]);
+  assertEquals(await all("astral-cetus"), ["low", "medium", "high", "xhigh", "xhigh"]);
+  assertEquals(await think("astral-cetus"), "xhigh", "it is the one that thinks as much as it can");
   assertEquals(await think("astral-corvus"), false);
   assertEquals(await think("astral-draco", "minimal"), "low");
   assertEquals(await think("astral-draco", "xhigh"), "xhigh");

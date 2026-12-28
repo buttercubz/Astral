@@ -33,6 +33,7 @@ import type { Make } from "../painter/studio.ts";
 import { asksIn, inContext } from "../vault/asks.ts";
 import type { Spoken } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
+import { leastOf, levelIn, thinkAt } from "./effort.ts";
 import { attach, type Attached, ROOM } from "./attached.ts";
 import { facts, introduce } from "./identity.ts";
 import { type Language, LANGUAGES, speaking } from "./language.ts";
@@ -231,8 +232,12 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const wanted = request.reasoning_effort;
   const withTools = !!request.tools?.length || !!request.astral?.tools?.length;
   const usual = withTools && model.effortWithTools || model.defaultEffort;
-  const effort = make ? model.defaultEffort : inName ??
-    (wanted ? aliases[wanted] ?? wanted as Effort : auto?.effort ?? (spoken ? "low" : own.effort ?? usual));
+  const level = make ? model.defaultEffort : inName ??
+    (wanted
+      ? aliases[wanted] ?? wanted as Effort
+      : auto?.effort ?? (spoken ? model.leastEffort ?? "low" : own.effort ?? usual));
+  // What is said that was used is a level that this model has.
+  const effort = levelIn(model.efforts, level);
 
   const base = family.bases[model.base];
   const { limit: fits, sees, tools: able } = await catalog.about(base);
@@ -280,7 +285,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     ? true
     : await web.offline();
 
-  const { think } = model.efforts[effort];
+  const think = thinkAt(model, effort), least = leastOf(model);
   const small = !!model.tools;
   const keeps = artifacts && !make && !part && asksForArtifact(question);
   const written = part
@@ -298,7 +303,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const writes = request.astral ? speaking(users, speaks) : undefined;
   const passesOn = asked === AUTO && small && !!think && !make && !request.tools?.length;
   const { name: next, effort: usually } = LEVELS[2];
-  const its = wanted || inName ? effort : usually;
+  const its = wanted || inName ? level : usually;
   return {
     name,
     model,
@@ -323,9 +328,9 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     vault: inVault && picked.some((t) => t.name === "search_vault"),
     // What is hard, or is going to be kept, is thought over.
     quick: wanted || inName || own.effort || small || part || keeps || (auto?.level ?? 0) > 2 ||
-        model.efforts.low.think === think
+        least === think
       ? undefined
-      : model.efforts.low.think,
+      : least,
     video,
     question,
     about,
@@ -419,7 +424,7 @@ async function decide(
       model: sorter.ollama,
       keep_alive: scheduler.keep(sorter),
       num_ctx: limit,
-      think: sorts.efforts.low.think,
+      think: leastOf(sorts),
     };
     return choose(await sort(ollama, settings, messages, names, signal), seen);
   } finally {

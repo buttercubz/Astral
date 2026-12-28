@@ -9,6 +9,7 @@ import { ApiError } from "../api/errors.ts";
 import { type ChatRequest, parseChatRequest } from "../api/schema.ts";
 import { PAINTERS, QUALITIES } from "../../config/family.ts";
 import { AUTO } from "../router/auto.ts";
+import { levelIn, thinkAt } from "../engine/effort.ts";
 import { route } from "../engine/route.ts";
 import { type Piece, run } from "../engine/run.ts";
 import { TOOL_NAMES, WEB } from "../tools/toolbox.ts";
@@ -356,10 +357,11 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
       Object.entries(family.models).map(async ([id, m]) => {
         const base = family.bases[m.base];
         const { window, limit, sees } = await catalog.about(base);
-        const effort = m.effortWithTools ?? m.defaultEffort; // the page always gives them tools
+        // The page always gives them tools.
+        const effort = levelIn(m.efforts, m.effortWithTools ?? m.defaultEffort);
         const factory = {
           ...await sampling(base.ollama),
-          max_tokens: m.efforts[effort].think && base.thinkingTokens || family.outputTokens,
+          max_tokens: thinkAt(m, effort) && base.thinkingTokens || family.outputTokens,
           context: limit,
           effort,
           keep_minutes: base.resident ? -1 : 30,
@@ -376,7 +378,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
           factoryOllama: lineup.factoryOf(id),
           chosen: lineup.isChosen(id),
           size: m.size,
-          defaultEffort: tuning.of(id).effort ?? effort,
+          defaultEffort: levelIn(m.efforts, tuning.of(id).effort ?? effort),
           efforts,
           window,
           limit: most,

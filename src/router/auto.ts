@@ -258,7 +258,7 @@ export function choose(
   };
 
   if (DEEPLY.test(last)) {
-    return { name: "astral-cetus", effort: "medium", level: 4, why: "asked to think it through" };
+    return { name: "astral-cetus", effort: "extra", level: 4, why: "asked to think it through" };
   }
   // The level of the conversation stays as it was: a picture says nothing about it.
   // Whoever sorts has not learnt about videos: for it they are pictures.

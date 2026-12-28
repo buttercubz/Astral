@@ -31,7 +31,7 @@ const pick = (
 };
 
 Deno.test("it can be asked to take its time in any of the languages", () => {
-  const deep = "cetus medium: asked to think it through";
+  const deep = "cetus extra: asked to think it through";
   for (
     const text of [
       "Think it through: should I move?",
@@ -62,7 +62,7 @@ Deno.test("it can be asked to take its time in any of the languages", () => {
 Deno.test("what is seen in the request, without asking anybody", () => {
   assertEquals(pick(null), "lupus medium: everyday");
   assertEquals(pick(null, user("arregla:\n```ts\nx\n```")), "draco medium: code");
-  assertEquals(pick(null, user("Piénsalo a fondo: ¿me mudo?")), "cetus medium: asked to think it through");
+  assertEquals(pick(null, user("Piénsalo a fondo: ¿me mudo?")), "cetus extra: asked to think it through");
   assertEquals(pick(null, user("sí, hazlo"), 10, 3), "draco medium: same conversation");
   assertEquals(pick(null, user("hello"), 10, 0, true), "draco medium: already in memory");
   assertEquals(pick(null, user("long"), 6_001, 0, true), "lupus medium: everyday");

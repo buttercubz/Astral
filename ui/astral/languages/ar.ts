@@ -113,7 +113,6 @@ export const ar: Strings = {
   chooseEffort: "الجهد",
   autoEffort: "النجوم تقرّر مع كل سؤال",
   byDefault: "افتراضي",
-  sameAsBefore: "مثل {level} في الوقت الحالي",
   off: "يجيب فورًا دون تفكير",
   on: "يفكّر قبل أن يجيب",
   low: "يفكّر قليلًا",

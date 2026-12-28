@@ -118,7 +118,6 @@ export const fr: Strings = {
   chooseEffort: "Effort",
   autoEffort: "Les astres décident à chaque question",
   byDefault: "par défaut",
-  sameAsBefore: "Identique à {level}, pour l’instant",
   off: "Répond aussitôt, sans réflexion préalable",
   on: "Réfléchit avant de répondre",
   low: "Réfléchit un peu",

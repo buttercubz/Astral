@@ -15,6 +15,7 @@ import { type Base, type Effort, EFFORTS, type Model, type Think } from "../../c
 import { ApiError, unsupported } from "../api/errors.ts";
 import type { ChatRequest } from "../api/schema.ts";
 import type { Astral } from "../engine/astral.ts";
+import { leastOf, levelIn, thinkAt } from "../engine/effort.ts";
 import { type Language, LANGUAGES, speaking } from "../engine/language.ts";
 import type { Piece } from "../engine/run.ts";
 import type { Route } from "../engine/route.ts";
@@ -128,9 +129,14 @@ export async function study(astral: Astral, request: ChatRequest): Promise<Study
   }
   const wanted = request.reasoning_effort as Effort | null | undefined;
   // With so little to put in order, thinking it over took three minutes and said the same.
-  const usual = Array.isArray(research) && research.length <= BRIEF ? "low" : writes.model.defaultEffort;
-  const effort = inName ?? (wanted && EFFORTS.includes(wanted) ? wanted : usual);
-  const { think } = writes.model.efforts[effort];
+  const usual = Array.isArray(research) && research.length <= BRIEF
+    ? writes.model.leastEffort ?? "low"
+    : writes.model.defaultEffort;
+  const effort = levelIn(
+    writes.model.efforts,
+    inName ?? (wanted && EFFORTS.includes(wanted) ? wanted : usual),
+  );
+  const think = thinkAt(writes.model, effort);
   const chosen = Array.isArray(asked.vault) ? asked.vault : asked.libraries ?? [];
   const order: Order = {
     question,
@@ -140,9 +146,9 @@ export async function study(astral: Astral, request: ChatRequest): Promise<Study
     language: speaking(said, asked.language) ?? asked.language ?? "en",
     libraries: chosen.flatMap((l) => vault.library(l) ?? []),
     offline,
-    reader: { base: reads.base, limit: reads.limit, think: reads.model.efforts.low.think },
+    reader: { base: reads.base, limit: reads.limit, think: leastOf(reads.model) },
     best: writes.model.size === "large" && reads.base.memoryGB < LIGHT
-      ? { base: writes.base, limit: writes.limit, think: writes.model.efforts.low.think }
+      ? { base: writes.base, limit: writes.limit, think: leastOf(writes.model) }
       : undefined,
     writer: { base: writes.base, limit: writes.limit, think },
     name: writes.name,

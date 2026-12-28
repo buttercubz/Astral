@@ -69,24 +69,28 @@ export function Constellation({ name, size = 24, awake = 1, className }: {
 
 const w = points(cassiopeia, 60, 26, 5);
 
-/** From one star to five. */
-export function Effort({ level, width = 46 }: { level: number; width?: number }) {
+/** With fewer, its first stars are too close together to be anything. */
+const zigzag = [18, 6, 19, 8].map((y, i) => ({ x: 6 + i * 17, y }));
+
+/** As many stars as levels there are to choose, and the ones that are lit. All five are Cassiopeia. */
+export function Effort({ level, of = w.length, width = 46 }: { level: number; of?: number; width?: number }) {
+  const stars = of < w.length ? zigzag.slice(0, of) : w, wide = of < w.length ? stars.at(-1)!.x + 6 : 60;
   return (
-    <svg width={width} height={width * 26 / 60} viewBox="0 0 60 26" aria-hidden="true">
-      {cassiopeia.lines.map(([i, j]) => (
+    <svg width={width * wide / 60} height={width * 26 / 60} viewBox={`0 0 ${wide} 26`} aria-hidden="true">
+      {stars.slice(1).map((_, i) => (
         <line
           key={i}
-          x1={w[i].x}
-          y1={w[i].y}
-          x2={w[j].x}
-          y2={w[j].y}
-          stroke={j < level ? "var(--tone)" : "currentColor"}
-          strokeWidth={j < level ? 1.7 : 1}
-          opacity={j < level ? .75 : .3}
+          x1={stars[i].x}
+          y1={stars[i].y}
+          x2={stars[i + 1].x}
+          y2={stars[i + 1].y}
+          stroke={i + 1 < level ? "var(--tone)" : "currentColor"}
+          strokeWidth={i + 1 < level ? 1.7 : 1}
+          opacity={i + 1 < level ? .75 : .3}
           style={{ transition: "stroke .25s, opacity .25s" }}
         />
       ))}
-      {w.map((s, i) => (
+      {stars.map((s, i) => (
         <circle
           key={i}
           cx={s.x}

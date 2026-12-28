@@ -113,7 +113,6 @@ export const he: Strings = {
   chooseEffort: "מאמץ",
   autoEffort: "הכוכבים מחליטים לכל שאלה",
   byDefault: "ברירת מחדל",
-  sameAsBefore: "כמו {level}, בינתיים",
   off: "עונה מיד, בלי לחשוב",
   on: "חושב לפני שהוא עונה",
   low: "חושב מעט",

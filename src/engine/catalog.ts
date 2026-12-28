@@ -2,6 +2,7 @@
 
 import type { Base, Family } from "../../config/family.ts";
 import { type Ollama, OllamaError, type OllamaInfo } from "../ollama/client.ts";
+import { waysOf } from "./effort.ts";
 import { tokensThatFit } from "../scheduler/memory.ts";
 
 export interface About {
@@ -52,10 +53,10 @@ export class Catalog {
         found.push(`${base.ollama} needs ${base.memoryGB} GB and does not fit in this machine`);
       }
       try {
-        const { thinking } = await this.info(base.ollama);
+        const ways = waysOf(await this.info(base.ollama));
         for (const [name, model] of uses) {
           for (const [effort, { think }] of Object.entries(model.efforts)) {
-            if (!(thinking?.values ?? [false]).includes(think)) {
+            if (!(ways.length ? ways : [false]).includes(think)) {
               found.push(`${name} at ${effort}: ${base.ollama} has no '${think}' thinking`);
             }
           }

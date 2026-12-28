@@ -6,10 +6,11 @@ import { cn } from "@/lib/utils.ts";
 import {
   api,
   type Effort,
-  EFFORTS,
   type Engine,
   Failure,
   figureOf,
+  levelIn,
+  levelsOf,
   type ModelInfo,
   type Params,
   toneOf,
@@ -230,6 +231,7 @@ function Engines({ info }: { info: ModelInfo }) {
 function Fields({ info, own }: { info: ModelInfo; own: Params }) {
   const say = useSay();
   const factory = info.factory ?? {};
+  const levels = levelsOf([info], info.id);
   const set = (key: Key, value: Params[Key]) =>
     // What is as it comes is not kept: if a better value comes some day, it will be used.
     desk.tune(info.id, { [key]: JSON.stringify(value) === JSON.stringify(factory[key]) ? undefined : value });
@@ -260,16 +262,16 @@ function Fields({ info, own }: { info: ModelInfo; own: Params }) {
   return (
     <>
       <Group title={say("p_gThink")}>
-        {row(
+        {levels.length > 1 && row(
           "effort",
           <span className="relative">
             <select
               aria-label={say("p_effort")}
-              value={own.effort ?? factory.effort}
+              value={levelIn(levels, own.effort ?? factory.effort ?? "medium")}
               onChange={(e) => set("effort", e.target.value as Effort)}
               className={cn(field, "h-10 w-full appearance-none px-3 max-sm:h-11")}
             >
-              {EFFORTS.map((e) => <option key={e} value={e}>{e}</option>)}
+              {levels.map((e) => <option key={e} value={e}>{e}</option>)}
             </select>
             <ChevronDown className="pointer-events-none absolute top-1/2 end-3 size-4 -translate-y-1/2 text-muted-foreground" />
           </span>,

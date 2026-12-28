@@ -3,7 +3,16 @@
 import { useState } from "react";
 import { TextMorph } from "@/components/motion/text-morph.tsx";
 import { cn } from "@/lib/utils.ts";
-import { type Effort as Level, EFFORTS, figureOf, type ModelInfo, type Quality, toneOf } from "./api.ts";
+import {
+  type Effort as Level,
+  EFFORTS,
+  figureOf,
+  levelIn,
+  levelsOf,
+  type ModelInfo,
+  type Quality,
+  toneOf,
+} from "./api.ts";
 import { AUTO, type Choice, desk } from "./desk.ts";
 import { Constellation, Effort } from "./figure.tsx";
 import { figures } from "./stars.ts";
@@ -129,39 +138,39 @@ export function QualityPicker({ several }: {
   );
 }
 
-/** What a level does in a model. Two that do the same say so, instead of pretending. */
-function meaning(say: Say, info: ModelInfo | undefined, level: Level): string {
-  if (!info) {
-    if (level === "max") return say("sameAsBefore", { level: "extra" });
-    return say((["low", "medium", "high", "xhigh"] as const)[EFFORTS.indexOf(level)]);
+/** What a level does in a model. In Auto, only if it is the same in all of those that have it. */
+function meaning(say: Say, models: ModelInfo[], level: Level): string {
+  const [think, other] = new Set(models.filter((m) => level in m.efforts).map((m) => m.efforts[level]));
+  if (think === undefined || other !== undefined) {
+    return say((["low", "medium", "high", "xhigh", "xhigh"] as const)[EFFORTS.indexOf(level)]);
   }
-  const think = info.efforts[level];
-  const twin = EFFORTS.find((e) => info.efforts[e] === think)!;
-  if (twin !== level) return say("sameAsBefore", { level: twin });
   return say(think === true ? "on" : think === false ? "off" : think as "low" | "medium" | "high" | "xhigh");
 }
 
 /** Cassiopeia again, stretched so that each star is over its level. */
-const STARS = [15, 5, 17, 7, 13].map((y, i) => [27 + i * 54, y]);
+const HEIGHTS = [15, 5, 17, 7, 13], WIDTH = 270;
 
-/** All the levels in one line, from one star to five. */
-function Levels({ auto, chosen, info, onChoose }: {
+/** All the levels in one line, each one with its star. */
+function Levels({ auto, levels, chosen, models, onChoose }: {
   auto: boolean;
+  levels: Level[];
   chosen: string;
-  info?: ModelInfo;
+  /** Who may answer. */
+  models: ModelInfo[];
   onChoose: (level: string) => void;
 }) {
   const say = useSay();
   const [near, setNear] = useState<string | null>(null);
-  const shown = near ?? chosen, lit = EFFORTS.indexOf(shown as Level) + 1;
-  const text = shown === "auto" ? say("autoEffort") : meaning(say, info, shown as Level);
+  const shown = near ?? chosen, lit = levels.indexOf(shown as Level) + 1;
+  const stars = levels.map((_, i) => [WIDTH * (i + .5) / levels.length, HEIGHTS[i]]);
+  const text = shown === "auto" ? say("autoEffort") : meaning(say, models, shown as Level);
   const level = (name: string, className: string) => (
     <button
       key={name}
       type="button"
       role="radio"
       aria-checked={name === chosen}
-      aria-label={`${name}: ${name === "auto" ? say("autoEffort") : meaning(say, info, name as Level)}`}
+      aria-label={`${name}: ${name === "auto" ? say("autoEffort") : meaning(say, models, name as Level)}`}
       tabIndex={name === chosen ? 0 : -1}
       onClick={() => onChoose(name)}
       onPointerEnter={(e) => e.pointerType === "mouse" && setNear(name)}
@@ -178,7 +187,7 @@ function Levels({ auto, chosen, info, onChoose }: {
     <div onPointerLeave={() => setNear(null)}>
       <p className="px-2.5 pt-1.5 pb-1 text-sm text-muted-foreground" aria-hidden="true">
         {text}
-        {shown === info?.defaultEffort && `, ${say("byDefault")}`}
+        {!auto && shown === models[0]?.defaultEffort && `, ${say("byDefault")}`}
       </p>
       <div className="flex">
         {auto && (
@@ -196,15 +205,15 @@ function Levels({ auto, chosen, info, onChoose }: {
         )}
         <div className="relative min-w-0 flex-1">
           <svg
-            viewBox="0 0 270 22"
+            viewBox={`0 0 ${WIDTH} 22`}
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-2 rtl:-scale-x-100"
           >
-            {STARS.slice(1).map(([x, y], i) => (
+            {stars.slice(1).map(([x, y], i) => (
               <line
                 key={i}
-                x1={STARS[i][0]}
-                y1={STARS[i][1]}
+                x1={stars[i][0]}
+                y1={stars[i][1]}
                 x2={x}
                 y2={y}
                 stroke={i + 1 < lit ? "var(--tone)" : "currentColor"}
@@ -213,7 +222,7 @@ function Levels({ auto, chosen, info, onChoose }: {
                 className="transition-[stroke,opacity] duration-200"
               />
             ))}
-            {STARS.map(([x, y], i) => (
+            {stars.map(([x, y], i) => (
               <circle
                 key={i}
                 cx={x}
@@ -225,7 +234,7 @@ function Levels({ auto, chosen, info, onChoose }: {
               />
             ))}
           </svg>
-          <div className="flex">{EFFORTS.map((e) => level(e, "min-w-0"))}</div>
+          <div className="flex">{levels.map((e) => level(e, "min-w-0"))}</div>
         </div>
       </div>
     </div>
@@ -242,16 +251,17 @@ export function EffortPicker({ choice, alone, onChoose }: {
   const { models } = useDesk("models");
   const auto = choice.model === AUTO;
   const wide = useMedia("(min-width: 26rem)"); // on a phone, the stars alone say it
+  const levels = levelsOf(models, choice.model);
+  if (levels.length < 2) return null;
+  const chosen = choice.effort === "auto" ? "auto" : levelIn(levels, choice.effort)!;
   return (
     <Picker
-      label={`${say("chooseEffort")}: ${choice.effort}`}
+      label={`${say("chooseEffort")}: ${chosen}`}
       trigger={
         <>
-          <Effort level={EFFORTS.indexOf(choice.effort as Level) + 1} width={42} />
+          <Effort level={levels.indexOf(chosen as Level) + 1} of={levels.length} width={42} />
           {/* The model next to it can be on auto too, and two of them say nothing. */}
-          {(wide || alone) && (
-            <TextMorph>{choice.effort === "auto" ? say("effortWord") : choice.effort}</TextMorph>
-          )}
+          {(wide || alone) && <TextMorph>{chosen === "auto" ? say("effortWord") : chosen}</TextMorph>}
         </>
       }
       panelClass={auto
@@ -261,8 +271,9 @@ export function EffortPicker({ choice, alone, onChoose }: {
       {(close) => (
         <Levels
           auto={auto}
-          chosen={choice.effort}
-          info={models.find((m) => m.id === choice.model)}
+          levels={levels}
+          chosen={chosen}
+          models={auto ? models : models.filter((m) => m.id === choice.model)}
           onChoose={(level) => {
             onChoose(level);
             close();

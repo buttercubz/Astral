@@ -88,7 +88,7 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 
 **To do more:** creating audio from the chat; animating a photo; browsing pages that need clicks; creating Word, Excel and PDF files; connecting tools through MCP; exporting conversations; consulting the original text after summarizing.
 
-**To do it better:** the levels that are the same today. They depend on whether cutting the reasoning and asking for the conclusion gives good answers, and that is what `eval/cut_and_conclude.py` measures. It is written and has not been run.
+**To do it better:** more levels of effort in the models that only think or not. They depend on whether cutting the reasoning and asking for the conclusion gives good answers, and that is what `eval/cut_and_conclude.py` measures. It is written and has not been run.
 
 **To reach more people:**
 

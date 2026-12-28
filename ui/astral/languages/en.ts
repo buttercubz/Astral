@@ -116,7 +116,6 @@ export const en = {
   chooseEffort: "Effort",
   autoEffort: "The stars decide for each question",
   byDefault: "default",
-  sameAsBefore: "Same as {level}, for now",
   off: "Answers right away, without thinking",
   on: "Thinks before answering",
   low: "Thinks a little",

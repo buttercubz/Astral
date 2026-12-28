@@ -39,19 +39,24 @@ All four introduce themselves with their Astral name. The instructions that they
 
 ## Effort
 
-Five levels, relative to each model: `low`, `medium`, `high`, `extra` and `max`.
+The names are always the same: `low`, `medium`, `high`, `extra` and `max`. **Each model has only the ones that mean something in it**, and those are the ones that the interface and `/v1/models` show. Ollama says how each model can think, and [effort.ts](../src/engine/effort.ts) gives it the names:
 
-| | `low` | `medium` | `high` | `extra` and `max` | Default |
-|---|---|---|---|---|---|
-| Corvus and Lupus | without thinking | thinking | same as `medium` | same | Corvus `low`; Lupus `medium` |
-| Draco | `low` | `medium` | `high` | `xhigh` | `medium` |
-| Cetus | `high` | `xhigh` | same as `medium` | same | `medium` |
+| What the model can do | Its levels |
+|---|---|
+| Think or not, like LFM3 and Gemma 4 | `low`, without thinking, and `medium`, thinking |
+| `low`, `medium`, `high` and `xhigh`, like Muse Glimmer | `low`, `medium`, `high` and `extra` |
+| Not think, and also several depths | `low` is without thinking, and the depths take the next names |
+| Only one thing | one, and there is nothing to choose |
+
+- **If a request asks for one that the model does not have**, it gets the next one above or, if there is none, the deepest. The answer says which one was used.
+- **In Auto you can choose any that some of the four has**, and it is translated the same way for whoever answers.
+- **What each one uses by itself:** Corvus `low`; Lupus and Draco `medium`; Cetus `extra`, as much as it can. For the small things, such as looking at something quickly, they use as little as they can, and Cetus no less than `high`.
 
 Corvus goes up to `medium` when it has tools, and in the interface it always has them. Without thinking, it says that it has looked something up when it has not: it searched in 3 of 20 attempts, and when thinking, in 12 of 12.
 
 **Corvus has a cap of 4,500 tokens when it thinks** (`thinkingTokens`, in [config/family.ts](../config/family.ts)); the others, 26,000. Everything it gets right in Spanish and in facts fits in 4,000, and of the 9 answers that went over 16,000 it got none right. The cap belongs to LFM3, in any of its builds, and not to the role: if you give Corvus another model, it does not apply. What you ask for in `max_tokens` or in the settings always wins.
 
-The levels that are the same as the previous one today are waiting for techniques that have not been built: cutting the reasoning, reviewing the answer or making several attempts. `/v1/models` says so by showing the same `think`, and so does the interface.
+There used to be five in every model, and in most of them four did the same. More levels in a model that only thinks or not would need techniques that have not been built: cutting the reasoning, reviewing the answer or making several attempts.
 
 ## Auto
 
@@ -85,7 +90,7 @@ In *Settings → Advanced settings* you can use any that is installed in Ollama 
 - **With none at all**, the page says so and which command downloads one, and uses it as soon as it is there.
 - **A new model is loaded once when you choose it**, to measure how much it takes and to know that it works. Ollama does not declare how much a conversation uses: it is estimated on the high side, so the limit may be lower than it could be.
 - **If it does not fit, nothing changes**, and the error says which constellation would be left without room. Those that already had none do not count: on a small machine, you change them one by one.
-- **The levels are translated** to what the model accepts. In one that can only think or not think, `low` is without thinking and the others are thinking. If the model has no tools or no vision, they are not offered to it.
+- **The [levels](#effort) are the ones of the new model.** If the model has no tools or no vision, they are not offered to it.
 - **Corvus is always in memory only if it takes up to 4 GB** and does not take room from the large one. Otherwise it comes and goes like the others, and titles and drawings take longer to start.
 - **Auto and voice follow Lupus.** What is measured in this document applies to the models that come by default, not to others.
 - **If the chosen model is uninstalled**, at startup its place goes to the suggested one or to whichever fits best, and `/health` says so.

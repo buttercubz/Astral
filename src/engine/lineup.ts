@@ -5,20 +5,14 @@
  * with its shape, or a guess.
  */
 
-import {
-  type Base,
-  type Effort,
-  type Family,
-  type Model,
-  type Shape,
-  type Think,
-} from "../../config/family.ts";
+import { type Base, type Family, type Shape, type Think } from "../../config/family.ts";
 import { ApiError } from "../api/errors.ts";
 import { type Ollama, OllamaError, type OllamaInfo, sameModel } from "../ollama/client.ts";
 import { tokensThatFit } from "../scheduler/memory.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
 import type { Store } from "../store/store.ts";
 import { type Catalog, windowOf } from "./catalog.ts";
+import { effortsOf, waysOf } from "./effort.ts";
 
 /** The one that is always in memory has to be small, or the rest would not fit next to it. */
 const SMALL_GB = 4;
@@ -117,7 +111,7 @@ export class Lineup {
   async #present(all: Saved["chosen"]) {
     const chosen = { ...all };
     const gone: [ollama: string, id: string][] = [];
-    for (const [id, { base, values }] of Object.entries(all)) {
+    for (const [id, { base }] of Object.entries(all)) {
       let info: OllamaInfo;
       try {
         info = await this.ollama.info(base.ollama);
@@ -127,8 +121,8 @@ export class Lineup {
         gone.push([base.ollama, id]);
         continue;
       }
-      // It may have been chosen when nobody had measured one like it.
-      chosen[id] = { base: { ...base, ...shapeOf(info, this.family.shapes) }, values };
+      // It may have been chosen when nobody had measured one like it, or be another build with the same name.
+      chosen[id] = { base: { ...base, ...shapeOf(info, this.family.shapes) }, values: waysOf(info) };
     }
     return { chosen, gone };
   }
@@ -187,7 +181,7 @@ export class Lineup {
         fits: tokensThatFit(team, base) >= LEAST_TOKENS,
         sees: info.capabilities.includes("vision"),
         tools: info.capabilities.includes("tools"),
-        thinks: valuesOf(info).some((v) => v !== false),
+        thinks: waysOf(info).some((v) => v !== false),
         window: windowOf(info),
         models: Object.keys(family.models).filter((id) =>
           sameModel(family.bases[family.models[id].base].ollama, name)
@@ -230,7 +224,7 @@ export class Lineup {
       throw new ApiError(409, "cannot_chat", `${name} is not made to hold a conversation.`, "ollama");
     }
     const base = this.#known(name) ?? this.#guess(found.name, found.sizeGB, info, measured[found.name]);
-    return { base, values: valuesOf(info) };
+    return { base, values: waysOf(info) };
   }
 
   /** Loading it is the only way of knowing what it takes, and whether it works. */
@@ -286,7 +280,7 @@ export class Lineup {
     for (const [id, { base, values }] of Object.entries({ ...this.#standing, ...chosen })) {
       const key = Object.keys(bases).find((k) => sameModel(bases[k].ollama, base.ollama)) ?? base.ollama;
       bases[key] ??= structuredClone(base);
-      models[id] = { ...models[id], base: key, efforts: suited(models[id].efforts, values) };
+      models[id] = { ...models[id], base: key, efforts: effortsOf(values) };
     }
     const small = bases[models[this.family.scribe].base];
     for (const base of Object.values(bases)) base.resident = base === small && base.memoryGB <= SMALL_GB;
@@ -308,7 +302,6 @@ const printOf = (all: { name: string; sizeGB: number; print?: string }[]) =>
   all.map(({ name, sizeGB, print }) => `${name} ${print ?? sizeGB}`).sort().join("\n");
 
 const talks = (info: OllamaInfo) => info.capabilities.includes("completion");
-const valuesOf = (info: OllamaInfo): Think[] => info.thinking?.values ?? [];
 
 const numberOf = (info: OllamaInfo, key: string) => {
   const [, value] = Object.entries(info.model_info ?? {}).find(([k]) => k.endsWith(`.${key}`)) ?? [];
@@ -339,25 +332,4 @@ function guess(ollama: string, sizeGB: number, info: OllamaInfo, measured?: numb
     loadSeconds: Math.round((0.5 + sizeGB / 4) * 10) / 10,
     cache: { bytesPerToken, fixedGB: 0 },
   };
-}
-
-const LEVELS = ["low", "medium", "high", "xhigh"] as const;
-const DEPTH: Record<Effort, number> = { low: 0, medium: 1, high: 2, extra: 3, max: 3 };
-
-/** The same efforts, said in the words of another model. */
-export function suited(efforts: Model["efforts"], values: Think[]): Model["efforts"] {
-  const levels = LEVELS.filter((l) => values.includes(l));
-  const translate = (effort: Effort, think: Think): Think => {
-    if (values.includes(think)) return think;
-    if (!values.length) return false;
-    if (!levels.length) {
-      const on = think !== false && think !== "low";
-      return values.includes(on) ? on : values[0];
-    }
-    const depth = think === false ? 0 : think === true ? DEPTH[effort] : LEVELS.indexOf(think);
-    return levels[Math.min(depth, levels.length - 1)];
-  };
-  return Object.fromEntries(
-    Object.entries(efforts).map(([e, { think }]) => [e, { think: translate(e as Effort, think) }]),
-  ) as Model["efforts"];
 }

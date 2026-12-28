@@ -32,6 +32,9 @@ interface Level {
 /** What Ollama understands: off, on, or one of the model's own levels. */
 export type Think = boolean | "low" | "medium" | "high" | "xhigh";
 
+/** What each level is for a model. The ones that it does not have are not here. */
+export type Efforts = Partial<Record<Effort, { think: Think }>>;
+
 /** A real model in Ollama. All sizes are in GB; Ollama's log and the Mac show GiB, which are 7 % bigger. */
 export interface Base {
   ollama: string;
@@ -70,7 +73,10 @@ export interface Model {
   defaultEffort: Effort;
   /** The default when there are tools, if it is another. */
   effortWithTools?: Effort;
-  efforts: Record<Effort, { think: Think }>;
+  /** What it thinks at least when nobody has chosen how much. If it does not say, as little as it can. */
+  leastEffort?: Effort;
+  /** Only the levels that the real model has: see `engine/effort.ts`. */
+  efforts: Efforts;
   /** Astral's tools it can use. All of them if it does not say: small models get lost with many. */
   tools?: string[];
   /** When a long conversation is summarized, in tokens. Starting values: nobody has measured the best ones. */
@@ -218,8 +224,8 @@ export const family: Family = {
   },
 
   /*
-   * Only what the models do by themselves. Levels that need cuts, review, several attempts or escalation
-   * are equal to the one below them until phase 5, and /v1/models says so by showing the same `think`.
+   * The efforts are the ones of the suggested model, and no more: two names for the same thing were a choice that
+   * chose nothing. If it is another model, they are the ones that Ollama says it has.
    */
   models: {
     "astral-corvus": {
@@ -228,13 +234,7 @@ export const family: Family = {
       role: "the small model",
       size: "small",
       defaultEffort: "low",
-      efforts: {
-        low: { think: false },
-        medium: { think: true },
-        high: { think: true },
-        extra: { think: true },
-        max: { think: true },
-      },
+      efforts: { low: { think: false }, medium: { think: true } },
       // Without thinking it says that it has looked when it has not: it searched 3 times out of 20, and 12 of 12 thinking.
       effortWithTools: "medium",
       tools: [
@@ -255,13 +255,7 @@ export const family: Family = {
       role: "the medium model",
       size: "medium",
       defaultEffort: "medium",
-      efforts: {
-        low: { think: false },
-        medium: { think: true },
-        high: { think: true },
-        extra: { think: true },
-        max: { think: true },
-      },
+      efforts: { low: { think: false }, medium: { think: true } },
       compact: { after: 60_000, keep: 8_000 },
     },
     "astral-draco": {
@@ -275,7 +269,6 @@ export const family: Family = {
         medium: { think: "medium" },
         high: { think: "high" },
         extra: { think: "xhigh" },
-        max: { think: "xhigh" },
       },
       compact: { after: 40_000, keep: 8_000 },
     },
@@ -284,13 +277,14 @@ export const family: Family = {
       name: "Cetus",
       role: "the most powerful model",
       size: "large",
-      defaultEffort: "medium",
+      // The same model as Draco: what makes it another is that it thinks as much as it can.
+      defaultEffort: "extra",
+      leastEffort: "high",
       efforts: {
-        low: { think: "high" },
-        medium: { think: "xhigh" },
-        high: { think: "xhigh" },
+        low: { think: "low" },
+        medium: { think: "medium" },
+        high: { think: "high" },
         extra: { think: "xhigh" },
-        max: { think: "xhigh" },
       },
       compact: { after: 40_000, keep: 8_000 },
     },

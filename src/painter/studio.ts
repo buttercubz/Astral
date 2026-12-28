@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { Base, Family, PainterName, Quality } from "../../config/family.ts";
 import type { Progress } from "../tools/tool.ts";
 import type { Catalog } from "../engine/catalog.ts";
+import { leastOf } from "../engine/effort.ts";
 import { addUsage, type Usage, usageOf } from "../engine/usage.ts";
 import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
 import { type Ollama, type OllamaMessage, sameModel } from "../ollama/client.ts";
@@ -169,7 +170,7 @@ export class Studio {
       (await this.ollama.loaded()).some((m) => sameModel(m.name, baseOf(sorter).ollama));
     const who = sorter && (talked || ready) ? sorter : scribe;
     const base = baseOf(who);
-    const { think } = models[who].efforts.low;
+    const think = leastOf(models[who]);
     const last = messages.findLast((m) => m.role === "user")?.content ?? "";
     const own = last.replace(/^\[Attached file: .*\]$/gm, "").trim().slice(0, 2_000) || "?";
     const { limit } = await this.catalog.about(base);

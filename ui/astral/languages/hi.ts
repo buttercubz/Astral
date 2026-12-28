@@ -113,7 +113,6 @@ export const hi: Strings = {
   chooseEffort: "मेहनत",
   autoEffort: "हर सवाल पर सितारे तय करते हैं",
   byDefault: "डिफ़ॉल्ट",
-  sameAsBefore: "फ़िलहाल {level} जैसा ही",
   off: "बिना सोचे, तुरंत जवाब देता है",
   on: "जवाब देने से पहले सोचता है",
   low: "थोड़ा सोचता है",

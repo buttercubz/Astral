@@ -1,8 +1,8 @@
 import { assertEquals, assertMatch } from "@std/assert";
-import { family } from "../config/family.ts";
+import { EFFORTS, family } from "../config/family.ts";
 import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
-import { suited } from "../src/engine/lineup.ts";
+import { effortsOf, leastOf, levelIn, waysOf } from "../src/engine/effort.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
 import { Clerk } from "../src/vault/clerk.ts";
@@ -220,21 +220,52 @@ test("if it is not installed any more, the one it came with is back, and it is s
   );
 });
 
-Deno.test("the same efforts in other words", () => {
-  const said = (id: string, values: Any[]) =>
-    Object.values(suited(family.models[id].efforts, values)).map((e) => e.think);
-  assertEquals(said("astral-lupus", ["low", "medium", "high", "xhigh"]), [
-    "low",
-    "medium",
-    "high",
-    "xhigh",
-    "xhigh",
+Deno.test("each model has only its own levels, with the names of always", () => {
+  const said = (values: Any[]) =>
+    Object.entries(effortsOf(values)).map(([effort, how]) => `${effort}: ${how?.think}`).join(", ");
+  assertEquals(said([true, false]), "low: false, medium: true");
+  assertEquals(
+    said(["low", "medium", "high", "xhigh"]),
+    "low: low, medium: medium, high: high, extra: xhigh",
+  );
+  assertEquals(said(["low", "high"]), "low: low, high: high");
+  assertEquals(said([false, "low", "medium", "high"]), "low: false, medium: low, high: medium, extra: high");
+  assertEquals([said([true]), said([])], ["medium: true", "low: false"]);
+  // Some that think do not say how.
+  assertEquals(waysOf({ capabilities: ["completion", "thinking"] }), [false, true]);
+  assertEquals(waysOf({ capabilities: ["completion"] }), []);
+});
+
+Deno.test("a level that a model does not have is the next one, or its deepest", () => {
+  const found = (values: Any[]) => EFFORTS.map((asked) => levelIn(effortsOf(values), asked)).join(" ");
+  assertEquals(found([true, false]), "low medium medium medium medium");
+  assertEquals(found(["low", "high"]), "low high high high high");
+  assertEquals(found(["low", "medium", "high", "xhigh"]), "low medium high extra extra");
+  assertEquals([found([true]), found([])], [
+    "medium medium medium medium medium",
+    "low low low low low",
   ]);
-  assertEquals(said("astral-lupus", ["low", "high"]), ["low", "high", "high", "high", "high"]);
-  assertEquals(said("astral-draco", [true, false]), [false, true, true, true, true]);
-  assertEquals(said("astral-cetus", [false, true]), [true, true, true, true, true]);
-  assertEquals(said("astral-lupus", [true]), [true, true, true, true, true]);
-  assertEquals(said("astral-draco", []), [false, false, false, false, false]);
+  // Whoever is there to think does not stop doing it because somebody is in a hurry.
+  const cetus = family.models["astral-cetus"];
+  assertEquals([leastOf(cetus), leastOf({ ...cetus, efforts: effortsOf([false, true]) })], ["high", true]);
+});
+
+test("what is said is a level that the model has, and no other is offered", async ({ put, ask, call, store }) => {
+  await put("draco", "gemma4:26b");
+  const [, { models }] = await call("GET", "/app/state");
+  assertEquals(models.map((m: Any) => Object.keys(m.efforts).join(" ")), [
+    "low medium",
+    "low medium",
+    "low medium",
+    "low medium high extra",
+  ]);
+  assertEquals(models.map((m: Any) => m.defaultEffort), ["medium", "medium", "medium", "extra"]);
+  store.saveSetting("params", { "astral-draco": { effort: "max" } });
+  assertEquals((await call("GET", "/app/state"))[1].models[2].defaultEffort, "medium");
+  await ask({ model: "astral-draco", reasoning_effort: "high" });
+  await ask({ model: "astral-cetus-max" });
+  const said = store.db.prepare("select effort from usage order by rowid").all();
+  assertEquals(said.map((row) => row.effort), ["medium", "extra"]);
 });
 
 test("in a smaller Mac, where the big ones do not fit, they are changed one by one", async ({ put, ask, fake, astral }) => {

@@ -112,7 +112,6 @@ export const zh: Strings = {
   chooseEffort: "思考强度",
   autoEffort: "每个问题都由群星定夺",
   byDefault: "默认",
-  sameAsBefore: "目前与 {level} 相同",
   off: "不思考，直接回答",
   on: "先思考，再回答",
   low: "稍作思考",

@@ -4,6 +4,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createInterface, type InterfaceOptions } from "../app/routes.ts";
 import type { Astral } from "../engine/astral.ts";
+import { levelIn } from "../engine/effort.ts";
 import { describe, type Route, route } from "../engine/route.ts";
 import { type Piece, run } from "../engine/run.ts";
 import { AUTO, AUTO_CHOICES } from "../router/auto.ts";
@@ -106,7 +107,7 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
           owned_by: "astral",
           context_window: window,
           context_limit: window && limit,
-          default_effort: model.defaultEffort as string | null,
+          default_effort: levelIn(model.efforts, model.defaultEffort) as string | null,
           efforts: model.efforts as unknown,
         };
       }),

@@ -115,7 +115,6 @@ export const ja: Strings = {
   chooseEffort: "思考レベル",
   autoEffort: "質問ごとに星が決めます",
   byDefault: "デフォルト",
-  sameAsBefore: "今のところ{level}と同じ",
   off: "考えずにすぐ答えます",
   on: "考えてから答えます",
   low: "少しだけ考えます",

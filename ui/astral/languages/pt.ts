@@ -117,7 +117,6 @@ export const pt: Strings = {
   chooseEffort: "Esforço",
   autoEffort: "Os astros decidem a cada pergunta",
   byDefault: "padrão",
-  sameAsBefore: "Igual a {level}, por enquanto",
   off: "Responde na hora, sem pensar antes",
   on: "Pensa antes de responder",
   low: "Pensa um pouco",

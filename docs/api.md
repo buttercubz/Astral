@@ -24,7 +24,7 @@ Compatible with OpenAI's, at `http://127.0.0.1:8787/v1`. It asks for a key: `Aut
 ```
 
 - **Without `model`**, `astral-auto` is used.
-- **The level** goes in `reasoning_effort` or at the end of the name: `astral-draco-high`. If both are there, the name wins. `none` and `minimal` count as `low`, and `xhigh` as `extra`.
+- **The level** goes in `reasoning_effort` or at the end of the name: `astral-draco-high`. If both are there, the name wins. `none` and `minimal` count as `low`, and `xhigh` as `extra`. `/v1/models` says [which ones each model has](models.md#effort); with any other, it gets the closest.
 - **The reasoning** arrives in `reasoning`, separate from the answer.
 - **Images** go in `image_url`, as a `data:` URL in PNG, JPEG or WebP. Astral does not download addresses. A model that cannot see answers `cannot_see` if the image is in the last question; of earlier images it only knows that they were there.
 - **Documents** go as `{"type": "file", "file": {"file_id": "..."}}`, or as the file itself in `file_data` and `filename`. What comes that way is deleted when Astral opens, if it has been there for more than a week: whoever sends it sends it again each time.

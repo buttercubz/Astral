@@ -8,6 +8,14 @@ export type Spoken = "en" | "es";
 
 export type Effort = "low" | "medium" | "high" | "extra" | "max";
 export const EFFORTS: Effort[] = ["low", "medium", "high", "extra", "max"];
+/** The ones that a model has. In Auto, the ones of any of them. All of them, until the server says which. */
+export const levelsOf = (models: ModelInfo[], id: string): Effort[] => {
+  const own = models.filter((m) => m.id === id), those = own.length ? own : models;
+  return those.length ? EFFORTS.filter((e) => those.some((m) => e in m.efforts)) : EFFORTS;
+};
+/** The one that counts for the one that was chosen, as in the server: that one, the next one above, or the deepest. */
+export const levelIn = (levels: Effort[], chosen: string): Effort | undefined =>
+  levels.find((e) => EFFORTS.indexOf(e) >= EFFORTS.indexOf(chosen as Effort)) ?? levels.at(-1);
 
 /** What the user can set in a model. What is not here is as it comes. */
 export interface Params {
@@ -57,7 +65,8 @@ export interface ModelInfo {
   id: string;
   name: string;
   defaultEffort: Effort;
-  efforts: Record<Effort, boolean | string>;
+  /** Only the levels that it has. */
+  efforts: Partial<Record<Effort, boolean | string>>;
   window: number | null;
   limit: number;
   sees: boolean;

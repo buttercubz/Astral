@@ -9,6 +9,7 @@
 
 import type { Base, Family } from "../../config/family.ts";
 import type { Catalog } from "../engine/catalog.ts";
+import { leastOf } from "../engine/effort.ts";
 import type { Figures } from "../figures/figures.ts";
 import { type Ollama, OllamaError, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
@@ -218,7 +219,7 @@ export class Clerk {
     const chat = {
       model: base.ollama,
       messages: [{ role: "user" as const, content, ...(images.length && { images }) }],
-      think: this.family.models[name].efforts.low.think,
+      think: leastOf(this.family.models[name]),
       keep_alive: this.scheduler.keep(base),
       // The same room as when it talks: with another, Ollama would load it again.
       options: { temperature: 0, num_ctx: limit, num_predict: OUTPUT_TOKENS },
