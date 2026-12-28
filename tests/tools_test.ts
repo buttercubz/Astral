@@ -83,7 +83,17 @@ test("when it gets lost thinking, it answers with what it has thought", async ({
   assertMatch(thinking, /^Or maybe not\..*I answer now, with what I have\.$/s);
   assertEquals(usage.completion_tokens > 12_000, true, "what it thought counts too");
 
-  // Whoever thinks for long and gets there is not touched, nor one that cannot do anything else.
+  // One that cannot stop thinking is not left going round for ever: it is said that it has run out of room.
+  fake.chats = [];
+  fake.script = [lost, { thinking: "Or maybe not. ".repeat(1_000), content: "Nor this." }, {
+    content: "Too late.",
+  }];
+  const again = await ask({ model: "astral-draco", messages: says("hm"), reasoning_effort: "low" });
+  assertEquals([again.choices[0].message.content, again.choices[0].finish_reason], ["", "length"]);
+  assertEquals([fake.chats.length, fake.chats[1].think], [2, "low"]);
+  fake.script = [];
+
+  // Whoever thinks for long and gets there is not touched.
   fake.chats = [];
   fake.script = [{ thinking: "Let me see. ".repeat(3_000), content: "It is 8." }];
   assertEquals(

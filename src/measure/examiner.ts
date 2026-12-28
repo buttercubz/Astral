@@ -75,6 +75,15 @@ export interface Measures {
   suggests: Record<string, Suggestion>;
 }
 
+/** If what it says does not even have the shape of an answer, it is wrong, and no reason to stop. */
+function isRight(question: Question, said: Said): boolean {
+  try {
+    return question.right(said);
+  } catch {
+    return false;
+  }
+}
+
 export class Examiner {
   #now: (Measures["now"] & { stop: AbortController }) | undefined;
   #failed = new Map<string, string>();
@@ -185,7 +194,7 @@ export class Examiner {
         else first = await this.lineup.measure(base, signal);
         const { said, chunks, late } = await this.#sit(base, sitting, mark, signal);
         const [right, of] = marks[sitting.part] ?? [0, 0];
-        marks[sitting.part] = [right + Number(!late && sitting.question.right(said)), of + 1];
+        marks[sitting.part] = [right + Number(!late && isRight(sitting.question, said)), of + 1];
         const took = chunks.reduce((ms, c) =>
           ms + (c.prompt_eval_duration ?? 0) + (c.eval_duration ?? 0), 0) / 1e6;
         seconds[sitting.part] = (seconds[sitting.part] ?? 0) + (late ? this.patienceMs : took) / 1_000;

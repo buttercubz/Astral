@@ -130,6 +130,7 @@ export async function* takeTurn(
   let first = true;
   let misused = 0;
   let { think } = chat;
+  let concluding = false;
   const coverage = new Coverage();
   for (const { seen, asked } of documents) seen.forEach((s) => coverage.see(s, asked));
   /** What has to be done before answering. Asking for it is not enough: they answer as if they had done it. */
@@ -208,8 +209,8 @@ export async function* takeTurn(
             yield { type: "reasoning", text: thinking };
             pondered += tokensIn(thinking);
             // What it was going to say or do may already be on its way.
-            enough = !!conclude && think !== conclude.think && pondered > conclude.after && !answer.content &&
-              !calls.length;
+            const most = concluding ? conclude!.after * AGAIN : conclude?.after ?? Infinity;
+            enough = pondered > most && !answer.content && !calls.length;
             if (enough) break;
           }
           if (content) {
@@ -251,7 +252,6 @@ export async function* takeTurn(
       }
     }
     if (enough) {
-      think = conclude!.think;
       thought = true;
       said.push({ ...answer, thinking: `${answer.thinking}\n\n${CONCLUDE}` });
       // It has been cut, so nobody says how much it was.
@@ -261,6 +261,13 @@ export async function* takeTurn(
         completionTokens: Math.round(pondered),
         writingMs: Date.now() - began,
       });
+      // Some cannot stop thinking. If it gets lost again there is nothing else to do, and it is said.
+      if (concluding) {
+        yield { type: "turn", reason: "length", steps, read: coverage.parts, calls: [] };
+        return;
+      }
+      concluding = true;
+      think = conclude!.think;
       continue;
     }
     if (attempt) {
@@ -367,6 +374,8 @@ export async function* takeTurn(
 
 const newId = () => `call_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 
+/** The second time, much less: it has already thought. */
+const AGAIN = 1 / 4;
 /** As if it had thought it itself. */
 const CONCLUDE = "I have thought about this for long enough. I answer now, with what I have.";
 /** Longer than this it is an answer, and not "let me look". */
