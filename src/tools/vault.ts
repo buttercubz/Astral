@@ -129,7 +129,7 @@ const far = (vault: Vault, seen: { near: number }[]) =>
 const KNOWN = "If it is something that anybody could know, answer it from your own knowledge.";
 /** Without it, the boiling point of water "was not in the documents". */
 const FAR =
-  `[None of this is clearly about what they ask: it is only the nearest that there is. If it answers them, use it and say where it comes from. If not, leave it: answer from your own knowledge what anybody could know, without mentioning the vault, and only if it is about something of the user, say that it is not there]`;
+  `[None of this is clearly about what they ask: it is only the nearest that there is. If it answers them, use it and say where it comes from. If not, and it is something that anybody could know, answer it from your own knowledge, without mentioning the vault. If it is about something of the user, search again with other words before saying that it is not there]`;
 const AGAIN =
   "\n\n[Before saying that something is not there, read all of this again: it may be called by another name, or be in another language. If it is really missing, search again for that alone. You can also read more with open_vault]";
 

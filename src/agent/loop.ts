@@ -190,7 +190,7 @@ export async function* takeTurn(
     if (displaced) await comeBack();
     displaced = false;
     let reason = "";
-    const attempt = quickly ? new FirstTry() : undefined;
+    const attempt = quickly ? new FirstTry(steps.flatMap((s) => s.found ?? [])) : undefined;
     const began = Date.now();
     let pondered = 0, enough = false;
     if (!pass && looks) calls.push({ id: newId(), function: looks });
@@ -273,7 +273,7 @@ export async function* takeTurn(
       continue;
     }
     if (attempt) {
-      if (!calls.length && (attempt.missing || !answer.content.trim())) {
+      if (!calls.length && (attempt.missing || attempt.gaveUp || !answer.content.trim())) {
         // With documents in front, some only see the documents: the boiling point of water was not in the manuals of the
         // motorcycles. If they were of no use, it is as if nobody had looked.
         if (unsure) said.length = 0;

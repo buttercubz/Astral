@@ -3,7 +3,11 @@
  * mark, and then it is asked again as always. Nobody sees the mark, nor an answer that is not going to be the one.
  */
 
+import { placeOf } from "../vault/vault.ts";
+
 const MISSING = "NOT_HERE";
+/** As they write it: Lupus answered "NO_HERE" to somebody. */
+const MARK = /\bNOT?[_ ]HERE\b/g;
 export const IF_IT_IS_HERE =
   `[A note from Astral, not from the user] If everything they ask is in what has been found, and it is about the very thing they ask, answer them now, saying from which document and page each fact comes. If any part of what they ask is missing there, do not answer the rest nor say what is missing: write only ${MISSING}, and it will be looked for.`;
 /**
@@ -19,9 +23,24 @@ export class FirstTry {
   #waiting = "";
   #shows = false;
 
+  constructor(private readonly found: { name: string; place: number }[] = []) {}
+
   /** It will not do, and there is no need to wait until it ends. */
   get missing() {
-    return !this.#shows && this.#waiting.includes(MISSING);
+    return !this.#shows && this.#waiting.search(MARK) >= 0;
+  }
+
+  /**
+   * It has been given something and it does not say where anything comes from. That is how it sounds when it gives up: "the
+   * torque of the drain plug was not found", with the page in front. Thinking, it finds it.
+   */
+  get gaveUp() {
+    if (this.#shows || !this.found.length) return false;
+    const text = this.#waiting.toLowerCase();
+    return !this.found.some(({ name, place }) =>
+      text.includes(name.replace(/\.[^.]+$/, "").toLowerCase()) ||
+      new RegExp(`(?<![\\d.,])${placeOf(name, place).split(" ").at(-1)}(?![\\d]|[.,]\\d)`).test(text)
+    );
   }
 
   /** What can be shown already. */
@@ -37,14 +56,14 @@ export class FirstTry {
         break;
       }
     }
-    const ready = this.#waiting.slice(0, end).replaceAll(MISSING, "—");
+    const ready = this.#waiting.slice(0, end).replaceAll(MARK, "—");
     this.#waiting = this.#waiting.slice(end);
     return ready;
   }
 
   /** What is left to show. */
   end(): string {
-    const rest = this.missing ? "" : this.#waiting.replaceAll(MISSING, "—");
+    const rest = this.missing ? "" : this.#waiting.replaceAll(MARK, "—");
     this.#waiting = "";
     return rest;
   }

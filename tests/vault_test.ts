@@ -193,9 +193,9 @@ test("the models know what there is, and look before answering", async ({ astral
 
   // There is nothing to think over: what they ask is looked for as they have written it, and it is given with the question.
   const asked = fake.chats.length;
-  fake.script = [{ content: "On April 3." }];
+  fake.script = [{ content: "On April 3 (car.md)." }];
   const { text, steps } = await ask("when does the car insurance expire?");
-  assertEquals(text, "On April 3.");
+  assertEquals(text, "On April 3 (car.md).");
   assertEquals(steps.map((s: { name: string; target: string }) => [s.name, s.target]), [
     ["search_vault", "when does the car insurance expire?"],
   ]);
@@ -218,6 +218,7 @@ Deno.test("the mark of what is missing is never seen, wherever it comes", () => 
     }
     return [attempt.missing, seen + attempt.end()];
   };
+  assert(show("NO_HERE", 3)[0] && show("**NOT HERE**", 3)[0], "nor written in another way");
   const long = "The oil is 15W-50. ".repeat(100);
   for (const size of [1, 7, 10_000]) {
     assertEquals(show("1.7 l", size), [false, "1.7 l"]);
@@ -252,13 +253,16 @@ test("if something is missing in what has been found, it thinks and looks again,
   assertEquals(thinks(), [false, true, true]);
   assert(!fake.chats.at(-1).messages.some((m: { content: string }) => m.content.includes("NOT_HERE")));
   // It says it as it can, and a long answer is seen while it is written.
-  fake.script = [{ content: "**NOT_HERE**\n" }, { content: "On April 3." }];
-  assertEquals(await ask(), ["On April 3.", 1]);
-  const long = "It expires on April 3. ".repeat(30);
+  fake.script = [{ content: "**NOT_HERE**\n" }, { content: "On April 3 (car.md)." }];
+  assertEquals(await ask(), ["On April 3 (car.md).", 1]);
+  const long = "It expires on April 3 (car.md). ".repeat(30);
   fake.script = [{ content: long }];
   assertEquals(await ask(), [long, 1]);
+  // It gives up without having looked well: it does not say where anything comes from.
+  fake.script = [{ content: "I have not found when it expires." }, { content: "On April 3 (car.md)." }];
+  assertEquals(await ask(), ["On April 3 (car.md).", 1]);
   // If somebody says how much to think, it is that.
-  fake.script = [{ content: "On April 3." }];
+  fake.script = [{ content: "On April 3 (car.md)." }];
   await ask({ reasoning_effort: "high" });
   assertEquals(fake.chats.at(-1).think, true);
 });
