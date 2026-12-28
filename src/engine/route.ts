@@ -301,8 +301,10 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     : undefined;
   const speaks = request.astral?.language;
   const writes = request.astral ? speaking(users, speaks) : undefined;
-  const passesOn = asked === AUTO && small && !!think && !make && !request.tools?.length;
   const { name: next, effort: usually } = LEVELS[2];
+  // With the same model behind, it would be the same again.
+  const passesOn = asked === AUTO && small && !!think && !make && !request.tools?.length &&
+    family.models[next].base !== model.base;
   const its = wanted || inName ? level : usually;
   return {
     name,

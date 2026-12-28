@@ -21,13 +21,21 @@ const SIZES: Record<string, number> = {
 };
 const INFO: Record<
   string,
-  { window: number; values: unknown[]; capabilities: string[]; shape?: [string, number, number] }
+  {
+    window: number;
+    values: unknown[];
+    capabilities: string[];
+    shape?: [string, number, number];
+    /** How many parameters it has. */
+    size?: number;
+  }
 > = {
   "lfm3": { window: 262_144, values: [true, false], capabilities: ["completion", "tools", "thinking"] },
   "small": {
     window: 128_000,
     values: [true, false],
     capabilities: ["completion", "vision", "tools", "thinking"],
+    size: 2e9,
   },
   "gemma4:26b": {
     window: 262_144,
@@ -60,6 +68,7 @@ const INFO: Record<
     values: [true, false],
     capabilities: ["completion", "tools", "thinking"],
     shape: ["lfm3", 24, 2_048],
+    size: 1.7e9,
   },
   "plain": { window: 32_768, values: [], capabilities: ["completion"] },
   "huge": { window: 262_144, values: ["low", "high"], capabilities: ["completion", "tools", "thinking"] },
@@ -214,13 +223,14 @@ export class FakeOllama {
       return Response.json({ embeddings: body.input.map(meaning) });
     }
     if (path === "/api/show") {
-      const { window, values, capabilities, shape: [architecture, layers, width] = ["x", 40, 2_560] } =
-        INFO[body.model];
+      const { window, values, capabilities, shape = ["x", 40, 2_560], size = 8e9 } = INFO[body.model];
+      const [architecture, layers, width] = shape;
       return Response.json({
         capabilities,
         thinking: { values },
         model_info: {
           "general.architecture": architecture,
+          "general.parameter_count": size,
           [`${architecture}.context_length`]: window,
           [`${architecture}.block_count`]: layers,
           [`${architecture}.embedding_length`]: width,

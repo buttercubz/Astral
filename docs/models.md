@@ -92,6 +92,7 @@ In *Settings → Advanced settings* you can use any that is installed in Ollama 
 - **If it does not fit, nothing changes**, and the error says which constellation would be left without room. Those that already had none do not count: on a small machine, you change them one by one.
 - **The [levels](#effort) are the ones of the new model.** If the model has no tools or no vision, they are not offered to it.
 - **Corvus is always in memory only if it takes up to 4 GB** and does not take room from the large one. Otherwise it comes and goes like the others, and titles and drawings take longer to start.
+- **A small model gets some care, whoever it plays.** It is one with fewer than 4,000 million parameters, which Ollama says: it gets lost with many tools and with long conversations, so it cannot create or change files or make images, and its conversations are summarized much earlier. It is `small` in [config/family.ts](../config/family.ts). It was measured with LFM3, which has 1,700, and Gemma 4 E4B, with 8,000, does not need it; nobody has looked in between.
 - **Auto and voice follow Lupus.** What is measured in this document applies to the models that come by default, not to others.
 - **If the chosen model is uninstalled**, at startup its place goes to the suggested one or to whichever fits best, and `/health` says so.
 
@@ -112,9 +113,9 @@ When a conversation gets long, the same model that answers summarizes the older 
 
 | | After answering | Before answering | Keeps the latest |
 |---|---|---|---|
-| Corvus | 6,000 tokens | 8,000 | 2,000 |
+| Any with a [small model](#which-model-each-constellation-uses), as Corvus by default | 6,000 tokens | 8,000 | 2,000 |
 | Lupus | 60,000 | 85% of the limit | 8,000 |
-| Draco and Cetus | 40,000 | 85% of the limit | 8,000 |
+| Draco and Cetus, and Corvus with a bigger one | 40,000 | 85% of the limit | 8,000 |
 
 - **Each conversation has its Markdown file.** You can read it and correct it: what the file says is what counts. If you delete it, Astral will make another when it needs it. Astral itself does not delete any.
 - **If you change an old message**, the summary is no longer used. The instructions can change.

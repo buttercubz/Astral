@@ -162,6 +162,36 @@ test("two names can share a model, and each one says its effort in the words of 
   ]]);
 });
 
+test("the care of a small model goes with the model, and not with who it plays", async ({ fake, put, ask, call, store, boot }) => {
+  const care = async (from = call) => {
+    const { models } = (await from("GET", "/app/state"))[1];
+    return models.slice(0, 2).map((m: Any) => [m.factory.compact_before, m.factory.compact_keep]);
+  };
+  const offered = async (id: string) => {
+    await ask({ model: `astral-${id}`, astral: { tools: "all" } });
+    return fake.chats.at(-1).tools.map((t: Any) => t.function.name);
+  };
+  const [small, usual] = [[8_000, 2_000], 8_000];
+  const [corvus, lupus] = await care();
+  assertEquals([corvus, lupus[1]], [small, usual]);
+  assertEquals((await offered("corvus")).includes("create_file"), false);
+  assertEquals((await offered("lupus")).includes("create_file"), true);
+
+  // A bigger one is not held back for being Corvus, and a small one has the care for being Lupus too.
+  await put("corvus", "new:4b");
+  await put("lupus", "small");
+  const [next, other] = await care();
+  assertEquals([next[1], other], [usual, small]);
+  assertEquals((await offered("corvus")).includes("create_file"), true);
+  assertEquals((await offered("lupus")).includes("create_file"), false);
+
+  // One that was chosen when it was not written down.
+  const saved = store.setting("lineup") as Any;
+  delete saved.chosen["astral-lupus"].base.small;
+  store.saveSetting("lineup", saved);
+  assertEquals((await care((await boot()).call))[1], small);
+});
+
 test("a big one for Corvus: nobody stays for ever, and the small things are still done", async (a) => {
   const { fake, put, ask, astral, call } = a;
   await put("corvus", "new:4b");

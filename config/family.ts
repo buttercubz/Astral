@@ -51,6 +51,8 @@ export interface Base {
   cache: { bytesPerToken: number; fixedGB: number };
   /** Cap for thinking plus answer, if it gets lost when it thinks for long. Otherwise, the one of the family. */
   thinkingTokens?: number;
+  /** It needs the care of `small`, in the family. Of the ones that are not here, Ollama says how big they are. */
+  small?: boolean;
 }
 
 /**
@@ -77,17 +79,19 @@ export interface Model {
   leastEffort?: Effort;
   /** Only the levels that the real model has: see `engine/effort.ts`. */
   efforts: Efforts;
-  /** Astral's tools it can use. All of them if it does not say: small models get lost with many. */
+  /** Astral's tools it can use, if it has a small model behind. Otherwise, all of them. */
   tools?: string[];
-  /** When a long conversation is summarized, in tokens. Starting values: nobody has measured the best ones. */
-  compact: {
-    /** After answering, while the user reads. */
-    after: number;
-    /** Before answering. If it is not here, at 85 % of what fits in memory. */
-    before?: number;
-    /** The latest part, which stays as it is. */
-    keep: number;
-  };
+  compact: Compact;
+}
+
+/** When a long conversation is summarized, in tokens. Starting values: nobody has measured the best ones. */
+interface Compact {
+  /** After answering, while the user reads. */
+  after: number;
+  /** Before answering. If it is not here, at 85 % of what fits in memory. */
+  before?: number;
+  /** The latest part, which stays as it is. */
+  keep: number;
 }
 
 export interface Family {
@@ -108,6 +112,11 @@ export interface Family {
   /** What is known of those that are not in `bases`, whatever they are called. */
   shapes: Shape[];
   models: Record<string, Model>;
+  /**
+   * What a small model needs, whoever it plays: it gets lost with many tools and with long conversations. It is one with
+   * fewer parameters than these.
+   */
+  small: { parameters: number; tools: string[]; compact: Compact };
   /** Who paints. It is not in Ollama, but it uses the same memory. */
   painter: {
     name: string;
@@ -151,6 +160,7 @@ export const family: Family = {
       memoryGB: 1.8,
       loadSeconds: 1.1,
       resident: true,
+      small: true,
       ...lfm3,
     },
     gemma: {
@@ -223,6 +233,22 @@ export const family: Family = {
     outputTokens: 1_000,
   },
 
+  // With 1,700 million it needs it, and with 8,000 it does not. Nobody has looked in between.
+  small: {
+    parameters: 4e9,
+    tools: [
+      "web_search",
+      "web_fetch",
+      "list_files",
+      "read_file",
+      "search_files",
+      "search_vault",
+      "open_vault",
+      "device_status",
+    ],
+    compact: { after: 6_000, before: 8_000, keep: 2_000 },
+  },
+
   /*
    * The efforts are the ones of the suggested model, and no more: two names for the same thing were a choice that
    * chose nothing. If it is another model, they are the ones that Ollama says it has.
@@ -237,17 +263,7 @@ export const family: Family = {
       efforts: { low: { think: false }, medium: { think: true } },
       // Without thinking it says that it has looked when it has not: it searched 3 times out of 20, and 12 of 12 thinking.
       effortWithTools: "medium",
-      tools: [
-        "web_search",
-        "web_fetch",
-        "list_files",
-        "read_file",
-        "search_files",
-        "search_vault",
-        "open_vault",
-        "device_status",
-      ],
-      compact: { after: 6_000, before: 8_000, keep: 2_000 },
+      compact: { after: 40_000, keep: 8_000 },
     },
     "astral-lupus": {
       base: "gemma",

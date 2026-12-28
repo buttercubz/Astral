@@ -122,7 +122,7 @@ export class Lineup {
         continue;
       }
       // It may have been chosen when nobody had measured one like it, or be another build with the same name.
-      chosen[id] = { base: { ...base, ...shapeOf(info, this.family.shapes) }, values: waysOf(info) };
+      chosen[id] = { base: { ...base, ...this.#traits(info) }, values: waysOf(info) };
     }
     return { chosen, gone };
   }
@@ -263,7 +263,11 @@ export class Lineup {
 
   #guess = (name: string, sizeGB: number, info: OllamaInfo, measured?: number): Base => ({
     ...guess(name, sizeGB, info, measured),
+    ...this.#traits(info),
+  });
+  #traits = (info: OllamaInfo) => ({
     ...shapeOf(info, this.family.shapes),
+    small: (numberOf(info, "parameter_count") ?? Infinity) < this.family.small.parameters,
   });
   #known = (name: string) => Object.values(this.#factory.bases).find((b) => sameModel(b.ollama, name));
 
@@ -281,6 +285,11 @@ export class Lineup {
       const key = Object.keys(bases).find((k) => sameModel(bases[k].ollama, base.ollama)) ?? base.ollama;
       bases[key] ??= structuredClone(base);
       models[id] = { ...models[id], base: key, efforts: effortsOf(values) };
+    }
+    // The care goes with the model, and not with who it plays.
+    const { tools, compact } = this.family.small;
+    for (const model of Object.values(models)) {
+      if (bases[model.base].small) Object.assign(model, structuredClone({ tools, compact }));
     }
     const small = bases[models[this.family.scribe].base];
     for (const base of Object.values(bases)) base.resident = base === small && base.memoryGB <= SMALL_GB;
