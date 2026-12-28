@@ -1,6 +1,6 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
 import { asksToSearch, guess } from "../ui/astral/guess.ts";
-import { withItsNames } from "../ui/astral/title.ts";
+import { naming, titleIn, withItsNames } from "../ui/astral/title.ts";
 
 const alone: Record<string, string[]> = {
   image: [
@@ -114,4 +114,19 @@ Deno.test("a title says the names as the user has written them", () => {
     ["Regalo por 300", "algo bonito por 300"],
   ];
   for (const [title, message] of fine) assertEquals(withItsNames(title, message), title);
+});
+
+Deno.test("a title is asked for in the language of the message, and in the one of the page if it is not clear", () => {
+  const shown = (said: string, page: "en" | "es") => naming(said, page)[1].content;
+  assertEquals(shown("cada cuánto se cambia el aceite de la moto", "en"), "hola, ¿qué tal?");
+  assertEquals(shown("my bike does not start when it is cold", "es"), "hi there");
+  assertEquals(shown("Duke 390", "es"), "hola, ¿qué tal?");
+  assertEquals(shown("come cambio l'olio della mia moto", "es"), "how do I center a div?");
+  assertEquals(naming("Duke 390", "es").at(-1), { role: "user", content: "Duke 390" });
+});
+
+Deno.test("a title is read even if the model does not close it", () => {
+  assertEquals(titleIn('{"title":"Aceite \\"10W40\\""}'), 'Aceite "10W40"');
+  assertEquals(titleIn('{ "title": " Conversión de unidades"   \n\n'), "Conversión de unidades");
+  for (const nothing of ["", '{"title":"', '{"title":""}']) assertThrows(() => titleIn(nothing));
 });

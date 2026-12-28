@@ -22,37 +22,11 @@ import {
 } from "./api.ts";
 import type { Settings, Status, Talk } from "./api.ts";
 import { languageOf } from "./strings.ts";
-import { withItsNames } from "./title.ts";
+import { naming, TITLE, titleIn, withItsNames } from "./title.ts";
 
 export const AUTO = "astral-auto";
 /** The step that writes an artifact. */
 export const WRITES = "write_artifact";
-
-/** How to give a name to a conversation. Without examples and a fixed form, the small model answers the message. */
-const TITLE = {
-  type: "json_schema",
-  json_schema: {
-    name: "title",
-    schema: { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
-  },
-};
-const NAMING = [
-  {
-    role: "system",
-    content:
-      "You give titles to conversations. You get the first message of the user and do not answer it: you say what it is about, in its same language and in two to five words.",
-  },
-  ...[
-    ["hi there", "Greeting"],
-    ["how do I center a div?", "Centering a div"],
-    ["hazme una lista de la compra para una semana", "Lista de la compra semanal"],
-    ["zeichne ein Schiff im Sturm", "Schiff im Sturm"],
-    ["帮我解释一下黑洞", "黑洞的解释"],
-  ].flatMap(([message, title]) => [
-    { role: "user", content: message },
-    { role: "assistant", content: JSON.stringify({ title }) },
-  ]),
-];
 
 export interface Choice {
   model: string;
@@ -990,14 +964,14 @@ class Desk {
     try {
       const request = {
         model: "astral-corvus-low",
-        messages: [...NAMING, { role: "user" as const, content: said }],
+        messages: naming(said, languageOf(this.#state.settings.language)),
         max_completion_tokens: 40,
         response_format: TITLE,
       };
       for await (const piece of chat(request, new AbortController().signal)) {
         if (piece.type === "content") written += piece.text;
       }
-      title = withItsNames(String(JSON.parse(written).title).trim(), said);
+      title = withItsNames(titleIn(written), said);
     } catch {
       return; // it keeps the first words
     }
