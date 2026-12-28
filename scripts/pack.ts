@@ -22,10 +22,11 @@ const NET = [
   "127.0.0.1:8790", // Pictor
   "api.exa.ai:443",
 ];
-/** Opening the browser, keeping the key for the internet and knowing what the machine is like. */
+/** Opening the browser and Ollama, keeping the key for the internet and knowing what the machine is like. */
 const RUN: Record<System, string[]> = {
   darwin: [
     "/usr/bin/open",
+    "/bin/launchctl", // Ollama only reads its settings when it starts
     "/usr/bin/security",
     "/usr/sbin/sysctl",
     "/usr/sbin/ioreg",
@@ -88,6 +89,8 @@ const home = (Deno.env.get(here === "windows" ? "USERPROFILE" : "HOME") ?? ".").
 const astral = Deno.env.get("ASTRAL_HOME") ?? `${home}/Astral`;
 /** For compiling here the one of another machine: more folders, separated by commas. */
 const also = Deno.env.get("ASTRAL_ALSO")?.split(",").filter(Boolean) ?? [];
+// The conversations that Ollama leaves on the disk of a Mac: they are counted and emptied from the settings.
+if (here === "darwin") also.push(`${home}/Library/Caches/ollama`);
 
 const releases = `${root}/releases`;
 const TARGETS = {

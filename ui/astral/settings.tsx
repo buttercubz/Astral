@@ -1,7 +1,7 @@
 /** Settings, and the shortcuts, whose list is adapted from OpenSource UI. */
 
-import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import { api, type Failure, figureOf, type Settings as All, toneOf, type Usage } from "./api.ts";
 import { desk } from "./desk.ts";
@@ -18,20 +18,26 @@ import { Button, Dialog, focus, number, tongue, useDesk, useSay } from "./ui.tsx
 const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const command = mac ? "⌘" : "Ctrl";
 
-function Choice<T extends string>({ label, value, options, onChoose }: {
+function Choice<T extends string>({ label, value, options, beside, onChoose }: {
   label: string;
   value: T;
   options: [T, string][];
+  /** On the same line, where there is place for it. */
+  beside?: boolean;
   onChoose: (value: T) => void;
 }) {
   return (
-    <fieldset className="mt-5 first:mt-2">
-      <legend className="mb-2 text-sm text-muted-foreground">{label}</legend>
-      <div className="flex gap-1 rounded-xl bg-foreground/[0.05] p-1">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={beside ? row : "mt-5"}
+    >
+      <span className={beside ? "text-[15px]" : "mb-2 block text-sm text-muted-foreground"}>{label}</span>
+      <div className={cn("flex gap-1 rounded-xl bg-foreground/[0.05] p-1", beside && "shrink-0 sm:w-88")}>
         {options.map(([id, name]) => (
           <label
             key={id}
-            className="flex h-9 flex-1 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-[15px] text-muted-foreground transition-colors has-checked:bg-popover has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12)] has-focus-visible:ring-2 has-focus-visible:ring-ring max-sm:h-11"
+            className="flex h-9 flex-auto cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm sm:whitespace-nowrap text-muted-foreground transition-colors has-checked:bg-popover has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12)] has-focus-visible:ring-2 has-focus-visible:ring-ring max-sm:h-11"
           >
             <input
               type="radio"
@@ -44,9 +50,12 @@ function Choice<T extends string>({ label, value, options, onChoose }: {
           </label>
         ))}
       </div>
-    </fieldset>
+    </div>
   );
 }
+/** What it is on one side, and choosing it on the other. */
+const row =
+  "flex min-h-14 items-center justify-between gap-x-6 gap-y-2 py-2 max-sm:flex-col max-sm:items-stretch max-sm:py-3";
 
 /** Too many to be one next to the other. */
 function Tongue() {
@@ -54,9 +63,12 @@ function Tongue() {
   const { settings } = useDesk("settings");
   const id = useId();
   return (
-    <div className="mt-5">
-      <label htmlFor={id} className="mb-2 block text-sm text-muted-foreground">{say("language")}</label>
-      <div className="relative">
+    <div className={row}>
+      <label htmlFor={id} className="min-w-0 text-[15px]">
+        {say("language")}
+        <span className="block text-sm leading-snug text-muted-foreground">{say("languageNote")}</span>
+      </label>
+      <div className="relative shrink-0 sm:w-88">
         <select
           id={id}
           value={settings.language ?? "system"}
@@ -72,7 +84,6 @@ function Tongue() {
         </select>
         <ChevronDown className="pointer-events-none absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{say("languageNote")}</p>
     </div>
   );
 }
@@ -82,8 +93,8 @@ function Shown() {
   const say = useSay();
   const { models, settings: { hidden = [] } } = useDesk("models", "settings");
   return (
-    <fieldset className="mt-5">
-      <legend className="mb-2 text-sm text-muted-foreground">{say("shownModels")}</legend>
+    <fieldset className="mt-6">
+      <legend className="mb-2 font-medium">{say("shownModels")}</legend>
       <div className="flex gap-1.5">
         {models.map(({ id, name }) => (
           <label
@@ -118,10 +129,12 @@ function Address() {
   if (!port) return null;
   const address = `http://127.0.0.1:${port}`;
   return (
-    <section className="mt-6">
-      <h3 className="flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
+    <section className="mt-7">
+      <h3 className="flex items-baseline justify-between gap-4 font-medium">
         {say("inBrowser")}
-        <span className="tabular-nums">{say("port", { port })}</span>
+        <span className="text-sm font-normal text-muted-foreground tabular-nums">
+          {say("port", { port })}
+        </span>
       </h3>
       <Command>{address}</Command>
       <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 text-sm text-muted-foreground">
@@ -133,18 +146,34 @@ function Address() {
   );
 }
 
-const line = cn(
-  "mt-3 flex min-h-11 w-full items-center justify-between gap-4 rounded-xl border border-border px-4 py-2 text-start transition-colors hover:bg-foreground/[0.04] sm:[&>span]:text-end",
-  focus,
-);
+/** To another panel, from which one comes back here. */
+function Way({ name, children, onClick }: { name: string; children: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex min-h-14 w-full items-center gap-3 py-2 pe-3 ps-4 text-start transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-foreground/[0.04]",
+        focus,
+      )}
+    >
+      <span className="flex min-w-0 flex-1 items-center justify-between gap-x-4 max-sm:flex-col max-sm:items-start">
+        <span className="shrink-0 text-[15px]">{name}</span>
+        <span className="min-w-0 text-sm text-muted-foreground sm:text-end">{children}</span>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
+    </button>
+  );
+}
 
-export function Settings({ onClose, onInternet, onPainter, onAdvanced, onNeeds }: {
+export function Settings({ onClose, onInternet, onPainter, onAdvanced, onNeeds, onOllama }: {
   onClose: () => void;
   /** What is installed and what is missing. */
   onNeeds: () => void;
   onInternet: () => void;
   onPainter: () => void;
   onAdvanced: () => void;
+  onOllama: () => void;
 }) {
   const say = useSay();
   const { settings, status } = useDesk("settings", "status");
@@ -156,40 +185,42 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced, onNeeds }
     [say("shortcutStop"), ["Esc"]],
   ];
   return (
-    <Dialog title={say("settings")} onClose={onClose}>
-      <Choice<NonNullable<All["theme"]>>
-        label={say("appearance")}
-        value={settings.theme ?? "system"}
-        options={[["system", say("system")], ["light", say("light")], ["dark", say("dark")]]}
-        onChoose={(theme) => desk.configure({ theme })}
-      />
-      <Tongue />
-      <Shown />
-      <Choice<"on" | "off">
-        label={say("sound")}
-        value={settings.sound === false ? "off" : "on"}
-        options={[["on", say("soundOn")], ["off", say("soundOff")]]}
-        onChoose={(sound) => desk.configure({ sound: sound === "on" })}
-      />
-      <Choice<NonNullable<All["arrival"]>>
-        label={say("arrival")}
-        value={settings.arrival ?? "daily"}
-        options={[["always", say("always")], ["daily", say("daily")], ["never", say("never")]]}
-        onChoose={(arrival) => desk.configure({ arrival })}
-      />
-      <button type="button" onClick={onNeeds} className={cn(line, "mt-6")}>
-        {say("needs")}
-        <span className="text-end text-sm text-muted-foreground">
+    <Dialog title={say("settings")} onClose={onClose} wide>
+      <div className="divide-y divide-border">
+        <Choice<NonNullable<All["theme"]>>
+          beside
+          label={say("appearance")}
+          value={settings.theme ?? "system"}
+          options={[["system", say("system")], ["light", say("light")], ["dark", say("dark")]]}
+          onChoose={(theme) => desk.configure({ theme })}
+        />
+        <Tongue />
+        <Choice<"on" | "off">
+          beside
+          label={say("sound")}
+          value={settings.sound === false ? "off" : "on"}
+          options={[["on", say("soundOn")], ["off", say("soundOff")]]}
+          onChoose={(sound) => desk.configure({ sound: sound === "on" })}
+        />
+        <Choice<NonNullable<All["arrival"]>>
+          beside
+          label={say("arrival")}
+          value={settings.arrival ?? "daily"}
+          options={[["always", say("always")], ["daily", say("daily")], ["never", say("never")]]}
+          onChoose={(arrival) => desk.configure({ arrival })}
+        />
+      </div>
+      <div className="mt-5 divide-y divide-border rounded-2xl border border-border">
+        <Way name={say("p_advanced")} onClick={onAdvanced}>{say("p_advancedNote")}</Way>
+        <Way name="Ollama" onClick={onOllama}>{say(status?.running ? "o_line" : "ollamaDown")}</Way>
+        <Way name={say("needs")} onClick={onNeeds}>
           {!status?.running
             ? say("ollamaDown")
             : missing.length
             ? say("needMissing", { names: partsIn(say, missing) })
             : say("needAllThere")}
-        </span>
-      </button>
-      <button type="button" onClick={onInternet} className={line}>
-        {say("internet")}
-        <span className="text-sm text-muted-foreground">
+        </Way>
+        <Way name={say("internet")} onClick={onInternet}>
           {!status?.web.key
             ? say("keyMissing")
             : !status.web.credit
@@ -197,26 +228,16 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced, onNeeds }
             : status.web.usage
             ? say("usageShort", { dollars: number(status.web.usage.dollars, 2) })
             : say("connected")}
-        </span>
-      </button>
-      {status?.painter && (
-        <button type="button" onClick={onPainter} className={line}>
-          {say("whoPaints")}
-          <span className="text-sm text-muted-foreground">
+        </Way>
+        {status?.painter && (
+          <Way name={say("whoPaints")} onClick={onPainter}>
             {status.painter.model ? PAINTERS[status.painter.model].name : say("notDownloaded")}
-          </span>
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={onAdvanced}
-        className={cn(line, "max-sm:flex-col max-sm:items-start max-sm:gap-0")}
-      >
-        {say("p_advanced")}
-        <span className="text-sm text-muted-foreground">{say("p_advancedNote")}</span>
-      </button>
+          </Way>
+        )}
+      </div>
+      <Shown />
       <Address />
-      <h3 className="mt-7 text-sm text-muted-foreground max-sm:hidden">{say("shortcuts")}</h3>
+      <h3 className="mt-7 font-medium max-sm:hidden">{say("shortcuts")}</h3>
       <ul className="mt-1 max-sm:hidden">
         {shortcuts.map(([label, keys]) => (
           <li
@@ -264,7 +285,7 @@ const KEYS = "https://dashboard.exa.ai/api-keys";
 const BILLING = "https://dashboard.exa.ai/billing";
 
 /** The key is of the user, who gets it from Exa. It is written once and never shown again. */
-export function Internet({ onClose }: { onClose: () => void }) {
+export function Internet({ onClose, onBack }: { onClose: () => void; onBack?: () => void }) {
   const say = useSay();
   const { status, settings } = useDesk("settings", "status");
   const web = status?.web;
@@ -311,7 +332,7 @@ export function Internet({ onClose }: { onClose: () => void }) {
     </a>
   );
   return (
-    <Dialog title={say("webTitle")} onClose={onClose}>
+    <Dialog title={say("webTitle")} onClose={onClose} onBack={onBack}>
       <p className="text-muted-foreground">
         {say(!web?.key ? "webOff" : web.credit ? "webOn" : "noCreditText")}
       </p>

@@ -39,7 +39,7 @@ flowchart LR
 | `src/voice/` | the spoken conversation |
 | `src/web/` | Exa, which searches and reads pages, its key, and what is kept of what has been read (`kept.ts`) |
 | `src/device/` | what the machine with the models is like and how it is doing |
-| `src/ollama/` | the only part that talks to Ollama |
+| `src/ollama/` | the only part that talks to Ollama (`client.ts`), and looking after it from the settings (`keeper.ts`): how it can be set (`service.ts`), and closing it and opening it again on a Mac (`host.ts`) |
 | `src/store/` | SQLite: keys, usage, settings and the index of summaries |
 | `ui/` | the page. See [interface](interface.md) |
 | `painter/` | Pictor, in Python |

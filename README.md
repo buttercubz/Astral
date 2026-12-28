@@ -164,7 +164,7 @@ The translations are in [`ui/astral/languages`](ui/astral/languages), one file f
 - **What does go out:** what is searched for on the internet and the addresses that are read, to Exa, and only if you put a key; and the download of a picture model, when you ask for it.
 - **Your things are ordinary files** in `~/Astral`: conversations, vault and summaries. You can open them without Astral, copy them or delete them.
 - **The key for Exa** is kept where your system keeps passwords, and is never shown again.
-- **The program has limited permissions.** It can only connect to its own ports and to Exa, and run a few programs of the system. When you compile it yourself, it can only read and write in its own folder and in Downloads.
+- **The program has limited permissions.** It can only connect to its own ports and to Exa, and run a few programs of the system. When you compile it yourself, it can only read and write in its own folder, in Downloads and in the conversations that Ollama keeps on the disk.
 - **The interface has no password.** It trusts whoever is on the machine, so do not open its port to the internet. [How to reach it from outside](docs/installation.md#access-from-outside).
 
 ## How it works

@@ -62,7 +62,7 @@ const MEMORY = [
 const field =
   "rounded-lg border border-border bg-foreground/[0.03] text-[15px] tabular-nums outline-none transition-colors placeholder:text-muted-foreground focus:border-tone";
 
-export function Advanced({ onClose }: { onClose: () => void }) {
+export function Advanced({ onClose, onBack }: { onClose: () => void; onBack?: () => void }) {
   const say = useSay();
   const { models, settings, choice } = useDesk("models", "settings", "choice");
   const [model, setModel] = useState(() => figureOf(choice.model) ? choice.model : models[0]?.id);
@@ -71,7 +71,7 @@ export function Advanced({ onClose }: { onClose: () => void }) {
   if (!info) return null;
   const own = settings.params?.[model] ?? {};
   return (
-    <Dialog title={say("p_advanced")} onClose={onClose} wide>
+    <Dialog title={say("p_advanced")} onClose={onClose} onBack={onBack} wide>
       <div style={{ "--tone": toneOf(model) } as never}>
         <p className="text-[15px] text-muted-foreground">{say("p_advancedText")}</p>
         <div

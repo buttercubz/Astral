@@ -232,7 +232,12 @@ function Levels({ auto, chosen, info, onChoose }: {
   );
 }
 
-export function EffortPicker({ choice, onChoose }: { choice: Choice; onChoose: (effort: string) => void }) {
+export function EffortPicker({ choice, alone, onChoose }: {
+  choice: Choice;
+  /** Without who answers next to it there is place for the word on a phone too. */
+  alone?: boolean;
+  onChoose: (effort: string) => void;
+}) {
   const say = useSay();
   const { models } = useDesk("models");
   const auto = choice.model === AUTO;
@@ -243,7 +248,10 @@ export function EffortPicker({ choice, onChoose }: { choice: Choice; onChoose: (
       trigger={
         <>
           <Effort level={EFFORTS.indexOf(choice.effort as Level) + 1} width={42} />
-          {wide && <TextMorph>{choice.effort}</TextMorph>}
+          {/* The model next to it can be on auto too, and two of them say nothing. */}
+          {(wide || alone) && (
+            <TextMorph>{choice.effort === "auto" ? say("effortWord") : choice.effort}</TextMorph>
+          )}
         </>
       }
       panelClass={auto

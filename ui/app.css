@@ -40,6 +40,9 @@
   --cetus: #0b686d;
   --destructive: #b5321f;
   --warning: #8a5a10;
+  /* How much of what is behind a panel is seen, and how dark it gets. White over black is gray, so by day less of both. */
+  --sheet: 93%;
+  --scrim: rgb(20 24 26 / 0.24);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -58,6 +61,8 @@
   --cetus: #5fc3c7;
   --destructive: #f28370;
   --warning: #e0aa52;
+  --sheet: 72%;
+  --scrim: rgb(0 0 0 / 0.42);
 }
 :root {
   /* The color of who is speaking. Each part of the page may change it. */
@@ -314,12 +319,12 @@
     }
   }
   .astral-menu {
-    background: color-mix(in oklab, var(--raised) 72%, transparent);
+    background: color-mix(in oklab, var(--raised) var(--sheet), transparent);
     backdrop-filter: blur(22px) saturate(1.35);
   }
   dialog::backdrop,
   .astral-scrim {
-    background: rgb(0 0 0 / 0.42);
+    background: var(--scrim);
     backdrop-filter: blur(7px);
   }
   /* The ones of the search and of the image viewer, which beUI leaves without it. */

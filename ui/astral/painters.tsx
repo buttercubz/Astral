@@ -19,7 +19,7 @@ const NAMES = Object.keys(PAINTERS) as PainterName[];
 const SPARE = 5e9;
 const gb = (bytes: number) => number(bytes / 1e9, 1);
 
-export function Painters({ onClose }: { onClose: () => void }) {
+export function Painters({ onClose, onBack }: { onClose: () => void; onBack?: () => void }) {
   const say = useSay();
   const { settings, status } = useDesk("settings", "status");
   const [all, setAll] = useState<All | null>();
@@ -78,7 +78,7 @@ export function Painters({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <Dialog title={say("whoPaints")} onClose={onClose}>
+      <Dialog title={say("whoPaints")} onClose={onClose} onBack={onBack}>
         <p className="text-muted-foreground">{say("whoPaintsText")}</p>
         <ul className="mt-5 divide-y divide-border rounded-2xl border border-border">
           {NAMES.map((name) => (

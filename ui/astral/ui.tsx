@@ -14,7 +14,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 import { desk, type State } from "./desk.ts";
 import { type Say, speaker } from "./strings.ts";
@@ -204,11 +204,14 @@ export function Option({ chosen, className, ...props }: ComponentProps<"button">
 }
 
 /** The browser's own dialog: it keeps the focus inside and closes with Escape. */
-export function Dialog({ title, onClose, children, wide }: {
+export function Dialog({ title, onClose, onBack, children, wide }: {
   title: string;
   onClose: () => void;
+  /** If it comes from the settings, to go back to them. */
+  onBack?: () => void;
   children: ReactNode;
-  wide?: boolean;
+  /** `most` is for whatever is a place by itself, with many things to go through. */
+  wide?: boolean | "most";
 }) {
   const say = useSay();
   const element = useRef<HTMLDialogElement>(null);
@@ -234,12 +237,19 @@ export function Dialog({ title, onClose, children, wide }: {
       className={cn(
         "m-auto w-full overflow-hidden astral-menu rounded-3xl border border-border p-0 text-foreground outline-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none",
         "transition-[opacity,translate] duration-200 ease-out starting:translate-y-3 starting:opacity-0",
-        wide ? "sm:max-w-2xl" : "sm:max-w-md",
+        wide === "most" ? "sm:max-w-[min(64rem,calc(100%-3rem))]" : wide ? "sm:max-w-2xl" : "sm:max-w-md",
       )}
     >
-      <div className="flex max-h-[min(86dvh,46rem)] flex-col">
-        <div className="flex items-center justify-between gap-4 pt-4 pe-4 pb-2 ps-6">
-          <h2 className="text-lg font-medium">{title}</h2>
+      <div
+        className={cn("flex flex-col", wide === "most" ? "h-[min(86dvh,54rem)]" : "max-h-[min(86dvh,46rem)]")}
+      >
+        <div className={cn("flex items-center gap-2 pt-4 pe-4 pb-2", onBack ? "ps-4" : "ps-6")}>
+          {onBack && (
+            <IconButton label={say("backToSettings")} onClick={onBack}>
+              <ArrowLeft strokeWidth={1.75} className="rtl:-scale-x-100" />
+            </IconButton>
+          )}
+          <h2 className="min-w-0 flex-1 truncate text-lg font-medium">{title}</h2>
           <IconButton label={say("close")} onClick={onClose}>
             <X strokeWidth={1.75} />
           </IconButton>

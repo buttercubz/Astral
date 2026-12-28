@@ -362,6 +362,46 @@ export interface Supplies {
   pictor: { possible: boolean; running: boolean; ready: boolean };
 }
 
+/** How Ollama is set. What is not here is left as Ollama has it. */
+export interface Service {
+  chats?: "soon" | "balanced" | "warm";
+  disk_gb?: number;
+  disk_hours?: number;
+  old_gb?: number;
+  squeeze?: "f16" | "q8_0" | "q4_0";
+  together?: number;
+  at_once?: number;
+  reserve_gb?: number;
+  keep_minutes?: number;
+  cloud?: boolean;
+}
+/** One that is installed. */
+export interface Own {
+  name: string;
+  sizeGB: number;
+  at?: string;
+  quant?: string;
+  can: string[];
+  loadedGB?: number;
+  /** Which of Astral's models it is behind. */
+  uses: string[];
+  part?: "hears" | "speaks" | "means";
+}
+export interface OllamaIs {
+  /** Nothing if it does not answer. */
+  version: string | null;
+  models: Own[] | null;
+  /** By name, the ones on their way. */
+  coming: Record<string, Supply>;
+  /** Whether it can be set and started again from here. */
+  can: boolean;
+  settings: Service;
+  /** They have changed, and it has not started again since. */
+  waiting: boolean;
+  /** What the conversations take on the disk, in bytes. Nothing if it is not known. */
+  cache: number | null;
+}
+
 export interface Settings {
   theme?: "system" | "light" | "dark";
   language?: "system" | Language;
@@ -493,6 +533,20 @@ export const api = {
     await (await ask("DELETE", `/app/supplies/${encodeURIComponent(model)}`)).json(),
   /** Leaves the program that paints ready to be started, and says where. */
   pictor: async (): Promise<{ path: string }> => await (await ask("POST", "/app/pictor")).json(),
+  /** Each one answers with how everything is afterwards. */
+  ollama: {
+    see: () => read<OllamaIs>("/app/ollama"),
+    bring: async (name: string): Promise<OllamaIs> =>
+      await (await ask("POST", `/app/ollama/models/${encodeURIComponent(name)}`)).json(),
+    pause: async (name: string): Promise<OllamaIs> =>
+      await (await ask("DELETE", `/app/ollama/coming/${encodeURIComponent(name)}`)).json(),
+    remove: async (name: string): Promise<OllamaIs> =>
+      await (await ask("DELETE", `/app/ollama/models/${encodeURIComponent(name)}`)).json(),
+    set: async (settings: Service): Promise<OllamaIs> =>
+      await (await ask("PUT", "/app/ollama/settings", settings)).json(),
+    restart: async (): Promise<OllamaIs> => await (await ask("POST", "/app/ollama/restart")).json(),
+    empty: async (): Promise<OllamaIs> => await (await ask("DELETE", "/app/ollama/conversations")).json(),
+  },
   settings: (settings: Settings) => ask("PUT", "/app/settings", settings),
   memory: async (base: string, loaded: boolean): Promise<Status> =>
     await (await ask("PUT", `/app/memory/${encodeURIComponent(base)}`, { loaded })).json(),

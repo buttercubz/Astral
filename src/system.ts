@@ -8,6 +8,9 @@ export const onMac = os === "darwin";
 export const userHome = (): string =>
   (Deno.env.get(os === "windows" ? "USERPROFILE" : "HOME") ?? ".").replaceAll("\\", "/");
 
+/** Where Ollama leaves the conversations that its models have read. In the other systems nobody has looked. */
+export const conversationsOfOllama = () => onMac ? `${userHome()}/Library/Caches/ollama/kv-v1` : undefined;
+
 /** By their whole paths, which is how `scripts/pack.ts` lets them run and nothing else. */
 const OPENER = {
   darwin: "/usr/bin/open",

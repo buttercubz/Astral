@@ -180,6 +180,14 @@ export class FakeOllama {
     }
     const body = await request.json();
     if (path === "/api/pull") return this.#pull(body.model);
+    if (path === "/api/delete" && request.method === "DELETE") {
+      if (!INFO[body.model] || this.#away(body.model)) {
+        return Response.json({ error: "not found" }, { status: 404 });
+      }
+      this.events.push(`delete ${body.model}`);
+      this.missing.add(body.model);
+      return new Response(null);
+    }
     if (path === "/v1/audio/speech") {
       this.#load(body.model);
       this.events.push(`say ${body.input}`);

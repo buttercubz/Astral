@@ -6,8 +6,9 @@ import { ApiError } from "./api/errors.ts";
 import { askMachine, cardMemory, limitByHand, roomIn, thisMachine } from "./device/machine.ts";
 import { assemble } from "./engine/astral.ts";
 import { Ollama } from "./ollama/client.ts";
+import { thisHost } from "./ollama/host.ts";
 import type { Store } from "./store/store.ts";
-import { onMac } from "./system.ts";
+import { conversationsOfOllama, onMac } from "./system.ts";
 import { Exa } from "./web/exa.ts";
 import { keychain } from "./web/keychain.ts";
 import { Kept } from "./web/kept.ts";
@@ -83,7 +84,13 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   else if (memory) Object.assign(family, roomIn(memory, elsewhere ? 0 : await limitByHand()));
   family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
   family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
-  const around = { painter, web: new Web(new Exa(), keychain(home), store, new Kept(store.db)), machine };
+  const around = {
+    painter,
+    web: new Web(new Exa(), keychain(home), store, new Kept(store.db)),
+    machine,
+    // Only the one of this machine can be looked after.
+    ...(!elsewhere && { host: thisHost(), cache: conversationsOfOllama() }),
+  };
   const astral = assemble(family, ollama, store, folders, around);
   // Once compiled the page is inside the program, in the same place.
   const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist`, home });
@@ -95,9 +102,14 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   {
     const { bases, models, scribe, sorter } = astral.family;
     const first = [scribe, sorter].flatMap((id) => id ? [bases[models[id].base]] : []);
-    for (const base of new Set(first.filter((b) => b.resident || b === first[1]))) {
-      ollama.load(base.ollama, astral.scheduler.keep(base)).catch(() => {}); // `problems` has already told why it would fail
-    }
+    // Before loading anything, because it may have to be started again.
+    astral.keeper.begin(astral.closing.signal).catch((error) => {
+      console.error(JSON.stringify({ level: "error", ollama: (error as Error).message }));
+    }).then(() => {
+      for (const base of new Set(first.filter((b) => b.resident || b === first[1]))) {
+        ollama.load(base.ollama, astral.scheduler.keep(base)).catch(() => {}); // `problems` has already told why it would fail
+      }
+    });
   }
 
   astral.clerk.start();

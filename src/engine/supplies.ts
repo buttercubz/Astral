@@ -101,12 +101,32 @@ export class Supplies {
   async bring(name: string): Promise<boolean> {
     const { sizes } = await this.#needs();
     if (!sizes.has(name)) return false;
-    if (this.#coming.get(name)?.downloading) return true;
+    this.fetch(name);
+    return true;
+  }
+
+  /** Any other, because the user has written its name. */
+  fetch(name: string) {
+    if (this.#coming.get(name)?.downloading) return;
     const { got = 0, size = 0 } = this.#coming.get(name) ?? {};
     const own: Coming = { stop: new AbortController(), downloading: true, got, size, problem: null };
     this.#coming.set(name, own);
     this.#fetch(name, own).finally(() => own.downloading = false);
-    return true;
+  }
+
+  /** The ones on their way, or that have stopped before arriving. */
+  coming(): Record<string, Supply> {
+    return Object.fromEntries(
+      [...this.#coming].map(([name, { downloading, got, size, problem }]) => [
+        name,
+        { installed: false, downloading, got, size, problem },
+      ]),
+    );
+  }
+  /** Nobody wants it any more. Says whether there was something on its way. */
+  drop(name: string): boolean {
+    this.pause(name);
+    return this.#coming.delete(name);
   }
 
   /** What has come stays. */

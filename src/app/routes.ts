@@ -23,6 +23,7 @@ import { params } from "../engine/tuning.ts";
 import { MAX_FILE, pictureOf, publicFile, send, tooBig } from "../api/files.ts";
 import { kindOf } from "../files/shelf.ts";
 import { keeperOf } from "../artifacts/artifacts.ts";
+import { ollamaApi } from "./ollama.ts";
 import { Answers } from "./answers.ts";
 import { artifactsApi, figuresApi } from "./artifacts.ts";
 import { Library, type MessageRow } from "./library.ts";
@@ -409,6 +410,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   });
 
   app.route("/app/vault", vaultApi(astral));
+  app.route("/app/ollama", ollamaApi(astral));
   app.route("/app/artifacts", artifactsApi(astral, library));
   app.route("/app/figures", figuresApi(astral));
 

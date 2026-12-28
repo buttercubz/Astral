@@ -43,6 +43,7 @@ import { ArtifactPanel, Artifacts } from "./artifact.tsx";
 import { OpenDocument } from "./figures.tsx";
 import { Files } from "./files.tsx";
 import { Needs, type Part } from "./needs.tsx";
+import { OllamaItself } from "./ollama.tsx";
 import { Painters } from "./painters.tsx";
 import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
@@ -171,6 +172,7 @@ function Page() {
   const [arriving, setArriving] = useState(comes);
   const [voice, setVoice] = useState(false);
   const [advanced, setAdvanced] = useState(false);
+  const [ollama, setOllama] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem("astral-side") === "hidden");
   /** Only the menu slides. If the columns did it with the artifact too, the whole conversation would move meanwhile. */
   const [sliding, setSliding] = useState(false);
@@ -208,7 +210,30 @@ function Page() {
   /** What is missing, and what they wanted to do with it. Null is that it is closed. */
   const [needs, setNeeds] = useState<{ about?: Part } | null>(null);
   const need = useCallback((about?: Part) => setNeeds({ about }), []);
-  const quiet = voice || advanced || settings || palette || internet || painters || files || vault ||
+  /** Whether what is open was opened from the settings, and there is somewhere to go back to. */
+  const [within, setWithin] = useState(false);
+  const into = (open: () => void) => () => {
+    setSettings(false);
+    setWithin(true);
+    open();
+  };
+  const out = (close: () => void) => {
+    const leave = () => {
+      close();
+      setWithin(false);
+    };
+    return {
+      onClose: leave,
+      onBack: within
+        ? () => {
+          leave();
+          setSettings(true);
+        }
+        : undefined,
+    };
+  };
+  const quiet = voice || advanced || ollama || settings || palette || internet || painters || files ||
+    vault ||
     artifacts || !!page || !!needs ||
     !!summary || !!removing;
 
@@ -503,7 +528,7 @@ function Page() {
       {needs && (
         <Needs
           about={needs.about}
-          onClose={() => setNeeds(null)}
+          {...out(() => setNeeds(null))}
           onPainter={() => {
             setNeeds(null);
             setPainters(true);
@@ -519,27 +544,17 @@ function Page() {
       {settings && (
         <Settings
           onClose={() => setSettings(false)}
-          onInternet={() => {
-            setSettings(false);
-            setInternet(true);
-          }}
-          onPainter={() => {
-            setSettings(false);
-            setPainters(true);
-          }}
-          onAdvanced={() => {
-            setSettings(false);
-            setAdvanced(true);
-          }}
-          onNeeds={() => {
-            setSettings(false);
-            need();
-          }}
+          onInternet={into(() => setInternet(true))}
+          onPainter={into(() => setPainters(true))}
+          onAdvanced={into(() => setAdvanced(true))}
+          onNeeds={into(() => need())}
+          onOllama={into(() => setOllama(true))}
         />
       )}
-      {advanced && <Advanced onClose={() => setAdvanced(false)} />}
-      {internet && <Internet onClose={() => setInternet(false)} />}
-      {painters && <Painters onClose={() => setPainters(false)} />}
+      {advanced && <Advanced {...out(() => setAdvanced(false))} />}
+      {ollama && <OllamaItself {...out(() => setOllama(false))} />}
+      {internet && <Internet {...out(() => setInternet(false))} />}
+      {painters && <Painters {...out(() => setPainters(false))} />}
       {open && <Files talk={open} open={files} onOpenChange={setFiles} />}
       {summary && <SummaryOf file={summary} onClose={() => setSummary(null)} />}
       {removing && (
@@ -635,7 +650,8 @@ function Hello({ model, ready }: { model: string; ready: boolean }) {
   return (
     <div className="relative flex flex-col items-center px-6 pb-6 text-center">
       <h2 className="font-display min-h-[1.05em] text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.05] text-balance text-tone">
-        {ready && <Inscription key={title}>{title}</Inscription>}
+        {/* Quickly: it is the first thing that is read. */}
+        {ready && <Inscription key={title} pace={16}>{title}</Inscription>}
       </h2>
       <p className="mt-2.5 text-[17px] text-balance text-muted-foreground">
         {say(name ? `${name}Hello` as keyof Strings : "autoHelloText")}

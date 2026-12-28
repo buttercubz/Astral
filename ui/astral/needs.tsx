@@ -4,7 +4,7 @@
  * and says how to start it.
  */
 
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy, ExternalLink, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import { api, type Failure, type Role, type Supplies, type Supply } from "./api.ts";
@@ -39,7 +39,8 @@ const PROBLEMS: Record<NonNullable<Supply["problem"]>, keyof Strings> = {
   failed: "needFailed",
 };
 /** What is small is said in megabytes. */
-const sizeOf = (bytes: number) => bytes < 1e9 ? `${number(bytes / 1e6)} MB` : `${number(bytes / 1e9, 1)} GB`;
+export const sizeOf = (bytes: number) =>
+  bytes < 1e9 ? `${number(bytes / 1e6)} MB` : `${number(bytes / 1e9, 1)} GB`;
 
 /** It is looked at while it is in sight, more often while something is on its way. */
 function useSupplies() {
@@ -84,17 +85,18 @@ function useSupplies() {
   };
 }
 
-export function Needs({ about, onClose, onPainter }: {
+export function Needs({ about, onClose, onBack, onPainter }: {
   /** What they wanted to do. It goes first in sight. */
   about?: Part;
   onClose: () => void;
+  onBack?: () => void;
   onPainter: () => void;
 }) {
   const say = useSay();
   const { all, away, problem, bring, pause } = useSupplies();
   const { parts, models = {}, pictor } = all ?? {};
   return (
-    <Dialog title={say("needs")} onClose={onClose} wide>
+    <Dialog title={say("needs")} onClose={onClose} onBack={onBack} wide>
       <p className="text-muted-foreground">{say("needsText")}</p>
       {away && <p role="alert" className="mt-4 text-sm text-destructive">{say("lost")}</p>}
       {problem && <p role="alert" className="mt-4 text-sm text-destructive">{told(say, problem)}</p>}
@@ -205,12 +207,14 @@ function Models({ title, roles, models, wanted, onBring, onPause }: {
 }
 
 /** Also for who has nothing yet, over the box to write in. */
-export function Model({ name, what, supply, onBring, onPause }: {
+export function Model({ name, what, supply, onBring, onPause, onForget }: {
   name: string;
   what: string;
   supply: Supply;
   onBring: () => void;
   onPause: () => void;
+  /** If it is not something that Astral asks for, it can be left. */
+  onForget?: () => void;
 }) {
   const say = useSay();
   const { installed, downloading, got, size, problem } = supply;
@@ -241,6 +245,11 @@ export function Model({ name, what, supply, onBring, onPause }: {
               {say(downloading ? "cancel" : begun ? "goOn" : "needInstall")}
             </Button>
           )}
+        {onForget && !downloading && (
+          <IconButton label={say("removeTitle", { name })} onClick={onForget}>
+            <X strokeWidth={1.75} />
+          </IconButton>
+        )}
       </div>
       {begun && !installed && (
         <div

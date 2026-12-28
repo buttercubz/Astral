@@ -23,6 +23,8 @@ import { Catalog } from "./catalog.ts";
 import { type Language, LANGUAGES } from "./language.ts";
 import { Lineup } from "./lineup.ts";
 import { Supplies } from "./supplies.ts";
+import type { Host } from "../ollama/host.ts";
+import { Keeper } from "../ollama/keeper.ts";
 import { Tuning } from "./tuning.ts";
 
 export interface Astral {
@@ -42,6 +44,7 @@ export interface Astral {
   voice: Voice;
   lineup: Lineup;
   supplies: Supplies;
+  keeper: Keeper;
   web: Web;
   device: Device;
   vault: Vault;
@@ -66,6 +69,10 @@ export interface Around {
   web?: Web;
   /** Who knows what the machine of the models is like. */
   machine?: () => Promise<Machine | undefined>;
+  /** Who can close Ollama and open it again. */
+  host?: Host;
+  /** Where Ollama leaves the conversations that it has read. */
+  cache?: string;
 }
 
 /** Without saying which internet, none: only the program itself uses the real one. */
@@ -81,7 +88,7 @@ export function assemble(
   ollama: Ollama,
   store: Store,
   folders: Folders,
-  { painter: paints, web = nowhere(store), machine }: Around = {},
+  { painter: paints, web = nowhere(store), machine, host, cache }: Around = {},
 ): Astral {
   family = structuredClone(family); // it changes when the user puts another model behind a name
   const shelf = new Shelf(folders.files, store.db);
@@ -97,6 +104,7 @@ export function assemble(
   vault.onRemove = shelf.onRemove = (id) => figures.forget(id);
   const voice = new Voice(family, ollama, scheduler);
   vault.crowded = () => scheduler.held.length > 0;
+  const supplies = new Supplies(family, ollama, catalog, lineup, vault, voice);
   return {
     closing: new AbortController(),
     leaving: [],
@@ -115,7 +123,8 @@ export function assemble(
     tuning,
     voice,
     lineup,
-    supplies: new Supplies(family, ollama, catalog, lineup, vault, voice),
+    supplies,
+    keeper: new Keeper(family, ollama, store, scheduler, catalog, lineup, supplies, host, cache),
     web,
     device,
     vault,

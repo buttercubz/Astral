@@ -1,6 +1,6 @@
 /** The vault: what the user wants the models to know, for all the conversations. */
 
-import { Archive, Download, Plus, Trash2, X } from "lucide-react";
+import { Archive, Download, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import { api, type Found, type Kept, type Library, type Step, type Understood } from "../api.ts";
@@ -22,6 +22,9 @@ const MOST = 300;
 const ACCEPT =
   ".pdf,.docx,.xlsx,.md,.txt,.csv,.tsv,.json,.html,.rtf,.tex,image/*,audio/*,.m4a,.opus,.mp4,.mov,text/*";
 
+/** Without accents or capitals, which nobody writes when searching. */
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 export function Vault({ onClose, onNeed }: {
   onClose: () => void;
   /** To install what is missing. */
@@ -36,11 +39,21 @@ export function Vault({ onClose, onNeed }: {
   const place = useRef<string>(undefined);
   place.current = library?.id;
   // In all of it, the last ones first. In a library, by name, as they would be on a shelf.
-  const shown = library
+  const own = library
     ? items.filter((i) => i.library === library.id).sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { numeric: true })
     )
     : items;
+  const [asked, setAsked] = useState("");
+  const words = plain(asked).split(/\s+/).filter(Boolean);
+  const shown = words.length
+    ? own.filter((i) => {
+      const said = plain(
+        `${i.name} ${i.about ?? ""} ${libraries.find((l) => l.id === i.library)?.name ?? ""}`,
+      );
+      return words.every((word) => said.includes(word));
+    })
+    : own;
   const [closing, setClosing] = useState<Library | null>(null);
   const [over, setOver] = useState(false);
   const [open, setOpen] = useState<Kept | null>(null);
@@ -79,95 +92,152 @@ export function Vault({ onClose, onNeed }: {
   ];
   return (
     <>
-      <Dialog title={say("vault")} onClose={onClose} wide>
-        <p className="text-muted-foreground">{say("vaultText")}</p>
-        <Libraries all={libraries} chosen={library} onChoose={setShelf} onRemove={setClosing} />
-        <button
-          type="button"
-          data-first
-          onClick={() => input.current?.click()}
-          className={cn(
-            "mt-5 flex w-full items-center gap-4 rounded-2xl border border-dashed border-foreground/25 px-5 py-5 text-start transition-colors hover:bg-foreground/[0.04]",
-            over && "border-foreground bg-foreground/[0.06]",
-            focus,
-          )}
-        >
-          <Plus strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
-          <span>
-            <span className="block text-[15px] font-medium">
-              {over
-                ? say("dropHere")
-                : library
-                ? say("vaultDropIn", { name: library.name })
-                : say("vaultDrop")}
-            </span>
-            <span className="block text-sm text-muted-foreground">{say("vaultKinds")}</span>
-          </span>
-        </button>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          hidden
-          accept={ACCEPT}
-          onChange={(e) => {
-            keeper.add([...e.target.files!], library?.id);
-            e.target.value = "";
-          }}
-        />
-        {lacking.length > 0 && (
-          <div className="mt-4 flex items-center gap-4 rounded-2xl border border-border py-3 pe-3 ps-4 max-sm:flex-col max-sm:items-stretch">
-            <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
-              {lacking.map((why) => <p key={why}>{say(why)}</p>)}
-            </div>
-            <Button kind="main" onClick={onNeed} className="shrink-0">{say("needInstallIt")}</Button>
+      <Dialog title={say("vault")} onClose={onClose} wide="most">
+        <div className="grid gap-x-8 gap-y-4 md:grid-cols-[13.5rem_minmax(0,1fr)]">
+          <div className="min-w-0 md:sticky md:top-0 md:self-start">
+            <Libraries
+              all={libraries}
+              chosen={library}
+              count={(id) => id ? items.filter((i) => i.library === id).length : items.length}
+              onChoose={setShelf}
+              onRemove={setClosing}
+            />
           </div>
-        )}
-        {(shown.length > 0 || sent.length > 0) && (
-          <ul className="mt-5 divide-y divide-border rounded-2xl border border-border">
-            {sent.map(({ key, name, problem }) => (
-              <li key={key} className="flex min-h-16 items-center gap-3.5 py-2 pe-2 ps-4">
-                <FileIcon name={name} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px]">{name}</span>
-                  <span
-                    className={cn("block text-sm", problem ? "text-destructive" : "text-muted-foreground")}
-                  >
-                    {say(
-                      problem === "unreadable"
-                        ? "vaultUnreadable"
-                        : problem === "too_big"
-                        ? "vaultTooBig"
-                        : problem
-                        ? "unreachable"
-                        : "vaultSending",
-                      { size: MOST },
-                    )}
-                  </span>
-                </span>
-                {problem && (
-                  <IconButton
-                    label={say("close")}
-                    onClick={() => keeper.forget(key)}
-                  >
-                    <X strokeWidth={1.75} />
-                  </IconButton>
+          <div className="min-w-0">
+            {items.length > 0 && (
+              <div className="sticky top-0 z-10 -mx-1 flex gap-2 rounded-b-xl bg-popover/85 px-1 pb-2 backdrop-blur-xl">
+                <label className="relative min-w-0 flex-1">
+                  <Search
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute start-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
+                  />
+                  <input
+                    type="search"
+                    data-first={matchMedia("(pointer: fine)").matches || undefined}
+                    value={asked}
+                    onChange={(e) => setAsked(e.target.value)}
+                    // The first Escape leaves the search, and the next one the vault.
+                    onKeyDown={(e) => {
+                      if (e.key !== "Escape" || !asked) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setAsked("");
+                    }}
+                    placeholder={say("vaultSearch")}
+                    aria-label={say("vaultSearch")}
+                    className="h-11 w-full rounded-xl border border-border bg-foreground/[0.03] ps-10.5 pe-3 text-[15px] outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/40"
+                  />
+                </label>
+                <Button
+                  onClick={() => input.current?.click()}
+                  className="flex h-11 shrink-0 items-center gap-2"
+                >
+                  <Plus strokeWidth={1.75} aria-hidden="true" className="size-[18px]" />
+                  <span className="max-sm:sr-only">{say("add")}</span>
+                </Button>
+              </div>
+            )}
+            {/* With things inside, the place to drop them is all of the window, and it only shows itself then. */}
+            {(!items.length || over) && (
+              <button
+                type="button"
+                data-first={!items.length || undefined}
+                onClick={() => input.current?.click()}
+                className={cn(
+                  "mb-3 flex w-full items-center gap-4 rounded-2xl border border-dashed border-foreground/25 px-5 py-5 text-start transition-colors hover:bg-foreground/[0.04]",
+                  over && "border-foreground bg-foreground/[0.06]",
+                  focus,
                 )}
-              </li>
-            ))}
-            {shown.map((item) => (
-              <Row
-                key={item.id}
-                item={item}
-                libraries={libraries}
-                deaf={deaf}
-                onOpen={() => setOpen(item)}
-                onRemove={() => setRemoving(item)}
-              />
-            ))}
-          </ul>
-        )}
-        {waits && <p className="mt-3 text-sm text-muted-foreground">{say("vaultWait")}</p>}
+              >
+                <Plus strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />
+                <span>
+                  <span className="block text-[15px] font-medium">
+                    {over
+                      ? say("dropHere")
+                      : library
+                      ? say("vaultDropIn", { name: library.name })
+                      : say("vaultDrop")}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">{say("vaultKinds")}</span>
+                </span>
+              </button>
+            )}
+            <input
+              ref={input}
+              type="file"
+              multiple
+              hidden
+              accept={ACCEPT}
+              onChange={(e) => {
+                keeper.add([...e.target.files!], library?.id);
+                e.target.value = "";
+              }}
+            />
+            {lacking.length > 0 && (
+              <div className="mt-4 flex items-center gap-4 rounded-2xl border border-border py-3 pe-3 ps-4 max-sm:flex-col max-sm:items-stretch">
+                <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
+                  {lacking.map((why) => <p key={why}>{say(why)}</p>)}
+                </div>
+                <Button kind="main" onClick={onNeed} className="shrink-0">{say("needInstallIt")}</Button>
+              </div>
+            )}
+            {words.length > 0 && !shown.length && (
+              <p role="status" className="py-10 text-center text-[15px] text-muted-foreground">
+                {say("vaultNone")}
+              </p>
+            )}
+            {(shown.length > 0 || sent.length > 0) && (
+              <ul className="mt-1 divide-y divide-border rounded-2xl border border-border">
+                {sent.map(({ key, name, problem }) => (
+                  <li key={key} className="flex min-h-16 items-center gap-3.5 py-2 pe-2 ps-4">
+                    <FileIcon name={name} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px]">{name}</span>
+                      <span
+                        className={cn(
+                          "block text-sm",
+                          problem ? "text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        {say(
+                          problem === "unreadable"
+                            ? "vaultUnreadable"
+                            : problem === "too_big"
+                            ? "vaultTooBig"
+                            : problem
+                            ? "unreachable"
+                            : "vaultSending",
+                          { size: MOST },
+                        )}
+                      </span>
+                    </span>
+                    {problem && (
+                      <IconButton
+                        label={say("close")}
+                        onClick={() => keeper.forget(key)}
+                      >
+                        <X strokeWidth={1.75} />
+                      </IconButton>
+                    )}
+                  </li>
+                ))}
+                {shown.map((item) => (
+                  <Row
+                    key={item.id}
+                    item={item}
+                    libraries={libraries}
+                    deaf={deaf}
+                    onOpen={() => setOpen(item)}
+                    onRemove={() => setRemoving(item)}
+                  />
+                ))}
+              </ul>
+            )}
+            {waits && <p className="mt-3 text-sm text-muted-foreground">{say("vaultWait")}</p>}
+            <p className="mt-4 text-sm text-muted-foreground">{say("vaultText")}</p>
+          </div>
+        </div>
       </Dialog>
       {open && <Viewer id={open.id} name={open.name} onClose={() => setOpen(null)} />}
       {closing && (
@@ -215,7 +285,9 @@ function Row({ item, libraries, deaf, onOpen, onRemove }: {
       >
         <FileIcon name={name} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px]">{name}</span>
+          <span className="line-clamp-2 text-[15px] leading-snug break-words sm:line-clamp-1" title={name}>
+            {name}
+          </span>
           <span className="block truncate text-sm text-muted-foreground">
             {problem && !item.found
               ? say("vaultUnreadable")

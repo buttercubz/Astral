@@ -83,6 +83,16 @@ export interface LoadedModel {
   apartGB?: number;
 }
 
+export interface Installed {
+  name: string;
+  sizeGB: number;
+  print?: string;
+  /** When it came, or was last changed. */
+  at?: string;
+  /** How much it has been compressed, in the words of whoever did it. */
+  quant?: string;
+}
+
 /** Loading the biggest model from a slow disk takes minutes. */
 const LOADING_MS = 10 * 60_000;
 /** A slow computer that reads a whole book, or that writes a long file in one call to a tool, says nothing for many minutes. */
@@ -159,15 +169,28 @@ export class Ollama {
   }
 
   /** The ones that are on disk, with the name that people use. `print` changes if it is brought again and is another. */
-  async installed(): Promise<{ name: string; sizeGB: number; print?: string }[]> {
-    const { models } = await this.#ask<{ models: { name: string; size: number; digest?: string }[] }>(
-      "/api/tags",
-    );
-    return models.map(({ name, size, digest }) => ({
+  async installed(): Promise<Installed[]> {
+    type Listed = {
+      name: string;
+      size: number;
+      digest?: string;
+      modified_at?: string;
+      details?: { quantization_level?: string };
+    };
+    const { models } = await this.#ask<{ models: Listed[] }>("/api/tags");
+    return models.map(({ name, size, digest, modified_at, details }) => ({
       name: name.replace(/:latest$/, ""),
       sizeGB: size / 1e9,
       print: digest,
+      at: modified_at,
+      quant: details?.quantization_level || undefined,
     }));
+  }
+
+  /** From the disk. What it shares with others stays. */
+  async remove(model: string): Promise<void> {
+    const patience = AbortSignal.timeout(3 * this.patienceMs);
+    await (await this.#send("/api/delete", { model }, patience, "DELETE")).body?.cancel();
   }
 
   async version(): Promise<string> {
@@ -240,12 +263,12 @@ export class Ollama {
     return (await this.#send("/v1/audio/speech", { model, input, response_format: "pcm" }, signal)).body!;
   }
 
-  async #send(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  async #send(path: string, body?: unknown, signal?: AbortSignal, method = "POST"): Promise<Response> {
     let response: Response;
     try {
       const init = body === undefined
         ? {}
-        : { method: "POST", body: body instanceof FormData ? body : JSON.stringify(body) };
+        : { method, body: body instanceof FormData ? body : JSON.stringify(body) };
       response = await fetch(this.url + path, { ...init, signal });
     } catch (error) {
       if (signal?.aborted && !isLate(signal.reason)) throw signal.reason;

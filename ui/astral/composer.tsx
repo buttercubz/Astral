@@ -695,7 +695,13 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
           {(make === "image" || make === "edit") && (
             <QualityPicker several={added.filter((a) => a.url).length > 1} />
           )}
-          {!make && <EffortPicker choice={choice} onChoose={(effort) => desk.choose({ effort })} />}
+          {!make && (
+            <EffortPicker
+              choice={choice}
+              alone={!open}
+              onChoose={(effort) => desk.choose({ effort })}
+            />
+          )}
           {!make && open && <ModelPicker choice={choice} onChoose={(model) => desk.choose({ model })} />}
           <IconButton
             label={say("record")}

@@ -1,20 +1,27 @@
 /** The parts of the vault, each one for what is about one thing. */
 
-import { Library as Books, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, Library as Books, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import type { Library } from "../api.ts";
-import { composing, focus, IconButton, useSay } from "../ui.tsx";
+import { composing, focus, IconButton, number, useSay } from "../ui.tsx";
 import { keeper } from "./keeper.ts";
 
-const pill = cn(
-  "flex h-9 max-w-64 shrink-0 items-center gap-2 rounded-full border border-border px-3.5 text-sm transition-colors hover:bg-foreground/[0.05] aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background max-sm:h-11",
+/** One under another next to the documents and, where there is no place for that, in a row that slides. */
+const shelf = cn(
+  "flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 text-start text-[15px] transition-colors hover:bg-foreground/[0.05] aria-pressed:bg-foreground/[0.08] aria-pressed:font-medium max-md:h-11 max-md:max-w-64 max-md:border max-md:border-border md:w-full",
   focus,
 );
 
+const Count = ({ children }: { children: number }) => (
+  <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">{number(children)}</span>
+);
+
 /** To see only one of them, and what is added meanwhile goes to it. */
-export function Libraries({ all, chosen, onChoose, onRemove }: {
+export function Libraries({ all, chosen, count, onChoose, onRemove }: {
   all: Library[];
+  /** How many documents there are in one, or in all of them. */
+  count: (id?: string) => number;
   chosen?: Library;
   onChoose: (id: string | null) => void;
   onRemove: (library: Library) => void;
@@ -31,15 +38,21 @@ export function Libraries({ all, chosen, onChoose, onRemove }: {
     if (id) onChoose(id);
   };
   return (
-    <div role="group" aria-label={say("libraries")} className="mt-5 flex flex-wrap items-center gap-2">
+    <div
+      role="group"
+      aria-label={say("libraries")}
+      className="-mx-6 flex items-center gap-1 px-6 max-md:gap-2 max-md:overflow-x-auto max-md:[scrollbar-width:none] md:mx-0 md:flex-col md:items-stretch md:px-0"
+    >
       {all.length > 0 && (
         <button
           type="button"
           aria-pressed={!chosen}
           onClick={() => onChoose(null)}
-          className={pill}
+          className={shelf}
         >
-          {say("libraryAll")}
+          <Archive strokeWidth={1.75} aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">{say("libraryAll")}</span>
+          <Count>{count()}</Count>
         </button>
       )}
       {all.map((l) => (
@@ -48,10 +61,11 @@ export function Libraries({ all, chosen, onChoose, onRemove }: {
           type="button"
           aria-pressed={l.id === chosen?.id}
           onClick={() => onChoose(l.id)}
-          className={pill}
+          className={shelf}
         >
-          <Books strokeWidth={1.75} aria-hidden="true" className="size-4 shrink-0" />
-          <span className="truncate">{l.name}</span>
+          <Books strokeWidth={1.75} aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate" title={l.name}>{l.name}</span>
+          <Count>{count(l.id)}</Count>
         </button>
       ))}
       {naming
@@ -74,17 +88,21 @@ export function Libraries({ all, chosen, onChoose, onRemove }: {
               e.currentTarget.value = "";
               e.currentTarget.blur();
             }}
-            className="h-9 w-56 rounded-full bg-foreground/[0.05] px-3.5 text-sm outline-none ring-1 ring-foreground/30 placeholder:text-muted-foreground max-sm:h-11"
+            className="h-10 w-full rounded-xl bg-foreground/[0.05] px-3 text-[15px] outline-none ring-1 ring-foreground/30 placeholder:text-muted-foreground max-md:h-11 max-md:w-56 max-md:shrink-0"
           />
         )
         : (
-          <button type="button" onClick={() => setNaming("new")} className={cn(pill, "border-dashed")}>
+          <button
+            type="button"
+            onClick={() => setNaming("new")}
+            className={cn(shelf, "text-muted-foreground")}
+          >
             <Plus strokeWidth={1.75} aria-hidden="true" className="size-4 shrink-0" />
             {say("libraryNew")}
           </button>
         )}
       {chosen && !naming && (
-        <span className="ms-auto flex">
+        <span className="flex shrink-0 md:mt-1 md:border-t md:border-border md:pt-1">
           <IconButton label={say("libraryRename", { name: chosen.name })} onClick={() => setNaming("old")}>
             <Pencil strokeWidth={1.75} />
           </IconButton>
@@ -104,17 +122,21 @@ export function Place(
   const say = useSay();
   if (!all.length) return null;
   return (
-    <select
-      value={at ?? ""}
-      aria-label={say("libraryOf", { name })}
-      onChange={(e) => keeper.move(of, e.target.value || null)}
-      className={cn(
-        "h-9 w-40 shrink-0 cursor-pointer truncate rounded-lg bg-transparent px-2 text-sm text-muted-foreground transition-colors hover:text-foreground max-sm:h-11 max-sm:w-24",
-        focus,
-      )}
-    >
-      <option value="">{say("libraryNone")}</option>
-      {all.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-    </select>
+    // On a phone, only a sign with the menu over it: the name of the document needs the place.
+    <span className="relative grid shrink-0 place-items-center max-sm:size-11">
+      <Books strokeWidth={1.75} aria-hidden="true" className="size-[18px] text-muted-foreground sm:hidden" />
+      <select
+        value={at ?? ""}
+        aria-label={say("libraryOf", { name })}
+        onChange={(e) => keeper.move(of, e.target.value || null)}
+        className={cn(
+          "h-9 w-44 cursor-pointer truncate rounded-lg bg-transparent px-2 text-sm text-muted-foreground transition-colors hover:text-foreground max-sm:absolute max-sm:inset-0 max-sm:size-full max-sm:opacity-0",
+          focus,
+        )}
+      >
+        <option value="">{say("libraryNone")}</option>
+        {all.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+      </select>
+    </span>
   );
 }
