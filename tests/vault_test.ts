@@ -263,6 +263,39 @@ test("if something is missing in what has been found, it thinks and looks again,
   assertEquals(fake.chats.at(-1).think, true);
 });
 
+test("the vault is to look things up, and what anybody knows is answered without it", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("car.md", bytes(CAR));
+  await clerk.work();
+  const ask = async (content: unknown) => {
+    const messages = [{ role: "user", content }];
+    const response = await post({ model: "astral-lupus", messages, astral: { tools: "all" } });
+    const { choices, astral } = await response.json();
+    return [choices[0].message.content, astral?.tools?.length ?? 0];
+  };
+  const seen = () => JSON.stringify(fake.chats.at(-1).messages);
+
+  // Something of what is there resembles it, and it is about the world: it answers as if nobody had looked.
+  fake.script = [{ content: "NOT_HERE" }, { content: "It is a contract against risks." }];
+  assertEquals((await ask("what insurance means worldwide?"))[0], "It is a contract against risks.");
+  assert(!seen().includes("88-1234"), "without the documents in front");
+  assertStringIncludes(seen(), "from your own knowledge");
+  // The same, and it was about something of theirs.
+  fake.script = [{ content: "The policy is 88-1234 (car.md)." }];
+  assertEquals(await ask("what insurance have they?"), ["The policy is 88-1234 (car.md).", 1]);
+  assertStringIncludes(seen(), "88-1234");
+
+  // What comes with the question is what it is about, unless it is clearly about something that is kept.
+  const file = {
+    filename: "letter.txt",
+    file_data: `data:text/plain;base64,${btoa("Dear Ann, come on Sunday.")}`,
+  };
+  const withFile = (text: string) => ask([{ type: "text", text }, { type: "file", file }]);
+  fake.script = [{ content: "An invitation." }];
+  assertEquals(await withFile("what insurance means here, written there?"), ["An invitation.", 0]);
+  fake.script = [{ content: "300 euros (car.md)." }];
+  assertEquals(await withFile("deductible insurance policy"), ["300 euros (car.md).", 1]);
+});
+
 test("in auto, what is in the vault is not for the small one", async ({ astral, clerk, fake, post }) => {
   await astral.vault.add("car.md", bytes(CAR));
   await clerk.work();

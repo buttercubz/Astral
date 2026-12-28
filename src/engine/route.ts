@@ -31,6 +31,7 @@ import { guide, PAINTING, READING, TOOL_NAMES, VAULT, WEB } from "../tools/toolb
 import { GUIDE as FIGURES, SHOWS } from "../figures/figures.ts";
 import type { Make } from "../painter/studio.ts";
 import { asksIn, inContext } from "../vault/asks.ts";
+import { SURE } from "../vault/vault.ts";
 import type { Spoken } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { leastOf, levelIn, thinkAt } from "./effort.ts";
@@ -179,8 +180,12 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (part) names.forEach((n) => VAULT.includes(n) || names.delete(n));
   if (artifacts) names.delete("create_file"); // it would be another way of doing the same, and nobody would see it grow
   if (asksVault) names.add("search_vault").add("open_vault");
+  // "What does this document say?" is about the one that comes with it, and it was answered with a page of another one.
+  const brings = attached.some((a) => a.asked) || !!messages.findLast((m) => m.role === "user")?.images;
   const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
-    (asksVault || !searches && !isPolite(question) && !!(await vault.near(alone, libraries)).length);
+    (asksVault ||
+      !searches && !isPolite(question) &&
+        !!(await vault.near(alone, libraries, brings ? SURE : undefined)).length);
   if (part && !inVault) VAULT.forEach((n) => names.delete(n));
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};

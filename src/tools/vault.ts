@@ -4,7 +4,7 @@ import { asksIn, says, subjectOf } from "../vault/asks.ts";
 import { told } from "../vault/named.ts";
 import { type Figures, REMINDER, tellFigures } from "../figures/figures.ts";
 import { lookIn, tell } from "../vault/look.ts";
-import { type Library, placeOf, type Vault } from "../vault/vault.ts";
+import { type Library, placeOf, SURE, type Vault } from "../vault/vault.ts";
 import type { Tool } from "./tool.ts";
 
 /** Pieces for one answer, if they ask for one thing and if they ask for several. Some 3,500 and 6,000 tokens. */
@@ -74,11 +74,12 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
         return {
           library: document ? undefined : names || undefined,
           reminder: shown ? REMINDER : undefined,
-          text: seen.length
-            ? seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`).join("\n\n") + shown +
-              "\n\n[Before saying that something is not there, read all of this again: it may be called by another name, or be in another language. If it is really missing, search again for that alone. You can also read more with open_vault]"
-            : `There is nothing about that in ${names || "the vault"}.`,
+          text: !seen.length ? `There is nothing about that in ${names || "the vault"}. ${KNOWN}` : [
+            ...(far(vault, seen) ? [FAR] : []),
+            ...seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`),
+          ].join("\n\n") + shown + (far(vault, seen) ? "" : AGAIN),
           vouched: true,
+          far: far(vault, seen),
           target: query,
           found: unique(seen.map(({ id, name, place }) => ({ id, name, place }))),
         };
@@ -121,6 +122,16 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
     },
   ];
 }
+
+const far = (vault: Vault, seen: { near: number }[]) =>
+  vault.meaning && Math.max(0, ...seen.map((s) => s.near)) < SURE;
+
+const KNOWN = "If it is something that anybody could know, answer it from your own knowledge.";
+/** Without it, the boiling point of water "was not in the documents". */
+const FAR =
+  `[None of this is clearly about what they ask: it is only the nearest that there is. If it answers them, use it and say where it comes from. If not, leave it: answer from your own knowledge what anybody could know, without mentioning the vault, and only if it is about something of the user, say that it is not there]`;
+const AGAIN =
+  "\n\n[Before saying that something is not there, read all of this again: it may be called by another name, or be in another language. If it is really missing, search again for that alone. You can also read more with open_vault]";
 
 const unique = <T extends { id: string; place: number }>(all: T[]): T[] => [
   ...new Map(all.map((f) => [`${f.id} ${f.place}`, f])).values(),

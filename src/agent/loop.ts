@@ -6,7 +6,7 @@
 
 import type { Think } from "../../config/family.ts";
 import type { Astral } from "../engine/astral.ts";
-import { FirstTry, IF_IT_IS_HERE } from "./first_try.ts";
+import { FirstTry, IF_IT_IS_HERE, IF_IT_IS_THEIRS } from "./first_try.ts";
 import { following } from "../engine/following.ts";
 import type { Notice } from "../engine/run.ts";
 import { tokensIn } from "../compact/conversation.ts";
@@ -131,6 +131,8 @@ export async function* takeTurn(
   let misused = 0;
   let { think } = chat;
   let concluding = false;
+  /** Astral has looked in the vault just in case, and it does not seem to be about that. */
+  let unsure = false;
   const coverage = new Coverage();
   for (const { seen, asked } of documents) seen.forEach((s) => coverage.see(s, asked));
   /** What has to be done before answering. Asking for it is not enough: they answer as if they had done it. */
@@ -172,11 +174,11 @@ export async function* takeTurn(
   for (let pass = 0;; pass++) {
     if (brake) owes.length = 0; // there are no more tools to do it with
     // With what has been found in front, most of the answers need no thinking. If something is missing, it is done as always.
-    const quickly = quick !== undefined && !!looks && pass === 1 && !owes.length;
+    const quickly = (quick !== undefined || unsure) && !!looks && pass === 1 && !owes.length;
     const last: OllamaMessage[] = brake
       ? [{ role: "user", content: ENOUGH }]
       : quickly
-      ? [{ role: "user", content: IF_IT_IS_HERE }]
+      ? [{ role: "user", content: unsure ? IF_IT_IS_THEIRS : IF_IT_IS_HERE }]
       : [];
     const messages = lighten(
       [...chat.messages, ...said, ...last],
@@ -198,7 +200,7 @@ export async function* takeTurn(
           const chunk of ollama.chat({
             ...chat,
             messages,
-            think: quickly ? quick : think,
+            think: quickly ? quick ?? think : think,
             tools: brake ? undefined : chat.tools,
           }, signal)
         ) {
@@ -271,7 +273,12 @@ export async function* takeTurn(
       continue;
     }
     if (attempt) {
-      if (!calls.length && (attempt.missing || !answer.content.trim())) continue;
+      if (!calls.length && (attempt.missing || !answer.content.trim())) {
+        // With documents in front, some only see the documents: the boiling point of water was not in the manuals of the
+        // motorcycles. If they were of no use, it is as if nobody had looked.
+        if (unsure) said.length = 0;
+        continue;
+      }
       const rest = attempt.end();
       if (rest) yield { type: "content", text: rest };
     }
@@ -334,6 +341,7 @@ export async function* takeTurn(
         library: outcome.library,
       };
       steps.push(step);
+      unsure ||= !!outcome.far && !pass && !!looks;
       if (outcome.read) coverage.see(outcome.read);
       outcome.searched?.forEach((f) => coverage.search(f));
       for (const owed of owes.filter((o) => o.done({ ...outcome, name }))) owes.splice(owes.indexOf(owed), 1);

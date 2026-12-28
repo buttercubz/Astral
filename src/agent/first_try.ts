@@ -6,6 +6,12 @@
 const MISSING = "NOT_HERE";
 export const IF_IT_IS_HERE =
   `[A note from Astral, not from the user] If everything they ask is in what has been found, and it is about the very thing they ask, answer them now, saying from which document and page each fact comes. If any part of what they ask is missing there, do not answer the rest nor say what is missing: write only ${MISSING}, and it will be looked for.`;
+/**
+ * When what has been found may have nothing to do with it. Asked only whether it was there, Lupus looked for the boiling
+ * point of water in the manuals of the motorcycles, so here it is asked first what kind of question it is.
+ */
+export const IF_IT_IS_THEIRS =
+  `[A note from Astral, not from the user] That is only the nearest that there is among the documents of the user, and it may have nothing to do with what they ask. If they ask about the world, such as a fact, a meaning, a translation, a text or an idea, write only ${MISSING}. If they ask about something that is theirs or that happens to them, or about what those documents are about, and what has been found answers it, answer them now with that, saying from which document and page each fact comes. In any other case, write only ${MISSING}.`;
 /** With this many letters it is an answer, and a long one is seen while it is written. */
 const HELD = 1_500;
 

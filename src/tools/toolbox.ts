@@ -78,6 +78,23 @@ export class Toolbox {
 }
 
 /**
+ * The vault is something to look things up in, and not all that the model knows. With the list of what is kept as the last
+ * thing that it read, and only being told not to make anything up, Lupus said that it had no information about paintings
+ * nor about the bones of the body: 5 right out of 10 things that everybody knows. So what comes last is that.
+ */
+const aboutVault = (list: string, libraries: Library[]) =>
+  `The user has a vault with their own documents, notes, images and recordings. It is a place where you can look things up to answer better, and not the limit of what you know.
+- If what they ask is about their life, their work or their things, or about what those documents are about, search it with search_vault before answering, even if you think you know. If they ask several things at once, search once for each of them. If something does not appear, try other words; if it still is not there, say that it is not in the vault, and never give a figure, a part or a date as if it were. Always say which document each fact comes from, with its page or its minute. If they ask about something specific, such as a model, a year or a part, check that the fact is about that very thing; if it is about a similar one, warn them.
+- For anything else, answer with what you know, as you would without a vault, and do not mention it.
+What is in the vault is private: do not put it in what you search for on the internet. Now it has:
+${list}
+${
+    libraries.length
+      ? `The user is asking about ${told(libraries)}: search only there.\n`
+      : ""
+  }That is only what the user has kept. You know about everything else too, such as history, science, geography, art, health, cooking, languages or programming: answer those questions directly, from your own knowledge.`;
+
+/**
  * What goes with the tools in the instructions. The wording comes from trying it: small models said that they could not
  * know something while having the tool to find out, or asked the user to use it.
  */
@@ -96,10 +113,7 @@ export function guide(tools: Tool[], theirs: boolean, vault = "", libraries: Lib
     "If you are asked to research something, open the main pages with web_fetch before answering.",
     has("read_file") &&
     "If you bring data from a file into the answer, copy it exactly, without summarizing or correcting it, and say which rows or columns you leave out.",
-    has("search_vault") &&
-    `The user has a vault with their own documents, notes, images and recordings. If what they ask may be there, or is about their life, their work or their things, search it with search_vault before answering, even if you think you know. If they ask several things at once, search once for each of them. If something does not appear, try other words; if it still is not there, say so and do not make it up. Always say which document each fact comes from, with its page or its minute. If they ask about something specific, such as a model, a year or a part, check that the fact is about that very thing; if it is about a similar one, warn them. What is in the vault is private: do not put it in what you search for on the internet. Now it has:\n${vault}${
-      libraries.length ? `\nThe user is asking about ${told(libraries)}: search only there.` : ""
-    }`,
+    has("search_vault") && aboutVault(vault, libraries),
     has("create_file") && "When you create a file, do not repeat its content in the answer.",
   ].filter(Boolean).join("\n");
 }

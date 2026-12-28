@@ -69,6 +69,12 @@ const BY_WORDS = 1 / 4;
  * in 3. With .3 it was 48 and 2, and a model that does not look says that it does not know.
  */
 const NEAR = .27;
+/**
+ * And from here on it is surely about something that is there. With 109 manuals of motorcycles, the questions about them
+ * were at .48 or more, and the ones about anything else at .4 or less. In between there are of both: "when does my insurance
+ * expire?" is at .36, with the insurance in the vault.
+ */
+export const SURE = .45;
 const LETTERS = 16_000;
 /** Of what goes with what has been found. In letters: one piece more, or two small ones. */
 const BESIDE = 1_400;
@@ -489,10 +495,10 @@ export class Vault {
   }
 
   /** The files that seem to have something to do with this, if any. */
-  async near(question: string, only?: Library[]): Promise<string[]> {
+  async near(question: string, only?: Library[], enough = NEAR): Promise<string[]> {
     if (this.empty || !this.meaning || !question.trim()) return [];
     const near = (await this.#byMeaning(question, only?.length ? this.#of(only) : null)).filter(([, how]) =>
-      how >= NEAR
+      how >= enough
     ).slice(0, 8);
     const name = this.db.prepare(
       "select v.name from vault_pieces p join vault v on v.id = p.item where p.id = ?",

@@ -48,6 +48,8 @@ export interface Outcome {
   found?: { id: string; name: string; place: number }[];
   /** Where in the vault it has looked, if it is not in all of it. */
   library?: string;
+  /** What it has found may have nothing to do with it. */
+  far?: boolean;
   /** The lines that it shows of a document, and the documents where it has looked for something. */
   read?: Seen;
   searched?: string[];
