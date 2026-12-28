@@ -70,16 +70,18 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
           ? await vault.search(query, OF_ONE, document ? which(document, given) : given)
           : [];
         const seen = [...new Map([...chosen, ...found].map((f) => [f.id + f.place + f.text, f])).values()];
+        // What names something that is kept, or goes on talking about it, is about it, however far its words are.
+        const doubtful = !subject && far(vault, seen);
         const shown = await pictures(desk.shows, seen);
         return {
           library: document ? undefined : names || undefined,
           reminder: shown ? REMINDER : undefined,
           text: !seen.length ? `There is nothing about that in ${names || "the vault"}. ${KNOWN}` : [
-            ...(far(vault, seen) ? [FAR] : []),
+            ...(doubtful ? [FAR] : []),
             ...seen.map((f) => `[${f.name}, ${placeOf(f.name, f.place)}]\n${f.text}`),
-          ].join("\n\n") + shown + (far(vault, seen) ? "" : AGAIN),
+          ].join("\n\n") + shown + (doubtful ? "" : AGAIN),
           vouched: true,
-          far: far(vault, seen),
+          far: doubtful,
           target: query,
           found: unique(seen.map(({ id, name, place }) => ({ id, name, place }))),
         };

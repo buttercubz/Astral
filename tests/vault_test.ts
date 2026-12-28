@@ -618,6 +618,16 @@ Deno.test("what a question does not say is what they were talking about", () => 
   // It says it all by itself, or there is nothing before.
   assertEquals(inContext("¿qué aceite lleva la R3?", [first], names), "¿qué aceite lleva la R3?");
   assertEquals(inContext("¿y el aceite?", ["hola"], names), "¿y el aceite?");
+  // A word of a title does not say what it is about.
+  const more = [...names, "Ducati Monster 937 - pares de apriete.pdf"];
+  assertEquals(
+    inContext("¿y el par de apriete del tapón?", [first], more),
+    "vitpilen 701: ¿y el par de apriete del tapón?",
+  );
+  assertEquals(
+    inContext("¿y el par de apriete de la 937?", [first], more),
+    "¿y el par de apriete de la 937?",
+  );
 });
 
 test("what a model looks for without saying of what is about what they are talking about", async ({ astral, clerk, fake, post }) => {

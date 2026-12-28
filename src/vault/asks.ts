@@ -3,6 +3,7 @@
  * that the others are not there. So each one is looked for.
  */
 
+import { tell } from "./look.ts";
 import { EMPTY, plain } from "./named.ts";
 
 const ASKING =
@@ -70,13 +71,22 @@ export function subjectOf(question: string, names: string[]): string {
   return [...new Set(own)].slice(0, 8).join(" ");
 }
 
+/** What goes on with the one before is said in few words. */
+const SHORT = 80;
+
 /**
  * What is being asked, with what the last questions say and this one does not: "and the 801?" is about the same thing, and
  * "and the oil?" is about the same motorcycle. Astral searches with the question as it is written, and alone it finds nothing.
  */
 export function inContext(question: string, before: string[], names: string[]): string {
   const subject = subjectOf(question, names), thing = says(question, subject);
-  if (subject && thing) return question;
+  if (subject && thing) {
+    // "And the tightening torque of the plug?" has a word of the title of some guide, and it does not say of what motorcycle.
+    const clear = (said: string) => names.some(tell([said], names).named);
+    const weak = question.length <= SHORT && !/\d/.test(subject) && !clear(question);
+    const last = weak ? before.findLast(clear) : undefined;
+    return last ? `${subjectOf(last, names)}: ${question}` : question;
+  }
   const last = before.findLast((said) => subjectOf(said, names));
   if (!last) return question;
   return subject || !thing ? `${last.slice(-300)} ${question}` : `${subjectOf(last, names)}: ${question}`;
