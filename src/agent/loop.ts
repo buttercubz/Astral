@@ -9,6 +9,7 @@ import type { Astral } from "../engine/astral.ts";
 import { FirstTry, IF_IT_IS_HERE } from "./first_try.ts";
 import { following } from "../engine/following.ts";
 import type { Notice } from "../engine/run.ts";
+import { tokensIn } from "../compact/conversation.ts";
 import { addUsage, type Usage, usageOf } from "../engine/usage.ts";
 import type { Attached } from "../engine/attached.ts";
 import { Coverage, type Part } from "../files/coverage.ts";
@@ -69,6 +70,11 @@ export interface Turn {
   vault?: boolean;
   /** How to think, or not, if what is found in the vault may be enough. Nothing if it always has to think the same. */
   quick?: Think;
+  /**
+   * After thinking this much it is stopped, and it answers with what it has thought, thinking as little as it can. Lost in
+   * its thoughts it would go on until it ran out of room, without a word. Nothing if somebody else would go on instead.
+   */
+  conclude?: { after: number; think: Think };
   /** What was asked, without what is attached. */
   question: string;
   /** The same, without saying in which library. */
@@ -96,6 +102,7 @@ export async function* takeTurn(
     search,
     vault,
     quick,
+    conclude,
     question,
     about = question,
     address,
@@ -122,6 +129,7 @@ export async function* takeTurn(
   let displaced = false;
   let first = true;
   let misused = 0;
+  let { think } = chat;
   const coverage = new Coverage();
   for (const { seen, asked } of documents) seen.forEach((s) => coverage.see(s, asked));
   /** What has to be done before answering. Asking for it is not enough: they answer as if they had done it. */
@@ -180,6 +188,8 @@ export async function* takeTurn(
     displaced = false;
     let reason = "";
     const attempt = quickly ? new FirstTry() : undefined;
+    const began = Date.now();
+    let pondered = 0, enough = false;
     if (!pass && looks) calls.push({ id: newId(), function: looks });
     else {
       try {
@@ -187,7 +197,7 @@ export async function* takeTurn(
           const chunk of ollama.chat({
             ...chat,
             messages,
-            think: quickly ? quick : chat.think,
+            think: quickly ? quick : think,
             tools: brake ? undefined : chat.tools,
           }, signal)
         ) {
@@ -196,6 +206,11 @@ export async function* takeTurn(
             if (thought && !answer.thinking) yield { type: "reasoning", text: "\n\n" };
             answer.thinking += thinking;
             yield { type: "reasoning", text: thinking };
+            pondered += tokensIn(thinking);
+            // What it was going to say or do may already be on its way.
+            enough = !!conclude && think !== conclude.think && pondered > conclude.after && !answer.content &&
+              !calls.length;
+            if (enough) break;
           }
           if (content) {
             // What it says, or thinks, before and after a tool are different paragraphs.
@@ -234,6 +249,19 @@ export async function* takeTurn(
         said.push({ role: "user", content: BAD_CALL });
         continue;
       }
+    }
+    if (enough) {
+      think = conclude!.think;
+      thought = true;
+      said.push({ ...answer, thinking: `${answer.thinking}\n\n${CONCLUDE}` });
+      // It has been cut, so nobody says how much it was.
+      addUsage(usage, {
+        promptTokens: 0,
+        cachedTokens: 0,
+        completionTokens: Math.round(pondered),
+        writingMs: Date.now() - began,
+      });
+      continue;
     }
     if (attempt) {
       if (!calls.length && (attempt.missing || !answer.content.trim())) continue;
@@ -339,6 +367,8 @@ export async function* takeTurn(
 
 const newId = () => `call_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 
+/** As if it had thought it itself. */
+const CONCLUDE = "I have thought about this for long enough. I answer now, with what I have.";
 /** Longer than this it is an answer, and not "let me look". */
 const ANSWERING = 200;
 const ENOUGH = "Do not use any more tools. Answer now with what you have, and say what you could not check.";

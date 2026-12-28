@@ -13,6 +13,9 @@ import { draw } from "./draw.ts";
 import { compose, type Route } from "./route.ts";
 import type { Usage } from "./usage.ts";
 
+/** Of what an answer may take, the part that can go in thinking. */
+const ROOM = .7;
+
 /** What is going on, for clients that want to show it. */
 export type Notice =
   | { event: "routed"; model: string; effort: string; why?: string }
@@ -86,6 +89,11 @@ export async function* run(
         search: route.search,
         vault: route.vault,
         quick: route.quick,
+        conclude: route.conclude &&
+          {
+            after: Math.min(route.conclude.after, Number(chat.options.num_predict) * ROOM),
+            think: route.conclude.think,
+          },
         question: route.question,
         about: route.about,
         address: route.address,

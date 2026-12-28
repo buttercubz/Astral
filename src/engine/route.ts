@@ -60,6 +60,8 @@ export interface Route {
   vault: boolean;
   /** How to think, or not, when what is found there may be enough. Not if somebody has chosen how much to think. */
   quick?: Think;
+  /** When it has to stop thinking, and how it answers then. Not if somebody else goes on when it runs out of room. */
+  conclude?: { after: number; think: Think };
   /** It asks for a video, or it may: Astral does not make them, and this is whether it can offer a picture instead. */
   video?: "picture" | "nothing";
   /** The words of the last question, without what is attached. */
@@ -333,6 +335,9 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
         least === think
       ? undefined
       : least,
+    conclude: passesOn || think === false
+      ? undefined
+      : { after: family.thoughtTokens, think: thinkAt(model, "low") },
     video,
     question,
     about,

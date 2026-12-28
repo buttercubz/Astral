@@ -69,6 +69,35 @@ test("the stream tells each step while it happens", async ({ post, fake }) => {
   assertEquals(steps[1].pages, [{ title: "Deno 3", url: "https://deno.com/blog/v3" }]);
 });
 
+test("when it gets lost thinking, it answers with what it has thought", async ({ ask, fake }) => {
+  const lost = { thinking: "Or maybe not. ".repeat(4_000), content: "This never comes." };
+  fake.script = [lost, { content: "It is 7." }];
+  const { choices: [{ message, finish_reason }], usage } = await ask({
+    model: "astral-lupus",
+    messages: says("hm"),
+  });
+  assertEquals([message.content, finish_reason], ["It is 7.", "stop"]);
+  assertEquals(fake.chats.map((c) => c.think), [true, false]);
+  const { role, content, thinking } = fake.chats[1].messages.at(-1);
+  assertEquals([role, content], ["assistant", ""]);
+  assertMatch(thinking, /^Or maybe not\..*I answer now, with what I have\.$/s);
+  assertEquals(usage.completion_tokens > 12_000, true, "what it thought counts too");
+
+  // Whoever thinks for long and gets there is not touched, nor one that cannot do anything else.
+  fake.chats = [];
+  fake.script = [{ thinking: "Let me see. ".repeat(3_000), content: "It is 8." }];
+  assertEquals(
+    (await ask({ model: "astral-lupus", messages: says("hm") })).choices[0].message.content,
+    "It is 8.",
+  );
+  assertEquals(fake.chats.length, 1);
+  // If they only want a short answer, it has less room to think.
+  fake.chats = [];
+  fake.script = [{ thinking: "Let me see. ".repeat(500), content: "No." }, { content: "It is 9." }];
+  await ask({ model: "astral-lupus", messages: says("hm"), max_tokens: 1_500 });
+  assertEquals(fake.chats.length, 2);
+});
+
 test("only addresses that somebody else has written can be read", async ({ ask, fake, exa }) => {
   const tryIt = async (url: string, message = "hola") => {
     exa.asked = [];

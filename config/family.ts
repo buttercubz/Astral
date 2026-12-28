@@ -103,6 +103,8 @@ export interface Family {
   marginGB: number;
   /** Cap for thinking plus answer when the client does not ask for one. The battery used the same. */
   outputTokens: number;
+  /** When it has thought this much, it is asked to answer with what it has: see `conclude` in `agent/loop.ts`. */
+  thoughtTokens: number;
   /**
    * Whose model sorts requests for `astral-auto`, loaded on starting. Without one, auto only looks at what can be seen
    * in the request.
@@ -152,6 +154,9 @@ export const family: Family = {
   gpuGB: 26.3, // M1 Max with 32 GB
   marginGB: 2,
   outputTokens: 26_000,
+  // Of 588 answers of four models, 94 of each 100 were right up to 8,000 tokens and 83 up to 16,000, so thinking for long
+  // is not being lost. Of the 11 that went further, two were.
+  thoughtTokens: 12_000,
   sorter: "astral-lupus",
   scribe: "astral-corvus",
 
