@@ -227,6 +227,13 @@ export class Library {
   }
 
   saveSettings(settings: Record<string, unknown>) {
+    // Of the models, only the ones that come: another window may have changed the others.
+    if (settings.params) {
+      settings = {
+        ...settings,
+        params: { ...this.settings().params as object, ...settings.params as object },
+      };
+    }
     const save = this.db.prepare("insert or replace into settings (name, value) values (?, ?)");
     together(this.db, () => Object.entries(settings).forEach(([k, v]) => save.run(k, JSON.stringify(v))));
   }

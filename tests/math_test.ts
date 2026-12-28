@@ -43,6 +43,8 @@ Deno.test("money is not a formula, nor anything inside code", () => {
       "Cuesta $5 y $10.",
       "Entre US$5 y US$10, o $5/$10.",
       "De $1,000 a $2,000: $ 3 $.",
+      "Cuesta US$20 (antes US$ 30)",
+      "$20 (antes US$ 30)",
       "Solo uno: $x",
       "`$x$` y `\\(y\\)`",
       "```\n$$x$$\n```",

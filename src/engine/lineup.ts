@@ -29,6 +29,8 @@ interface Saved {
   chosen: Record<string, Chosen>;
   /** What each one takes just loaded, in GB. */
   measured: Record<string, number>;
+  /** Which build of it that was. With the same name there may be another one now, that takes something else. */
+  prints: Record<string, string>;
 }
 
 export interface Candidate {
@@ -57,6 +59,8 @@ export class Lineup {
   /** What there was the last time. Nothing if Ollama has never answered. */
   #seen: string | undefined;
   #names: string[] = [];
+  /** The build of each one, the last time that somebody asked. */
+  #builds = new Map<string, string | undefined>();
   #lookedAt = -Infinity;
   #looking: Promise<void> | undefined;
 
@@ -100,12 +104,36 @@ export class Lineup {
 
   /** Whoever is not installed any more gives its place back. What was chosen is kept, in case it returns. */
   async check(): Promise<void> {
+    await this.#forgetOld();
     const { chosen, gone } = await this.#present(this.#saved().chosen);
     await this.#shareOut(chosen);
     const { bases, models } = this.family;
     this.catalog.notes = gone.map(([ollama, id]) =>
       `${ollama} is not installed any more: ${id} is now ${bases[models[id].base].ollama}`
     );
+  }
+
+  /** What was measured of one that has been built again with the same name. Until it is measured, it is guessed. */
+  async #forgetOld(): Promise<void> {
+    const there = await this.ollama.installed().catch(() => null);
+    if (!there) return;
+    const saved = this.#saved(), { chosen, measured, prints } = saved;
+    let changed = false;
+    for (const name of Object.keys(measured)) {
+      const found = there.find((m) => sameModel(m.name, name));
+      if (!found?.print || found.print === prints[name]) continue;
+      if (prints[name]) {
+        const info = await this.ollama.info(found.name).catch(() => null);
+        if (!info) continue;
+        delete measured[name];
+        delete prints[name];
+        for (const one of Object.values(chosen)) {
+          if (sameModel(one.base.ollama, name)) one.base = this.#guess(name, found.sizeGB, info);
+        }
+      } else prints[name] = found.print; // from before it was written down: it is taken as it is
+      changed = true;
+    }
+    if (changed) this.store.saveSetting("lineup", saved);
   }
 
   async #present(all: Saved["chosen"]) {
@@ -195,7 +223,8 @@ export class Lineup {
   async assign(id: string, name: string | null, signal: AbortSignal): Promise<void> {
     const giveBack = await this.scheduler.turn(signal);
     try {
-      const { chosen: kept, measured } = this.#saved();
+      await this.#forgetOld();
+      const { chosen: kept, measured, prints } = this.#saved();
       delete kept[id];
       const { chosen } = await this.#present(kept);
       if (name !== null && !sameModel(name, this.factoryOf(id))) {
@@ -204,10 +233,11 @@ export class Lineup {
         const { base } = chosen[id];
         if (!this.#known(name) && !(base.ollama in measured)) {
           measured[base.ollama] = base.memoryGB = (await this.measure(base, signal)).memoryGB;
+          this.#sign(prints, base.ollama);
           this.#mustFit(chosen, id);
         }
       }
-      this.store.saveSetting("lineup", { chosen: { ...kept, ...chosen }, measured } satisfies Saved);
+      this.store.saveSetting("lineup", { chosen: { ...kept, ...chosen }, measured, prints } satisfies Saved);
       await this.check();
       const small = this.family.bases[this.family.models[this.family.scribe].base];
       if (small.resident) await this.ollama.load(small.ollama, this.scheduler.keep(small)).catch(() => {});
@@ -221,6 +251,7 @@ export class Lineup {
   async #describe(name: string, measured: Saved["measured"]): Promise<Chosen> {
     const found = (await this.ollama.installed()).find((m) => sameModel(m.name, name));
     if (!found) throw new ApiError(409, "model_not_installed", `Ollama does not have ${name}.`, "ollama");
+    this.#builds.set(found.name, found.print);
     const info = await this.catalog.info(found.name);
     if (!talks(info) || sameModel(name, this.family.voice.hears.ollama)) {
       throw new ApiError(409, "cannot_chat", `${name} is not made to hold a conversation.`, "ollama");
@@ -233,7 +264,15 @@ export class Lineup {
   learn(name: string, memoryGB: number) {
     if (this.#known(name)) return;
     const saved = this.#saved();
-    this.store.saveSetting("lineup", { ...saved, measured: { ...saved.measured, [name]: memoryGB } });
+    saved.measured[name] = memoryGB;
+    this.#sign(saved.prints, name);
+    this.store.saveSetting("lineup", saved);
+  }
+  /** Which build has just been measured. Whoever measures has asked for its description first. */
+  #sign(prints: Saved["prints"], name: string) {
+    const print = this.#builds.get(name);
+    if (print) prints[name] = print;
+    else delete prints[name];
   }
 
   /** Loading it is the only way of knowing what it takes, and whether it works. Call it during a turn. */
@@ -286,10 +325,10 @@ export class Lineup {
   #known = (name: string) => Object.values(this.#factory.bases).find((b) => sameModel(b.ollama, name));
 
   #saved(): Saved {
-    const { chosen = {}, measured = {} } = this.store.setting("lineup") as Partial<Saved> ?? {};
+    const { chosen = {}, measured = {}, prints = {} } = this.store.setting("lineup") as Partial<Saved> ?? {};
     // A name that Astral does not have any more is of no use.
     const own = Object.entries(chosen).filter(([id]) => Object.hasOwn(this.#factory.models, id));
-    return { chosen: Object.fromEntries(own), measured };
+    return { chosen: Object.fromEntries(own), measured, prints };
   }
 
   /** The whole family with these changes. The ones it comes with stay, because they may still be in memory. */

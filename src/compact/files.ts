@@ -9,6 +9,7 @@ import type { Conversation, Summary } from "./conversation.ts";
 const OLD = "## Earlier summaries";
 /** They were in Spanish until December 2026, and whoever has them keeps them. */
 const SPLIT = /\n## (?:Earlier summaries|Resúmenes anteriores)\n/;
+const HEADER = /^---\n[^]*?\n---\n/;
 
 export interface Written {
   model: string;
@@ -17,6 +18,8 @@ export interface Written {
   times: number;
   from: number;
   to: number;
+  /** Whose it is, to take it away with it. Only the page says it. */
+  conversation?: string;
 }
 
 export class SummaryFiles {
@@ -37,7 +40,24 @@ export class SummaryFiles {
     return await Deno.readTextFile(`${this.folder}/${name}`).then(body).catch(() => undefined);
   }
 
-  async write(talk: Conversation, { model, text, covers, times, from, to }: Written): Promise<Summary> {
+  /** The ones that were written for a conversation of the page, wherever they are up to. */
+  async of(conversation: string): Promise<string[]> {
+    const own: string[] = [];
+    try {
+      for await (const { name } of Deno.readDir(this.folder)) {
+        if (!name.endsWith(".md")) continue;
+        const path = `${this.folder}/${name}`;
+        const [header] = (await Deno.readTextFile(path).catch(() => "")).match(HEADER) ?? [""];
+        if (header.includes(`\nconversation: ${conversation}\n`)) own.push(path);
+      }
+    } catch { /* there is no folder yet */ }
+    return own;
+  }
+
+  async write(
+    talk: Conversation,
+    { model, text, covers, times, from, to, conversation }: Written,
+  ): Promise<Summary> {
     const print = talk.prints[covers - 1];
     const now = new Date().toLocaleString("sv-SE").slice(0, 16);
     const known = talk.summary?.path;
@@ -50,7 +70,9 @@ export class SummaryFiles {
 
     const path = known ?? await this.#newPath(text, now.slice(0, 10));
     const content = [
-      `---\nmodel: ${model}\nupdated: ${now}\ntokens: ${from} → ${to}\nprint: ${print}\n---`,
+      `---\nmodel: ${model}\nupdated: ${now}\ntokens: ${from} → ${to}\n${
+        conversation ? `conversation: ${conversation}\n` : ""
+      }print: ${print}\n---`,
       text,
       old && `${OLD}\n\n${old}`,
     ].filter(Boolean).join("\n\n") + "\n";
@@ -75,5 +97,5 @@ export class SummaryFiles {
 
 /** The latest summary: without the header, and without the previous ones, which are only for reading. */
 function body(file: string): string {
-  return file.replace(/^---\n[^]*?\n---\n/, "").split(SPLIT)[0].trim();
+  return file.replace(HEADER, "").split(SPLIT)[0].trim();
 }

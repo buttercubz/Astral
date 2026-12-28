@@ -153,6 +153,7 @@ export class Compactor {
       times: (talk.summary?.times ?? 0) + 1,
       from: talk.tokens(),
       to: next.tokens(),
+      conversation: route.request.astral?.space,
     });
     return talk.with(summary);
   }

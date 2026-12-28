@@ -12,7 +12,7 @@
 
 import { z } from "zod";
 import { type Base, type Effort, EFFORTS, type Model, type Think } from "../../config/family.ts";
-import { ApiError, unsupported } from "../api/errors.ts";
+import { ApiError, toApiError, unsupported } from "../api/errors.ts";
 import type { ChatRequest } from "../api/schema.ts";
 import type { Astral } from "../engine/astral.ts";
 import { leastOf, levelIn, thinkAt } from "../engine/effort.ts";
@@ -29,6 +29,7 @@ import { DAY, type Kept, MONTH } from "../web/kept.ts";
 import { closed, NOTHING_MORE } from "./json.ts";
 import { lookIn } from "../vault/look.ts";
 import { Citations, type Source, Sources } from "./sources.ts";
+import { WORDS } from "./words.ts";
 
 /** As many as can be read in a quarter of an hour. */
 const MOST_PARTS = 6;
@@ -329,15 +330,29 @@ async function* run(
 
   const citations = new Citations(sources, language);
   const messages = report(order, parts, notes);
-  let usage = NOTHING, reason = "";
-  for await (
-    const chunk of asking(astral, writer, messages, { signal, tokens: astral.family.outputTokens })
-  ) {
-    const { thinking, content } = chunk.message ?? {};
-    if (thinking) yield { type: "reasoning", text: thinking };
-    const text = content && citations.take(content);
+  let usage = NOTHING, reason = "", begun = false;
+  let failure: unknown;
+  try {
+    for await (
+      const chunk of asking(astral, writer, messages, { signal, tokens: astral.family.outputTokens })
+    ) {
+      const { thinking, content } = chunk.message ?? {};
+      if (thinking) yield { type: "reasoning", text: thinking };
+      begun ||= !!content?.trim();
+      const text = content && citations.take(content);
+      if (text) yield { type: "content", text };
+      if (chunk.done) [usage, reason] = [usageOf(chunk), chunk.done_reason ?? ""];
+    }
+  } catch (error) {
+    // Nobody waits for it any more, or there is nothing to give instead.
+    if (signal.aborted || !notes.some((own) => own.length)) throw error;
+    failure = error;
+    console.error(JSON.stringify({ level: "error", research: toApiError(error).code }));
+  }
+  // It took minutes to find, so what is lost is only the report.
+  if ((failure || reason === "length" || !begun) && notes.some((own) => own.length)) {
+    const text = citations.take(`${begun ? "\n\n" : ""}${unfinished(language, parts, notes)}`);
     if (text) yield { type: "content", text };
-    if (chunk.done) [usage, reason] = [usageOf(chunk), chunk.done_reason ?? ""];
   }
   const rest = citations.end();
   if (rest) yield { type: "content", text: rest };
@@ -600,6 +615,14 @@ function report({ question, language }: Order, parts: string[], notes: Note[][])
     role: "user",
     content: `Question:\n${question}\n\nWhat was found:\n\n${found.join("\n\n")}`,
   }];
+}
+
+/** What was found for each part as it was noted, for when nobody manages to write the report. */
+function unfinished(language: Language, parts: string[], notes: Note[][]): string {
+  // The numbers that a page had of its own would be taken for ours.
+  const line = ({ fact, source }: Note) => `- ${fact.replace(/\s*\[[\d,;\s]+\]/g, "")} [${source.n}]`;
+  const found = parts.map((part, i) => `## ${part}\n\n${notes[i].map(line).join("\n") || "—"}`);
+  return [`**${WORDS[language].unfinished}**`, ...found].join("\n\n");
 }
 
 // Talking to the models

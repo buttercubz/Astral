@@ -92,6 +92,9 @@ const TOGETHER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
 export class Vault {
   /** Whether there is somebody to search by meaning. It is not known until it is tried. */
   meaning = true;
+  /** If there is nobody, how often it is worth asking again: it may have been installed meanwhile. */
+  againMs = 30_000;
+  #missedAt = -Infinity;
   /** Whoever keeps something about it. */
   onRemove: (id: string) => void = () => {};
   /** Talking, the places that Ollama has are all taken: one more would put out whoever listens. Then, by words. */
@@ -392,6 +395,7 @@ export class Vault {
     } catch (error) {
       if (!(error instanceof OllamaError)) throw error;
       if (error.kind === "missing") this.meaning = false;
+      if (!this.meaning) this.#missedAt = Date.now();
       this.#refused = error.kind === "failed" || error.kind === "rejected";
       return null;
     }
@@ -435,10 +439,13 @@ export class Vault {
       // Without its ending, so that the plural finds the singular.
       .map((w) => stem(w) === w ? `"${w}"` : `"${stem(w)}"*`);
     if (!words.length) return [];
-    return this.db.prepare(
-      "select rowid as id from vault_words where vault_words match ? order by bm25(vault_words, 1, 2) limit 50",
-    )
-      .all(words.join(" OR ")).map((r) => r.id as number).filter((id) => !own || own.has(id));
+    // Among its own from the start, or the other libraries would take the places. With the plus it looks for the words once,
+    // and not once for each piece.
+    return this.db.prepare(`
+      select rowid as id from vault_words where vault_words match ?
+      ${own ? "and +rowid in (select value from json_each(?))" : ""}
+      order by bm25(vault_words, 1, 2) limit 50
+    `).all(words.join(" OR "), ...(own ? [JSON.stringify([...own])] : [])).map((r) => r.id as number);
   }
 
   /** Without spaces there are no words to look for, but two signs that go together are almost one. */
@@ -449,8 +456,9 @@ export class Vault {
     if (!pairs.length) return [];
     return this.db.prepare(`
       select id, ${pairs.map(() => "(instr(text, ?) > 0)").join(" + ")} as hits from vault_pieces
-      where hits > 0 order by hits desc, id limit 50
-    `).all(...pairs).map((r) => r.id as number).filter((id) => !own || own.has(id));
+      where hits > 0 ${own ? "and id in (select value from json_each(?))" : ""}
+      order by hits desc, id limit 50
+    `).all(...pairs, ...(own ? [JSON.stringify([...own])] : [])).map((r) => r.id as number);
   }
 
   /** The pieces of a document or of some libraries. */
@@ -496,7 +504,8 @@ export class Vault {
 
   /** The files that seem to have something to do with this, if any. */
   async near(question: string, only?: Library[], enough = NEAR): Promise<string[]> {
-    if (this.empty || !this.meaning || !question.trim()) return [];
+    if (this.empty || !question.trim()) return [];
+    if (!this.meaning && Date.now() - this.#missedAt < this.againMs) return [];
     const near = (await this.#byMeaning(question, only?.length ? this.#of(only) : null)).filter(([, how]) =>
       how >= enough
     ).slice(0, 8);

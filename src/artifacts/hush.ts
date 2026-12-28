@@ -50,7 +50,7 @@ export function hush(page: any) {
       const at = on.selectionStart,
         onward = key === "ArrowRight" === (page.getComputedStyle(on).direction !== "rtl");
       const stuck = !e.shiftKey && moves[key] === "x" && at === on.selectionEnd;
-      if (stuck && at === (onward ? on.value?.length : 0)) return false;
+      if (stuck && at != null && at === (onward ? on.value?.length : 0)) return false;
       return goes || e.shiftKey || !/^(Home|End|PageUp|PageDown)$/.test(key);
     }
     if (on.matches("audio, video")) return true;

@@ -49,6 +49,14 @@ const alone: Record<string, string[]> = {
     "dibújame un diagrama de cómo arranca una moto",
     "Draw me a flowchart of the login",
     "hazme un dibujo en SVG de un pistón",
+    // In a manner of speaking.
+    "Draw conclusions from this data",
+    "Draw up a contract",
+    "Ilustra con un ejemplo cómo funciona la recursión",
+    "Pinta bien este plan, ¿qué opinas?",
+    "Create a Docker image for my app",
+    "Create an image classifier in Python",
+    "Diseña un póster en HTML",
   ],
 };
 const withPicture: Record<string, string[]> = {

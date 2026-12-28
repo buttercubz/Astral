@@ -477,6 +477,24 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     return c.body(null, 204);
   });
 
+  /** The summaries of all the branches of a conversation, by what is said in them. */
+  const summariesOf = async (messages: MessageRow[]) => {
+    const prints: string[] = [];
+    for (const branch of branches(messages)) {
+      const talk = await compactor.open(branch.map(({ role, content }) => ({ role, content })), false);
+      prints.push(...talk.prints);
+    }
+    return store.findSummaries(prints).map((s) => s.path);
+  };
+  /** The other ones that begin with the same words, and may be using the same summary. */
+  const alike = (id: string, messages: MessageRow[]): MessageRow[][] => {
+    const same = store.db.prepare(
+      "select distinct conversation as id from messages where parent is null and content = ? and conversation != ?",
+    );
+    const first = messages.filter((m) => !m.parent);
+    const ids = new Set(first.flatMap((m) => same.all(m.content, id).map((r) => r.id as string)));
+    return [...ids].map((other) => library.get(other)?.messages ?? []);
+  };
   /** With its files, and the summaries of any of its branches. */
   app.delete("/app/conversations/:id", async (c) => {
     const id = idOf(c);
@@ -484,11 +502,16 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     if (!found) return c.body(null, 204);
     await answers.stopAll(id);
     await scheduler.interrupt(); // it could be writing the summary that is about to be deleted
-    for (const branch of branches(found.messages)) {
-      const talk = await compactor.open(branch.map(({ role, content }) => ({ role, content })), true);
-      if (!talk.summary) continue;
-      await Deno.remove(talk.summary.path).catch(() => {});
-      store.forgetSummary(talk.summary.path);
+    // With files attached, what the models read is not what is kept here, and only the file knows whose it is.
+    const own = new Set([...await summariesOf(found.messages), ...await compactor.files.of(id)]);
+    if (own.size) {
+      for (const other of alike(id, found.messages)) {
+        for (const path of await summariesOf(other)) own.delete(path);
+      }
+    }
+    for (const path of own) {
+      await Deno.remove(path).catch(() => {});
+      store.forgetSummary(path);
     }
     await shelf.removeAll(id);
     library.remove(id);

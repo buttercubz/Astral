@@ -5,6 +5,7 @@ import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { header } from "../src/voice/wav.ts";
 import { Store } from "../src/store/store.ts";
+import { numberIn } from "../ui/astral/numbers.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { FakePainter } from "./fake_painter.ts";
 import { until } from "./helpers.ts";
@@ -279,6 +280,12 @@ test("what is set in a model is kept, and only what makes sense", async ({ send,
     stop: ["FIN"],
     seed: 42,
   });
+  // Another window, which has not seen it, does not take it away.
+  await set({ "astral-lupus": { seed: 1 } });
+  const { params } = (await state()).settings;
+  assertEquals([params["astral-draco"].seed, params["astral-lupus"].seed], [42, 1]);
+  await set({ "astral-lupus": {} });
+  assertEquals((await state()).settings.params["astral-lupus"], {});
   assertEquals((await set({ "astral-draco": { temperature: 9 } })).status, 400);
   assertEquals((await set({ "astral-draco": { other: 1 } })).status, 400);
 });
@@ -512,4 +519,24 @@ test("the page only travels again when it has changed, and smaller if it comes f
   assertEquals(far.headers.get("content-encoding"), "gzip");
   const whole = new Response(far.body!.pipeThrough(new DecompressionStream("gzip")));
   assertEquals(await whole.text(), "console.log(1)");
+});
+
+Deno.test("a number is what was written, with its thousands apart or without them", () => {
+  const whole = (text: string) => numberIn(text, true), any = (text: string) => numberIn(text, false);
+  assertEquals(["32.768", "32,768", "32 768", "1.000.000", "32768", "-1"].map(whole), [
+    32_768,
+    32_768,
+    32_768,
+    1_000_000,
+    32_768,
+    -1,
+  ]);
+  assertEquals(["0,7", "0.75", "1.000", "−0,5", "", "hello"].map(any), [
+    .7,
+    .75,
+    1,
+    -.5,
+    undefined,
+    undefined,
+  ]);
 });

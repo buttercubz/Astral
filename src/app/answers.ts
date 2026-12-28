@@ -4,7 +4,7 @@
  * can leave, come back and go on from where it is.
  */
 
-import { toApiError } from "../api/errors.ts";
+import { ApiError, toApiError } from "../api/errors.ts";
 import { WRITES } from "../artifacts/artifacts.ts";
 import { titleOf } from "../artifacts/page.ts";
 import { nameFor } from "../artifacts/writing.ts";
@@ -134,10 +134,21 @@ export class Answers {
   }
 
   /** The conversation may have just been deleted, or Astral may be closing. The answer goes on for whoever reads it. */
-  #keep(work: () => void) {
+  #keep(work: () => void): boolean {
     try {
       work();
-    } catch { /* there is nowhere to keep it */ }
+      return true;
+    } catch {
+      return false; // there is nowhere to keep it
+    }
+  }
+  /** Its conversation is still there, so what could not be kept is lost. */
+  #waits(talk: string): boolean {
+    try {
+      return this.library.has(talk);
+    } catch {
+      return true;
+    }
   }
 
   /** They have stopped it in the middle of an artifact. What there is of it can still be read, and gone on with. */
@@ -174,9 +185,10 @@ export class Answers {
     const save = (end: unknown = extra.end ?? "lost") => {
       const row = { ...message, extra: { ...extra, end } };
       const now = JSON.stringify(row);
-      if (now === saved) return;
-      saved = now;
-      this.#keep(() => this.library.saveMessage(live.talk, row));
+      if (now === saved) return true;
+      const kept = this.#keep(() => this.library.saveMessage(live.talk, row));
+      if (kept) saved = now; // and if not, the next time it is tried again
+      return kept;
     };
     const thought = () => {
       if (thinkingAt && !extra.thought) extra.thought = Date.now() - thinkingAt;
@@ -241,7 +253,13 @@ export class Answers {
     clearInterval(timer);
     thought();
     await this.#leave(live);
-    save(extra.end ?? (signal.reason === CLOSING ? "lost" : "stopped"));
+    const kept = save(extra.end ?? (signal.reason === CLOSING ? "lost" : "stopped"));
+    if (!kept && signal.reason !== CLOSING && this.#waits(live.talk)) {
+      console.error(JSON.stringify({ level: "error", error: "answer_not_kept" }));
+      const why =
+        "The answer could not be saved: is the disk full? Copy it before closing this conversation.";
+      failure ??= new ApiError(507, "answer_not_kept", why);
+    }
     this.#keep(() => this.library.answered(live.talk, extra.model as string | undefined));
     this.#live.delete(message.id);
     live.followers.forEach((f) => f.end(failure));
