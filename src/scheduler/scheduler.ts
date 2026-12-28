@@ -13,7 +13,7 @@
 import type { Base, Family } from "../../config/family.ts";
 import { type LoadedModel, type Ollama, sameModel } from "../ollama/client.ts";
 import type { Painter } from "../painter/client.ts";
-import { needGB } from "./memory.ts";
+import { believed, needGB } from "./memory.ts";
 
 /** Its message could quote the conversation. */
 const whatIs = (error: unknown) => error instanceof Error ? error.name : typeof error;
@@ -156,7 +156,11 @@ export class Scheduler {
   /** Everything that takes memory, inside and outside Ollama. */
   async #loaded(): Promise<LoadedModel[]> {
     const [models, painter] = await Promise.all([this.ollama.loaded(), this.painter?.status()]);
-    return painter?.sizeGB ? [...models, { name: this.painter!.name, sizeGB: painter.sizeGB }] : models;
+    const real = models.map((m) => {
+      const base = this.#base(m.name);
+      return base ? { ...m, sizeGB: believed(m, base.memoryGB) } : m;
+    });
+    return painter?.sizeGB ? [...real, { name: this.painter!.name, sizeGB: painter.sizeGB }] : real;
   }
   #base = (name: string) => Object.values(this.family.bases).find((b) => sameModel(b.ollama, name));
 

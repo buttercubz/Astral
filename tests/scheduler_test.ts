@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { family } from "../config/family.ts";
 import { Ollama } from "../src/ollama/client.ts";
-import { needGB, tokensThatFit } from "../src/scheduler/memory.ts";
+import { believed, needGB, tokensThatFit } from "../src/scheduler/memory.ts";
 import { Scheduler } from "../src/scheduler/scheduler.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { says, start, until } from "./helpers.ts";
@@ -43,6 +43,15 @@ test("the big one leaves before the next comes in, and the small ones stay", asy
   assertEquals(fake.events, []);
   await turns.makeRoom(gemma, 1_000, forever);
   assertEquals([...fake.loaded.keys()], ["lfm3", "small"]);
+});
+
+test("one that Ollama says that takes much less than it can is not believed", async (fake, turns) => {
+  assertEquals(believed({ sizeGB: 2.4 }, 13.5), 13.5, "only the draft model was counted");
+  assertEquals([believed({ sizeGB: 14.7 }, 28.1), believed({ sizeGB: 1.6 }, 1.8)], [14.7, 1.6]);
+  assertEquals(believed({ sizeGB: 2, apartGB: 14 }, 16), 2, "most of it is not in the graphics card");
+  fake.loaded.set("muse-glimmer-1.5", 3);
+  await turns.makeRoom(gemma, 1_000, forever);
+  assertEquals([...fake.loaded.keys()], [], "both would not have fitted");
 });
 
 test("a long conversation takes out what is in its way", async (fake, turns) => {

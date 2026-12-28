@@ -47,7 +47,7 @@ On Windows and Linux, Ctrl instead of ⌘.
 | `strings.ts`, `languages/` | the texts, one file for each language |
 | `app.tsx`, `sidebar.tsx`, `composer.tsx`, `conversation.tsx` | the page, the sidebar, the message box and the conversation |
 | `picks.tsx`, `dock.tsx`, `figure.tsx` | choosing model and effort, and the constellations as icons |
-| `memory.tsx`, `settings.tsx`, `painters.tsx`, `advanced.tsx`, `ollama.tsx`, `files.tsx` | the panels |
+| `memory.tsx`, `settings.tsx`, `painters.tsx`, `advanced.tsx`, `measures.tsx`, `ollama.tsx`, `files.tsx` | the panels |
 | `pictures.tsx`, `gallery.tsx`, `video.tsx`, `note.tsx` | images, the viewer, the videos from before and voice notes |
 | `artifact.tsx`, `table.ts`, `standalone.ts` | the artifacts, a CSV as a table, and a document as a page to take away |
 | `divider.tsx` | the edge between the conversation and what is open next to it |

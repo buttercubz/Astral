@@ -90,11 +90,34 @@ In *Settings → Advanced settings* you can use any that is installed in Ollama 
 - **With none at all**, the page says so and which command downloads one, and uses it as soon as it is there.
 - **A new model is loaded once when you choose it**, to measure how much it takes and to know that it works. Ollama does not declare how much a conversation uses: it is estimated on the high side, so the limit may be lower than it could be.
 - **If it does not fit, nothing changes**, and the error says which constellation would be left without room. Those that already had none do not count: on a small machine, you change them one by one.
-- **The [levels](#effort) are the ones of the new model.** If the model has no tools or no vision, they are not offered to it.
+- **The [levels](#effort) are the ones of the new model.** If the model has no tools or no vision, they are not offered to it. Without tools it cannot search the internet, look in the vault or read long documents whole, and the page says so.
 - **Corvus is always in memory only if it takes up to 4 GB** and does not take room from the large one. Otherwise it comes and goes like the others, and titles and drawings take longer to start.
 - **A small model gets some care, whoever it plays.** It is one with fewer than 4,000 million parameters, which Ollama says: it gets lost with many tools and with long conversations, so it cannot create or change files or make images, and its conversations are summarized much earlier. It is `small` in [config/family.ts](../config/family.ts). It was measured with LFM3, which has 1,700, and Gemma 4 E4B, with 8,000, does not need it; nobody has looked in between.
 - **Auto and voice follow Lupus.** What is measured in this document applies to the models that come by default, not to others.
 - **If the chosen model is uninstalled**, at startup its place goes to the suggested one or to whichever fits best, and `/health` says so.
+
+## Measuring them
+
+*Settings → Advanced settings → Measure models* gives a short test to the models that are installed and fit, and says which one suits each constellation. On an M4 Pro it took 2 minutes with an E4B, 3 and a half with LFM3 and 6 with the 26B of Gemma 4, and one that writes slowly takes longer. It is only done when it is asked for, and what is found is kept until the model changes. The questions are in [exam.ts](../src/measure/exam.ts): the same for all, with nothing of the user, and checked with rules and not by another model.
+
+| | Questions | How |
+|---|---|---|
+| Following a format | 13 | as fast as it can |
+| Using tools | 4 with three in front, and 6 with twelve | thinking |
+| Finding things in a document of 4,000 tokens, and saying when they are not there | 15 | as fast as it can |
+| Knowing things | 30 | as fast as it can |
+| Problems | 7 | both ways |
+
+It also measures what it takes in memory, and how fast it loads, reads and writes, by what Ollama says: whoever uses Astral meanwhile waits for one question at most, and that does not count against the model.
+
+What is looked for ([suggest.ts](../src/measure/suggest.ts)) is `wants`, in [config/family.ts](../config/family.ts):
+
+- **Corvus: speed.** The fastest of those that take up to 4 GB, because it has to be always in memory, and that pass the basics: the format, a few tools and the document.
+- **Lupus: balance.** The fastest of those that get at most a fifth less than the best.
+- **Draco: skill.** The one that gets most right and does not take more than 15 seconds to read a page and write a paragraph.
+- **Cetus: depth.** The one that gets most right, however long it takes.
+
+**Up to 7 points of 100 are luck**, and each of the five matters counts the same, however many questions it has. Between models that close, whoever is there stays. And while the one that is there has not been measured, no other is suggested for its place. It tells a model that can do the work from one that cannot; it does not tell two good ones apart, and it says nothing of how they write or program. For your own documents there is the [exam](development.md).
 
 ## Parameters of each model
 

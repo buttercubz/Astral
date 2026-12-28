@@ -43,6 +43,7 @@ import { ArtifactPanel, Artifacts } from "./artifact.tsx";
 import { OpenDocument } from "./figures.tsx";
 import { Files } from "./files.tsx";
 import { Needs, type Part } from "./needs.tsx";
+import { Measuring } from "./measures.tsx";
 import { OllamaItself } from "./ollama.tsx";
 import { Painters } from "./painters.tsx";
 import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
@@ -173,6 +174,7 @@ function Page() {
   const [voice, setVoice] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [ollama, setOllama] = useState(false);
+  const [measures, setMeasures] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem("astral-side") === "hidden");
   /** Only the menu slides. If the columns did it with the artifact too, the whole conversation would move meanwhile. */
   const [sliding, setSliding] = useState(false);
@@ -232,7 +234,8 @@ function Page() {
         : undefined,
     };
   };
-  const quiet = voice || advanced || ollama || settings || palette || internet || painters || files ||
+  const quiet = voice || advanced || measures || ollama || settings || palette || internet || painters ||
+    files ||
     vault ||
     artifacts || !!page || !!needs ||
     !!summary || !!removing;
@@ -551,7 +554,24 @@ function Page() {
           onOllama={into(() => setOllama(true))}
         />
       )}
-      {advanced && <Advanced {...out(() => setAdvanced(false))} />}
+      {advanced && (
+        <Advanced
+          {...out(() => setAdvanced(false))}
+          onMeasure={() => {
+            setAdvanced(false);
+            setMeasures(true);
+          }}
+        />
+      )}
+      {measures && (
+        <Measuring
+          onClose={out(() => setMeasures(false)).onClose}
+          onBack={() => {
+            setMeasures(false);
+            setAdvanced(true);
+          }}
+        />
+      )}
       {ollama && <OllamaItself {...out(() => setOllama(false))} />}
       {internet && <Internet {...out(() => setInternet(false))} />}
       {painters && <Painters {...out(() => setPainters(false))} />}

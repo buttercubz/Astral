@@ -63,7 +63,11 @@ const MEMORY = [
 const field =
   "rounded-lg border border-border bg-foreground/[0.03] text-[15px] tabular-nums outline-none transition-colors placeholder:text-muted-foreground focus:border-tone";
 
-export function Advanced({ onClose, onBack }: { onClose: () => void; onBack?: () => void }) {
+export function Advanced({ onClose, onBack, onMeasure }: {
+  onClose: () => void;
+  onBack?: () => void;
+  onMeasure: () => void;
+}) {
   const say = useSay();
   const { models, settings, choice } = useDesk("models", "settings", "choice");
   const [model, setModel] = useState(() => figureOf(choice.model) ? choice.model : models[0]?.id);
@@ -103,7 +107,7 @@ export function Advanced({ onClose, onBack }: { onClose: () => void; onBack?: ()
             </button>
           ))}
         </div>
-        <Engines info={info} />
+        <Engines info={info} onMeasure={onMeasure} />
         {/* Another model is another page: what was half written does not go with it. */}
         <Fields key={model} info={info} own={own} />
         <div className="mt-8 flex justify-end">
@@ -131,9 +135,9 @@ export function Advanced({ onClose, onBack }: { onClose: () => void; onBack?: ()
 }
 
 /** For Ollama, no tag is `latest`. */
-const same = (a?: string, b?: string) => a?.replace(/:latest$/, "") === b?.replace(/:latest$/, "");
+export const same = (a?: string, b?: string) => a?.replace(/:latest$/, "") === b?.replace(/:latest$/, "");
 
-const REFUSED: Record<string, keyof Strings> = {
+export const REFUSED: Record<string, keyof Strings> = {
   does_not_fit: "e_noRoom",
   model_not_installed: "e_gone",
   cannot_chat: "e_noChat",
@@ -141,7 +145,7 @@ const REFUSED: Record<string, keyof Strings> = {
 };
 
 /** Which of the installed ones is behind this constellation. */
-function Engines({ info }: { info: ModelInfo }) {
+function Engines({ info, onMeasure }: { info: ModelInfo; onMeasure: () => void }) {
   const say = useSay();
   const { models } = useDesk("models");
   const [all, setAll] = useState<Engine[]>([]);
@@ -169,13 +173,19 @@ function Engines({ info }: { info: ModelInfo }) {
     }
   };
   const others = models.filter((m) => m.id !== info.id && same(m.ollama, info.ollama)).map((m) => m.name);
+  // It goes on working, but half of Astral is not there, and nothing else would say why.
+  const able = all.find((e) => same(e.ollama, info.ollama))?.tools !== false;
   const notes = [
+    !able && say("e_noToolsNote", { model: info.ollama.replace(/:latest$/, ""), name: info.name }),
     others.length > 0 && say("e_shared", { names: others.join(", ") }),
     info.id === "astral-lupus" && !same(info.ollama, info.factoryOllama) && say("e_sorter"),
   ].filter(Boolean);
   return (
     <section className="mt-7">
-      <h3 className="font-medium">{say("e_title")}</h3>
+      <div className="flex items-center justify-between gap-4">
+        <h3 className="font-medium">{say("e_title")}</h3>
+        <Button onClick={onMeasure} className="shrink-0">{say("m_title")}</Button>
+      </div>
       <p className="text-sm text-muted-foreground">
         {say("e_text", { name: info.name })} {info.size && say(`e_${info.size}`)}{" "}
         {!all.some((e) => same(e.ollama, info.factoryOllama)) &&
@@ -184,7 +194,7 @@ function Engines({ info }: { info: ModelInfo }) {
       <div role="radiogroup" aria-label={say("e_title")} className="mt-3 grid gap-2 sm:grid-cols-2">
         {all.map((e) => {
           const chosen = same(e.ollama, info.ollama);
-          const can = [e.sees && "e_sees", e.tools && "e_tools", e.thinks && "e_thinks"]
+          const can = [e.sees && "e_sees", e.tools ? "e_tools" : "e_noTools", e.thinks && "e_thinks"]
             .filter(Boolean) as (keyof Strings)[];
           const used = e.models.filter((id) => id !== info.id).map(nameOf);
           return (

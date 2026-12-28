@@ -20,11 +20,13 @@ import { ExaError } from "../web/exa.ts";
 import { LIKE_A_KEY } from "../web/keychain.ts";
 import type { Astral } from "../engine/astral.ts";
 import { sameModel } from "../ollama/client.ts";
+import { believed } from "../scheduler/memory.ts";
 import { params } from "../engine/tuning.ts";
 import { MAX_FILE, pictureOf, publicFile, send, tooBig } from "../api/files.ts";
 import { kindOf } from "../files/shelf.ts";
 import { keeperOf } from "../artifacts/artifacts.ts";
 import { ollamaApi } from "./ollama.ts";
+import { measuresApi } from "./measures.ts";
 import { Answers } from "./answers.ts";
 import { artifactsApi, figuresApi } from "./artifacts.ts";
 import { Library, type MessageRow } from "./library.ts";
@@ -183,13 +185,16 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const about = await studio.about();
     const loaded = await ollama.loaded().catch(() => null);
     if (loaded) await lineup.look();
-    const all = Object.entries(family.bases).map(([key, base]) => ({
-      base: key,
-      models: Object.entries(family.models).filter(([, m]) => m.base === key).map(([id]) => id),
-      sizeGB: loaded?.find((m) => sameModel(m.name, base.ollama))?.sizeGB ?? 0,
-      memoryGB: base.memoryGB,
-      loadSeconds: base.loadSeconds,
-    }));
+    const all = Object.entries(family.bases).map(([key, base]) => {
+      const there = loaded?.find((m) => sameModel(m.name, base.ollama));
+      return {
+        base: key,
+        models: Object.entries(family.models).filter(([, m]) => m.base === key).map(([id]) => id),
+        sizeGB: there ? believed(there, base.memoryGB) : 0,
+        memoryGB: base.memoryGB,
+        loadSeconds: base.loadSeconds,
+      };
+    });
     const known = all.filter((b) => b.models.length || b.sizeGB);
     const others = (loaded ?? []).filter((m) =>
       !Object.values(family.bases).some((b) => sameModel(m.name, b.ollama))
@@ -413,6 +418,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
 
   app.route("/app/vault", vaultApi(astral));
   app.route("/app/ollama", ollamaApi(astral));
+  app.route("/app/measures", measuresApi(astral));
   app.route("/app/artifacts", artifactsApi(astral, library));
   app.route("/app/figures", figuresApi(astral));
 

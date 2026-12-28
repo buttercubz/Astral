@@ -35,6 +35,7 @@ flowchart LR
 | `src/research/` | research: who leads it (`research.ts`), where each fact comes from (`sources.ts`) and what is left half written (`json.ts`) |
 | `src/vault/` | the vault: storing and searching (`vault.ts`), what is given of it for a question (`look.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) and understanding which library is named (`named.ts`) |
 | `src/compact/` | the summaries |
+| `src/measure/` | measuring the installed models: what they are asked (`exam.ts`), asking it (`examiner.ts`) and which one suits each place (`suggest.ts`) |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |
 | `src/voice/` | the spoken conversation |
 | `src/web/` | Exa, which searches and reads pages, its key, and what is kept of what has been read (`kept.ts`) |

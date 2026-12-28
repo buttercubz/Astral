@@ -108,6 +108,11 @@ export class FakeOllama {
     /** And after saying that, Ollama gives up. */
     error?: string;
   }[] = [];
+  /** What it says to each thing, before anything else. Nothing is as always. */
+  // deno-lint-ignore no-explicit-any
+  exam?: (body: any) => FakeOllama["script"][number] | undefined;
+  /** The ones that are there but do not load. */
+  breaks = new Set<string>();
   sorted: unknown = null;
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
   parts = ["How much is the car insurance?", "What is new in Deno 3?"];
@@ -238,6 +243,9 @@ export class FakeOllama {
       });
     }
     if (path === "/api/generate") {
+      if (body.keep_alive !== 0 && this.breaks.has(body.model)) {
+        return Response.json({ error: "unknown architecture" }, { status: 500 });
+      }
       if (body.keep_alive === 0) {
         setTimeout(() => {
           this.loaded.delete(body.model);
@@ -308,7 +316,7 @@ export class FakeOllama {
       start: (controller) => {
         const line = (x: unknown) => closed || controller.enqueue(encoder.encode(JSON.stringify(x) + "\n"));
         (async () => {
-          if (body.think && !this.script.length) {
+          if (body.think && !this.script.length && !this.exam) {
             line({ message: { content: "", thinking: "I think. " }, done: false });
           }
           if (order === "forever") {
@@ -322,7 +330,8 @@ export class FakeOllama {
             free();
             return controller.error(new Error("killed"));
           }
-          const scene = body.format || order.startsWith("Summarize this") ? undefined : this.script.shift();
+          const scene = this.exam?.(body) ??
+            (body.format || order.startsWith("Summarize this") ? undefined : this.script.shift());
           if (scene) {
             if (scene.thinking) line({ message: { thinking: scene.thinking }, done: false });
             if (scene.content) line({ message: { content: scene.content }, done: false });

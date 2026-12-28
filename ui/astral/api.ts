@@ -82,6 +82,46 @@ export interface ModelInfo {
 }
 
 /** One of those installed, that could be behind any of the family. */
+/** How many were right, of how many. */
+export type Mark = [right: number, of: number];
+export interface Measured {
+  ollama: string;
+  memoryGB: number;
+  fits: boolean;
+  /** Whether it can use tools at all. */
+  able: boolean;
+  models: string[];
+  /** Null until it is measured. */
+  result: {
+    /** Of a hundred. */
+    score: number;
+    memoryGB: number;
+    /** Tokens per second. */
+    writes: number;
+    format: Mark;
+    tools: Mark | null;
+    documents: Mark;
+    knowledge: Mark;
+    problems: Mark;
+    thinking: Mark | null;
+    thinkingSeconds: number | null;
+  } | null;
+  failed?: string;
+}
+export interface Measures {
+  now: { ollama: string; done: number; of: number; left: number } | null;
+  models: Measured[];
+  /** The one that suits each constellation. */
+  suggests: Record<string, {
+    ollama: string;
+    wants: "speed" | "balance" | "skill" | "depth";
+    /** It is the one that is there now. */
+    stays: boolean;
+    /** Others that have done as well. */
+    alike: string[];
+    poor: boolean;
+  }>;
+}
 export interface Engine {
   ollama: string;
   sizeGB: number;
@@ -543,6 +583,12 @@ export const api = {
   /** Leaves the program that paints ready to be started, and says where. */
   pictor: async (): Promise<{ path: string }> => await (await ask("POST", "/app/pictor")).json(),
   /** Each one answers with how everything is afterwards. */
+  measures: {
+    see: () => read<Measures>("/app/measures"),
+    start: async (models?: string[]): Promise<Measures> =>
+      await (await ask("POST", "/app/measures", { models })).json(),
+    stop: async (): Promise<Measures> => await (await ask("DELETE", "/app/measures")).json(),
+  },
   ollama: {
     see: () => read<OllamaIs>("/app/ollama"),
     bring: async (name: string): Promise<OllamaIs> =>

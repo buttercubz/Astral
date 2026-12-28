@@ -25,6 +25,7 @@ import { Lineup } from "./lineup.ts";
 import { Supplies } from "./supplies.ts";
 import type { Host } from "../ollama/host.ts";
 import { Keeper } from "../ollama/keeper.ts";
+import { Examiner } from "../measure/examiner.ts";
 import { Tuning } from "./tuning.ts";
 
 export interface Astral {
@@ -45,6 +46,7 @@ export interface Astral {
   lineup: Lineup;
   supplies: Supplies;
   keeper: Keeper;
+  examiner: Examiner;
   web: Web;
   device: Device;
   vault: Vault;
@@ -105,8 +107,9 @@ export function assemble(
   const voice = new Voice(family, ollama, scheduler);
   vault.crowded = () => scheduler.held.length > 0;
   const supplies = new Supplies(family, ollama, catalog, lineup, vault, voice);
+  const closing = new AbortController();
   return {
-    closing: new AbortController(),
+    closing,
     leaving: [],
     family,
     ollama,
@@ -125,6 +128,7 @@ export function assemble(
     lineup,
     supplies,
     keeper: new Keeper(family, ollama, store, scheduler, catalog, lineup, supplies, host, cache),
+    examiner: new Examiner(family, ollama, scheduler, lineup, store, closing.signal),
     web,
     device,
     vault,

@@ -8,7 +8,7 @@
 import { type Base, type Family, type Shape, type Think } from "../../config/family.ts";
 import { ApiError } from "../api/errors.ts";
 import { type Ollama, OllamaError, type OllamaInfo, sameModel } from "../ollama/client.ts";
-import { tokensThatFit } from "../scheduler/memory.ts";
+import { believed, tokensThatFit } from "../scheduler/memory.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
 import type { Store } from "../store/store.ts";
 import { type Catalog, windowOf } from "./catalog.ts";
@@ -203,7 +203,7 @@ export class Lineup {
         this.#mustFit(chosen, id);
         const { base } = chosen[id];
         if (!this.#known(name) && !(base.ollama in measured)) {
-          measured[base.ollama] = base.memoryGB = await this.#measure(base, signal);
+          measured[base.ollama] = base.memoryGB = (await this.measure(base, signal)).memoryGB;
           this.#mustFit(chosen, id);
         }
       }
@@ -216,6 +216,8 @@ export class Lineup {
     }
   }
 
+  /** One of the installed ones, as it would be if it were chosen. */
+  describe = (name: string): Promise<Chosen> => this.#describe(name, this.#saved().measured);
   async #describe(name: string, measured: Saved["measured"]): Promise<Chosen> {
     const found = (await this.ollama.installed()).find((m) => sameModel(m.name, name));
     if (!found) throw new ApiError(409, "model_not_installed", `Ollama does not have ${name}.`, "ollama");
@@ -227,21 +229,33 @@ export class Lineup {
     return { base, values: waysOf(info) };
   }
 
-  /** Loading it is the only way of knowing what it takes, and whether it works. */
-  async #measure(base: Base, signal: AbortSignal): Promise<number> {
+  /** What it has turned out to take, for the next time that somebody looks. */
+  learn(name: string, memoryGB: number) {
+    if (this.#known(name)) return;
+    const saved = this.#saved();
+    this.store.saveSetting("lineup", { ...saved, measured: { ...saved.measured, [name]: memoryGB } });
+  }
+
+  /** Loading it is the only way of knowing what it takes, and whether it works. Call it during a turn. */
+  async measure(base: Base, signal: AbortSignal): Promise<{ memoryGB: number; loadSeconds: number }> {
+    let loadSeconds = base.loadSeconds;
     await this.scheduler.makeRoom(base, LEAST_TOKENS, signal);
     try {
       // If it is there already, it has the conversations of before on top.
       if ((await this.ollama.loaded()).some((m) => sameModel(m.name, base.ollama))) {
         await this.ollama.unload(base.ollama);
       }
-      await this.ollama.load(base.ollama, "5m");
+      const start = performance.now();
+      await this.ollama.load(base.ollama, this.#known(base.ollama) ? this.scheduler.keep(base) : "5m");
+      loadSeconds = Math.round((performance.now() - start) / 100) / 10;
     } catch (error) {
       const why = error instanceof OllamaError ? error.message : "it does not answer";
       throw new ApiError(409, "does_not_load", `${base.ollama} does not load: ${why}.`, "ollama");
     }
-    const { sizeGB } = (await this.ollama.loaded()).find((m) => sameModel(m.name, base.ollama)) ?? {};
-    return sizeGB ? Math.round(sizeGB * 1.04 * 10) / 10 : base.memoryGB; // it grows a little with the first answer
+    const found = (await this.ollama.loaded()).find((m) => sameModel(m.name, base.ollama));
+    const sizeGB = found && believed(found, base.memoryGB);
+    // It grows a little with the first answer.
+    return { memoryGB: sizeGB ? Math.round(sizeGB * 1.04 * 10) / 10 : base.memoryGB, loadSeconds };
   }
 
   /**

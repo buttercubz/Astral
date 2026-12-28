@@ -72,6 +72,8 @@ export interface Model {
   role: string;
   /** What kind of model it is for. While the suggested one is not installed, it gets the most alike of those that are. */
   size: "small" | "medium" | "large";
+  /** What matters most in it, to say which of the ones that have been measured suits it: see `measure/suggest.ts`. */
+  wants: "speed" | "balance" | "skill" | "depth";
   defaultEffort: Effort;
   /** The default when there are tools, if it is another. */
   effortWithTools?: Effort;
@@ -259,6 +261,7 @@ export const family: Family = {
       name: "Corvus",
       role: "the small model",
       size: "small",
+      wants: "speed",
       defaultEffort: "low",
       efforts: { low: { think: false }, medium: { think: true } },
       // Without thinking it says that it has looked when it has not: it searched 3 times out of 20, and 12 of 12 thinking.
@@ -270,6 +273,7 @@ export const family: Family = {
       name: "Lupus",
       role: "the medium model",
       size: "medium",
+      wants: "balance",
       defaultEffort: "medium",
       efforts: { low: { think: false }, medium: { think: true } },
       compact: { after: 60_000, keep: 8_000 },
@@ -279,6 +283,7 @@ export const family: Family = {
       name: "Draco",
       role: "the large model",
       size: "large",
+      wants: "skill",
       defaultEffort: "medium",
       efforts: {
         low: { think: "low" },
@@ -293,6 +298,7 @@ export const family: Family = {
       name: "Cetus",
       role: "the most powerful model",
       size: "large",
+      wants: "depth",
       // The same model as Draco: what makes it another is that it thinks as much as it can.
       defaultEffort: "extra",
       leastEffort: "high",

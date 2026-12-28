@@ -116,6 +116,7 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | `POST`, `DELETE /app/painter/<model>/download` | download `flux2` or `flux3`, or resume where it was, and cancel. If the list shows `accept`, you have to send `{"accept": true}`; otherwise, 400 `license`. If it does not fit, 507 `no_space`; if another one is already downloading, 409 `busy` |
 | `DELETE /app/painter/<model>` | delete it, or whatever has been downloaded so far. It waits for anything being painted |
 | `GET /app/bases`, `PUT /app/models/<id>/base` | which models can be chosen, and choosing one: `{"ollama": "gemma4:e4b"}`, or `null` for the suggested one |
+| `GET`, `POST` and `DELETE /app/measures` | [measuring the models](models.md#measuring-them): how it goes and what was found, starting, with `{"models": ["gemma4:e4b"]}` or without it for all of those left, and stopping |
 | `POST /app/voice` | open (`{"on": true, "model", "language"}`), keep alive or close a spoken conversation |
 | `PUT`, `DELETE /app/web/key` | set (`{"key": "..."}`) or remove the Exa key. It answers with `key`, `credit`, `hint`, which is its last four characters, `kept`, the bytes that are kept of what has been read, and `usage`: `searches`, `pages` and `dollars` of the month, counted from `since`. If the key is not valid, 400 `bad_key`; if Exa does not answer, 502 `unreachable`, and the previous key stays |
 | `DELETE /app/web/kept` | forget what has been searched for and read. It answers the same |

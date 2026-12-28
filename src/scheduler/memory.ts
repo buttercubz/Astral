@@ -8,6 +8,15 @@ import type { Base, Family } from "../../config/family.ts";
  */
 const SLACK = 1.25;
 
+/**
+ * What Ollama says that a loaded model takes, unless it cannot be. With a draft model apart it only counts the draft: one
+ * of 13 GB was 2.4, and another one would have been loaded on top of it. `usual` is what it is known or guessed to take.
+ */
+export const believed = (
+  { sizeGB, apartGB = 0 }: { sizeGB: number; apartGB?: number },
+  usual: number,
+): number => sizeGB + apartGB < usual / 3 ? usual : sizeGB;
+
 /** What a model takes with a conversation of this size. */
 export function needGB(base: Base, tokens: number): number {
   return base.memoryGB + base.cache.fixedGB + tokens * base.cache.bytesPerToken * SLACK / 1e9;
