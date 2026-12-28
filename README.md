@@ -64,6 +64,8 @@ The story it tells is that an advanced civilization from the stars left it as a 
 | **Pictures** | Create pictures and change the ones you have, with FLUX 3 or FLUX.2, in three levels of quality |
 | **Internet** | Search the web and read pages, with links to the sources. Only with an [Exa](https://exa.ai) key of yours, and you decide whether it searches on its own or only when you ask |
 | **Long conversations** | When one is about to stop fitting, the old part is summed up in a Markdown file that you can read and correct |
+| **Research** | Ask about something in depth. It says first what it is going to find out, goes through your documents and, if you let it, the web, and writes a report with the source of each fact |
+| **Models** | Install, update and tune them in Ollama from the settings. A test of a few minutes says what each one does well and which one suits each constellation |
 | **Memory** | See what is loaded and what it takes, and load or unload models by hand |
 | **API** | Everything above, for your own apps, in the format of OpenAI |
 
