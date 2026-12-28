@@ -242,7 +242,12 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const level = make ? model.defaultEffort : inName ??
     (wanted
       ? aliases[wanted] ?? wanted as Effort
-      : auto?.effort ?? (spoken ? model.leastEffort ?? "low" : own.effort ?? usual));
+      // What the user has set for this model is also for when Auto chooses it.
+      : auto
+      ? own.effort ?? auto.effort
+      : spoken
+      ? model.leastEffort ?? "low"
+      : own.effort ?? usual);
   // What is said that was used is a level that this model has.
   const effort = levelIn(model.efforts, level);
 

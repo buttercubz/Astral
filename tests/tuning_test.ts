@@ -43,6 +43,15 @@ test("what is set reaches the model, only in its own, and the request goes befor
   const { max_tokens, ...rest } = own;
   assertEquals(lupus.options, { ...rest, num_ctx: 218_112, num_predict: max_tokens });
   assertEquals(lupus.think, false, "its usual effort is medium");
+  fake.sorted = {
+    main: "chat",
+    spoken: false,
+    new_picture: false,
+    todays_internet: false,
+    document: false,
+    difficulty: 2,
+  };
+  assertEquals((await sent({ model: "astral-auto" })).think, false, "and when Auto chooses it, too");
   assertMatch(lupus.system, /^You are Lupus.*\n\nBe formal with me\.$/s);
 
   const asked = { temperature: 1, presence_penalty: 0, stop: "YA", max_tokens: 50, reasoning_effort: "high" };
