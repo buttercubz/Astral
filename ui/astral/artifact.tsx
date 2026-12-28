@@ -114,6 +114,9 @@ export function ArtifactCard({ talk, step, writing }: { talk: string; step?: Ste
 }
 
 /** Next to the conversation or, where there is no room, over it. */
+/** What somebody was changing by hand and has not kept, by its file: leaving it and coming back does not lose it. */
+const halfWritten = new Map<string, string>();
+
 export function ArtifactPanel({ view }: { view: View }) {
   const say = useSay();
   const { messages, live } = useDesk("messages", "live");
@@ -130,7 +133,7 @@ export function ArtifactPanel({ view }: { view: View }) {
   const body = useRef<HTMLDivElement>(null);
   const id = view.file?.id;
   useEffect(() => {
-    setEditing(null);
+    setEditing(id && halfWritten.get(id) || null);
     setPoints(false);
     setPicked(null);
     if (!id) return;
@@ -165,6 +168,11 @@ export function ArtifactPanel({ view }: { view: View }) {
     desk.holds = holds;
     return () => void (desk.holds = false);
   }, [holds]);
+  useEffect(() => {
+    if (!there) return;
+    if (holds) halfWritten.set(there.file.id, editing!);
+    else halfWritten.delete(there.file.id);
+  }, [there, holds, editing]);
   const change = async (wish: string) => {
     const pointing = { ...picked!, file: id!, name, last: at === there!.versions.length - 1 };
     try {
@@ -202,17 +210,17 @@ export function ArtifactPanel({ view }: { view: View }) {
   return (
     <aside
       aria-label={title || say("artifact")}
-      className="astral-artifact pointer-events-auto flex h-full min-w-0 flex-col bg-background lg:border-s lg:border-border"
+      className="astral-artifact pointer-events-auto @container flex h-full min-w-0 flex-col bg-background lg:border-s lg:border-border"
     >
-      <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-1 ps-5 pe-3 max-sm:pt-1">
+      <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-1 ps-5 pe-3 @max-lg:pt-1">
         <Icon strokeWidth={1.75} aria-hidden className="me-2 size-[18px] shrink-0 text-muted-foreground" />
-        <h2 title={name} className="min-w-0 flex-1 truncate text-[15px] font-medium max-sm:py-3">
+        <h2 title={name} className="min-w-0 flex-1 truncate text-[15px] font-medium @max-lg:py-3">
           {title || say("artifact")}
         </h2>
-        {/* On a phone there is a line for the title, with the way out, and another for the rest. */}
-        <span aria-hidden className="order-1 basis-full sm:hidden" />
+        {/* Where it is narrow there is a line for the title, with the way out, and another for the rest. */}
+        <span aria-hidden className="order-1 basis-full @lg:hidden" />
         {there && there.versions.length > 1 && (
-          <span className="flex items-center text-sm text-muted-foreground tabular-nums max-sm:order-2">
+          <span className="flex items-center text-sm text-muted-foreground tabular-nums @max-lg:order-2">
             <IconButton
               label={say("previous")}
               disabled={at <= 0}
@@ -235,7 +243,7 @@ export function ArtifactPanel({ view }: { view: View }) {
         {kind !== "code" && !growing && (
           <span
             role="group"
-            className="mx-1 flex rounded-lg bg-foreground/[0.06] p-0.5 text-sm max-sm:order-2 max-sm:ms-0 max-sm:me-auto"
+            className="mx-1 flex rounded-lg bg-foreground/[0.06] p-0.5 text-sm @max-lg:order-2 @max-lg:ms-0 @max-lg:me-auto"
           >
             {[false, true].map((which) => (
               <button
@@ -248,7 +256,7 @@ export function ArtifactPanel({ view }: { view: View }) {
                   stopPointing();
                 }}
                 className={cn(
-                  "h-8 rounded-md px-2.5 text-muted-foreground transition-colors aria-pressed:bg-background aria-pressed:text-foreground max-sm:h-10",
+                  "h-8 rounded-md px-2.5 text-muted-foreground transition-colors aria-pressed:bg-background aria-pressed:text-foreground @max-lg:h-10",
                   focus,
                 )}
               >
@@ -258,7 +266,7 @@ export function ArtifactPanel({ view }: { view: View }) {
           </span>
         )}
         {there && (
-          <span className="flex max-sm:order-3">
+          <span className="flex @max-lg:order-3">
             {pointable && (
               <IconButton
                 label={say("artifactPoint")}

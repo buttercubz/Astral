@@ -20,6 +20,7 @@ import { told } from "./failures.ts";
 import { Constellation } from "./figure.tsx";
 import { Remove } from "./settings.tsx";
 import type { Strings } from "./strings.ts";
+import { MARKS, numberIn } from "./numbers.ts";
 import { Button, Dialog, focus, number, tongue, useDesk, useSay } from "./ui.tsx";
 
 type Key = keyof Params;
@@ -379,8 +380,6 @@ function Row({ name, changed, factory, onReset, tall, values, children }: {
   );
 }
 
-const MARKS = /[\u200e\u200f\u061c]/g;
-
 function Amount({ range: { key, min, max, step, slider }, value, factory, onChange }: {
   range: Range;
   value?: number;
@@ -399,10 +398,9 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
   useEffect(() => setText(written(shown)), [shown]);
   const label = say(`p_${key}` as keyof Strings);
   const accept = () => {
-    const given = text.trim().replace(MARKS, "").replace(/[,٫]/, ".").replace("−", "-");
-    if (!given) return onChange(undefined);
-    const n = Number(given);
-    if (Number.isNaN(n)) return setText(written(shown));
+    if (!text.trim()) return onChange(undefined);
+    const n = numberIn(text, step >= 1);
+    if (n === undefined) return setText(written(shown));
     const fits = Math.min(max, Math.max(min, step >= 1 ? Math.round(n) : n));
     setText(written(fits));
     if (fits !== shown) onChange(fits);

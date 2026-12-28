@@ -25,7 +25,8 @@ const END = String.raw`[ \t]*(?:\n+|$)`;
 const ALONE = [new RegExp(`^ {0,3}${DOLLARS}${END}`), new RegExp(`^ {0,3}${SQUARE}${END}`)];
 const BIG = [new RegExp(`^${DOLLARS}`), new RegExp(`^${SQUARE}`)];
 const SMALL = [
-  /^\$(?![\s$])((?:\\[^\n]|[^$\\\n])*(?:\\[^\n]|[^$\\\s]))\$(?!\d)/,
+  // "$20 (antes US$ 30)" is money too.
+  /^\$(?![\s$])((?:\\[^\n]|[^$\\\n])*(?:\\[^\n]|[^$\\\s]))(?<![\s(](?:US|CA|AU|NZ|HK|NT|MX|RD))\$(?!\d)/,
   new RegExp(`^${ROUND}`),
 ];
 
@@ -45,7 +46,7 @@ const alone: TokenizerExtension = {
 const within: TokenizerExtension = {
   name: "math",
   level: "inline",
-  start: (source) => source.match(/\$|\\[([]/)?.index,
+  start: (source) => source.match(/(?<!\p{L})\$|\\[([]/u)?.index, // `US$20` is not one
   tokenizer: (source) => find(source, BIG, true) ?? find(source, SMALL, false),
 };
 const marked = new Marked({ extensions: [alone, within] });

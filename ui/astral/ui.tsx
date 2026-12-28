@@ -216,6 +216,8 @@ export function Dialog({ title, onClose, onBack, children, wide }: {
 }) {
   const say = useSay();
   const element = useRef<HTMLDialogElement>(null);
+  /** Where they pressed: choosing a text and letting go outside is not wanting to leave. */
+  const outside = useRef(false);
   // Before it goes from the page: only then does the browser give the focus back to who opened it.
   useLayoutEffect(() => {
     const dialog = element.current!;
@@ -234,7 +236,8 @@ export function Dialog({ title, onClose, onBack, children, wide }: {
         e.preventDefault();
         onClose();
       }}
-      onClick={(e) => e.target === element.current && onClose()}
+      onPointerDown={(e) => void (outside.current = e.target === element.current)}
+      onClick={(e) => e.target === element.current && outside.current && onClose()}
       className={cn(
         "m-auto w-full overflow-hidden astral-menu rounded-3xl border border-border p-0 text-foreground outline-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none",
         "transition-[opacity,translate] duration-200 ease-out starting:translate-y-3 starting:opacity-0",

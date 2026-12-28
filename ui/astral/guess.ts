@@ -26,7 +26,10 @@ const SEARCH =
   "(?:b[uú]sca(?:lo|me|r)?|m[ií]ra(?:lo|r)?|consulta(?:lo|r)?|compru[eé]ba(?:lo)?|search|look (?:it )?up|google)[^.\\n]{0,40}?(?:en (?:la )?(?:internet|web|red)|en google|online|(?:on |the )?(?:internet|web))|busca en (?:internet|google)|google it";
 const searches = new RegExp(`(?<![\\p{L}])(?:${SEARCH})(?![\\p{L}])`, "iu");
 
-const draws = new RegExp(`${START}${word(DRAW)}`, "iu");
+/** What is drawn or illustrated only as a manner of speaking: conclusions, a contract, how something works. */
+const NOT_DRAWN =
+  "\\s+(?:up|on|from|near|out|back|attention|inspiration|(?:(?:una?|unas|la|las|an?|the|some|any|your|my)\\s+)?(?:conclusi[oó]n(?:es)?|conclusions?|comparisons?|comparaci[oó]n|paralelismo|parallels?|distinctions?|diferencias?|contracts?|plan|lines? between|l[ií]nea entre|concepto|idea|tema|teor[ií]a|problema)|c[oó]mo|por qu[eé]|qu[eé]|cu[aá]ndo|how|why|what|con (?:un |una |varios |algunos |dos |tres )?(?:ejemplos?|casos?|datos)|with (?:an? |some |two |three )?(?:examples?|cases?|data)|bien|mal|que|the living|the (?:house|wall|room|fence))(?![\\p{L}])";
+const draws = new RegExp(`${START}${word(DRAW)}(?!${NOT_DRAWN})`, "iu");
 const pictures = new RegExp(`${START}${word(CREATE)}${NEXT}${word(PICTURE)}`, "iu");
 const films = new RegExp(
   `${START}(?:${word(CREATE)}|${word("gr[aá]ba(?:me|r)?|f[ií]lma(?:me|r)?")})${NEXT}${word(FILM)}`,
@@ -38,16 +41,26 @@ const speaks = new RegExp(
   "iu",
 );
 
+/** With one of these it is written, whatever else it says: "turn this into a table", with the picture of a table. */
+const IN_WORDS = new RegExp(
+  word(
+    "tablas?|tables?|listas?|lists?|csv|json|yaml|xml|latex|markdown|excel|word|html|css|svg|sql|react|python|java|javascript|typescript|c[oó]digo|code|docker|classifier|clasificador|component(?:e)?|textos?|texts?|errores|errors?|n[uú]meros|numbers|precios|prices|recibo|receipt|factura|invoice|frame shopping",
+  ),
+  "iu",
+);
+
 /**
  * Only when it is clear from how it begins, because it is seen in the box and whoever writes can take it away. What
  * is not caught here is for Lupus, which reads the whole request.
  */
 export function guess(text: string, withPicture: boolean): Make | null {
-  if (withPicture) return changes.test(text) ? "edit" : null;
+  if (withPicture) return changes.test(text) && !IN_WORDS.test(text) ? "edit" : null;
   if (films.test(text)) return null; // Astral makes none, and a model has to say it: painting it would be wrong
   if (speaks.test(text)) return "audio";
   // "Draw me a diagram" is for whoever writes it: a painter cannot write the names of the parts.
-  return (draws.test(text) || pictures.test(text)) && !isWritten(text) ? "image" : null;
+  return (draws.test(text) || pictures.test(text)) && !isWritten(text) && !IN_WORDS.test(text)
+    ? "image"
+    : null;
 }
 
 /** Whether it says that it has to look on the internet. Asking how to do it is not asking for it. */

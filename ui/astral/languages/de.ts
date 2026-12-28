@@ -48,6 +48,8 @@ export const de: Strings = {
   planning: "Recherche wird vorbereitet",
   planned: "Recherche vorbereitet",
   researchPlan: "Das werde ich herausfinden",
+  researchPlanHere:
+    "Ändere es, wenn du willst. Ich suche alles nur in deinem Tresor, weil das Internet nicht verfügbar ist, und es dauert ein paar Minuten.",
   researchPlanText:
     "Ändere es, wenn du willst. Ich suche alles in deinem Tresor und im Internet, und es dauert ein paar Minuten. Nichts aus deinem Tresor verlässt dieses Gerät.",
   researchPart: "Teil {n}",

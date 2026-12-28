@@ -47,6 +47,8 @@ export const ja: Strings = {
   planning: "調査を準備しています",
   planned: "調査を準備しました",
   researchPlan: "これから調べること",
+  researchPlanHere:
+    "必要なら変更してください。インターネットが使えないため、保管庫だけで一つずつ調べます。数分かかります。",
   researchPlanText:
     "必要なら変更してください。保管庫とインターネットで一つずつ調べます。数分かかります。保管庫の内容が外に出ることはありません。",
   researchPart: "項目 {n}",

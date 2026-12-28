@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import type { Message } from "./api.ts";
 import { desk } from "./desk.ts";
-import { Button, composing, focus, IconButton, useSay } from "./ui.tsx";
+import { Button, composing, focus, IconButton, useDesk, useSay } from "./ui.tsx";
 
 /** The server does not take more, nor longer ones. */
 const MOST = 8;
@@ -13,6 +13,7 @@ const LONGEST = 400;
 
 export function Plan({ talk, message, busy }: { talk: string; message: Message; busy: boolean }) {
   const say = useSay();
+  const { status } = useDesk("status");
   const [parts, setParts] = useState(() => {
     // Coming back to it, it is as they left it when they began.
     const accepted = desk.get().messages[talk]?.[message.parent!]?.extra.research;
@@ -38,7 +39,9 @@ export function Plan({ talk, message, busy }: { talk: string; message: Message; 
         <Telescope strokeWidth={1.75} className="size-[18px] shrink-0 text-tone" />
         {say("researchPlan")}
       </h3>
-      <p className="mt-1 text-sm text-muted-foreground">{say("researchPlanText")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {say(status && !(status.web.key && status.web.credit) ? "researchPlanHere" : "researchPlanText")}
+      </p>
       <ol className="mt-3 divide-y divide-border">
         {parts.map(({ key, text }, i) => (
           <li key={key} className="flex items-start gap-2 py-1.5">

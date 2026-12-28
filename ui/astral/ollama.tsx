@@ -9,6 +9,7 @@ import { told } from "./failures.ts";
 import { Model, Out, sizeOf } from "./needs.tsx";
 import { Remove } from "./settings.tsx";
 import type { Strings } from "./strings.ts";
+import { MARKS, numberIn } from "./numbers.ts";
 import { Button, Dialog, focus, IconButton, number, tongue, useDesk, useSay } from "./ui.tsx";
 
 const LIBRARY = "https://ollama.com/search";
@@ -382,8 +383,6 @@ function Choose<T extends string>({ label, value, options, onChoose }: {
   );
 }
 
-const MARKS = /[\u200e\u200f\u061c]/g;
-
 /** Empty is leaving it to Ollama. */
 function Amount({ label, unit, min, max, whole, value, onChange }: {
   label: string;
@@ -401,9 +400,9 @@ function Amount({ label, unit, min, max, whole, value, onChange }: {
       : n.toLocaleString(tongue(), { useGrouping: false, maximumFractionDigits: 1 }).replace(MARKS, "");
   /** The number that is written: nothing if it is empty, and null if it is not one. */
   const inIt = (text: string) => {
-    const given = text.trim().replace(MARKS, "").replace(/[,٫]/, ".").replace("−", "-"), n = Number(given);
-    if (!given) return undefined;
-    if (Number.isNaN(n)) return null;
+    if (!text.trim()) return undefined;
+    const n = numberIn(text, whole);
+    if (n === undefined) return null;
     return Math.min(max, Math.max(min, whole ? Math.round(n) : Math.round(n * 10) / 10));
   };
   const [text, setText] = useState(written(value));

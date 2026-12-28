@@ -373,14 +373,16 @@ class Desk {
     const all = this.#state.settings.params ?? {};
     const own = change ? { ...all[model], ...change } : {};
     const set = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined && v !== ""));
-    this.configure({ params: { ...all, [model]: set } });
+    // Only this one: another window may have changed the others since.
+    this.configure({ params: { ...all, [model]: set } }, { params: { [model]: set } });
   }
-  async configure(settings: Settings) {
+  /** `sent` is what goes to the server, if it is less than what is seen here. */
+  async configure(settings: Settings, sent = settings) {
     const before = this.#state.settings;
     this.#set({ settings: { ...before, ...settings } });
     keepHere(this.#state.settings);
     try {
-      await api.settings(settings);
+      await api.settings(sent);
     } catch {
       // Only what could not be kept goes back: they may have changed something else since.
       const was = Object.fromEntries(Object.keys(settings).map((k) => [k, before[k as keyof Settings]]));
@@ -641,8 +643,12 @@ class Desk {
     const talk = { id, title, leaf: null, model: null, updated: Date.now(), pinned: 0, place };
     await api.saveTalk(talk);
     this.#set({ talks: this.#sorted([talk, ...this.#state.talks]) });
-    this.show(id);
+    this.began = id;
+    // They may have gone to another one while its files went up, and there they are.
+    if (!this.#state.open) this.show(id);
   }
+  /** The last conversation that has begun here. */
+  began?: string;
 
   /**
    * Something said aloud. With the identifiers of a question that they had not finished, it takes its place.

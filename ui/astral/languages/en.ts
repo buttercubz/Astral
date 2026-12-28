@@ -47,6 +47,8 @@ export const en = {
   planning: "Planning the research",
   planned: "Planned the research",
   researchPlan: "This is what I am going to find out",
+  researchPlanHere:
+    "Change it if you want. I will look for each thing only in your vault, because the internet is not available, and it takes a few minutes.",
   researchPlanText:
     "Change it if you want. I will look for each thing in your vault and on the internet, and it takes a few minutes. Nothing from your vault goes out.",
   researchPart: "Part {n}",

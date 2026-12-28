@@ -261,7 +261,12 @@ export function EffortPicker({ choice, alone, onChoose }: {
         <>
           <Effort level={levels.indexOf(chosen as Level) + 1} of={levels.length} width={42} />
           {/* The model next to it can be on auto too, and two of them say nothing. */}
-          {(wide || alone) && <TextMorph>{chosen === "auto" ? say("effortWord") : chosen}</TextMorph>}
+          {(wide || alone) && (
+            // Nor beside an artifact, where the box is as narrow as on a phone and the button to send went out of it.
+            <TextMorph className={alone ? undefined : "@max-[27rem]:hidden"}>
+              {chosen === "auto" ? say("effortWord") : chosen}
+            </TextMorph>
+          )}
         </>
       }
       panelClass={auto

@@ -47,6 +47,7 @@ export const zh: Strings = {
   planning: "正在准备研究",
   planned: "已准备好研究",
   researchPlan: "我要查清这些",
+  researchPlanHere: "可以随意修改。由于互联网不可用，我只会在你的知识库中逐项查找，需要几分钟。",
   researchPlanText: "可以随意修改。我会在你的知识库和互联网上逐项查找，需要几分钟。知识库里的内容不会外传。",
   researchPart: "第 {n} 部分",
   researchAdd: "添加",

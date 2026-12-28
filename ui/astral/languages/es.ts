@@ -47,6 +47,8 @@ export const es: Strings = {
   planning: "Preparando la investigación",
   planned: "Investigación preparada",
   researchPlan: "Esto es lo que voy a averiguar",
+  researchPlanHere:
+    "Cámbialo si quieres. Buscaré cada cosa solo en tu bóveda, porque internet no está disponible, y tarda unos minutos.",
   researchPlanText:
     "Cámbialo si quieres. Buscaré cada cosa en tu bóveda y en internet, y tarda unos minutos. Nada de tu bóveda sale de aquí.",
   researchPart: "Parte {n}",

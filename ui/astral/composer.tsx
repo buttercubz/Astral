@@ -204,7 +204,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
   const beginning = useRef(false);
   useEffect(() => {
     if (last.current !== open) {
-      if (beginning.current && last.current === null) beginning.current = false;
+      if (beginning.current && last.current === null && desk.began === open) beginning.current = false;
       else {
         drafts.current.set(last.current, latest.current);
         put(drafts.current.get(open) ?? EMPTY);
@@ -405,7 +405,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
           send();
         }}
         className={cn(
-          "astral-sheet astral-glass rounded-[1.625rem]",
+          "astral-sheet astral-glass @container rounded-[1.625rem]",
           dragging && "ring-1 ring-tone",
         )}
       >

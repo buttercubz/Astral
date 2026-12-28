@@ -177,7 +177,9 @@ export function CommandPalette({
     const onKey = (e: KeyboardEvent) => {
       if (
         (e.metaKey || e.ctrlKey) &&
-        e.key.toLowerCase() === shortcut.toLowerCase()
+        e.key.toLowerCase() === shortcut.toLowerCase() &&
+        // Behind a dialog it would open without being seen.
+        (open || !document.querySelector("dialog[open]"))
       ) {
         e.preventDefault();
         setOpen(!open);
