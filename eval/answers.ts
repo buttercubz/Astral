@@ -2,7 +2,7 @@
  * Whether Astral answers right about the documents of somebody's vault, with questions whose answer is known.
  *
  *     deno task eval [questions.json …] [--quick] [--search] [--only word,word] [--kind talks,sums] [--times 3]
- *                    [--model astral-draco] [--effort low]
+ *                    [--model astral-draco] [--effort low] [--results folder]
  *
  * It asks as the app does, with the models that are chosen in it, but without the internet and over a copy of what it
  * keeps: nothing of the user is touched. With `--search` no model answers: it only looks at whether what is found has the
@@ -22,6 +22,7 @@ import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
 import { userHome } from "../src/system.ts";
+import { believed } from "../src/scheduler/memory.ts";
 import { vaultTools } from "../src/tools/vault.ts";
 import { asksIn } from "../src/vault/asks.ts";
 import type { Step } from "../ui/astral/api.ts";
@@ -86,7 +87,49 @@ for (const end of ["", "-wal"]) {
 const store = new Store(`${folder}/astral.sqlite`);
 const memory = (await thisMachine(home))?.memory;
 if (memory) Object.assign(family, roomIn(memory, await limitByHand()));
-const astral = assemble(family, new Ollama(Deno.env.get("ASTRAL_OLLAMA")), store, {
+const ollama = new Ollama(Deno.env.get("ASTRAL_OLLAMA"));
+/** What each model has read and written while it was measured, and how long it took. */
+const spent = new Map<
+  string,
+  { read: number; reading: number; written: number; writing: number; calls: number }
+>();
+const asks = ollama.chat.bind(ollama);
+ollama.chat = async function* (chat, signal) {
+  for await (const chunk of asks(chat, signal)) {
+    if (chunk.done) {
+      const own = spent.get(chat.model) ?? { read: 0, reading: 0, written: 0, writing: 0, calls: 0 };
+      // What it had read already takes no time, and with a few words the speed says nothing.
+      const fresh = (chunk.prompt_eval_count ?? 0) - (chunk.prompt_eval_cached_count ?? 0);
+      if (fresh > 200) {
+        [own.read, own.reading] = [own.read + fresh, own.reading + (chunk.prompt_eval_duration ?? 0) / 1e9];
+      }
+      if ((chunk.eval_count ?? 0) > 20) {
+        [own.written, own.writing] = [
+          own.written + chunk.eval_count!,
+          own.writing + (chunk.eval_duration ?? 0) / 1e9,
+        ];
+      }
+      own.calls++;
+      spent.set(chat.model, own);
+    }
+    yield chunk;
+  }
+};
+/** The most that each one has taken, and all of them at once, in GB. */
+const taken = new Map<string, number>();
+let together = 0;
+async function weigh() {
+  const there = await ollama.loaded().catch(() => []);
+  const sizes = there.map((m) => {
+    const usual = Object.values(family.bases).find((b) =>
+      m.name.replace(/:latest$/, "") === b.ollama
+    )?.memoryGB ?? 0;
+    return [m.name.replace(/:latest$/, ""), believed(m, usual) + (m.apartGB ?? 0)] as const;
+  });
+  for (const [name, size] of sizes) taken.set(name, Math.max(taken.get(name) ?? 0, size));
+  together = Math.max(together, sizes.reduce((n, [, size]) => n + size, 0));
+}
+const astral = assemble(family, ollama, store, {
   summaries: `${folder}/summaries`,
   files: `${folder}/files`,
   vault: documents ? `${folder}/vault` : `${home}/vault`, // the one of the user is only read
@@ -232,6 +275,7 @@ for (const question of questions) {
         say(`${mark(given)} ${question.id}`);
       } else {
         const said = await graded(question), seconds = (performance.now() - at) / 1000;
+        await weigh();
         const { right, given, cites, wrong } = said;
         results.push({ id: question.id, kind, seconds, ...said });
         say(
@@ -258,16 +302,65 @@ if (!searches) {
     const own = results.filter((r) => r.kind === kind);
     if (own.length) say(`  ${kind.padEnd(8)} ${own.filter((r) => r.right).length} of ${own.length}  ${what}`);
   }
-  const spent = results.map((r) => r.seconds).sort((a, b) => a - b);
+  const all = results.map((r) => r.seconds).sort((a, b) => a - b), whole = all.reduce((a, b) => a + b, 0);
+  const usual = all[Math.floor(all.length / 2)] ?? 0;
   say(
-    `seconds: ${spent[Math.floor(spent.length / 2)]?.toFixed(0)} usually, ${
-      spent.at(-1)?.toFixed(0)
-    } at most`,
+    `seconds: ${usual.toFixed(0)} usually, ${all.at(-1)?.toFixed(0)} at most, ${
+      (whole / 60).toFixed(1)
+    } minutes in all`,
   );
+  const speeds = Object.fromEntries(
+    [...spent].map(([name, { read, reading, written, writing, calls }]) => [name, {
+      writes: writing ? Math.round(written / writing * 10) / 10 : null,
+      reads: reading ? Math.round(read / reading) : null,
+      written,
+      read,
+      calls,
+    }]),
+  );
+  say(
+    "\nmodel                       writes      reads       memory   written     read   (tokens a second, GB, tokens)",
+  );
+  for (const [name, v] of Object.entries(speeds)) {
+    const memory = taken.get(name.replace(/:latest$/, ""));
+    say(
+      `${name.padEnd(26)} ${`${v.writes ?? "-"}`.padStart(7)} ${`${v.reads ?? "-"}`.padStart(10)} ${
+        (memory?.toFixed(1) ?? "-").padStart(12)
+      } ${`${v.written}`.padStart(9)} ${`${v.read}`.padStart(8)}`,
+    );
+  }
+  say(`all of them at once: ${together.toFixed(1)} GB at most`);
+  const machine = await thisMachine(home);
+  const power = machine?.plugged === undefined
+    ? ""
+    : machine.plugged
+    ? ", plugged"
+    : `, on battery, ${machine.battery} %`;
+  if (machine) {
+    say(`${machine.chip}, ${Math.round((machine.memory ?? 0) / 2 ** 30)} GB, ${machine.system}${power}`);
+  }
+  const kindsOf = Object.keys(KINDS).flatMap((kind) => {
+    const own = results.filter((r) => r.kind === kind);
+    return own.length ? [[kind, [own.filter((r) => r.right).length, own.length]]] : [];
+  });
+  const summary = {
+    when: new Date().toISOString(),
+    asked: flags.get("model") ?? "astral-auto",
+    effort: flags.get("effort"),
+    machine: machine &&
+      { chip: machine.chip, memory: machine.memory, system: machine.system, plugged: machine.plugged },
+    right: [results.filter((r) => r.right).length, results.length],
+    kinds: Object.fromEntries(kindsOf),
+    seconds: { usual, most: all.at(-1), whole },
+    speeds,
+    memoryGB: Object.fromEntries(taken),
+    togetherGB: together,
+  };
   const name = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
-  const path = `${import.meta.dirname}/results/${name}.json`;
-  await Deno.mkdir(`${import.meta.dirname}/results`, { recursive: true });
-  await Deno.writeTextFile(path, JSON.stringify(results, null, 1));
+  // Made into a program to be taken to another machine, it cannot write next to itself.
+  const at = flags.get("results") ?? `${import.meta.dirname}/results`, path = `${at}/${name}.json`;
+  await Deno.mkdir(at, { recursive: true });
+  await Deno.writeTextFile(path, JSON.stringify({ ...summary, results }, null, 1));
   say(path);
 }
 store.close();
