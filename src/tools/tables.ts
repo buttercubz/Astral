@@ -66,6 +66,9 @@ export function tableTools(shelf: Shelf): Tool[] {
     },
     required: [],
     outside: true,
+    // With the result in English in front, Draco answered in English to whoever had asked in Spanish.
+    reminder:
+      "Answer the user in the same language in which they have asked, with the figures and the months written as it is done in it.",
     timeout: 60_000,
     async run({ file, column, where, by, rows, sheet, formula }, desk) {
       // They fill in both, and then the formula says "average" or repeats the column: it is the table that they ask about.

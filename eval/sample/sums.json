@@ -77,6 +77,9 @@
     ],
     "equals": [
       14374.88
+    ],
+    "never": [
+      "\\b(?:you|the|total of|spent|days between|is)\\b"
     ]
   },
   {
@@ -89,6 +92,9 @@
     ],
     "equals": [
       3952.31
+    ],
+    "never": [
+      "\\b(?:you|the|total of|spent|days between|is)\\b"
     ]
   },
   {
@@ -103,6 +109,9 @@
     ],
     "needs": [
       "marzo"
+    ],
+    "never": [
+      "\\b(?:you|the|total of|spent|days between|is)\\b"
     ]
   },
   {
@@ -123,6 +132,9 @@
     "ask": "suma 128,40 + 57,90 + 312,05 + 8,75 + 96,30",
     "equals": [
       603.4
+    ],
+    "never": [
+      "\\b(?:you|the|total of|spent|days between|is)\\b"
     ]
   },
   {
@@ -131,6 +143,9 @@
     "ask": "¿cuántos días hay del 14 de marzo al 2 de noviembre de 2026?",
     "needs": [
       "233|234"
+    ],
+    "never": [
+      "\\b(?:you|the|total of|spent|days between|is)\\b"
     ]
   },
   {
@@ -140,6 +155,9 @@
     "equals": [
       282.975,
       1630.475
+    ],
+    "never": [
+      "\\b(?:you|the|total of|spent|days between|is)\\b"
     ]
   }
 ]

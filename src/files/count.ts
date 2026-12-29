@@ -306,6 +306,16 @@ export function count(table: Table, { column, where, by, rows = 0 }: Asked): Cou
   return { what, figures: figures?.name, all, groups: results, shown };
 }
 
+/** `2026-03` as anybody would say it, so that it is not answered like that. */
+const said = (name: string) =>
+  /^\d{4}-\d\d$/.test(name)
+    ? new Date(`${name}-15T00:00Z`).toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    })
+    : name;
+
 /** For a model to read: figures without thousands, with a point. */
 export function tellCount(table: Table, { what, figures, all, groups, shown }: Counted): string {
   const row = (i: number) => `line ${table.rows[i].line}: ${table.rows[i].cells.join(" | ")}`;
@@ -328,20 +338,19 @@ export function tellCount(table: Table, { what, figures, all, groups, shown }: C
       const most = groups.reduce((a, b) => size(b) > size(a) ? b : a),
         least = groups.reduce((a, b) => size(b) < size(a) ? b : a);
       text.push(
-        `There are ${groups.length}. The one with the greatest ${
-          sums ? "sum" : "number of rows"
-        } is ${most.name}, with ${size(most)}, and the one with the least, ${least.name}, with ${
-          size(least)
-        }.`,
+        `There are ${groups.length}. The one with the greatest ${sums ? "sum" : "number of rows"} is ${
+          said(most.name)
+        }, with ${size(most)}, and the one with the least, ${said(least.name)}, with ${size(least)}.`,
       );
     }
     text.push("", `From the greatest ${sums ? "sum" : "number of rows"} to the least:`);
     text.push(`each one | rows${sums ? " | sum | average | greatest | least" : ""}`);
     for (const { name, result: r } of seen) {
       text.push(
-        [name, r.rows, ...(sums ? [r.sum, r.average, r.greatest, r.least].map((n) => n ?? "-") : [])].join(
-          " | ",
-        ),
+        [said(name), r.rows, ...(sums ? [r.sum, r.average, r.greatest, r.least].map((n) => n ?? "-") : [])]
+          .join(
+            " | ",
+          ),
       );
     }
     if (groups.length > seen.length) text.push(`[${groups.length - seen.length} more]`);

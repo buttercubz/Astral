@@ -1,7 +1,7 @@
 /** Counting over tables: how they are read, whoever has written them, and that the sums are exact. */
 
 import { assert, assertEquals, assertMatch, assertStringIncludes, assertThrows } from "@std/assert";
-import { type Asked, count } from "../src/files/count.ts";
+import { type Asked, count, tellCount } from "../src/files/count.ts";
 import { Misasked, workOut } from "../src/files/formula.ts";
 import { asksToWorkOut } from "../src/tools/tables.ts";
 import { grounded } from "../src/files/numbers.ts";
@@ -53,6 +53,10 @@ Deno.test("dates are understood by the day, the month and the year, and in which
       ["2026-03", .4],
     ]);
   }
+  assertMatch(
+    tellCount(sales, count(sales, { by: "month" })),
+    /The one with the greatest number of rows is January 2026, with 2/,
+  );
   assertEquals(table("day,n\n03/14/2026,1\n04/02/2026,2").columns[0].values, ["2026-03-14", "2026-04-02"]);
   assertEquals(table("day,n\n14/03/2026,1\n02/04/2026,2").columns[0].values, ["2026-03-14", "2026-04-02"]);
 });
@@ -197,7 +201,7 @@ Deno.test("with something to work out and no table, there is only the formula", 
   const r = await (await post({ model: "astral-lupus", messages, astral })).json();
   assertEquals(r.astral.tools[0].target, "128.40 + 57.90");
   const [first, last] = fake.chats.slice(-2);
-  assertMatch(last.messages.at(-1).content, /= 186\.3$/);
+  assertMatch(last.messages.at(-1).content, /= 186\.3\n/);
   const tool = first.tools.find((t: { function: { name: string } }) => t.function.name === "calculate");
   assertEquals(Object.keys(tool.function.parameters.properties), ["formula"]);
   await close();
