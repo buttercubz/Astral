@@ -301,10 +301,8 @@ export function count(table: Table, { column, where, by, rows = 0 }: Asked): Cou
     groups.set(name, [...groups.get(name) ?? [], row]);
   }
   const results = [...groups].map(([name, rows]) => ({ name, result: resultOf(rows, figures) }));
-  // Dates go in their order, and the rest from the greatest to the least.
-  if (each.column.kind === "dates" && each.part !== "weekday") {
-    results.sort((a, b) => a.name < b.name ? -1 : 1);
-  } else results.sort((a, b) => (b.result.sum ?? b.result.rows) - (a.result.sum ?? a.result.rows));
+  // The greatest first, months too: whatever else is said, small models take the first one of the list.
+  results.sort((a, b) => (b.result.sum ?? b.result.rows) - (a.result.sum ?? a.result.rows));
   return { what, figures: figures?.name, all, groups: results, shown };
 }
 
@@ -325,7 +323,6 @@ export function tellCount(table: Table, { what, figures, all, groups, shown }: C
   }
   if (groups) {
     const seen = groups.slice(0, MOST_GROUPS), sums = groups.some((g) => g.result.sum !== undefined);
-    // First of all: with the list in front, at times they took the first of it.
     if (groups.length > 1) {
       const size = (g: typeof groups[number]) => g.result.sum ?? g.result.rows;
       const most = groups.reduce((a, b) => size(b) > size(a) ? b : a),
@@ -338,7 +335,8 @@ export function tellCount(table: Table, { what, figures, all, groups, shown }: C
         }.`,
       );
     }
-    text.push("", `Each one | rows${sums ? " | sum | average | greatest | least" : ""}`);
+    text.push("", `From the greatest ${sums ? "sum" : "number of rows"} to the least:`);
+    text.push(`each one | rows${sums ? " | sum | average | greatest | least" : ""}`);
     for (const { name, result: r } of seen) {
       text.push(
         [name, r.rows, ...(sums ? [r.sum, r.average, r.greatest, r.least].map((n) => n ?? "-") : [])].join(
