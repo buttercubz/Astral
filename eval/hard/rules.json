@@ -9,7 +9,7 @@
     "id": "rules-lengua",
     "kind": "rules",
     "ask": "Esta lengua es inventada. Estas son frases suyas con su traducción:\n- tamon mira liku — La niña ve al perro.\n- ponan kadolash tamori — Los perros comieron el pan.\n- sebarin suferu liku — La niña cruzará los ríos.\n- tamon gozmon mirash likuri — Las niñas ven al perro grande.\n- ponarin dola tamo hestmo — El perro viejo come los panes.\n- likurin kamira tamo gozmo — El perro grande vio a las niñas.\n- seban hestban kaferush tamori — Los perros cruzaron el río viejo.\n\nTraduce a esa lengua: «Las niñas viejas cruzarán los ríos grandes.» Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: la frase.",
-    "last": "^\\W*sebarin gozrin suferush likuri hestri\\W*$"
+    "last": "^\\W*sebarin goz(?:ba)?rin suferush likuri hest(?:ku)?ri\\W*$"
   },
   {
     "id": "rules-boardgame",

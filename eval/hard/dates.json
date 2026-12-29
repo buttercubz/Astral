@@ -9,7 +9,7 @@
     "id": "dates-flight",
     "kind": "dates",
     "ask": "I take off from Bogotá (UTC−5 all year) on Saturday 27 March 2027 at 21:40 local time. The flight to Madrid takes 10 h 25 min. In Madrid the clocks go forward from UTC+1 to UTC+2 on Sunday 28 March 2027 at 2:00 local time. I wait there 3 h 50 min and take another flight of 8 h 35 min to Delhi (UTC+5:30 all year). At what local time do I land in Madrid, and on what day and at what local time in Delhi? Think as much as you need, and end with a last line that says: ANSWER: the time in Madrid as HH:MM, then the day of the month and the time in Delhi as HH:MM, separated by commas.",
-    "last": "^\\W*15:05\\D+29\\D+(?:2027\\D+)?0?7:00\\W*$"
+    "last": "^\\W*15:05\\D+29\\D+(?:0?3\\D+)?(?:2027\\D+)?0?7:00\\W*$"
   },
   {
     "id": "dates-turnos",
