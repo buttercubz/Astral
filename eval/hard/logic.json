@@ -1,0 +1,32 @@
+[
+  {
+    "id": "logic-houses",
+    "kind": "logic",
+    "ask": "Hay cinco casas en fila, numeradas del 1 al 5 de izquierda a derecha. En cada una vive una persona distinta (Alba, Bruno, Celia, Dario, Elena), y cada casa tiene un color (roja, azul, verde, blanca, amarilla), un animal (gato, perro, loro, pez, tortuga), una bebida (té, café, leche, zumo, agua) y un oficio (médica, panadero, músico, fontanera, profesora) distintos.\n- La casa donde trabajan en: músico está justo a la izquierda de la casa donde hay un perro.\n- La casa donde vive Celia está al lado de la casa donde hay una tortuga.\n- La casa donde beben leche es la casa donde hay un perro.\n- La casa donde beben zumo está justo a la izquierda de la casa donde hay un gato.\n- La casa blanca está al lado de la casa donde vive Dario.\n- La casa donde trabajan en: fontanera está justo a la izquierda de la casa roja.\n- La casa donde beben agua está justo a la izquierda de la casa donde vive Elena.\n- La casa donde beben agua está en algún sitio a la izquierda de la casa donde vive Celia, no necesariamente al lado.\n- La casa donde vive Celia no es la casa donde hay un gato.\n- La casa blanca está al lado de la casa donde hay un pez.\n- La casa roja no es la casa donde trabajan en: médica.\n- La casa amarilla está en algún sitio a la izquierda de la casa donde trabajan en: panadero, no necesariamente al lado.\n- La casa blanca está justo a la izquierda de la casa donde vive Bruno.\n- La casa donde beben café está al lado de la casa donde hay una tortuga.\n- La casa donde trabajan en: médica está justo a la izquierda de la casa verde.\n\n¿Quién vive en cada casa? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: los cinco nombres del 1 al 5, separados por comas.",
+    "last": "^\\W*dario\\W+(?:y |and )?elena\\W+(?:y |and )?bruno\\W+(?:y |and )?alba\\W+(?:y |and )?celia\\W*$"
+  },
+  {
+    "id": "logic-race",
+    "kind": "logic",
+    "ask": "Five runners finished a race in places 1 to 5, with no ties. Each one is from a different country (Chile, Kenya, Norway, Japan, Ghana), wears shoes of a different colour (red, black, white, green, orange) and has a different coach (Reed, Stone, Vega, Quinn, Moss). The runners are Iris, Jon, Kai, Lena and Milo.\n- The runner from Ghana finished at least two places before the one in green shoes.\n- Jon finished immediately before the one trained by Vega.\n- The one in red shoes finished immediately before Iris.\n- The one trained by Stone and the runner from Norway finished one right after the other, in some order.\n- The one trained by Stone finished immediately before the runner from Japan.\n- The one trained by Quinn finished immediately before the one in black shoes.\n- Milo finished at least two places before the one in white shoes.\n- The runner from Kenya finished immediately before Kai.\n- Kai and the one in white shoes finished one right after the other, in some order.\n- The one trained by Moss and the one in green shoes finished one right after the other, in some order.\n- The one trained by Reed finished at least two places before the one in black shoes.\n- The runner from Norway finished immediately before Jon.\n- The one in orange shoes finished at least two places before the one trained by Moss.\n\nWhich country is each place from? Think as much as you need, and end with a last line that says: ANSWER: the five countries from place 1 to place 5, separated by commas.",
+    "last": "^\\W*ghana\\W+(?:y |and )?norway\\W+(?:y |and )?kenya\\W+(?:y |and )?japan\\W+(?:y |and )?chile\\W*$"
+  },
+  {
+    "id": "logic-liars",
+    "kind": "logic",
+    "ask": "Each of these eight people either always tells the truth or always lies.\n- Ada says: \"Cleo lies.\"\n- Ben says: \"If Cleo tells the truth, then Eva lies.\"\n- Cleo says: \"Ben and Eva are of different kinds.\"\n- Dan says: \"Hana and Ada are of different kinds.\"\n- Eva says: \"Finn and Hana both tell the truth.\"\n- Finn says: \"Ben and Hana are of the same kind.\"\n- Gus says: \"Hana and Ada are of different kinds.\"\n- Hana says: \"Gus and Ben are of different kinds.\"\n\nWho tells the truth? Think as much as you need, and end with a last line that says: ANSWER: their names in alphabetical order, separated by commas.",
+    "last": "^\\W*ada\\W+(?:y |and )?ben\\W+(?:y |and )?eva\\W+(?:y |and )?finn\\W+(?:y |and )?hana\\W*$"
+  },
+  {
+    "id": "logic-mentirosos",
+    "kind": "logic",
+    "ask": "Cada una de estas siete personas o dice siempre la verdad o miente siempre.\n- Aldo: «Al menos uno de los dos, Gala o Emi, dice la verdad.»\n- Berta: «Al menos uno de los dos, Dora o Fede, dice la verdad.»\n- Ciro: «Si Fede dice la verdad, entonces Dora miente.»\n- Dora: «Al menos uno de los dos, Fede o Ciro, dice la verdad.»\n- Emi: «Aldo y Ciro dicen los dos la verdad.»\n- Fede: «Emi y Gala son de tipos distintos.»\n- Gala: «Dora y Berta son de tipos distintos.»\n\n¿Quiénes dicen la verdad? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: sus nombres en orden alfabético, separados por comas.",
+    "last": "^\\W*berta\\W+(?:y |and )?ciro\\W+(?:y |and )?dora\\W*$"
+  },
+  {
+    "id": "logic-creencias",
+    "kind": "logic",
+    "ask": "Nora, Omar, Pilar y Raúl están en la cocina y ven las llaves en el cajón. Nadie oye ni ve lo que pasa en la cocina cuando está fuera, y todos ven quién entra y quién sale mientras están dentro.\n1. Omar sale.\n2. Raúl pasa las llaves a la mochila.\n3. Nora sale.\n4. Raúl pasa las llaves al armario.\n5. Omar vuelve a entrar y mira dónde están las llaves.\n6. Pilar sale.\n7. Raúl pasa las llaves a la nevera.\n8. Raúl manda un mensaje solo a Nora: «las llaves están en el horno». Nora se lo cree, y nadie más sabe del mensaje.\n9. Pilar vuelve a entrar, y Omar sale.\n10. Raúl pasa las llaves al cubo, delante de Pilar.\n\nTres preguntas: (a) ¿dónde cree Omar que están las llaves?; (b) ¿dónde cree Nora que están?; (c) ¿dónde cree Pilar que Nora cree que están? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: los tres sitios en orden, separados por comas.",
+    "last": "^\\W*(?:en )?(?:la )?nevera\\W+(?:en )?(?:el )?horno\\W+(?:en )?(?:la )?mochila\\W*$"
+  }
+]

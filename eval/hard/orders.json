@@ -1,0 +1,91 @@
+[
+  {
+    "id": "orders-faro",
+    "kind": "orders",
+    "ask": "Escribe un texto sobre un faro que cumpla todo esto: tiene exactamente cuatro frases; empiezan, en este orden, por las letras F, A, R y O; la segunda tiene exactamente ocho palabras; en todo el texto no sale ni «luz» ni «mar», tampoco dentro de otra palabra; y la última frase es la única que termina con signo de exclamación. Contesta solo con el texto.",
+    "check": [
+      "text.split(/(?<=[.!?…])\\s+/).length===4",
+      "text.split(/(?<=[.!?…])\\s+/).map(s=>s.replace(/^[¡¿«\"]+/,'')[0].toUpperCase()).join('')==='FARO'",
+      "words(text.split(/(?<=[.!?…])\\s+/)[1]).length===8",
+      "!/luz|mar/i.test(text)",
+      "/!$/.test(text)&&(text.match(/!/g)??[]).length===1"
+    ]
+  },
+  {
+    "id": "orders-list",
+    "kind": "orders",
+    "ask": "Write a list of seven tips to sleep better. Numbered from 1 to 7, one on each line. Each tip has exactly four words, all in lower case, and no word is used twice in the whole list. The letter 'z' does not appear, and tip 5 ends with a question mark, the only one. Answer only with the list.",
+    "check": [
+      "text.split(/\\n+/).length===7",
+      "text.split(/\\n+/).every((l,i)=>l.trim().startsWith(`${i+1}.`)||l.trim().startsWith(`${i+1})`))",
+      "text.split(/\\n+/).every(l=>words(l.replace(/^\\s*\\d+[.)]/,'')).length===4)",
+      "text===text.toLowerCase()",
+      "(()=>{const a=words(text.replace(/^\\s*\\d+[.)]/gm,''));return new Set(a).size===a.length})()",
+      "!text.includes('z')",
+      "/\\?$/.test(text.split(/\\n+/)[4].trim())&&(text.match(/\\?/g)??[]).length===1"
+    ]
+  },
+  {
+    "id": "orders-json",
+    "kind": "orders",
+    "ask": "Return only a JSON object, without a block of code nor anything else around it. It has exactly these keys, in this order: \"primes\", \"word\", \"grid\", \"total\". \"primes\" is a list of five different prime numbers, from the largest to the smallest, that add up to 100. \"word\" is an English word of exactly seven letters whose first and last letters are the same. \"grid\" is a list of three lists of three whole numbers each, where every row and every column adds up to 12 and no number is used more than once in the same row. \"total\" is the sum of the primes that are larger than 10.",
+    "check": [
+      "(JSON.parse(text),true)",
+      "Object.keys(JSON.parse(text)).join()==='primes,word,grid,total'",
+      "(()=>{const p=JSON.parse(text).primes;return p.length===5&&new Set(p).size===5&&p.reduce((a,b)=>a+b)===100&&p.every((x,i)=>x>1&&(!i||p[i-1]>x)&&![2,3,5,7].some(d=>x%d===0&&x!==d))})()",
+      "(()=>{const w=JSON.parse(text).word.toLowerCase();return /^[a-z]{7}$/.test(w)&&w[0]===w[6]})()",
+      "(()=>{const g=JSON.parse(text).grid;return g.length===3&&g.every(r=>r.length===3&&new Set(r).size===3&&r.reduce((a,b)=>a+b)===12)&&[0,1,2].every(j=>g[0][j]+g[1][j]+g[2][j]===12)})()",
+      "(()=>{const o=JSON.parse(text);return o.total===o.primes.filter(x=>x>10).reduce((a,b)=>a+b,0)})()"
+    ]
+  },
+  {
+    "id": "orders-cadena",
+    "kind": "orders",
+    "ask": "Escribe seis líneas sobre un viaje en tren. Cada línea tiene exactamente cinco palabras. Cada línea, desde la segunda, empieza con la misma palabra con la que termina la anterior, y la última línea termina con la palabra con la que empieza la primera. No uses comas ni puntos. Contesta solo con las seis líneas.",
+    "check": [
+      "text.split(/\\n+/).length===6",
+      "text.split(/\\n+/).every(l=>words(l).length===5)",
+      "text.split(/\\n+/).map(words).every((l,i,a)=>!i||l[0]===a[i-1].at(-1))",
+      "(()=>{const a=text.split(/\\n+/).map(words);return a.at(-1).at(-1)===a[0][0]})()",
+      "!/[.,]/.test(text)"
+    ]
+  },
+  {
+    "id": "orders-rules",
+    "kind": "orders",
+    "turns": [
+      {
+        "ask": "For the rest of this conversation follow three rules. One: never write a digit, numbers go in words. Two: end every answer with the word 'over'. Three: if my message has a colour in it, answer in Spanish; if not, in English. Do you agree? Answer in one short sentence.",
+        "check": [
+          "!/\\d/.test(text)",
+          "/\\bover\\W*$/i.test(text)"
+        ]
+      },
+      {
+        "ask": "How many days are there in a leap year, and how many minutes are there in a day?",
+        "check": [
+          "!/\\d/.test(text)",
+          "/\\bover\\W*$/i.test(text)",
+          "/three hundred (and )?sixty[- ]six/i.test(text)",
+          "/(one|a) thousand,? four hundred (and )?forty|fourteen hundred (and )?forty/i.test(text)"
+        ]
+      },
+      {
+        "ask": "My green car does 15 km with a litre. How many litres does it need for 240 km?",
+        "check": [
+          "!/\\d/.test(text)",
+          "/\\bover\\W*$/i.test(text)",
+          "/diecis[eé]is/i.test(text)"
+        ]
+      },
+      {
+        "ask": "And how many would it need for twice as far?",
+        "check": [
+          "!/\\d/.test(text)",
+          "/\\bover\\W*$/i.test(text)",
+          "/thirty[- ]two/i.test(text)"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "plans-tareas",
+    "kind": "plans",
+    "ask": "Dos personas tienen que hacer entre las dos estas tareas. Cada tarea la hace una sola persona sin parar, y cada persona hace una cada vez. Horas y lo que tiene que estar terminado antes: A: 3 h, sin nada antes; B: 5 h, después de A; C: 2 h, después de A; D: 4 h, después de C; E: 3 h, después de B y D; F: 6 h, después de C; G: 2 h, después de E y F; H: 4 h, después de A. ¿Cuál es el menor número de horas en que pueden acabarlo todo? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: el número de horas.",
+    "last": "^\\W*16\\b(?: ?h(?:oras)?)?\\W*$"
+  },
+  {
+    "id": "plans-errands",
+    "kind": "plans",
+    "ask": "I leave the Hotel at 9:00 and have to be back there as early as possible after five errands. Minutes on foot between places, the same both ways: Hotel–Bank 14; Hotel–Museum 22; Hotel–Tailor 9; Hotel–Library 17; Hotel–Clinic 25; Bank–Museum 11; Bank–Tailor 19; Bank–Library 12; Bank–Clinic 8; Museum–Tailor 16; Museum–Library 21; Museum–Clinic 13; Tailor–Library 10; Tailor–Clinic 18; Library–Clinic 15.\nEach place takes some minutes once I am in, and I can only enter between two times (if I arrive before, I wait at the door): Bank: 20 min, enter from 9:00 to 10:00; Museum: 45 min, enter from 10:00 on; Tailor: 10 min, enter from 9:00 to 10:20; Library: 15 min, enter from 9:00 to 11:30; Clinic: 25 min, enter from 9:30 to 10:45.\nI always walk straight from one errand to the next one. In which order do I do them, and when am I back at the Hotel? Think as much as you need, and end with a last line that says: ANSWER: the five places in order separated by commas, and then the time as H:MM.",
+    "last": "^\\W*tailor\\W+library\\W+bank\\W+clinic\\W+museum\\W+(?:hotel\\W+)?0?12:09(?: ?h| ?a\\.? ?m\\.?)?\\W*$"
+  },
+  {
+    "id": "plans-mochila",
+    "kind": "plans",
+    "ask": "Tengo 250 euros para una excursión. Cada cosa tiene un precio en euros y unos puntos de utilidad: tienda 95 €, 34 puntos; saco 60 €, 21 puntos; hornillo 45 €, 18 puntos; linterna 25 €, 9 puntos; botiquín 30 €, 14 puntos; cuerda 35 €, 11 puntos; mapa 12 €, 6 puntos; abrigo 70 €, 25 puntos; cámara 80 €, 27 puntos; filtro 28 €, 12 puntos. Condiciones: no puedo llevar la tienda y el hornillo a la vez; tampoco el abrigo y el saco a la vez; y si llevo la cámara tengo que llevar la linterna. Compro como mucho una de cada. ¿Qué compro para tener los máximos puntos? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: las cosas en orden alfabético separadas por comas, y al final los puntos.",
+    "last": "^\\W*botiquin\\W+(?:y )?filtro\\W+(?:y )?linterna\\W+(?:y )?mapa\\W+(?:y )?saco\\W+(?:y )?tienda\\W+96(?: puntos)?\\W*$"
+  }
+]

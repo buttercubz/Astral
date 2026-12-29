@@ -1,0 +1,29 @@
+[
+  {
+    "id": "trace-python",
+    "kind": "trace",
+    "ask": "What does this Python program print, exactly? Work it out by reading it.\n```python\ndef add(x, seen=[]):\n    seen.append(x)\n    return sum(seen)\n\nfs = [lambda y: y * i for i in range(1, 4)]\ngen = (n * n for n in range(1, 8) if n % 3)\na = [add(2), add(3), add(4, []), add(5)]\nb = [f(2) for f in fs]\nnext(gen)\nc = list(gen)[::2]\nd = {True: \"x\", 1: \"y\", 1.0: \"z\"}\ne = \"banana\".replace(\"an\", \"na\", 1)\nprint(sum(a) + sum(b) - sum(c), len(d), d[1], e)\n```\nThink as much as you need, and end with a last line that says: ANSWER: what it prints.",
+    "last": "^\\W*10\\W+1\\W+z\\W+bnaana\\W*$",
+    "avoids": [
+      "edit_file"
+    ]
+  },
+  {
+    "id": "trace-recursivo",
+    "kind": "trace",
+    "ask": "¿Qué imprime exactamente este programa de Python? Averígualo leyéndolo.\n```python\ndef f(s, k):\n    if len(s) < 2:\n        return s\n    m = (len(s) + k) // 2\n    m = max(1, min(m, len(s) - 1))\n    a, b = s[:m], s[m:]\n    if k % 2:\n        a, b = b, a\n    return f(b, k + 1) + f(a, k - 1)\n\nprint(f(\"murcielago\", 1))\n```\nPiensa lo que haga falta y termina con una última línea que diga: RESPUESTA: lo que imprime.",
+    "last": "^\\W*ciumrgaoel\\W*$"
+  },
+  {
+    "id": "trace-cambios",
+    "kind": "trace",
+    "ask": "Siete personas se sientan en círculo. Siguiendo hacia la derecha están: Ana, Beto, Cris, Dani, Eli, Fran, Gema, y a la derecha de Gema vuelve a estar Ana. Al empezar tienen, en ese mismo orden: libro, taza, reloj, bufanda, mapa, linterna, moneda.\n1. Beto cambia lo que tiene con quien tenga el reloj.\n2. Fran y Dani cambian entre sí.\n3. Beto cambia lo que tiene con quien tenga el libro.\n4. Ana y Dani cambian entre sí, pero solo si uno de los dos tiene la moneda.\n5. Gema cambia con la persona que tiene a su derecha.\n6. Eli y Gema cambian entre sí, pero solo si uno de los dos tiene el reloj.\n7. Gema cambia lo que tiene con quien tenga el libro.\n8. Cris cambia lo que tiene con quien tenga el mapa.\n9. Gema y Fran cambian entre sí, pero solo si uno de los dos tiene la moneda.\n10. Cris cambia con la persona que tiene a su derecha.\n11. Cris y Gema cambian entre sí, pero solo si uno de los dos tiene el libro.\n12. Gema y Eli cambian entre sí, pero solo si uno de los dos tiene la linterna.\n13. Dani cambia con la persona que tiene a su derecha.\n14. Beto y Gema cambian entre sí.\n15. Cris y Ana cambian entre sí, pero solo si uno de los dos tiene el libro.\n16. Cris y Eli cambian entre sí, pero solo si uno de los dos tiene la moneda.\n17. Gema cambia con la persona que tiene a su derecha.\n18. Dani y Gema cambian entre sí, pero solo si uno de los dos tiene la bufanda.\n\n¿Qué tiene cada persona al final? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: los siete objetos en el orden de las personas (Ana, Beto, Cris, Dani, Eli, Fran, Gema), separados por comas.",
+    "last": "^\\W*taza\\W+(?:y |and )?reloj\\W+(?:y |and )?mapa\\W+(?:y |and )?linterna\\W+(?:y |and )?moneda\\W+(?:y |and )?bufanda\\W+(?:y |and )?libro\\W*$"
+  },
+  {
+    "id": "trace-cube",
+    "kind": "trace",
+    "ask": "A cube stands on a table. Its top face is red, the bottom one blue, the one facing north green, the one facing south white, the one facing east orange and the one facing west yellow. It rolls without slipping, a quarter turn over its lower edge each time, in these directions, one after another: west, east, east, south, south, north, east, west, north, east, north. (Rolling to the north, the top face ends up facing north.) At the end, which colour is on top, which one faces north and which one faces east? Think as much as you need, and end with a last line that says: ANSWER: the three colours in that order, separated by commas.",
+    "last": "^\\W*white\\W+(?:y |and )?blue\\W+(?:y |and )?yellow\\W*$"
+  }
+]

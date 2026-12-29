@@ -1,0 +1,26 @@
+[
+  {
+    "id": "rules-operators",
+    "kind": "rules",
+    "ask": "Three operations are defined on the integers:\n- a ◆ b is a·b − (a + b) if a + b is even, and 2a − b if a + b is odd.\n- a ♣ b is the remainder of dividing the larger of the two by (the smaller one + 1), if neither is negative; if either is negative, it is a + b.\n- a ♠ b is (a ◆ (b ♣ a)) + 1.\nWork out: ((5 ◆ 3) ♠ (17 ♣ (4 ◆ 7))) − ((9 ♣ 4) ◆ (2 ♠ 6))\nThink as much as you need, and end with a last line that says: ANSWER: the number.",
+    "last": "^\\W*?[-−–] ?9\\W*$"
+  },
+  {
+    "id": "rules-lengua",
+    "kind": "rules",
+    "ask": "Esta lengua es inventada. Estas son frases suyas con su traducción:\n- tamon mira liku — La niña ve al perro.\n- ponan kadolash tamori — Los perros comieron el pan.\n- sebarin suferu liku — La niña cruzará los ríos.\n- tamon gozmon mirash likuri — Las niñas ven al perro grande.\n- ponarin dola tamo hestmo — El perro viejo come los panes.\n- likurin kamira tamo gozmo — El perro grande vio a las niñas.\n- seban hestban kaferush tamori — Los perros cruzaron el río viejo.\n\nTraduce a esa lengua: «Las niñas viejas cruzarán los ríos grandes.» Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: la frase.",
+    "last": "^\\W*sebarin gozrin suferush likuri hestri\\W*$"
+  },
+  {
+    "id": "rules-boardgame",
+    "kind": "rules",
+    "ask": "In a board game these rules decide what holds. R1: if the owl has more than 6 cards, the owl feeds the bear. R2: if something feeds the bear, the bear does not guard the gate. R3: if the bear has a red card, the bear guards the gate. R4: if the bear guards the gate, the fox steals the crown. R5: if the bear does not guard the gate and the fox has fewer coins than the owl, the fox hides. R6: if the fox hides, the fox does not steal the crown and the crab wakes up. R7: if the crab wakes up, the fox steals the crown, unless the crab has a hat that starts with the same letter as 'moon'.\nWhen two rules clash, R3 is preferred over R2 only if the bear has more than two friends that are tall; otherwise R2 is preferred over R3. R7 is preferred over R6.\nThe facts: the owl had 9 cards and gave away 2. The bear has a card whose colour is that of ripe tomatoes. The bear has five friends: three are tall, and one of the tall ones stopped being its friend. The fox has 14 coins; the owl has twice as many as the crab, that has 8. The crab wears a mask and has a hat of velvet called 'Nimbus'.\nDoes the bear guard the gate? Does the fox hide? Does the fox steal the crown? Think as much as you need, and end with a last line that says: ANSWER: yes or no for each one of the three, separated by commas.",
+    "last": "^\\W*no\\W+yes\\W+yes\\W*$"
+  },
+  {
+    "id": "rules-alphabet",
+    "kind": "rules",
+    "ask": "In another planet they use our letters, but their alphabet goes in this order: q m z a x v k o e y h b u t l r g d i n s p f c j w. Put these words in the order of their dictionary: melon, mango, amber, zebra, olive, quilt, mosaic, azure, mantle, orbit, quiver, zeal. Think as much as you need, and end with a last line that says: ANSWER: the twelve words in order, separated by commas.",
+    "last": "^\\W*quiver\\W+(?:y |and )?quilt\\W+(?:y |and )?mantle\\W+(?:y |and )?mango\\W+(?:y |and )?mosaic\\W+(?:y |and )?melon\\W+(?:y |and )?zeal\\W+(?:y |and )?zebra\\W+(?:y |and )?amber\\W+(?:y |and )?azure\\W+(?:y |and )?olive\\W+(?:y |and )?orbit\\W*$"
+  }
+]

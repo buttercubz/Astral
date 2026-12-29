@@ -1,0 +1,20 @@
+[
+  {
+    "id": "dates-laborables",
+    "kind": "dates",
+    "ask": "El 18 de marzo de 2027 es jueves. Un plazo de 45 días hábiles empieza a contar el día siguiente. No son hábiles los sábados, los domingos ni estos festivos: 1 de abril, 2 de abril, 1 de mayo, 3 de mayo y 17 de mayo de 2027. ¿Qué día es el último del plazo? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: el día y el mes, como «7 de junio».",
+    "last": "\\b26 de mayo\\b"
+  },
+  {
+    "id": "dates-flight",
+    "kind": "dates",
+    "ask": "I take off from Bogotá (UTC−5 all year) on Saturday 27 March 2027 at 21:40 local time. The flight to Madrid takes 10 h 25 min. In Madrid the clocks go forward from UTC+1 to UTC+2 on Sunday 28 March 2027 at 2:00 local time. I wait there 3 h 50 min and take another flight of 8 h 35 min to Delhi (UTC+5:30 all year). At what local time do I land in Madrid, and on what day and at what local time in Delhi? Think as much as you need, and end with a last line that says: ANSWER: the time in Madrid as HH:MM, then the day of the month and the time in Delhi as HH:MM, separated by commas.",
+    "last": "^\\W*15:05\\D+29\\D+(?:2027\\D+)?0?7:00\\W*$"
+  },
+  {
+    "id": "dates-turnos",
+    "kind": "dates",
+    "ask": "Leo, Mar y Noa trabajan cuatro días seguidos y descansan dos, siempre igual, fines de semana incluidos. Leo empezó su primer ciclo de trabajo el lunes 4 de enero de 2027, Mar el 6 de enero y Noa el 9 de enero. A partir del 1 de marzo de 2027, ¿cuál es el primer domingo en que trabajan los tres? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: el día y el mes, como «7 de junio».",
+    "last": "\\b7 de marzo\\b"
+  }
+]

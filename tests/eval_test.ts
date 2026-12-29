@@ -2,7 +2,8 @@
 
 import { assertEquals } from "@std/assert";
 import { numbersIn } from "../src/files/numbers.ts";
-import { grade, KINDS, plain, type Question, turnsOf } from "../eval/grade.ts";
+import { grade, KINDS, lastOf, plain, type Question, turnsOf } from "../eval/grade.ts";
+import { ran } from "../eval/run.ts";
 
 const from = [{ name: "R3", at: [31] }];
 const given = (place: number) => [{ name: "Yamaha R3.pdf", place }];
@@ -106,4 +107,60 @@ Deno.test("the questions that come with Astral can be asked, and none is twice",
     }
   }
   assertEquals(new Set(ids).size, ids.length);
+});
+
+Deno.test("only what it gives as its answer counts, after having thought aloud", () => {
+  assertEquals(lastOf("It could be 12.\nANSWER: **15**"), "15");
+  assertEquals(lastOf("RESPUESTA: 3\nNo, espera.\n**RESPUESTA:** 1,008"), "1.008");
+  assertEquals(lastOf("ANSWER: 15:05,29,7:00"), "15:05, 29, 7:00");
+  assertEquals(lastOf("First this.\nThe last line"), "the last line");
+  const say = (text: string) => grade({ last: "^15$" }, { text, found: [], cited: [], shown: [] }).right;
+  assertEquals([say("ANSWER: 15"), say("15 is wrong. ANSWER: 16")], [true, false]);
+});
+
+Deno.test("the code that it writes is run, and cannot touch anything", async () => {
+  const code: [unknown[], unknown][] = [[[1, 2], 3], [[0.1, 0.2], 0.3]];
+  const block = (body: string) => `Here it is:\n\`\`\`js\n${body}\n\`\`\`\nThat is all.`;
+  assertEquals(await ran({ code }, block("function solve(a, b) { return a + b; }")), []);
+  assertEquals(await ran({ code }, block("export const solve = (a, b) => a + b;")), []);
+  assertEquals(
+    (await ran({ code }, block("function solve(a, b) { return a - b; }")))[0].slice(0, 12),
+    "0 of 2 tests",
+  );
+  assertEquals((await ran({ code }, "I cannot")).length, 1);
+  const reads = await ran(
+    { code: [[[], "x"]] },
+    block('function solve() { return Deno.readTextFileSync("deno.json"); }'),
+  );
+  assertEquals(/NotCapable/.test(reads[0]), true, reads[0]);
+  const forever = await ran({ code: [[[], 1]] }, block("function solve() { for (;;); }"));
+  assertEquals(/does not end/.test(forever[0]), true, forever[0]);
+});
+
+Deno.test("a query is run over tables of its own, and only if it reads", async () => {
+  const sql = { tables: "create table a(b integer); insert into a values (2),(1);", rows: [[1], [2]] };
+  assertEquals(await ran({ sql }, "```sql\nselect b from a order by b;\n```"), []);
+  assertEquals((await ran({ sql }, "```sql\nselect b from a\n```")).length, 1);
+  assertEquals(await ran({ sql }, "```sql\ndrop table a\n```"), ["it is not one query that reads"]);
+});
+
+Deno.test("the conditions of a text are looked at one by one", async () => {
+  const check = ["words(text).length === 3", "!text.includes('z')"];
+  assertEquals(await ran({ check }, " uno dos tres "), []);
+  assertEquals((await ran({ check }, "uno dos zeta más")).length, 2);
+});
+
+Deno.test("the hard questions are well written", async () => {
+  const all: Question[] = [];
+  for await (const { name } of Deno.readDir("eval/hard")) {
+    if (name.endsWith(".json")) all.push(...JSON.parse(await Deno.readTextFile(`eval/hard/${name}`)));
+  }
+  assertEquals(new Set(all.map((q) => q.id)).size, all.length);
+  for (const question of all) {
+    assertEquals(question.kind! in KINDS, true, question.id);
+    for (const { needs = [], never = [], last, files = [] } of [question, ...turnsOf(question)]) {
+      for (const one of [...needs, ...never, last ?? ""]) new RegExp(one);
+      for (const file of files) await Deno.stat(`eval/hard/files/${file}`);
+    }
+  }
 });

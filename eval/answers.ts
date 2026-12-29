@@ -12,6 +12,8 @@
  * questions, they are the ones of `eval/sample`, about its own documents. With `--quick`, only the few that are worth asking
  * before each release.
  *
+ * The hard ones are apart, because they take long: `deno task eval eval/hard/*.json --documents eval/sample/documents`.
+ *
  * How a question is written is in `grade.ts`. The ones about your own documents are yours: `eval/own/` is not in git.
  */
 
@@ -28,6 +30,7 @@ import { asksIn } from "../src/vault/asks.ts";
 import type { Step } from "../ui/astral/api.ts";
 import { foundIn } from "../ui/astral/vault/sources.ts";
 import { type Answer, type Grade, grade, type Kind, KINDS, type Question, turnsOf } from "./grade.ts";
+import { ran } from "./run.ts";
 
 const AT_HOME = [
   "list_files",
@@ -239,6 +242,8 @@ async function graded(question: Asked): Promise<Grade & Said> {
     found.push(...said.found);
     if (!Object.keys(expected).length) continue;
     const own = grade(expected, { ...said, found: [...found] });
+    own.wrong.push(...await ran(expected, said.text));
+    own.right = !own.wrong.length;
     const where = turns.length > 1 ? `[${i}] ` : "";
     all.push({ ...said, ...own, wrong: own.wrong.map((w) => `${where}${w}`), text: `${where}${said.text}` });
     if (!own.right && i < turns.length) all.at(-1)!.text += ` ← ${ask}`;

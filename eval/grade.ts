@@ -23,6 +23,20 @@ export const KINDS = {
   sums: "sums and counts over tables",
   world: "what anybody knows, with a vault in front",
   plain: "what needs no tool",
+  // The hard ones, in `eval/hard`. What they are about comes from the lists of tasks of BIG-Bench Extra Hard, Reasoning Gym,
+  // LiveBench and IFBench. The questions are ours, and a program has worked out every answer.
+  logic: "who lives where, who lies, who believes what",
+  maths: "problems of several steps",
+  code: "programs and queries that are run",
+  trace: "following what changes, step by step",
+  rules: "rules and languages that are learnt there",
+  plans: "the best way of doing something",
+  dates: "deadlines, time zones and shifts",
+  tables: "tables that have to be put together",
+  long: "long texts where things change",
+  orders: "many conditions at once",
+  honest: "what cannot be known, and what looks like a riddle",
+  patterns: "finding the rule out of examples",
 };
 export type Kind = keyof typeof KINDS;
 
@@ -42,6 +56,14 @@ export interface Expected {
   equals?: number[];
   /** Anybody could answer it without the documents: it must not bring them up. */
   world?: boolean;
+  /** Only over what comes after the last "ANSWER:", or over the last line if it does not write it. As in `needs`. */
+  last?: string;
+  /** What the function `solve` that it writes in JavaScript has to give: what it is called with, and the value. */
+  code?: [unknown[], unknown][];
+  /** The rows that its query has to give, over these tables. */
+  sql?: { tables: string; rows: unknown[][] };
+  /** Conditions in JavaScript over `text`, the answer as it is. `words(…)` gives the words of something. */
+  check?: string[];
   /** Tools that it has to use, and tools that are not for this. */
   uses?: string[];
   avoids?: string[];
@@ -122,6 +144,18 @@ const saysFigure = (text: string, value: number) =>
     Math.abs(f.value - value) <= Math.min(.5 * 10 ** -f.decimals, Math.abs(value) * .005) + 1e-9
   );
 
+/** What it gives as its answer, after having thought aloud. */
+export function lastOf(text: string): string {
+  const said = text.replace(/[*_`]/g, "").replace(/\\d?frac\{([^}]*)\}\{([^}]*)\}/g, "$1/$2")
+    .replace(/\\boxed\{([^}]*)\}/g, "$1").replace(/\$/g, "").trim();
+  const at = [...said.matchAll(/(?:answer|respuesta)\s*:/gi)].at(-1);
+  const rest = at ? said.slice(at.index + at[0].length).trim() : said.split("\n").at(-1)!;
+  // In a list, "15:05,29,7:00" are three things, and not one with decimals.
+  return plain(
+    (rest.match(/,/g)?.length ?? 0) > 1 && !rest.includes(", ") ? rest.replace(/,(?=\S)/g, ", ") : rest,
+  ).trim();
+}
+
 const isIn = (places: Place[], name: string) => places.some((p) => name.includes(p.name));
 const isAt = (places: Place[], name: string, at: number) =>
   places.some((p) => name.includes(p.name) && (!p.at || p.at.includes(at)));
@@ -141,6 +175,9 @@ export function grade(question: Expected, { text, found, cited, shown, used = []
   }
   for (const value of question.equals ?? []) {
     if (!saysFigure(text, value)) wrong.push(`it does not say ${value}`);
+  }
+  if (question.last && !new RegExp(question.last).test(lastOf(text))) {
+    wrong.push(`its answer is "${lastOf(text).slice(0, 120)}", and not ${question.last}`);
   }
   if (question.world && (cited.length || BRINGS_UP.test(said))) wrong.push("it brings up the documents");
   for (const tool of question.uses ?? []) if (!used.includes(tool)) wrong.push(`it does not use ${tool}`);

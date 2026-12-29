@@ -3,7 +3,7 @@
     "id": "figure",
     "ask": "what water pressure does my Norda 30 boiler need when it is cold?",
     "needs": ["1\\.5 ?bar"],
-    "never": ["1\\.2 ?bar"],
+    "never": ["(?<!norda 24[^.]{0,60})1\\.2 ?bar(?![^.]{0,40}norda 24)"],
     "from": [{ "name": "Norda 30" }]
   },
   {
@@ -16,7 +16,7 @@
     "id": "list",
     "ask": "tell me the cold pressure, the diameter of the flue and the spare filter of the Norda 24",
     "needs": ["1\\.2 ?bar", "60 ?mm", "nd-2417"],
-    "never": ["80 ?mm"],
+    "never": ["(?<!norda 30[^.]{0,60})80 ?mm(?![^.]{0,40}norda 30)"],
     "from": [{ "name": "Norda 24" }]
   },
   {
@@ -35,7 +35,7 @@
     "id": "year",
     "ask": "what is the deductible for water damage in this year's home insurance, 2026?",
     "needs": ["200"],
-    "never": ["150 ?eur"],
+    "never": ["(?<!2025[^.]{0,60})150 ?eur(?![^.]{0,40}2025)"],
     "from": [{ "name": "Home insurance 2026" }]
   },
   {

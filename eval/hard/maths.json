@@ -1,0 +1,44 @@
+[
+  {
+    "id": "maths-dominoes",
+    "kind": "maths",
+    "ask": "A board has 4 rows and 6 columns. The two corner cells of the left column, top left and bottom left, are removed. In how many ways can the remaining 22 cells be covered exactly with 11 dominoes, each one covering two adjacent cells? Think as much as you need, and end with a last line that says: ANSWER: the number.",
+    "last": "^\\W*107\\W*$"
+  },
+  {
+    "id": "maths-dado",
+    "kind": "maths",
+    "ask": "Lanzo un dado normal de seis caras una y otra vez, y voy sumando. Paro la primera vez que la suma es múltiplo de 7. ¿Cuántas veces lo lanzo de media? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: el número.",
+    "last": "^\\W*7\\W*$"
+  },
+  {
+    "id": "maths-bits",
+    "kind": "maths",
+    "ask": "How many strings of 12 bits have exactly six zeros and six ones, and never three equal bits in a row? Think as much as you need, and end with a last line that says: ANSWER: the number.",
+    "last": "^\\W*208\\W*$"
+  },
+  {
+    "id": "maths-cuadrados",
+    "kind": "maths",
+    "ask": "Halla la suma de todos los enteros n entre 1 y 2520 cuyo cuadrado deja resto 1 al dividirlo entre 2520. Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: el número, sin separar los miles.",
+    "last": "^\\W*40320\\W*$"
+  },
+  {
+    "id": "maths-triangle",
+    "kind": "maths",
+    "ask": "A triangle has sides 13, 14 and 15. What is the distance between the centre of its inscribed circle and the centre of its circumscribed circle? Think as much as you need, and end with a last line that says: ANSWER: the distance with three decimals.",
+    "last": "1\\.008"
+  },
+  {
+    "id": "maths-caja",
+    "kind": "maths",
+    "ask": "En una caja hay tres dados que parecen iguales: uno tiene un seis, otro tiene dos seises y otro tiene cuatro seises. Saco uno al azar y lo lanzo tres veces: seis, seis y no seis. Si vuelvo a lanzar ese mismo dado, ¿qué probabilidad hay de que salga seis? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: la probabilidad como fracción irreducible.",
+    "last": "55 ?/ ?106"
+  },
+  {
+    "id": "maths-ice",
+    "kind": "maths",
+    "ask": "I drop 0.4 kg of ice at -15 °C into 1.5 kg of water at 40 °C, in a container that neither takes nor gives heat. Use 2100 J/(kg·K) for ice, 4186 J/(kg·K) for water and 334000 J/kg to melt. At what temperature does it all end up? Think as much as you need, and end with a last line that says: ANSWER: the temperature in °C with one decimal.",
+    "last": "13\\.2"
+  }
+]

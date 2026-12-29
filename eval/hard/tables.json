@@ -1,0 +1,50 @@
+[
+  {
+    "id": "tables-ciudad",
+    "kind": "tables",
+    "ask": "¿A qué ciudad le hemos vendido más en total, restando las devoluciones, que son las filas con importe negativo? Dime la ciudad y el importe.",
+    "files": [
+      "pedidos.csv",
+      "clientes.csv"
+    ],
+    "needs": [
+      "lisboa"
+    ],
+    "equals": [
+      24355.0
+    ]
+  },
+  {
+    "id": "tables-devoluciones",
+    "kind": "tables",
+    "ask": "¿Qué cliente devuelve más, en proporción a lo que compra? Es decir, lo devuelto (importes negativos) dividido entre lo comprado (importes positivos). Dime su nombre, no el código, y el porcentaje con un decimal.",
+    "files": [
+      "pedidos.csv",
+      "clientes.csv"
+    ],
+    "needs": [
+      "\\bnacar\\b",
+      "35\\.4"
+    ]
+  },
+  {
+    "id": "tables-growth",
+    "kind": "tables",
+    "ask": "Which customer grew the most, in money, from the first quarter of 2026 to the second one? Tell me who, and by how much.",
+    "files": [
+      "sales.csv"
+    ],
+    "needs": [
+      "cima"
+    ],
+    "equals": [
+      5066.02
+    ]
+  },
+  {
+    "id": "tables-estropeada",
+    "kind": "tables",
+    "ask": "Esta tabla de minutos por vuelta se copió mal:\n\n| Fila | Persona | Minutos |\n|---|---|---|\n| 1 | Ana | 52 |\n| 2 | Beto | 51 |\n| 3 | Cris | 63 |\n| 4 | Dani | 62 |\n| 5 | Eli | 44 |\n| 6 | Fran | 7 |\n| 7 | Gema | 49 |\n| 8 | Hugo | 59 |\n| 9 | Inés | 61 |\n| 10 | Juan | 54 |\n\nSe sabe qué pasó, por este orden: primero, en las filas pares se sumaron 4 minutos de más; después se intercambiaron los minutos de las filas 3 y 9; y al final, en la fila 6, se escribieron las dos cifras al revés. ¿Cuál es la media verdadera, y quién tardó de verdad más? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: la media con un decimal y el nombre, separados por una coma.",
+    "last": "^\\W*54\\.5\\W.*fran\\W*$"
+  }
+]

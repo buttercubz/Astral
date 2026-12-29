@@ -1,0 +1,26 @@
+[
+  {
+    "id": "patterns-palabras",
+    "kind": "patterns",
+    "ask": "Una máquina convierte palabras en códigos, siempre con la misma regla:\n- camino → comina3\n- pelota → palote3\n- tristeza → trastezi5\n- ola → alo1\n- murcia → marciu3\n\n¿En qué convierte «almohadilla»? Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: el código.",
+    "last": "^\\W*almihadolla6\\W*$"
+  },
+  {
+    "id": "patterns-row",
+    "kind": "patterns",
+    "ask": "A rule turns each row of digits into another one:\n0444400020033300 → 0400400000030300\n1110000550070000 → 1010000550000000\n0002222200600880 → 0002000200000880\n9000033330011104 → 0000030030010100\n\nWhat does 0077777010066600440 turn into? Think as much as you need, and end with a last line that says: ANSWER: the row of digits.",
+    "last": "^\\W*0070007000060600440\\W*$"
+  },
+  {
+    "id": "patterns-serie",
+    "kind": "patterns",
+    "ask": "¿Qué número sigue? 23, 29, 47, 75, 110, 111, 112, 114, 118, … Piensa lo que haga falta y termina con una última línea que diga: RESPUESTA: el número.",
+    "last": "^\\W*126\\W*$"
+  },
+  {
+    "id": "patterns-relation",
+    "kind": "patterns",
+    "ask": "A code turns pairs of numbers into one: (3, 8) → 25, (10, 4) → 41, (7, 7) → 50, (2, 9) → 19, (12, 5) → 61. Another code, made from the first one, turns three numbers into one: (3, 8, 2) → 51, (10, 4, 1) → 42, (7, 7, 3) → 151. What does the second one give for (6, 9, 4)? Think as much as you need, and end with a last line that says: ANSWER: the number.",
+    "last": "^\\W*221\\W*$"
+  }
+]
