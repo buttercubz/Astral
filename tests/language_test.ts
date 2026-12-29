@@ -110,3 +110,16 @@ Deno.test("an address by itself is opened before answering, whatever the model s
   assertEquals((await ask(`write a long email that talks about ${url} and what it does`))[1], []);
   await close();
 });
+
+Deno.test("the language is the one they write in, and not the one of what they attach", async () => {
+  const { post, fake, close } = await start();
+  const file = {
+    filename: "lease.txt",
+    file_data: `data:text/plain;base64,${btoa("This is the lease of the flat. ".repeat(20))}`,
+  };
+  const content = [{ type: "text", text: "¿cuándo termina el contrato?" }, { type: "file", file }];
+  const messages = [{ role: "user", content }], astral = { tools: "all", language: "en" };
+  await (await post({ model: "astral-lupus", messages, astral })).text();
+  assertMatch(fake.chats.at(-1).messages.at(-1).content, /\[Answer in Spanish\.\]$/);
+  await close();
+});

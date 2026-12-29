@@ -115,7 +115,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     astral;
   await astral.lineup.look();
   const compact = request.astral?.compact ?? true;
-  const { messages, attached, question } = await translate(
+  const { messages, attached, question, users } = await translate(
     shelf,
     request.messages,
     await counts(astral, request),
@@ -153,7 +153,6 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (searches) names.add("web_search").add("web_fetch");
   if (chosen === "audio") throw unsupported("astral.make", "Audio is not available yet.");
   // Small models do not always look, and the small one that sorts does not know what there is. Comparing is a moment.
-  const users = messages.filter((m) => m.role === "user").map((m) => m.content);
   const given = request.astral?.vault, says = vault.mentioned(question);
   const those = (names: string[] = []) => names.flatMap((name) => vault.library(name) ?? []);
   const alone = says?.rest ?? question;
@@ -607,6 +606,8 @@ async function translate(shelf: Shelf, given: ChatRequest["messages"], counts: b
   // In order, so that what was already said does not change with what comes next.
   let room = ROOM;
   let question = "";
+  /** What they have said, each time. With what is attached, a question in Spanish about a contract in English was in English. */
+  const users: string[] = [];
   const names = new Map<string, string>();
   const current = given.findLastIndex((m) => m.role === "user");
   const messages: OllamaMessage[] = [];
@@ -637,6 +638,7 @@ async function translate(shelf: Shelf, given: ChatRequest["messages"], counts: b
       }
     }
     if (index === current) question = words.join("\n");
+    if (message.role === "user") users.push(words.join("\n"));
     const own: OllamaMessage = { role, content: text.join("\n"), images: images.length ? images : undefined };
     if (message.role === "assistant") {
       // The thinking of previous turns takes room and is not needed. The one of the turn in progress is.
@@ -658,7 +660,7 @@ async function translate(shelf: Shelf, given: ChatRequest["messages"], counts: b
     }
     messages.push(own);
   }
-  return { messages, attached, question };
+  return { messages, attached, question, users };
 }
 
 function objectOf(json: string, param: string): Record<string, unknown> {
