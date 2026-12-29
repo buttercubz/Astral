@@ -223,7 +223,7 @@ export class Answers {
               : { ...more, text };
           }
         } else if (piece.type === "end") {
-          const { reason, usage, compacted, limit, read, borrowed, plan } = piece;
+          const { reason, usage, compacted, limit, read, borrowed, plan, which } = piece;
           Object.assign(extra, {
             end: reason,
             tokens: usage.promptTokens + usage.completionTokens,
@@ -233,6 +233,7 @@ export class Answers {
             read: read?.length ? read : undefined,
             borrowed: borrowed?.length ? borrowed : undefined,
             plan,
+            which,
           });
           thought();
           save(); // whoever hears that it has ended may ask for it

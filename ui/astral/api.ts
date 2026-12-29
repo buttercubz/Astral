@@ -300,6 +300,8 @@ export interface Extra {
   research?: "plan" | string[];
   /** In an answer: what it would find out, waiting for them to say yes. */
   plan?: string[];
+  /** It is Astral who asks: which one they mean, and what says that it does not matter. */
+  which?: { things: string[]; any: string };
   cannot?: Made;
   files?: StoredFile[];
   steps?: Step[];
@@ -678,6 +680,7 @@ export type Piece =
     limit?: Extra["limit"];
     read?: Extra["read"];
     borrowed?: Extra["borrowed"];
+    which?: Extra["which"];
     plan?: Extra["plan"];
   };
 
@@ -697,6 +700,8 @@ export interface ChatRequest {
     search?: boolean;
     vault?: true | string[];
     research?: "plan" | string[];
+    /** To be asked which one they mean when it is not clear. */
+    which?: boolean;
     /** Where to look, if it does. */
     libraries?: string[];
     voice?: string;
@@ -780,8 +785,9 @@ async function* piecesIn(reader: ReadableStreamDefaultReader<string>): AsyncGene
       if (choice?.delta.reasoning) yield { type: "reasoning", text: choice.delta.reasoning };
       if (choice?.delta.content) yield { type: "content", text: choice.delta.content };
       if (choice?.finish_reason) {
-        const { compacted, limit, read, speed, plan } = chunk.astral ?? {};
-        end = { type: "end", reason: choice.finish_reason, compacted, limit, read, speed, plan };
+        const { compacted, limit, read, borrowed, speed, plan, which } = chunk.astral ?? {};
+        const reason = choice.finish_reason;
+        end = { type: "end", reason, compacted, limit, read, borrowed, speed, plan, which };
       }
       if (chunk.usage && end) end.tokens = chunk.usage.total_tokens;
     }

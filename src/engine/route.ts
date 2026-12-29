@@ -33,6 +33,7 @@ import { GUIDE as FIGURES, SHOWS } from "../figures/figures.ts";
 import type { Make } from "../painter/studio.ts";
 import { asksForAll, asksForDrawings, asksHow, asksIn, inContext, isBare } from "../vault/asks.ts";
 import { SURE } from "../vault/vault.ts";
+import { ask, completed, isAnyOfThem, isAsking, type Which, whichOf } from "../vault/which.ts";
 import { time } from "../device/device.ts";
 import { mayHaveTables } from "../files/tables.ts";
 import { asksToWorkOut } from "../tools/tables.ts";
@@ -95,6 +96,8 @@ export interface Route {
   language?: Language;
   /** An address that is all there is in the question. Then what they want is to have it read. */
   address?: string;
+  /** It is not clear which one they mean, and they are asked instead of being answered. */
+  which?: Which;
   /** Who goes on if this one runs out of room before saying anything. */
   relay?: () => Promise<Route>;
   desk: Pick<Desk, "space" | "files" | "language" | "libraries" | "asks" | "about" | "how" | "shows">;
@@ -108,6 +111,8 @@ export interface Route {
   drawings?: boolean;
   /** By itself the question does not say it: "and a guide for the other one?". */
   means?: boolean;
+  /** All that they are asking, when what they have written only says of which one. The model reads this in its place. */
+  instead?: string;
   /** They want all that there is of something, and not some of it. */
   all?: boolean;
   /** What it knows about this may be old: it is looked for first, or it is said that it could not be. */
@@ -125,11 +130,18 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     astral;
   await astral.lineup.look();
   const compact = request.astral?.compact ?? true;
-  const { messages, attached, question, users } = await translate(
+  const { messages, attached, users, ...said } = await translate(
     shelf,
     request.messages,
     await counts(astral, request),
   );
+  // Astral has asked which one, and this only says it: what they want to know is what they had asked.
+  const titles = vault.list().map((i) => i.name), before = users.slice(0, -1);
+  const doubt = isAsking(messages.findLast((m) => m.role === "assistant")?.content) && before.length
+    ? inContext(before.at(-1)!, before.slice(0, -1), titles)
+    : undefined;
+  const replied = doubt && completed(said.question, doubt, titles);
+  const question = replied || said.question;
   const talk = await compactor.open(messages, compact);
   const known = memory.recall(talk);
   talk.density = known?.density ?? 1;
@@ -166,16 +178,16 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const given = request.astral?.vault, says = vault.mentioned(question);
   const those = (names: string[] = []) => names.flatMap((name) => vault.library(name) ?? []);
   const alone = says?.rest ?? question;
-  const about = vault.empty ? alone : inContext(alone, users.slice(0, -1), vault.list().map((i) => i.name));
+  const about = vault.empty || replied ? alone : inContext(alone, before, titles);
   // "Do it" by itself is as near to a page as to any other: what counts is what they want done.
   const wants = isBare(alone) ? isBare(about) ? "" : about : alone;
   const asksVault = (!!given || !!says) && !chosen;
   let libraries = [...those(Array.isArray(given) ? given : []), ...says?.libraries ?? []];
   if (!asksVault) {
     // It goes on being about the same ones, unless this seems to be about something that is in another place.
-    const before = those(request.astral?.libraries);
-    libraries = before.length
-      ? before
+    const last = those(request.astral?.libraries);
+    libraries = last.length
+      ? last
       : users.slice(0, -1).map((said) => vault.mentioned(said)?.libraries ?? []).findLast((l) => l.length) ??
         [];
     if (
@@ -207,6 +219,11 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       !searches && !isPolite(question) &&
         !!(await vault.near(wants, libraries, brings ? SURE : undefined)).length);
   if (part && !inVault) VAULT.forEach((n) => names.delete(n));
+  const mayAsk = !!request.astral?.which && inVault && !searches && !spoken && !part && !brings &&
+    !request.tools?.length && !(replied && replied === doubt);
+  const things = mayAsk
+    ? await whichOf(vault, about, libraries, { asked: replied && doubt, any: users.some(isAnyOfThem) })
+    : [];
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
   const passes = !!few && !few.includes("create_image") && !searches && mayBeToMake(question);
@@ -224,7 +241,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   // After a picture, what comes next is probably about it, and whoever sorts only sees the last message.
   const painted = known?.painted ? studio.latest(space)?.name : undefined;
   // To write a part again there is no need to ask how hard it is.
-  const sorted = !chosen && !spoken && !part && (asked === AUTO || passes && paints)
+  const sorted = !chosen && !spoken && !part && !things.length && (asked === AUTO || passes && paints)
     ? await decide(astral, talk, {
       before: known?.level,
       attached: attached.map((a) => a.file.name),
@@ -234,6 +251,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       passes,
       vault: inVault,
       viewing: artifacts && !!request.astral?.viewing,
+      means: replied,
     }, signal)
     : undefined;
   const auto = part && asked === AUTO
@@ -435,7 +453,10 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     written,
     keeps,
     how: inside && !small && !spoken && asksHow(about),
-    means: inside && !!about && about !== alone && !asksForDrawings(alone),
+    // With a file in the message, what they have written stays and this goes under it.
+    means: replied ? attached.length > 0 : inside && !!about && about !== alone && !asksForDrawings(alone),
+    instead: replied && !attached.length ? replied : undefined,
+    which: things.length ? ask(things, writes ?? speaks) : undefined,
     all: inside && !small && !spoken && asksForAll(alone),
     drawings: inside && artifacts && asksForDrawings(alone),
     changes,
@@ -448,7 +469,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
 async function decide(
   astral: Astral,
   talk: Conversation,
-  { before, attached, painted, paints, searches, passes, vault, viewing }: {
+  { before, attached, painted, paints, searches, passes, vault, viewing, means }: {
     before?: number;
     attached: string[];
     /** The picture it has just made. */
@@ -458,13 +479,16 @@ async function decide(
     vault: boolean;
     /** They have an artifact open, and it may be about it. */
     viewing: boolean;
+    /** What they are asking, if the last message only says of which one. */
+    means?: string;
     /** Only to know if it is a picture, so without sorting there is nothing to do. */
     passes: boolean;
   },
   signal: AbortSignal,
 ) {
   const { family, ollama, scheduler, catalog } = astral;
-  const messages = talk.current;
+  const last = talk.current.findLastIndex((m) => m.role === "user");
+  const messages = means ? talk.current.with(last, { ...talk.current[last], content: means }) : talk.current;
   const picture = !!painted || !!messages.findLast((m) => m.role === "user")?.images;
   const seen = {
     messages,
@@ -513,7 +537,8 @@ async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
 /** At the end and not in the instructions, or a long conversation would have to be read again. */
 function noted(
   messages: OllamaMessage[],
-  { search, video, language, written, keeps, how, all, drawings, means, changes, question, about }: Route,
+  { search, video, language, written, keeps, how, all, drawings, means, instead, changes, question, about }:
+    Route,
 ): OllamaMessage[] {
   const notes = [
     written,
@@ -529,9 +554,14 @@ function noted(
     question.length < 300 && HOURS.test(question) && `[It is ${time(new Date())} now.]`,
     language && `[Answer in ${LANGUAGES[language]}.]`,
   ].filter(Boolean);
-  if (!notes.length) return messages;
+  if (!notes.length && !instead) return messages;
   const at = messages.findLastIndex((m) => m.role === "user");
-  return messages.with(at, { ...messages[at], content: [messages[at].content, ...notes].join("\n\n") });
+  const content = [instead ?? messages[at].content, ...notes].join("\n\n");
+  // Neither what they had asked at first nor being asked which one say anything more. With them in front, Lupus wrote the
+  // guide in the answer half of the times, and in none of three when it was asked all at once.
+  let from = at;
+  while (instead && isAsking(messages[from - 1]?.content) && messages[from - 2]?.role === "user") from -= 2;
+  return [...messages.slice(0, from), { ...messages[at], content }, ...messages.slice(at + 1)];
 }
 /**
  * It may be about the time, in the languages of the page. There is a tool that tells it, and Lupus said that it could not

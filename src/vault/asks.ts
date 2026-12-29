@@ -117,9 +117,25 @@ export const asksHow = (question: string): boolean => HOW.test(question);
  * it is a certain one, and with "my" it is theirs.
  */
 const ANY =
-  /(?<!\p{L})(?:an?|una?|uma?|une|ein(?:e[nmrs]?)?|in\s+general|en\s+general|em\s+geral|en\s+g[eé]n[eé]ral|im\s+allgemeinen)(?!\p{L})/iu;
+  /(?<!\p{L})(?:an|a(?!\s+(?:cu[aá]\p{L}*|qu\p{L}*|l[ao]s?|mis?|tus?|sus?|d[oó]nde)(?!\p{L}))|una?|uma?|une|ein(?:e[nmrs]?)?|in\s+general|en\s+general|em\s+geral|en\s+g[eé]n[eé]ral|im\s+allgemeinen)(?!\p{L})/iu;
 const THEIRS =
   /\d|(?<!\p{L})(?:my|mine|our|mis?|m[ií][oa]s?|nuestr[oa]s?|meus?|minhas?|noss[oa]s?|mon|ma|mes|notre|nos|mein\p{L}*|unser\p{L}*)(?!\p{L})/iu;
+/** Of theirs, and of one: "my boiler". */
+const THEIR =
+  /(?<!\p{L})(?:my|our|mi|nuestr[oa]|meu|minha|noss[oa]|mon|ma|notre|mein(?:e[nmrs]?)?|unser(?:e[nmrs]?)?|мо(?:й|я|ё|е|его|ей|ём|ем|ю|им)|наш\p{L}*|मेर[ाीे]|हमार[ाीे])(?!\p{L})|我的|我们的|私の|うちの|שלי(?!\p{L})|שלנו(?!\p{L})|\p{L}{3}تي(?!\p{L})/iu;
+export const isTheirs = (question: string): boolean => THEIR.test(question);
+/** It is answered with a figure, and the one of another thing is no use. */
+const HOW_MUCH =
+  /(?<!\p{L})(?:cu[aá]nt[oa]s?|how\s+(?:much|many|tight|long|often|far|high|big|old)|combien|quant[oa]s?|wie\s+(?:viele?|hoch|lang|oft|weit|fest|gro[sß]+|alt)|сколько|как\s+часто|कितन[ाीे])(?!\p{L})|多少|几|幾|いくら|どのくらい|どれくらい|何(?:回|本|キロ|リットル|年)|(?<!\p{L})(?:كم|כמה)(?!\p{L})/iu;
+export const asksHowMuch = (question: string): boolean => HOW_MUCH.test(question);
+/** It is a question, and not something to be done. */
+export const isAsked = (question: string): boolean =>
+  /[?？؟]/.test(question) || HOW_MUCH.test(question) || HOW.test(question) ||
+  new RegExp(`(?<!\\p{L})(?:${ASKING})(?!\\p{L})`, "iu").test(question);
+/** About several at once, or about which ones there are. Then there is nothing to choose. */
+const SEVERAL =
+  /(?<!\p{L})(?:compar\p{L}*|diferenci\p{L}*|differen\p{L}*|diff[eé]ren\p{L}*|diferen[cç]\p{L}*|vergleich\p{L}*|unterschied\p{L}*|cada|ambas?|ambos|each|every|both|vs|versus|chaque|chacune?|jede[nmrs]?|beide[nmrs]?|bibliotecas?|b[oó]vedas?|librar(?:y|ies)|vaults?|which\s+(?:ones|of|\p{L}+s)|cu[aá]les|qu[eé]\s+(?:a[nñ]os|modelos|versiones)|qu[eé]\s+\p{L}+s\s+(?:\p{L}+\s+){0,3}?\p{L}{2,}[ae]n|quels|quelles|quais|welche\s+\p{L}+en|сравн\p{L}*|разниц\p{L}*|кажд\p{L}*|какие|قارن|الفرق|השווה|הבדל|तुलना|अंतर|हर)(?!\p{L})|比较|比較|区别|違い|每个|それぞれ|哪些/iu;
+export const asksForSeveral = (question: string): boolean => SEVERAL.test(question);
 export const isOfAny = (question: string): boolean => ANY.test(question) && !THEIRS.test(question);
 /** They want all that there is of it, and not some of it. */
 const ALL =
@@ -187,7 +203,9 @@ export function inContext(question: string, before: string[], names: string[]): 
   const at = before.findLastIndex((said) => says(left(said), subjectOf(said, names)));
   if (at < 0) return question;
   // "The 801" needs the "Vitpilen" of the one before to be somebody, and "the Yamaha R3" does not.
-  const same = clear(subject) || !last ? [] : subjectOf(last, names).split(" ").filter((w) => !/\d/.test(w));
+  const same = clear(subject) || !last || /(?<![\p{L}\d])\p{L}{3,}(?![\p{L}\d])/u.test(subject)
+    ? []
+    : subjectOf(last, names).split(" ").filter((w) => !/\d/.test(w));
   const about = [...new Set([...same, ...subject.split(" ")])].join(" ");
   const thing = before[at].slice(-300).replace(/[\s¿?¡!]+/g, " ");
   // In its place, if it is there as it was said: without it, "a guide to fill the with water" was what was looked for.

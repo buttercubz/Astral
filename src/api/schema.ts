@@ -135,6 +135,11 @@ const chatRequest = z.strictObject({
       z.literal("plan"),
       z.array(z.string().trim().min(3).max(400)).min(1).max(8),
     ]).optional(),
+    /**
+     * If it is not clear which of the things in the vault they mean, ask it instead of answering, with what there is to
+     * choose from in `which`. What they answer is sent as their next message.
+     */
+    which: z.boolean().optional(),
     /** If it does look, only in these libraries. */
     libraries: z.array(z.string().min(1).max(200)).max(50).optional(),
     /** The answer is going to be said out loud, in English unless it says another. */

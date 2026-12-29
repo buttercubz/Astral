@@ -6,6 +6,7 @@ import { keeperOf, placerOf, titlerOf, withArtifacts } from "../artifacts/artifa
 import { estimateTools } from "../compact/conversation.ts";
 import type { Part } from "../files/coverage.ts";
 import type { Borrowed } from "../vault/borrowed.ts";
+import type { Which } from "../vault/which.ts";
 import { sameModel, type ToolCall } from "../ollama/client.ts";
 import type { Progress } from "../tools/tool.ts";
 import { PAINTING } from "../tools/toolbox.ts";
@@ -52,7 +53,16 @@ export type Piece =
     compacted?: { from: number; to: number; file: string };
     /** Of a research, when that is all that was asked for. */
     plan?: string[];
+    /** What it may be about, when it is a question of Astral and not an answer. */
+    which?: Omit<Which, "ask">;
   };
+
+/** Astral asks which one they mean. It needs no model, so nobody has to wait for a turn. */
+export async function* askWhich({ ask, ...which }: Which): AsyncGenerator<Piece> {
+  yield { type: "content", text: ask };
+  const usage: Usage = { promptTokens: 0, cachedTokens: 0, completionTokens: 0, writingMs: 0 };
+  yield { type: "end", reason: "stop", usage, calls: [], steps: [], which };
+}
 
 export async function* run(
   astral: Astral,

@@ -417,8 +417,8 @@ export class Vault {
     return this.#vectors = { ids: rows.map((r) => r.id), all, size };
   }
 
-  /** The nearest first, with how near each one is. */
-  async #byMeaning(question: string, own: Set<number> | null): Promise<[id: number, near: number][]> {
+  /** How near each piece is. */
+  async #measure(question: string): Promise<[id: number, near: number][]> {
     const { ids, all, size } = this.#all();
     if (!ids.length) return [];
     if (this.#asked?.question !== question) {
@@ -428,11 +428,15 @@ export class Vault {
     }
     const wanted = this.#asked?.vector;
     if (wanted?.length !== size) return [];
-    const found = ids.map((id, i): [number, number] => {
+    return ids.map((id, i): [number, number] => {
       let sum = 0;
       for (let j = 0, at = i * size; j < size; j++, at++) sum += all[at] * wanted[j];
       return [id, sum];
     });
+  }
+  /** The nearest first, with how near each one is. */
+  async #byMeaning(question: string, own: Set<number> | null): Promise<[id: number, near: number][]> {
+    const found = await this.#measure(question);
     return (own ? found.filter(([id]) => own.has(id)) : found).sort((a, b) => b[1] - a[1]).slice(0, 50);
   }
   #byWords(question: string, own: Set<number> | null): number[] {
@@ -517,6 +521,30 @@ export class Vault {
       "select v.name from vault_pieces p join vault v on v.id = p.item where p.id = ?",
     );
     return [...new Set(near.flatMap(([id]) => name.get(id)?.name as string ?? []))];
+  }
+
+  /** How near the nearest page of each document is, by its identifier. */
+  async nearest(question: string): Promise<Map<string, number>> {
+    const best = new Map<string, number>();
+    if (this.empty || !question.trim()) return best;
+    const items = new Map(
+      this.db.prepare("select id, item from vault_pieces").all().map((
+        r,
+      ) => [r.id as number, r.item as string]),
+    );
+    for (const [id, near] of await this.#measure(question)) {
+      const item = items.get(id)!;
+      if (near > (best.get(item) ?? 0)) best.set(item, near);
+    }
+    return best;
+  }
+
+  /** Whether some document says this word, or its plural. */
+  knows(word: string): boolean {
+    const own = plain(word), one = own.replace(/e?s$/, "");
+    const forms = [own, `${own}s`, `${own}es`, ...(one.length > 2 ? [one] : [])];
+    return !!this.db.prepare("select 1 from vault_words where vault_words match ? limit 1")
+      .get(forms.map((w) => `"${w}"`).join(" OR "));
   }
 
   /** What is beside it in the same page or under the same title, up to so many letters: first what comes after. */

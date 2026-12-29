@@ -6,7 +6,7 @@ import { createInterface, type InterfaceOptions } from "../app/routes.ts";
 import type { Astral } from "../engine/astral.ts";
 import { levelIn } from "../engine/effort.ts";
 import { describe, type Route, route } from "../engine/route.ts";
-import { type Piece, run } from "../engine/run.ts";
+import { askWhich, type Piece, run } from "../engine/run.ts";
 import { AUTO, AUTO_CHOICES } from "../router/auto.ts";
 import { type Study, study } from "../research/research.ts";
 import type { Key } from "../store/store.ts";
@@ -29,7 +29,8 @@ export function createApp(astral: Astral, options?: InterfaceOptions): Hono<Env>
     const chosen = request.astral?.research
       ? await study(astral, request)
       : await route(astral, request, signal);
-    return { chosen, pieces: measured(chosen, signal, key, id) };
+    const which = "which" in chosen ? chosen.which : undefined;
+    return { chosen, pieces: which ? askWhich(which) : measured(chosen, signal, key, id) };
   };
   const page = options && createInterface(astral, options, {
     maxBody: MAX_BODY,

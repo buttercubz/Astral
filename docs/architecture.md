@@ -33,7 +33,7 @@ flowchart LR
 | `src/figures/` | the pictures that the documents have: where they are (`find.ts`), and keeping them and telling the models (`figures.ts`) |
 | `src/artifacts/` | artifacts: taking them out of what is written (`writing.ts`), keeping them and telling the models (`artifacts.ts`), changing only a part (`marks.ts`), the page that runs them locked in (`page.ts`), and the keys that make no sound in the window of the Mac (`hush.ts`) |
 | `src/research/` | research: who leads it (`research.ts`), where each fact comes from (`sources.ts`) and what is left half written (`json.ts`) |
-| `src/vault/` | the vault: storing and searching (`vault.ts`), what is given of it for a question (`look.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) and understanding which library is named (`named.ts`) |
+| `src/vault/` | the vault: storing and searching (`vault.ts`), what is given of it for a question (`look.ts`), splitting (`pieces.ts`), who prepares it (`clerk.ts`) understanding which library is named (`named.ts`) and asking which one is meant (`which.ts`) |
 | `src/compact/` | the summaries |
 | `src/measure/` | measuring the installed models: what they are asked (`exam.ts`), asking it (`examiner.ts`) and which one suits each place (`suggest.ts`) |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |

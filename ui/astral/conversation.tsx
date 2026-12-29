@@ -40,6 +40,7 @@ import {
 import { Boundary } from "./boundary.tsx";
 import { told } from "./failures.ts";
 import { ArtifactCard } from "./artifact.tsx";
+import { Choices } from "./choices.tsx";
 import { FileCard } from "./files.tsx";
 import { Gallery, Thumbnail } from "./gallery.tsx";
 import { AUTO, type Choice, desk, type Live, path, WRITES } from "./desk.ts";
@@ -134,6 +135,7 @@ export function Conversation({ talk, onSummary, onPainter, onNeed }: {
                 <Answered
                   {...turn}
                   go={go}
+                  last={i === branch.length - 1}
                   busy={busy}
                   live={running?.message === m.id ? running : undefined}
                   onSummary={onSummary}
@@ -411,12 +413,14 @@ const Answered = memo(function Answered({
   message,
   live,
   busy,
+  last,
   onSummary,
   onPainter,
   onNeed,
   ...turn
 }: Turn & {
   live?: Live;
+  last: boolean;
   onSummary: (file: string) => void;
   onPainter: () => void;
   onNeed: (part: Part) => void;
@@ -460,7 +464,8 @@ const Answered = memo(function Answered({
         <div className="min-w-0">
           <p className="flex min-h-7 flex-wrap items-center gap-x-2 text-[15px]">
             <Constellation name={name} size={22} awake={awake} className="sm:hidden" />
-            {!extra.model && (extra.cannot || pictures.length > 0 || films.length > 0 || painting) && (
+            {!extra.model &&
+              (extra.cannot || extra.which || pictures.length > 0 || films.length > 0 || painting) && (
               <span className="font-semibold">Astral</span>
             )}
             {extra.model && (
@@ -482,7 +487,7 @@ const Answered = memo(function Answered({
           <StreamingResponse
             status={live ? "streaming" : extra.end === "error" ? "error" : "complete"}
             copyText={!extra.plan && message.content || undefined}
-            onRetry={busy ? undefined : () => again(same)}
+            onRetry={busy || extra.which ? undefined : () => again(same)}
             announce={false}
             sources={sources}
             contentClassName="mt-1"
@@ -505,6 +510,7 @@ const Answered = memo(function Answered({
             {!live && extra.plan
               ? <Plan talk={talk} message={message} busy={busy} />
               : <Said talk={talk} message={message} live={!!live} />}
+            {!live && last && extra.which && <Choices of={extra.which} about={message.content} busy={busy} />}
             {painting?.event === "painting" && (
               <Painting step={painting.step} of={painting.of} like={asked} />
             )}
@@ -617,7 +623,7 @@ const Answered = memo(function Answered({
       )}
     </Row>
   );
-}, (a, b) => sameTurn(a, b) && a.live === b.live);
+}, (a, b) => sameTurn(a, b) && a.live === b.live && a.last === b.last);
 
 function Cannot({ make, onPainter, onNeed }: {
   make: Made;

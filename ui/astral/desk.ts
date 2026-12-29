@@ -771,6 +771,8 @@ class Desk {
         search,
         research,
         vault: vault?.length === 0 ? true : vault,
+        // Speaking, there is nothing to choose from.
+        which: !spoken,
         // And it goes on in the same ones, until they choose others.
         libraries: vault ? undefined : this.#libraries(talk, parent),
         voice: spoken?.language,
@@ -790,6 +792,8 @@ class Desk {
   async #settle(id: string, { parent, extra }: Message, model: string | null, spoken = false) {
     const talk = this.talk(id);
     if (!talk) return;
+    // It has only asked something. The conversation gets its name when there is an answer.
+    if (extra.which) return void this.next(id);
     await this.#change(id, { model: extra.model ?? model, updated: Date.now() });
     this.refresh();
     // If something went wrong, the next one would probably go wrong too: it waits until they say so.
@@ -879,8 +883,8 @@ class Desk {
         update({}, message.content + piece.text);
         spoken?.onText(message.content);
       } else {
-        const { reason: end, tokens, speed, compacted, limit, read, borrowed, plan } = piece;
-        update({ end, tokens, speed, compacted, limit, read, borrowed, plan });
+        const { reason: end, tokens, speed, compacted, limit, read, borrowed, plan, which } = piece;
+        update({ end, tokens, speed, compacted, limit, read, borrowed, plan, which });
       }
     };
     let failures = 0;
@@ -963,8 +967,14 @@ class Desk {
     path(this.#state.messages[talk], leaf).findLast((m) => m.extra.vault)?.extra.vault;
 
   /** Corvus is always awake, so it gives the conversation a name. */
+  /** What they asked, when the last thing they said was only of which one. */
+  #whole(talk: string, message: string): string {
+    const all = this.#state.messages[talk], { content, parent } = all[message];
+    const before = parent ? all[parent] : undefined;
+    return before?.extra.which && before.parent ? `${this.#whole(talk, before.parent)}\n${content}` : content;
+  }
   async #name(talk: string, message: string) {
-    const said = this.#state.messages[talk][message].content.slice(0, 1_500);
+    const said = this.#whole(talk, message).slice(0, 1_500);
     let written = "", title = "";
     const before = this.talk(talk)?.title;
     try {
