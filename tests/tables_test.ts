@@ -57,6 +57,7 @@ Deno.test("dates are understood by the day, the month and the year, and in which
     tellCount(sales, count(sales, { by: "month" })),
     /The one with the greatest number of rows is January 2026, with 2/,
   );
+  assertMatch(tellCount(sales, count(sales, { by: "month" }), "sales", "es"), /is enero de 2026, with 2/);
   assertEquals(table("day,n\n03/14/2026,1\n04/02/2026,2").columns[0].values, ["2026-03-14", "2026-04-02"]);
   assertEquals(table("day,n\n14/03/2026,1\n02/04/2026,2").columns[0].values, ["2026-03-14", "2026-04-02"]);
 });

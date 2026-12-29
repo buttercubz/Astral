@@ -96,7 +96,7 @@ export interface Route {
   address?: string;
   /** Who goes on if this one runs out of room before saying anything. */
   relay?: () => Promise<Route>;
-  desk: Pick<Desk, "space" | "files" | "libraries" | "asks" | "about" | "shows">;
+  desk: Pick<Desk, "space" | "files" | "language" | "libraries" | "asks" | "about" | "shows">;
   /** What is to be kept is written apart, and which ones there are already, to tell the model. */
   artifacts: boolean;
   written?: string;
@@ -398,7 +398,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       "\n\n",
     ),
     own,
-    desk: { space, files, libraries, asks: asksIn(about), about, shows: artifacts },
+    desk: { space, files, language: writes, libraries, asks: asksIn(about), about, shows: artifacts },
     artifacts: artifacts && !make,
     written,
     keeps,

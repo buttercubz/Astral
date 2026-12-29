@@ -24,6 +24,8 @@ export interface Desk {
   asks: string[];
   /** The question that they come from, which says what they are about. */
   about?: string;
+  /** The one they write in, if it is known. */
+  language?: string;
   /** Whoever asks can show the pictures of the documents, so they are offered. */
   shows?: boolean;
   /** For what takes long: how far it has got. */

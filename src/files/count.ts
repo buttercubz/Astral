@@ -317,9 +317,9 @@ export function count(table: Table, { column, where, by, rows = 0 }: Asked): Cou
 }
 
 /** `2026-03` as anybody would say it, so that it is not answered like that. */
-const said = (name: string) =>
+const said = (name: string, tongue: string) =>
   /^\d{4}-\d\d$/.test(name)
-    ? new Date(`${name}-15T00:00Z`).toLocaleDateString("en-US", {
+    ? new Date(`${name}-15T00:00Z`).toLocaleDateString(tongue, {
       month: "long",
       year: "numeric",
       timeZone: "UTC",
@@ -331,6 +331,8 @@ export function tellCount(
   table: Table,
   { what, figures, all, groups, shown, others = [] }: Counted,
   called = "the table",
+  /** Of whoever has asked. */
+  tongue = "en",
 ): string {
   const row = (i: number) => `line ${table.rows[i].line}: ${table.rows[i].cells.join(" | ")}`;
   const text = [
@@ -361,15 +363,19 @@ export function tellCount(
         least = groups.reduce((a, b) => size(b) < size(a) ? b : a);
       text.push(
         `There are ${groups.length}. The one with the greatest ${sums ? "sum" : "number of rows"} is ${
-          said(most.name)
-        }, with ${size(most)}, and the one with the least, ${said(least.name)}, with ${size(least)}.`,
+          said(most.name, tongue)
+        }, with ${size(most)}, and the one with the least, ${said(least.name, tongue)}, with ${size(least)}.`,
       );
     }
     text.push("", `From the greatest ${sums ? "sum" : "number of rows"} to the least:`);
     text.push(`each one | rows${sums ? " | sum | average | greatest | least" : ""}`);
     for (const { name, result: r } of seen) {
       text.push(
-        [said(name), r.rows, ...(sums ? [r.sum, r.average, r.greatest, r.least].map((n) => n ?? "-") : [])]
+        [
+          said(name, tongue),
+          r.rows,
+          ...(sums ? [r.sum, r.average, r.greatest, r.least].map((n) => n ?? "-") : []),
+        ]
           .join(
             " | ",
           ),

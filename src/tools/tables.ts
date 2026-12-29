@@ -103,7 +103,8 @@ export function tableTools(shelf: Shelf): Tool[] {
         }]`
         : "";
       return {
-        text: tellCount(table, counted, table.sheet ?? found.name.replace(/\.[^.]+$/, "")) + others,
+        text: tellCount(table, counted, table.sheet ?? found.name.replace(/\.[^.]+$/, ""), desk.language) +
+          others,
         vouched: found.origin === "user",
         target: [found.name, column, where, by].filter(Boolean).join(" · "),
       };
