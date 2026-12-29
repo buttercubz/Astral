@@ -20,6 +20,68 @@ Everything here was measured on December 22, 2026, on an M1 Max with 32 GB and O
 
 Up to 5 minutes per answer. Muse ran at `medium`; the others, thinking. Gemma 26B is missing 22 tests, mostly on code and agents.
 
+### The same questions for the four of them
+
+On December 28 and 29, 2026, on the M1 Max with Ollama 0.40.26, plugged in. The models are the ones that its author uses there: `lfm3-lite`, `gemma4-lite:e4b-mini`, `gemma4:26b` without the part that sees, and `muse-glimmer-1.5`. They are asked as the app does, with its tools and without the internet, with [`deno task eval`](development.md#whether-the-answers-are-right). Each question once.
+
+**The everyday ones**, over the small vault of the project:
+
+| Right | Corvus | Lupus | Draco | Cetus, `low` | Cetus, `medium` |
+|---|---|---|---|---|---|
+| **All, of 92** | 86 | 88 | 91 | 91 | **92** |
+| A fact of the documents, of 15 | 15 | 15 | 14 | 15 | 15 |
+| The same in few words, of 10 | 10 | 10 | 10 | 10 | 10 |
+| Questions that go on, of 15 | 15 | 15 | 15 | 15 | 15 |
+| Several things at once, of 8 | 8 | 8 | 8 | 8 | 8 |
+| What is not there, of 8 | 8 | 8 | 8 | 8 | 8 |
+| Something false taken for granted, of 6 | 6 | 5 | 6 | 6 | 6 |
+| Sums over tables, of 12 | 8 | 11 | 12 | 12 | 12 |
+| What anybody knows, of 12 | 10 | 10 | 12 | 11 | 12 |
+| What needs no tool, of 6 | 6 | 6 | 6 | 6 | 6 |
+| **Seconds, median** | 6 | **4** | 8 | 15 | 22 |
+| Writes / reads, tokens/s | 143 / 2,019 | 54 / 1,031 | 51 / 612 | 27 / 142 | 26 / 141 |
+| Most memory | 5.1 GB | 10.6 GB | 24.5 GB | 24.6 GB | 24.6 GB |
+
+**The hard ones**, where the small models fall behind:
+
+| Right | Corvus | Lupus | Draco | Cetus, `low` | Cetus, `medium` | Cetus, `extra` |
+|---|---|---|---|---|---|---|
+| **All, of 53** | 16 | 20 | 50 | 46 | 49 | **52** |
+| Logic, of 5 | 0 | 3 | 5 | 3 | 4 | 5 |
+| Maths, of 7 | 4 | 2 | 7 | 6 | 6 | 7 |
+| Code that is run, of 6 | 0 | 3 | 5 | 6 | 6 | 6 |
+| Following what changes, of 4 | 0 | 1 | 4 | 4 | 4 | 4 |
+| Rules learnt there, of 4 | 1 | 2 | 3 | 2 | 3 | 4 |
+| Plans, of 3 | 1 | 0 | 3 | 3 | 3 | 3 |
+| Dates, of 3 | 0 | 2 | 3 | 3 | 3 | 3 |
+| Tables, in several steps, of 4 | 0 | 0 | 4 | 4 | 4 | 4 |
+| Long texts, of 2 | 0 | 2 | 1 | 2 | 2 | 2 |
+| Many conditions at once, of 5 | 3 | 1 | 5 | 4 | 4 | 4 |
+| What cannot be known, of 6 | 5 | 2 | 6 | 6 | 6 | 6 |
+| Patterns, of 4 | 2 | 2 | 4 | 3 | 4 | 4 |
+| **Seconds, median** | 39 | **24** | 126 | 31 | 49 | 89 |
+| Seconds, the slowest one | 103 | 127 | 1,113 | 684 | 435 | 632 |
+| Tokens written for each question | 3,445 | 2,715 | 7,749 | 965 | 2,016 | 3,327 |
+| Most memory | 7.9 GB | 12.0 GB | 22.3 GB | 23.2 GB | 23.0 GB | 22.7 GB |
+
+- **The answers marked as wrong were read one by one**, and 16 of them were right. In ten of Corvus, the grader did not know the hyphens and apostrophes of print, or minded that it said what time it was; the rest had other ways of being right. They are counted as right.
+- **The sums of Corvus were asked twice.** The first time they could not be answered, because of how the test was set up, and that one does not count.
+- **Cetus had the part that sees in the everyday ones, and not in the hard ones.** The rest of the model is the same.
+- **At all its levels Cetus failed the same one:** it was asked for nothing but some JSON, and it wrote a sentence before.
+- **Corvus left 9 of the hard ones without an answer.**
+
+**On the M4 Pro with 24 GB**, plugged in, only Lupus and Draco have been asked, and only the everyday ones:
+
+| | Lupus | Draco, `low` |
+|---|---|---|
+| **Right, of 92** | 88 | **91** |
+| Sums over tables, of 12 | 11 | 12 |
+| Seconds, median | **4** | 6 |
+| Writes / reads, tokens/s | 78 / 1,057 | 57 / 662 |
+| Most memory | 14.6 GB | 17.4 GB |
+
+They are right as often as on the M1 Max. Corvus, Cetus and the hard ones have not been measured there.
+
 ## Auto
 
 150 requests in Spanish: 100 to tune it and 50 new ones, written without seeing any result.
@@ -270,7 +332,8 @@ On December 23, 2026, on an M4 Pro with other programs open and swap already in 
 ## What is not measured
 
 - Voice with real microphones and people, echo with speakers, Safari and phones.
-- The levels `low`, `high` and `extra` of Draco, and all of Cetus.
+- The level `high` of Cetus, and `extra` with the everyday questions.
+- Writing programs of several files with tools.
 - Conversations that really reach the limit of Lupus or Draco.
 - Summarizing a long conversation without losing facts: there is only one short test, 10 of 10.
 - Auto and voice with a model other than the one Lupus comes with.

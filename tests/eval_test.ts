@@ -16,6 +16,7 @@ Deno.test("a figure is the same however it is written", () => {
   assertEquals(plain("Holgura: 35.0–45.0 mm."), "holgura: 35–45 mm.");
   assertEquals(plain("5.500 euros, 0.050 mm"), "5500 euros, 0.05 mm");
   assertEquals(plain("1.680 €"), "1680 €");
+  assertEquals(plain("ND\u20112417, 4\u202f000 euros, couldn\u2019t"), "nd-2417, 4000 euros, couldn't");
 });
 
 Deno.test("an answer is right if it says it all, and nothing of another one", () => {

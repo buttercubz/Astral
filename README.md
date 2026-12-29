@@ -88,21 +88,52 @@ Each constellation is a kind of job, **not a fixed model**. Give each one whatev
 
 These are the ones the author uses. They are a starting point, not a requirement.
 
-| | Corvus | Lupus | Draco and Cetus |
-|---|---|---|---|
-| **M1 Max, 32 GB** | `lfm3` | `gemma4:26b` | `muse-glimmer-1.5` |
-| **M4 Pro, 24 GB** | `lfm3` | `buttercubz/gemma4-lite:e4b-mini` | `gemma4:26b` |
+| | Corvus | Lupus | Draco | Cetus |
+|---|---|---|---|---|
+| **M1 Max, 32 GB** | `buttercubz/lfm3-lite` | `buttercubz/gemma4-lite:e4b-mini` | `gemma4:26b` | `buttercubz/muse-glimmer-1.5-text:flash` |
+| **M4 Pro, 24 GB** | `buttercubz/lfm3-lite` | `buttercubz/gemma4-lite:e4b-mini` | `gemma4:26b` | [Muse Glimmer 1.5 Ora](https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF), a GGUF |
 
 And these are builds of open models that the author has made smaller for Macs with Apple silicon and published in Ollama:
 
 | | What it is | Memory | Speed |
 |---|---|---|---|
+| [`buttercubz/lfm3-lite`](https://ollama.com/buttercubz/lfm3-lite) | LFM3 1.7B, a quarter smaller and faster at writing | 1.2 GB | 152 tokens/s |
 | [`buttercubz/gemma4-lite:e4b-mini`](https://ollama.com/buttercubz/gemma4-lite) | Gemma 4 E4B with 3.8 GB less, and it still sees images | 5.7 GB | the same as `e4b` |
 | [`buttercubz/gemma4-lite:e4b`](https://ollama.com/buttercubz/gemma4-lite) | the same, closer to the original | 7.0 GB | 96 tokens/s |
 | [`buttercubz/muse-glimmer-1.5-text:fast-lite`](https://ollama.com/buttercubz/muse-glimmer-1.5-text) | Muse Glimmer 1.5 30B, only for text, with its draft model: it fits in 24 GB | 16.7 GB | 30 tokens/s |
 | [`buttercubz/muse-glimmer-1.5-text:flash`](https://ollama.com/buttercubz/muse-glimmer-1.5-text) | the same, closer to the original | 17.7 GB | 28 tokens/s |
 
 The figures come from their own pages and were taken on an M4 Pro with 24 GB. There are more in [the measurements](docs/measurements.md).
+
+### How well they answer
+
+The two sets were asked questions whose answer is known, on December 28 and 29, 2026. The **92 everyday ones** are about a few documents, tables, conversations and what anybody knows. The **53 hard ones** are logic, maths, code that is run, plans, long texts and rules that are learnt there.
+
+**On the M1 Max, 32 GB:**
+
+| | Everyday, of 92 | Hard, of 53 | Time for an everyday one | For a hard one | Writes |
+|---|---|---|---|---|---|
+| **Corvus** | 86 | 16 | 6 s | 39 s | 136 to 143 tokens/s |
+| **Lupus** | 88 | 20 | **4 s** | **24 s** | 54 to 97 tokens/s |
+| **Draco** | 91 | 50 | 8 s | 126 s | 51 to 52 tokens/s |
+| **Cetus**, at `medium` | **92** | 49 | 22 s | 49 s | 26 to 28 tokens/s |
+| **Cetus**, at `extra` | not measured | **52** | – | 89 s | 29 tokens/s |
+
+**On the M4 Pro, 24 GB:**
+
+| | Everyday, of 92 | Hard, of 53 | Time for an everyday one | Writes |
+|---|---|---|---|---|
+| **Corvus** | not measured | not measured | – | 152 tokens/s |
+| **Lupus** | 88 | not measured | **4 s** | 78 tokens/s |
+| **Draco**, at `low` | **91** | not measured | 6 s | 57 tokens/s |
+| **Cetus** | not measured | not measured | – | 17 to 41 tokens/s |
+
+- **Lupus is enough for every day**, and it is the fastest one. For what is hard it is not.
+- **Draco and Cetus are right almost as often, and which one is faster depends on the question.** Draco writes twice as fast, but with a hard one it thinks almost four times more than Cetus at `medium`.
+- **One question more or less is chance.** Each one was asked once, and the questions are the project's own: it is not a public benchmark. The time is the median.
+- **On the M4 Pro, the speeds of Corvus and Cetus come from separate tests**, with a few texts and not with these questions.
+
+They are asked with [`deno task eval`](docs/development.md#whether-the-answers-are-right), and [the measurements](docs/measurements.md#the-same-questions-for-the-four-of-them) say in what each one fails.
 
 ## Getting started
 

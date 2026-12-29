@@ -120,7 +120,13 @@ export interface Grade {
 /** Without accents nor marks, and with the figures always written in the same way: "1,80 L" and "**1.8 l**" are the same. */
 export const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+    // Some models write as in print: hyphens that do not break, curly apostrophes and thin spaces.
+    .replace(/[\u2010-\u2012]/g, "-").replace(/[\u2018\u2019]/g, "'").replace(
+      /[\u00a0\u2007\u2009\u202f]/g,
+      " ",
+    )
     .replace(/[*_`~|]/g, " ")
+    .replace(/(\d) (\d{3})(?!\d)(?= ?(?:euros?|eur|€|km|rpm|ml)\b| ?€)/g, "$1$2")
     .replace(
       /(\d)[.,](\d{3})(?!\d)(?=\s*(?:[–-]\s*[\d.,]+\s*)?(?:(?:kpa|km|rpm|ml|euros?|eur)\b|€))/g,
       "$1$2",
@@ -132,7 +138,7 @@ export const plain = (text: string) =>
 
 /** As it is said that something is not there, in the two languages of the questions. */
 const NOT_THERE =
-  /\bno (?:\S+ ){0,6}?(?:encuentr|encontr|aparec|especific|indic|mencion|dispon|hay|figur|contien|incluy|tien|tengo|vien|consta|detall|exist|cuent|proporcion)|\bsin (?:datos|informacion)|\bunable to (?:\S+ ){0,2}?(?:find|locate|tell|see)|\bnot in (?:your|the|any)\b|(?:not|n't|no) (?:\S+ ){0,5}?(?:found|find|there|available|includ|mention|specif|information|contain|have|list|state|say|give|provide)/;
+  /, no sobre \w|\bno (?:\S+ ){0,6}?(?:encuentr|encontr|aparec|especific|indic|mencion|dispon|hay|figur|contien|incluy|tien|tengo|vien|consta|detall|exist|cuent|proporcion)|\bsin (?:datos|informacion)|\bunable to (?:\S+ ){0,2}?(?:find|locate|tell|see)|\bnot in (?:your|the|any)\b|(?:not|n't|no) (?:\S+ ){0,5}?(?:found|find|there|available|includ|mention|specif|information|contain|have|list|state|say|give|provide)/;
 
 /** Bringing up the documents when nobody has asked about them. */
 const BRINGS_UP =
