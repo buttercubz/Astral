@@ -135,6 +135,8 @@ const astral = assemble(family, ollama, store, {
   vault: documents ? `${folder}/vault` : `${home}/vault`, // the one of the user is only read
 }, { machine: () => thisMachine(home) });
 await Promise.all([astral.lineup.check(), astral.device.look()]);
+// The files of the user stay where they are: here, one that they have attached some time would be known and not found.
+store.db.exec("delete from files");
 if (documents) {
   // Of the copy only the models that are chosen are of use.
   for (const table of ["vault", "vault_libraries", "vault_parts", "vault_pieces", "vault_words"]) {
