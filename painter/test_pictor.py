@@ -28,8 +28,16 @@ class Hub(pictor.PretendedHub):
         return answer
 
 
+def room(free):
+    """A disk with this much free. The one of the machine that runs the tests may be too full to bring a model."""
+    return mock.patch("shutil.disk_usage", return_value=collections.namedtuple("Usage", "free")(free))
+
+
 class Service(unittest.TestCase):
     def setUp(self):
+        disk = room(1_000_000_000_000)
+        disk.start()
+        self.addCleanup(disk.stop)
         self.engine = pictor.Pretended(0.03)
         self.place = tempfile.TemporaryDirectory()
         self.hub = Hub()
@@ -169,7 +177,7 @@ class Service(unittest.TestCase):
 
     def test_does_not_fill_the_disk(self):
         self.call("POST", "/delete", dict(model="flux2"))
-        with mock.patch("shutil.disk_usage", return_value=collections.namedtuple("Usage", "free")(9_000_000_000)):
+        with room(9_000_000_000):
             status, [refused] = self.call("POST", "/download", dict(model="flux2"))
         self.assertEqual([507, "no_space"], [status, refused["code"]])
         self.assertEqual(os.listdir(self.place.name), ["flux3"])
