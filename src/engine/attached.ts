@@ -8,6 +8,7 @@ import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
 import { tokensIn } from "../compact/conversation.ts";
 import { describe } from "../tools/files.ts";
 import { outlineOf } from "../tools/tables.ts";
+import { tablesOf } from "../files/tables.ts";
 
 /** What a text takes, in letters of English: one in Chinese takes more than twice as much. */
 const sizeOf = (text: string) => Math.ceil(4 * tokensIn(text));
@@ -35,7 +36,7 @@ export interface Attached {
   next?: number;
   /** It came with the last question. */
   asked: boolean;
-  /** Of a long table there is what it has in it, and its rows have to be counted. */
+  /** It is a table: its sums have to be counted. If it is long, only what is in it is here, and not its rows. */
   table?: boolean;
 }
 
@@ -93,6 +94,8 @@ export async function attach(
     seen,
     next: sheets || whole ? undefined : start.next,
     asked,
+    // A short one goes whole, and they made up an average of its twelve rows too.
+    table: counts && tablesOf(file.name, document).length > 0,
   };
 }
 

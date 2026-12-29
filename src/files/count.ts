@@ -16,6 +16,7 @@ export interface Asked {
 
 const MOST_GROUPS = 60;
 const MOST_SHOWN = 50;
+const MOST_COLUMNS = 4;
 
 // Which column
 
@@ -273,6 +274,8 @@ export interface Counted {
   groups?: { name: string; result: Result }[];
   /** Rows to be shown. */
   shown: number[];
+  /** Without saying which column, all the ones with figures. */
+  others?: { name: string; result: Result }[];
 }
 export function count(table: Table, { column, where, by, rows = 0 }: Asked): Counted {
   const test = filterOf(table, where);
@@ -293,7 +296,14 @@ export function count(table: Table, { column, where, by, rows = 0 }: Asked): Cou
   const shown = [...own].sort((a, b) => figures ? value(b) - value(a) : 0)
     .slice(0, Math.min(MOST_SHOWN, Math.max(0, rows)));
   const all = resultOf(own, figures);
-  if (!each) return { what, figures: figures?.name, all, shown };
+  if (!each) {
+    // They ask for the greatest without saying of what: then, of all there is.
+    const others = figures ? [] : only.slice(0, MOST_COLUMNS).map(({ name }) => ({
+      name,
+      result: resultOf(own, figuresOf(table, name) as Figures),
+    }));
+    return { what, figures: figures?.name, all, shown, others };
+  }
 
   const groups = new Map<string, number[]>();
   for (const row of own) {
@@ -317,11 +327,15 @@ const said = (name: string) =>
     : name;
 
 /** For a model to read: figures without thousands, with a point. */
-export function tellCount(table: Table, { what, figures, all, groups, shown }: Counted): string {
+export function tellCount(
+  table: Table,
+  { what, figures, all, groups, shown, others = [] }: Counted,
+  called = "the table",
+): string {
   const row = (i: number) => `line ${table.rows[i].line}: ${table.rows[i].cells.join(" | ")}`;
   const text = [
     `${what}`,
-    `rows = ${all.rows}, of the ${table.rows.length} of the table`,
+    `rows of ${called} = ${all.rows}, of its ${table.rows.length}`,
   ];
   if (!all.rows) text.push("No row is like that.");
   if (all.sum !== undefined) {
@@ -329,6 +343,14 @@ export function tellCount(table: Table, { what, figures, all, groups, shown }: C
     text.push(
       `greatest ${figures} = ${all.greatest} (${row(all.tops![0])})`,
       `least ${figures} = ${all.least} (${row(all.tops![1])})`,
+    );
+  }
+  for (const { name, result: r } of others) {
+    if (r.sum === undefined) continue;
+    text.push(
+      `${name}: sum = ${r.sum}, average = ${r.average}, greatest = ${r.greatest} (${
+        row(r.tops![0])
+      }), least = ${r.least} (${row(r.tops![1])})`,
     );
   }
   if (groups) {

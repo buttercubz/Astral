@@ -137,6 +137,14 @@ Deno.test("of a long table goes what there is in it and not its rows, and the mo
   await ask(rows, { tools: ["read_file"] });
   assertMatch(fake.chats.at(-1).messages.at(-1).content, /average of amount = 30\.5\b/);
 
+  // Without saying of what, all there is.
+  fake.script = [{ calls: [["calculate", { file: "sales.csv" }]] }, { content: "59.5, of Acme." }];
+  await ask(rows, { tools: ["read_file"] });
+  assertMatch(
+    fake.chats.at(-1).messages.at(-1).content,
+    /rows of sales = 60, of its 60\namount: sum = 1800, .*greatest = 59\.5 \(line 61: Acme/,
+  );
+
   // Few rows are seen better whole, and whoever has no tools has to see them all.
   await ask(rows.slice(0, 10), { tools: ["read_file"] });
   assertStringIncludes(first(), "Acme,9.5");
@@ -237,6 +245,21 @@ Deno.test("a figure that nobody has said nor counted is not answered", async () 
   // It insists: it is counted for it.
   fake.script = [{ content: "They are 654." }, { content: "They are 654." }, { content: "In all, 1800." }];
   assertEquals(await ask("how much in all?"), ["In all, 1800.", 1]);
+  // A short table too, though it has all of it in front.
+  const few = {
+    ...file,
+    file_data: `data:text/csv;base64,${btoa(["customer,amount", ...rows.slice(0, 9)].join("\n"))}`,
+  };
+  fake.script = [{ content: "On average, 17.25." }, { calls: [["calculate", { column: "amount" }]] }, {
+    content: "4.5.",
+  }];
+  const messages = [{
+    role: "user",
+    content: [{ type: "text", text: "the average?" }, { type: "file", file: few }],
+  }];
+  const short = await (await post({ model: "astral-lupus", messages, astral: { tools: ["read_file"] } }))
+    .json();
+  assertEquals(short.choices[0].message.content, "4.5.");
   // And what has no figures, or only the ones that it has in front, is answered as it is.
   fake.script = [{ content: "It has 60 rows, half of them of Acme." }];
   assertEquals(await ask("what is in it?"), ["It has 60 rows, half of them of Acme.", 0]);
