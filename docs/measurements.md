@@ -38,7 +38,11 @@ On December 28 and 29, 2026, on the M1 Max with Ollama 0.40.26, plugged in. The 
 | Sums over tables, of 12 | 8 | 11 | 12 | 12 | 12 |
 | What anybody knows, of 12 | 10 | 10 | 12 | 11 | 12 |
 | What needs no tool, of 6 | 6 | 6 | 6 | 6 | 6 |
-| **Seconds, median** | 6 | **4** | 8 | 15 | 22 |
+| **Seconds, median** | 6.6 | **3.5** | 8.3 | 15 | 22 |
+| Seconds, the slowest one | 62 | 42 | 58 | 66 | 84 |
+| All of them, in minutes | 13 | **9** | 16 | 28 | 39 |
+| Tokens written for each question | 776 | 179 | 323 | 189 | 391 |
+| Tokens read for each question | 702 | 715 | 1,046 | 1,326 | 1,301 |
 | Writes / reads, tokens/s | 143 / 2,019 | 54 / 1,031 | 51 / 612 | 27 / 142 | 26 / 141 |
 | Most memory | 5.1 GB | 10.6 GB | 24.5 GB | 24.6 GB | 24.6 GB |
 
@@ -61,11 +65,16 @@ On December 28 and 29, 2026, on the M1 Max with Ollama 0.40.26, plugged in. The 
 | Patterns, of 4 | 2 | 2 | 4 | 3 | 4 | 4 |
 | **Seconds, median** | 39 | **24** | 126 | 31 | 49 | 89 |
 | Seconds, the slowest one | 103 | 127 | 1,113 | 684 | 435 | 632 |
+| All of them, in minutes | 40 | **26** | 174 | 47 | 68 | 116 |
 | Tokens written for each question | 3,445 | 2,715 | 7,749 | 965 | 2,016 | 3,327 |
+| Tokens read for each question | 3,994 | 665 | 3,855 | 996 | 600 | 806 |
+| Writes / reads, tokens/s | 136 / 2,155 | 97 / 1,388 | 52 / 616 | 29 / 144 | 28 / 142 | 29 / 142 |
 | Most memory | 7.9 GB | 12.0 GB | 22.3 GB | 23.2 GB | 23.0 GB | 22.7 GB |
 
 - **The answers marked as wrong were read one by one**, and 16 of them were right. In ten of Corvus, the grader did not know the hyphens and apostrophes of print, or minded that it said what time it was; the rest had other ways of being right. They are counted as right.
-- **The sums of Corvus were asked twice.** The first time they could not be answered, because of how the test was set up, and that one does not count.
+- **The sums of Corvus were asked twice.** The first time they could not be answered, because of how the test was set up, and that one does not count, except in its tokens and speeds.
+- **One question of Cetus at `medium` is not in its times**: something else was using that Mac meanwhile.
+- **What had been read already is not in the tokens read**, and the ones that it thinks are in the ones written.
 - **Cetus had the part that sees in the everyday ones, and not in the hard ones.** The rest of the model is the same.
 - **At all its levels Cetus failed the same one:** it was asked for nothing but some JSON, and it wrote a sentence before.
 - **Corvus left 9 of the hard ones without an answer.**
@@ -76,7 +85,10 @@ On December 28 and 29, 2026, on the M1 Max with Ollama 0.40.26, plugged in. The 
 |---|---|---|
 | **Right, of 92** | 88 | **91** |
 | Sums over tables, of 12 | 11 | 12 |
-| Seconds, median | **4** | 6 |
+| Seconds, median | **3.4** | 5.9 |
+| Seconds, the slowest one | 15 | 18 |
+| All of them, in minutes | **6** | 11 |
+| Tokens written / read for each question | 195 / 892 | 114 / 1,899 |
 | Writes / reads, tokens/s | 78 / 1,057 | 57 / 662 |
 | Most memory | 14.6 GB | 17.4 GB |
 

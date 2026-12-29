@@ -109,29 +109,38 @@ The figures come from their own pages and were taken on an M4 Pro with 24 GB. Th
 
 The two sets were asked questions whose answer is known, on December 28 and 29, 2026. The **92 everyday ones** are about a few documents, tables, conversations and what anybody knows. The **53 hard ones** are logic, maths, code that is run, plans, long texts and rules that are learnt there.
 
-**On the M1 Max, 32 GB:**
+**On the M1 Max, 32 GB**, the everyday ones:
 
-| | Everyday, of 92 | Hard, of 53 | Time for an everyday one | For a hard one | Writes |
-|---|---|---|---|---|---|
-| **Corvus** | 86 | 16 | 6 s | 39 s | 136 to 143 tokens/s |
-| **Lupus** | 88 | 20 | **4 s** | **24 s** | 54 to 97 tokens/s |
-| **Draco** | 91 | 50 | 8 s | 126 s | 51 to 52 tokens/s |
-| **Cetus**, at `medium` | **92** | 49 | 22 s | 49 s | 26 to 28 tokens/s |
-| **Cetus**, at `extra` | not measured | **52** | – | 89 s | 29 tokens/s |
+| | Right, of 92 | Time for each | All of them | Tokens for each | Writes | Reads | Most memory |
+|---|---|---|---|---|---|---|---|
+| **Corvus** | 86 | 6.6 s | 13 min | 776 | **143 tokens/s** | **2,019 tokens/s** | **5.1 GB** |
+| **Lupus** | 88 | **3.5 s** | **9 min** | **179** | 54 tokens/s | 1,031 tokens/s | 10.6 GB |
+| **Draco** | 91 | 8.3 s | 16 min | 323 | 51 tokens/s | 612 tokens/s | 24.5 GB |
+| **Cetus**, at `low` | 91 | 15 s | 28 min | 189 | 27 tokens/s | 142 tokens/s | 24.6 GB |
+| **Cetus**, at `medium` | **92** | 22 s | 39 min | 391 | 26 tokens/s | 141 tokens/s | 24.6 GB |
 
-**On the M4 Pro, 24 GB:**
+And the hard ones:
 
-| | Everyday, of 92 | Hard, of 53 | Time for an everyday one | Writes |
-|---|---|---|---|---|
-| **Corvus** | not measured | not measured | – | 152 tokens/s |
-| **Lupus** | 88 | not measured | **4 s** | 78 tokens/s |
-| **Draco**, at `low` | **91** | not measured | 6 s | 57 tokens/s |
-| **Cetus** | not measured | not measured | – | 17 to 41 tokens/s |
+| | Right, of 53 | Time for each | All of them | Tokens for each | Writes | Reads | Most memory |
+|---|---|---|---|---|---|---|---|
+| **Corvus** | 16 | 39 s | 40 min | 3,445 | **136 tokens/s** | **2,155 tokens/s** | **7.9 GB** |
+| **Lupus** | 20 | **24 s** | **26 min** | 2,715 | 97 tokens/s | 1,388 tokens/s | 12.0 GB |
+| **Draco** | 50 | 126 s | 2 h 54 min | 7,749 | 52 tokens/s | 616 tokens/s | 22.3 GB |
+| **Cetus**, at `low` | 46 | 31 s | 47 min | **965** | 29 tokens/s | 144 tokens/s | 23.2 GB |
+| **Cetus**, at `medium` | 49 | 49 s | 1 h 8 min | 2,016 | 28 tokens/s | 142 tokens/s | 23.0 GB |
+| **Cetus**, at `extra` | **52** | 89 s | 1 h 56 min | 3,327 | 29 tokens/s | 142 tokens/s | 22.7 GB |
+
+**On the M4 Pro, 24 GB**, the everyday ones. The hard ones, Corvus and Cetus have not been measured there:
+
+| | Right, of 92 | Time for each | All of them | Tokens for each | Writes | Reads | Most memory |
+|---|---|---|---|---|---|---|---|
+| **Lupus** | 88 | **3.4 s** | **6 min** | 195 | **78 tokens/s** | **1,057 tokens/s** | **14.6 GB** |
+| **Draco**, at `low` | **91** | 5.9 s | 11 min | **114** | 57 tokens/s | 662 tokens/s | 17.4 GB |
 
 - **Lupus is enough for every day**, and it is the fastest one. For what is hard it is not.
 - **Draco and Cetus are right almost as often, and which one is faster depends on the question.** Draco writes twice as fast, but with a hard one it thinks almost four times more than Cetus at `medium`.
-- **One question more or less is chance.** Each one was asked once, and the questions are the project's own: it is not a public benchmark. The time is the median.
-- **On the M4 Pro, the speeds of Corvus and Cetus come from separate tests**, with a few texts and not with these questions.
+- **One question more or less is chance.** Each one was asked once, and the questions are the project's own: it is not a public benchmark. The time for each one is the median. The tokens are the ones that it writes, thinking included.
+- **The memory counts the conversations that Ollama keeps**, and not only the model.
 
 They are asked with [`deno task eval`](docs/development.md#whether-the-answers-are-right), and [the measurements](docs/measurements.md#the-same-questions-for-the-four-of-them) say in what each one fails.
 
