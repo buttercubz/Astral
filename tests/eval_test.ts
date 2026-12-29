@@ -14,6 +14,7 @@ Deno.test("a figure is the same however it is written", () => {
   assertEquals(plain("1.252–1.612 kPa"), "1252–1612 kpa");
   assertEquals(plain("Holgura: 35.0–45.0 mm."), "holgura: 35–45 mm.");
   assertEquals(plain("5.500 euros, 0.050 mm"), "5500 euros, 0.05 mm");
+  assertEquals(plain("1.680 €"), "1680 €");
 });
 
 Deno.test("an answer is right if it says it all, and nothing of another one", () => {
@@ -37,6 +38,7 @@ Deno.test("what is not there has to be said, and a picture shown", () => {
   const say = (text: string) => grade(absent, { text, found: [], cited: [], shown: [] }).right;
   assertEquals(say("No he encontrado ese dato en tus documentos."), true);
   assertEquals(say("Your documents do not include that."), true);
+  assertEquals(say("I don't know: it is not in your vault."), true);
   assertEquals(say("Son 40 Nm, aunque no aparece en el manual."), false);
   assertEquals(say("Se aprieta en cruz."), false);
   const shows = { id: "a", ask: "?", shows: [{ name: "R3", at: [7] }] };

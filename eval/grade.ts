@@ -99,7 +99,10 @@ export interface Grade {
 export const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
     .replace(/[*_`~|]/g, " ")
-    .replace(/(\d)[.,](\d{3})(?!\d)(?=\s*(?:[–-]\s*[\d.,]+\s*)?(?:kpa|km|rpm|ml|euros?|eur)\b)/g, "$1$2")
+    .replace(
+      /(\d)[.,](\d{3})(?!\d)(?=\s*(?:[–-]\s*[\d.,]+\s*)?(?:(?:kpa|km|rpm|ml|euros?|eur)\b|€))/g,
+      "$1$2",
+    )
     .replace(/(\d),(\d)/g, "$1.$2")
     .replace(/\d+\.\d+/g, (figure) => String(Number(figure)))
     .replace(/n\s*[·.⋅-]?\s*m(?![a-z])/g, "nm")
@@ -107,7 +110,7 @@ export const plain = (text: string) =>
 
 /** As it is said that something is not there, in the two languages of the questions. */
 const NOT_THERE =
-  /\bno (?:\S+ ){0,6}?(?:encuentr|encontr|aparec|especific|indic|mencion|dispon|hay|figur|contien|incluy|tien|tengo|vien|consta|detall|exist|cuent|proporcion)|\bsin (?:datos|informacion)|\bunable to (?:\S+ ){0,2}?(?:find|locate|tell|see)|(?:not|n't|no) (?:\S+ ){0,5}?(?:found|find|there|available|includ|mention|specif|information|contain|have|list|state|say|give|provide)/;
+  /\bno (?:\S+ ){0,6}?(?:encuentr|encontr|aparec|especific|indic|mencion|dispon|hay|figur|contien|incluy|tien|tengo|vien|consta|detall|exist|cuent|proporcion)|\bsin (?:datos|informacion)|\bunable to (?:\S+ ){0,2}?(?:find|locate|tell|see)|\bnot in (?:your|the|any)\b|(?:not|n't|no) (?:\S+ ){0,5}?(?:found|find|there|available|includ|mention|specif|information|contain|have|list|state|say|give|provide)/;
 
 /** Bringing up the documents when nobody has asked about them. */
 const BRINGS_UP =
