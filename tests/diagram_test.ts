@@ -55,6 +55,13 @@ Deno.test("a picture of a document is seen, however its number is written", () =
     ]
   ) assertEquals(mendFigures(said), right, said);
   assertEquals(mendFigures("![figure:634409]"), "![](figure:634409)");
+  const twice =
+    "1. Loosen 1.\n![](figure:634409)\n2. Loosen 2.\n![](figure:634409)\n3. Turn 3.\n![](figure:111111)";
+  assertEquals(
+    mendFigures(twice),
+    "1. Loosen 1.\n![](figure:634409)\n2. Loosen 2.\n\n3. Turn 3.\n![](figure:111111)",
+  );
+  assertEquals(mendFigures("![what it shows](figure:634409)"), "![](figure:634409)");
   assertEquals(mendFigures("Loosen the nut. (figure:634409)"), "Loosen the nut. ![](figure:634409)");
   assertEquals(mendFigures("[the cover](figure:634409)"), "[the cover](figure:634409)");
   assertEquals(mendFigures("Look: ![the cov", true), "Look: ");

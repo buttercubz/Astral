@@ -179,6 +179,10 @@ Deno.test("a formula is worked out by itself, however its figures are written, a
     "128,40 + 57,90 + 312,05 + 8,75 + 96,30": "603.4",
     "1.347,50 * 21%": "282.975",
     "21% of 1347.50": "282.975",
+    "1.347,50 * 0.21": "282.975",
+    "1,347.50 * 0,21": "282.975",
+    "1.234 * 1,5": "1851",
+    "0.125 * 1.000,5": "125.0625",
     "(2 + 3) * 4^2 / 2": "40",
     "0.1 + 0.2 =": "0.3",
     "2026-11-02 - 2026-03-14": "233 days",
@@ -213,6 +217,11 @@ Deno.test("with something to work out and no table, there is only the formula", 
   assertMatch(last.messages.at(-1).content, /= 186\.3\n/);
   const tool = first.tools.find((t: { function: { name: string } }) => t.function.name === "calculate");
   assertEquals(Object.keys(tool.function.parameters.properties), ["formula"]);
+  // With its comma, for whoever writes them with one.
+  fake.script = [{ calls: [["calculate", { formula: "1.347,50 * 0.21" }]] }, { content: "282,98" }];
+  const own = says("¿cuánto es el 21 % de 1.347,50 euros?");
+  await (await post({ model: "astral-lupus", messages: own, astral: { ...astral, language: "es" } })).json();
+  assertMatch(fake.chats.at(-1).messages.at(-1).content, /= 282\.975\. The user writes it 282,975/);
   await close();
 });
 

@@ -3,6 +3,7 @@
 import type { Seen } from "../files/coverage.ts";
 import type { StoredFile } from "../files/shelf.ts";
 import type { ToolSpec } from "../ollama/client.ts";
+import type { Elsewhere } from "../vault/borrowed.ts";
 import type { Library } from "../vault/vault.ts";
 
 /** Painting goes in a few steps, and 0 is getting ready. */
@@ -26,6 +27,8 @@ export interface Desk {
   about?: string;
   /** The one they write in, if it is known. */
   language?: string;
+  /** They ask how something is done. */
+  how?: boolean;
   /** Whoever asks can show the pictures of the documents, so they are offered. */
   shows?: boolean;
   /** For what takes long: how far it has got. */
@@ -50,8 +53,12 @@ export interface Outcome {
   found?: { id: string; name: string; place: number }[];
   /** Where in the vault it has looked, if it is not in all of it. */
   library?: string;
+  /** What it brings from documents that are not about what they ask, when there are some that are. */
+  elsewhere?: Elsewhere;
   /** What it has found may have nothing to do with it. */
   far?: boolean;
+  /** The pictures that go with it, in the order of their pages. */
+  pictures?: number[];
   /** The lines that it shows of a document, and the documents where it has looked for something. */
   read?: Seen;
   searched?: string[];

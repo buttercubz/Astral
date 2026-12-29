@@ -175,6 +175,7 @@ export const es: Strings = {
   limited: "Daba vueltas, así que contestó con lo que tenía",
   readPart: "De «{name}» solo leyó el {part} %",
   readPartAndSearched: "De «{name}» leyó el {part} % y buscó palabras en el resto",
+  borrowed: "Ojo: {figures} sale de «{name}», no de {about}. Compruébalo antes de usarlo",
   files: "Archivos",
   images: "Imágenes",
   documents: "Documentos",

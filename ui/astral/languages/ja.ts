@@ -173,6 +173,7 @@ export const ja: Strings = {
   limited: "堂々巡りになったため、手元の情報で答えました",
   readPart: "「{name}」は{part}%だけ読みました",
   readPartAndSearched: "「{name}」は{part}%を読み、残りは語句で検索しました",
+  borrowed: "注意：{figures}は「{name}」の値で、{about}のものではありません。使う前に確認してください",
   files: "ファイル",
   images: "画像",
   documents: "書類",

@@ -176,6 +176,8 @@ export const fr: Strings = {
   limited: "Il tournait en rond, alors il a répondu avec ce qu’il avait",
   readPart: "N’a lu que {part}\u00a0% de «\u00a0{name}\u00a0»",
   readPartAndSearched: "A lu {part}\u00a0% de «\u00a0{name}\u00a0» et cherché des mots dans le reste",
+  borrowed:
+    "Attention\u00a0: {figures} vient de «\u00a0{name}\u00a0», pas de {about}. À vérifier avant de s’en servir",
   files: "Fichiers",
   images: "Images",
   documents: "Documents",

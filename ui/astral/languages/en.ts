@@ -174,6 +174,7 @@ export const en = {
   limited: "It was going round in circles, so it answered with what it had",
   readPart: "It only read {part}% of “{name}”",
   readPartAndSearched: "It read {part}% of “{name}” and looked for words in the rest",
+  borrowed: "Careful: {figures} comes from “{name}”, not from {about}. Check it before using it",
   files: "Files",
   images: "Images",
   documents: "Documents",

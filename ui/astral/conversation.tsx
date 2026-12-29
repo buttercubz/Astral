@@ -539,6 +539,9 @@ const Answered = memo(function Answered({
                 })}
               </Note>
             ))}
+            {extra.borrowed?.map(({ name, about, figures }) => (
+              <Note key={name}>{say("borrowed", { name, about, figures: figures.join(", ") })}</Note>
+            ))}
             {!live && extra.steps?.some((s) =>
               s.why
             ) &&

@@ -1,7 +1,7 @@
 /** Reading, writing and searching the files of a conversation. */
 
 import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
-import { type Figures, REMINDER, tellFigures } from "../figures/figures.ts";
+import { type Figures, listed, REMINDER, tellFigures } from "../figures/figures.ts";
 import { titleOf } from "../artifacts/page.ts";
 import type { Desk, Tool } from "./tool.ts";
 
@@ -89,9 +89,11 @@ export function fileTools(shelf: Shelf, figures: Figures): Tool[] {
           s.line <= at && (sections[i + 1]?.line ?? Infinity) > start + 1
         );
         const shown = pdf && desk.shows
-          ? await tellFigures(
-            figures,
-            read.map((s) => ({ id: found.id, name: found.name, page: Number(s.name) })),
+          ? listed(
+            await tellFigures(
+              figures,
+              read.map((s) => ({ id: found.id, name: found.name, page: Number(s.name) })),
+            ),
           )
           : "";
         const where = page ? `, page ${page}` : line > 1 ? `, line ${line}` : "";

@@ -73,7 +73,14 @@ export function tableTools(shelf: Shelf): Tool[] {
     async run({ file, column, where, by, rows, sheet, formula }, desk) {
       // They fill in both, and then the formula says "average" or repeats the column: it is the table that they ask about.
       const alone = !!formula && /\d/.test(formula) && !column && !where && !by;
-      if (alone) return { text: `${formula} = ${workOut(formula)}`, vouched: true, target: formula };
+      if (alone) {
+        const result = workOut(formula), own = asWritten(result, desk.language);
+        return {
+          text: `${formula} = ${result}${own === result ? "" : `. The user writes it ${own}`}`,
+          vouched: true,
+          target: formula,
+        };
+      }
       // "average(amount) where customer = Delta": all of it in one place.
       if (!column && formula) {
         const [own, which] = `${formula}`.split(/\s+where\s+/i);
@@ -162,4 +169,12 @@ export function outlineOf(name: string, document: Document): string | undefined 
   );
   return `${told.join("\n\n")}
 [A note from Astral, not from the user: they have attached the whole of ${name}, and here are only its first rows. For any sum, average or count, for the greatest or the least, and to find rows, use calculate: it goes over all of them. Do not work it out from what you see here]`;
+}
+
+/** With the comma where it goes: 282.975 was told to a Spaniard as 282,975 thousand. */
+function asWritten(result: string, language?: string): string {
+  const n = Number(result);
+  return !language || !Number.isFinite(n)
+    ? result
+    : n.toLocaleString(language, { maximumFractionDigits: 10, useGrouping: false });
 }

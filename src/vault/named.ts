@@ -13,6 +13,18 @@ export const EMPTY = new Set(
 /** Without its ending, so that the plural is the same as the singular. */
 export const stem = (word: string) => word.length > 5 && !/\d/.test(word) ? word.slice(0, -2) : word;
 
+/**
+ * What a document is about, and not what it is: of "Monster 937 (2021) - tightening torques.pdf", the Monster 937 of 2021.
+ * With all of its words, "the tightening torque of the R3" was about the Monster too.
+ */
+export const identity = (name: string): string => {
+  const [lead, ...rest] = name.replace(/\.[^.]+$/, "").split(/(?<=\S)(?= - | \()/);
+  return [lead, ...rest.join(" ").match(/[\p{L}\p{N}]*\d[\p{L}\p{N}]*(?:\s*[-–]\s*\d+)?/gu) ?? []].join(" ");
+};
+
+/** It is about one in particular, like a model. Not a general guide, though it may have a number to put it in order. */
+export const isOfOne = (name: string): boolean => /\d/.test(identity(name).replace(/^\s*\d+[\s._-]+/, ""));
+
 const CALLS = /^(?:bibliotecas?|bovedas?|librar(?:y|ies)|vaults?)$/,
   SEVERAL = /^(?:bibliotecas|bovedas|libraries|vaults)$/;
 /** What goes before the name and says nothing without it. */

@@ -608,17 +608,38 @@ test("whoever looks in the vault is told which pictures there are, if they can b
   const result = fake.chats.at(-1).messages.findLast((m: Any) => m.role === "tool").content;
   assertStringIncludes(
     result,
-    `[Pictures that those pages have]\n- figure:${photo.id}, in Manual of the 390.pdf, page 1`,
+    `[Pictures of this page]\n- ![](figure:${photo.id}), in Manual of the 390.pdf, page 1`,
   );
   assertMatch(result, /\[A note from Astral\] If one of those pictures/);
   assertMatch(fake.chats.at(-1).messages[0].content, /!\[what it shows\]\(figure:123456\)/);
+
+  // Asked for them, they are shown even if the model forgets them again.
+  const again = async (content: string) => {
+    fake.script = [{ content }, { content }];
+    const r = await post({
+      model: "astral-draco",
+      messages: [
+        { role: "user", content: "how do I reset the service light of the 390?" },
+        { role: "assistant", content: "Hold it." },
+        { role: "user", content: "why don't you add the pictures?" },
+      ],
+      astral: { tools: "all", vault: true, artifacts: [] },
+    });
+    return (await r.json()).choices[0].message.content;
+  };
+  assertStringIncludes(await again("I cannot show them."), `![](figure:${photo.id})`);
+  const own = `Hold it.\n![](figure:${photo.id})`;
+  assertEquals(await again(own), own);
 
   fake.script = [{ calls: [["open_vault", { document: "Manual of the 390", from: 2 }]] }, {
     content: "There.",
   }];
   await ask("open it");
   const opened = fake.chats.at(-1).messages.findLast((m: Any) => m.role === "tool").content;
-  assertMatch(opened, /- figure:\d{6}, in Manual of the 390\.pdf, page 2, under the title "7\.2/);
+  assertMatch(
+    opened,
+    /- !\[\]\(figure:\d{6}\), in Manual of the 390\.pdf, page 2, under the title "7\.2/,
+  );
 
   // For an app that cannot show them, the results are the same as always.
   fake.script = [search, { content: "Hold it." }];

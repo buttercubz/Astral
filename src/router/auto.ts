@@ -25,6 +25,14 @@ export const SORTER_TOKENS = 3_000;
  * By difficulty. For 1 the design leaves it between Corvus thinking and Lupus without thinking; it is Lupus because
  * those are mostly texts to rewrite, where Corvus gets 6 out of 10 in Spanish.
  */
+/**
+ * It may not be as it was when the models learnt it. They are told to search for these, and without thinking Draco said three
+ * times that the Riemann hypothesis was unsolved, a month after its proof. What is said beside the question is heeded.
+ */
+const CHANGES =
+  /(?<!\p{L})(?:hip[oó]tesis\s+de|conjeturas?|sin\s+resolver|problemas?\s+(?:abiertos?|del\s+milenio)|\p{L}+\s+(?:hypothesis|conjecture)|unsolved|open\s+problems?|millennium\s+prize|hypoth[eè]se\s+de|conjecture\s+de|vermutung|hip[oó]tese\s+de|conjectura|гипотез\p{L}*|[uú]ltim[oa]s?\s+(?:versi[oó]n(?:es)?|modelos?|noticias?|novedades)|latest|newest|m[aá]s\s+reciente|most\s+recent|derni[eè]re?s?\s+(?:version|nouvelles?|mod[eè]le)|neueste[nrs]?|mais\s+recentes?|последн\p{L}+\s+(?:верси|новост|модел)\p{L}*|noticias|news|nouvelles|nachrichten|not[ií]cias|новости|(?:cu[aá]nto\s+(?:cuesta|vale|cuestan|valen)|precio\s+(?:de|del|actual))|how\s+much\s+(?:is|does|do)|price\s+of|combien\s+co[uû]te|prix\s+d[eu]|was\s+kostet|preis\s+(?:von|f[uü]r)|quanto\s+custa|pre[cç]o\s+d[eoa]|сколько\s+стоит|(?:qui[eé]n|who|qui|wer|quem|кто)\s+(?:es|is|est|ist|[eé]|сейчас)\s+(?:(?:el|la|the|le|der|die|o|a)\s+)?(?:actual|current|now|president\p{L}*|prime\s+minister|primer\s+ministro|ceo|pap[ae]|pope|re[yi]|king|alcalde(?:sa)?|mayor|campe[oó]n|champion)|r[eé]cords?\s+(?:de|del|mundial|actual|for|of|mond)|world\s+record)(?!\p{L})|最新|猜想|价格|價格|多少钱|新闻|ニュース|値段|予想/iu;
+export const mayHaveChanged = (question: string): boolean => question.length < 600 && CHANGES.test(question);
+
 export const LEVELS: { name: string; effort: Effort }[] = [
   { name: "astral-corvus", effort: "low" },
   { name: "astral-lupus", effort: "low" },

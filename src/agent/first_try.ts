@@ -16,6 +16,9 @@ export const IF_IT_IS_HERE =
  */
 export const IF_IT_IS_THEIRS =
   `[A note from Astral, not from the user] That is only the nearest that there is among the documents of the user, and it may have nothing to do with what they ask. If they ask about the world, such as a fact, a meaning, a translation, a text or an idea, write only ${MISSING}. If they ask about something that is theirs or that happens to them, or about what those documents are about, and what has been found answers it, answer them now with that, saying from which document and page each fact comes. In any other case, write only ${MISSING}.`;
+/** And then, without them in front. Told nothing, it said half of the times that it was not in the documents. */
+export const IF_IT_IS_NOT =
+  `[A note from Astral, not from the user] Their documents say nothing about it. If anybody could know it, such as a fact, a meaning, a custom or some advice, answer it now from your own knowledge, and do not mention their documents. Only if it is about something of theirs, say that it is not there.`;
 /** With this many letters it is an answer, and a long one is seen while it is written. */
 const HELD = 1_500;
 
@@ -68,3 +71,34 @@ export class FirstTry {
     return rest;
   }
 }
+
+/**
+ * The same mark, in what comes after. Cetus had thought of it in its first answer, and after looking four times it wrote
+ * only that to whoever was waiting for the technician.
+ */
+export class Unmarked {
+  #waiting = "";
+  #started = false;
+  /** It has said nothing else. */
+  only = false;
+
+  feed(text: string): string {
+    this.#waiting += text;
+    if (!this.#started && ONLY.test(this.#waiting)) return "";
+    this.#started = true;
+    const ready = this.#waiting;
+    this.#waiting = "";
+    return ready.replaceAll(MARK, "—");
+  }
+
+  end(): string {
+    const rest = this.#waiting;
+    this.#waiting = "";
+    this.only = !!rest.trim() && rest.search(MARK) >= 0;
+    return this.only ? "" : rest;
+  }
+}
+/** The mark, or its beginning. */
+const ONLY = /^[\s*`"]*(?:N(?:O(?:T?(?:[_ ](?:H(?:E(?:R(?:E[\s*`".]*)?)?)?)?)?)?)?)?$/;
+export const IF_IT_WAS_NOWHERE =
+  `[A note from Astral, not from the user] The user is not going to see that mark. Tell them now, in their language and in one or two sentences, that it is not in their documents and what you have looked for.`;

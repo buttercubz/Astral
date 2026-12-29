@@ -6,7 +6,14 @@
 
 import type { Think } from "../../config/family.ts";
 import type { Astral } from "../engine/astral.ts";
-import { FirstTry, IF_IT_IS_HERE, IF_IT_IS_THEIRS } from "./first_try.ts";
+import {
+  FirstTry,
+  IF_IT_IS_HERE,
+  IF_IT_IS_NOT,
+  IF_IT_IS_THEIRS,
+  IF_IT_WAS_NOWHERE,
+  Unmarked,
+} from "./first_try.ts";
 import { following } from "../engine/following.ts";
 import type { Notice } from "../engine/run.ts";
 import { tokensIn } from "../compact/conversation.ts";
@@ -14,12 +21,16 @@ import { addUsage, type Usage, usageOf } from "../engine/usage.ts";
 import type { Attached } from "../engine/attached.ts";
 import { Coverage, type Part } from "../files/coverage.ts";
 import { grounded } from "../files/numbers.ts";
+import { type Borrowed, borrowed, type Elsewhere } from "../vault/borrowed.ts";
 import { type OllamaChat, OllamaError, type OllamaMessage, type ToolCall } from "../ollama/client.ts";
 import { addressesIn } from "../tools/web.ts";
+import { referenceOf } from "../figures/figures.ts";
 import { check, type Desk, type Outcome, type Tool, Unavailable } from "../tools/tool.ts";
 
 const MOST_STEPS = 15;
 const MOST_MS = 10 * 60_000;
+/** The pictures that are put after an answer that has left them out. */
+const MOST_SHOWN = 4;
 const MOST_REPEATED = 3;
 const MOST_MISUSED = 2;
 
@@ -57,6 +68,8 @@ export type TurnPiece =
     steps: Step[];
     limit?: Limit;
     read?: Part[];
+    /** Figures that it gives, and that are in the documents of another thing. */
+    borrowed?: Borrowed[];
     calls: ToolCall[];
   };
 
@@ -82,6 +95,8 @@ export interface Turn {
   about?: string;
   /** An address that is the whole question: it is read before answering. */
   address?: string;
+  /** They ask for the pictures of what has been explained: they are shown even if the model forgets them. */
+  drawings?: boolean;
   /** Documents of which only a part is in the conversation. The ones of this question have to be opened before answering. */
   documents: Attached[];
   /** Its figures cannot come from adding up in the head: of a table, or of a formula. */
@@ -109,6 +124,7 @@ export async function* takeTurn(
     question,
     about = question,
     address,
+    drawings,
     documents,
     counted,
     limit,
@@ -137,14 +153,29 @@ export async function* takeTurn(
   let concluding = false;
   /** Astral has looked in the vault just in case, and it does not seem to be about that. */
   let unsure = false;
+  /** It was not, and those documents are not in front any more. */
+  let dropped = false;
+  let answered = false;
   const coverage = new Coverage();
+  const elsewhere: Elsewhere[] = [], heard: string[] = [], pictures: number[] = [];
+  /** They are told to whoever reads it, because the model may have given them as if they were of what was asked. */
+  const lent = (last: string): Borrowed[] => {
+    if (!elsewhere.length) return [];
+    const all: Elsewhere = {
+      about: elsewhere[0].about,
+      others: elsewhere.flatMap((e) => e.others),
+      own: elsewhere.flatMap((e) => e.own),
+    };
+    const text = [...said.filter((m) => m.role === "assistant").map((m) => m.content), last].join("\n");
+    return borrowed(text, all, [...chat.messages.map((m) => m.content), ...heard]);
+  };
   for (const { seen, asked } of documents) seen.forEach((s) => coverage.see(s, asked));
   /** What has to be done before answering. Asking for it is not enough: they answer as if they had done it. */
   const owes: Owed[] = search === true
     ? [{
       done: ({ name }) => name === "web_search",
       insist: "You have not searched yet. Use web_search now, before answering.",
-      call: { name: "web_search", arguments: { query: question.trim().slice(0, 300) } },
+      call: { name: "web_search", arguments: { query: about.trim().slice(0, 300) } },
     }]
     : [];
   // Astral looks in the vault before asking the model, and for what they have asked as they have written it. The model took a
@@ -189,10 +220,13 @@ export async function* takeTurn(
     if (brake) owes.length = 0; // there are no more tools to do it with
     // With what has been found in front, most of the answers need no thinking. If something is missing, it is done as always.
     const quickly = (quick !== undefined || unsure) && !!looks && pass === 1 && !owes.length;
-    const last: OllamaMessage[] = brake
-      ? [{ role: "user", content: ENOUGH }]
-      : quickly
-      ? [{ role: "user", content: unsure ? IF_IT_IS_THEIRS : IF_IT_IS_HERE }]
+    const last: OllamaMessage[] = brake ? [{ role: "user", content: ENOUGH }] : quickly
+      ? [{
+        role: "user",
+        content: unsure ? IF_IT_IS_THEIRS : IF_IT_IS_HERE,
+      }]
+      : dropped && pass === 2
+      ? [{ role: "user", content: IF_IT_IS_NOT }]
       : [];
     const messages = lighten(
       [...chat.messages, ...said, ...last],
@@ -205,6 +239,8 @@ export async function* takeTurn(
     displaced = false;
     let reason = "";
     const attempt = quickly ? new FirstTry(steps.flatMap((s) => s.found ?? [])) : undefined;
+    const after = looks && !attempt && !owes.length ? new Unmarked() : undefined;
+    let shown = false;
     const began = Date.now();
     let pondered = 0, enough = false;
     if (!pass && looks) calls.push({ id: newId(), function: looks });
@@ -231,14 +267,19 @@ export async function* takeTurn(
           }
           if (content) {
             // What it says, or thinks, before and after a tool are different paragraphs.
-            if (!owes.length && spoke && !answer.content) yield { type: "content", text: "\n\n" };
+            const ready = after?.feed(content);
+            if (!owes.length && spoke && !shown && ready !== "") {
+              shown = true;
+              yield { type: "content", text: "\n\n" };
+            }
             answer.content += content;
             if (attempt) {
               const ready = attempt.feed(content);
               if (attempt.missing) break;
               if (ready) yield { type: "content", text: ready };
-            } else if (!owes.length) yield { type: "content", text: content };
-            else if (!owes[0].unless && answer.content.length > ANSWERING) break; // it is not going to do it: there is no need to wait
+            } else if (!owes.length) {
+              if (ready !== "") yield { type: "content", text: ready ?? content };
+            } else if (!owes[0].unless && answer.content.length > ANSWERING) break; // it is not going to do it: there is no need to wait
           }
           for (const call of tool_calls ?? []) {
             const given = call.function.arguments;
@@ -290,11 +331,23 @@ export async function* takeTurn(
       if (!calls.length && (attempt.missing || attempt.gaveUp || !answer.content.trim())) {
         // With documents in front, some only see the documents: the boiling point of water was not in the manuals of the
         // motorcycles. If they were of no use, it is as if nobody had looked.
-        if (unsure) said.length = 0;
+        if (unsure) {
+          said.length = 0;
+          dropped = true;
+        }
         continue;
       }
       const rest = attempt.end();
       if (rest) yield { type: "content", text: rest };
+    }
+    if (after) {
+      const rest = after.end();
+      if (rest) yield { type: "content", text: rest };
+      if (after.only && !calls.length && !answered) {
+        answered = true;
+        said.push({ role: "user", content: IF_IT_WAS_NOWHERE });
+        continue;
+      }
     }
     // It may not have been needed, and that is only known when it has answered.
     let held = false;
@@ -319,12 +372,18 @@ export async function* takeTurn(
     spoke ||= !!answer.content;
     thought ||= !!answer.thinking;
     if (!calls.length || brake) {
+      const all = [...said.filter((m) => m.role === "assistant").map((m) => m.content), answer.content];
+      if (drawings && pictures.length && !all.some((text) => /figure:\d{6}/.test(text))) {
+        const shown = [...new Set(pictures)].slice(0, MOST_SHOWN).map((id) => `![](${referenceOf({ id })})`);
+        yield { type: "content", text: `\n\n${shown.join("\n\n")}` };
+      }
       yield {
         type: "turn",
         reason: reason === "length" ? "length" : "stop",
         steps,
         limit: brake,
         read: coverage.parts,
+        borrowed: lent(answer.content),
         calls: [],
       };
       return;
@@ -351,6 +410,9 @@ export async function* takeTurn(
         }, signal)
       );
       if (ok && outcome.vouched) learn(outcome.text);
+      if (outcome.elsewhere) elsewhere.push(outcome.elsewhere);
+      else heard.push(outcome.text);
+      pictures.push(...outcome.pictures ?? []);
       const step: Step = {
         id: call.id,
         name,

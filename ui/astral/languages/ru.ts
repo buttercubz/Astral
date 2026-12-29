@@ -174,6 +174,7 @@ export const ru: Strings = {
   limited: "Astral ходил по кругу, поэтому ответил на основе уже найденного",
   readPart: "Прочитано только {part}\u00a0% файла «{name}»",
   readPartAndSearched: "Прочитано {part}\u00a0% файла «{name}», в остальном — только поиск по словам",
+  borrowed: "Внимание: {figures} взято из «{name}», а не для {about}. Проверьте, прежде чем использовать",
   files: "Файлы",
   images: "Изображения",
   documents: "Документы",

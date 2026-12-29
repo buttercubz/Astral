@@ -169,6 +169,7 @@ export const zh: Strings = {
   limited: "一直在原地打转，于是用已有的信息作答",
   readPart: "“{name}”只读了 {part}%",
   readPartAndSearched: "“{name}”读了 {part}%，其余部分按关键词查找",
+  borrowed: "注意：{figures} 来自“{name}”，不是 {about} 的数据。使用前请核对",
   files: "文件",
   images: "图片",
   documents: "文档",

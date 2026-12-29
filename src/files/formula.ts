@@ -11,8 +11,10 @@ const SAME: Record<string, string> = { "×": "*", "·": "*", "÷": "/", "−": "
 function piecesOf(text: string, columns: Column[]): Piece[] {
   const names = [...columns].sort((a, b) => b.name.length - a.name.length);
   const pieces: Piece[] = [];
-  // "1.347,50" and "1,347.50" are the same, depending on who writes it.
-  const comma = usesComma(text.match(/\d[\d.,]*\d/g) ?? [], false);
+  // "1.347,50" and "1,347.50" are the same, depending on who writes it. The user writes one way and the model may write the
+  // other, so each figure is read by itself, and only "1.234" as the rest: in "1.347,50 * 0.21", the .21 was 21.
+  const usual = usesComma(text.match(/\d[\d.,]*\d/g) ?? [], false);
+  const comma = (piece: string) => /^0[.,]\d+$/.test(piece) ? piece[1] === "," : usesComma([piece], usual);
   let rest = text.trim().replace(/\bof\b|\bde\b/gi, "*").replace(/[€$£]/g, "");
   while (rest) {
     const column = names.find((c) => plain(rest).startsWith(plain(c.name)));
@@ -25,7 +27,7 @@ function piecesOf(text: string, columns: Column[]): Piece[] {
         `'${text}' cannot be worked out: write only figures, + - * / and parentheses${there}`,
       );
     }
-    pieces.push(column ?? (/\d/.test(piece) ? figureIn(piece, comma)!.value : SAME[piece] ?? piece));
+    pieces.push(column ?? (/\d/.test(piece) ? figureIn(piece, comma(piece))!.value : SAME[piece] ?? piece));
     rest = rest.slice(piece.length).trim();
   }
   return pieces;

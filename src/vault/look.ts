@@ -1,6 +1,6 @@
 /** Looking in the vault for an answer or a research: each thing by itself, and in the documents that are about it. */
 
-import { EMPTY, plain } from "./named.ts";
+import { EMPTY, identity, isOfOne, plain } from "./named.ts";
 import type { Found, Item, Library, Vault } from "./vault.ts";
 
 /** How much something has to do with what is looked for to be read. The same as in `vault.ts`. */
@@ -51,8 +51,9 @@ export async function lookIn(
   // Inside of the sheet of a motorcycle its name says nothing, and it took the place of what is looked for.
   const known = new Set(about.flatMap((i) => says(i.name)));
   // One thing after another, because it remembers what the last one means.
+  const within = Math.max(OF_EACH + 1, Math.floor(most / (about.length * things.length || 1)));
   for (const thing of about.length ? things : []) {
-    for (const item of about) inside.push(await vault.search(without(thing, known), OF_EACH + 1, item));
+    for (const item of about) inside.push(await vault.search(without(thing, known), within, item));
   }
 
   const found = new Map<string, Found>();
@@ -61,7 +62,7 @@ export async function lookIn(
   };
   /** The best of each list, then the second of each one, so that no thing is left without its own. */
   const take = (lists: Found[][]) => {
-    for (let rank = 0; rank < 2 * OF_EACH; rank++) {
+    for (let rank = 0; rank < most; rank++) {
       for (const f of lists.flatMap((own) => own[rank] ?? [])) {
         keep(f);
         // A table does not fit in one piece, and what they ask may be in the next one.
@@ -73,13 +74,16 @@ export async function lookIn(
     }
   };
   const goesOn = new Set<string>();
-  take([...inside, ...all.map((own) => own.filter((f) => !another(f.name)))]);
-  take(all.map((own) => own.filter((f) => another(f.name))));
+  // With documents about it, the ones of another thing come last: the torques of one motorcycle, which say the very words
+  // of the question, took the places of the pages of the one they asked about.
+  const last = (name: string) => another(name) || own.length > 0 && !named(name) && isOfOne(name);
+  take([...inside, ...all.map((own) => own.filter((f) => !last(f.name)))]);
+  take(all.map((own) => own.filter((f) => last(f.name))));
   return [...found.values()];
 }
 
 /** Without the names, nor what they leave loose: "the valve clearance of the" is nearer to another clearance. */
-const without = (thing: string, words: Set<string>) => {
+export const without = (thing: string, words: Set<string>) => {
   const left = thing.replace(/[\p{L}\p{M}\p{N}]+/gu, (w) => words.has(plain(w)) ? "" : w)
     .replace(/^[\s:,.-]+/, "").trim().split(/\s+/);
   const empty = (word?: string) => !!word && EMPTY.has(plain(word));
@@ -104,7 +108,7 @@ export function tell(things: string[], names: string[]) {
   const [first, ...rest] = things.map(wordsOf);
   const shared = [...first ?? []].filter((w) => !EMPTY.has(w) && rest.every((r) => r.has(w)));
   const said = new Map(names.map((name) => {
-    const own = nameOf(name);
+    const own = nameOf(identity(name));
     return [name, new Set(shared.filter((w) => own.has(w)))];
   }));
   // One word in common, like the year, may be chance. Not "R3", or "NS200".

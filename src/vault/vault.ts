@@ -52,10 +52,14 @@ export interface Found {
   id: string;
   name: string;
   place: number;
+  /** Which piece it is: they are numbered in the order of the document. */
+  at: number;
   text: string;
   /** From 0 to 1, how much it has to do. 0 if it was found by its words. */
   near: number;
 }
+
+type Numbered = Piece & { at: number };
 
 const SOUNDS = /\.(mp3|m4a|m4b|aac|wav|ogg|oga|opus|flac|aiff?|caf|webm|mp4|mov)$/i;
 const PICTURES = /\.(png|jpe?g|webp|heic|heif|gif|avif|bmp|tiff?)$/i;
@@ -492,7 +496,7 @@ export class Vault {
       chosen.set(id, how);
     }
     const about = this.db.prepare(
-      "select v.id, v.name, p.place, p.title, p.text from vault_pieces p join vault v on v.id = p.item where p.id = ?",
+      "select v.id, v.name, p.place, p.title, p.text, p.id as at from vault_pieces p join vault v on v.id = p.item where p.id = ?",
     );
     return [...chosen].flatMap(([id, near]) => {
       const piece = about.get(id) as { title: string } & Omit<Found, "near"> | undefined;
@@ -518,21 +522,22 @@ export class Vault {
   /** What is beside it in the same page or under the same title, up to so many letters: first what comes after. */
   besides({ id, name, place, text, near }: Found, most = BESIDE): Found[] {
     const all = this.db.prepare(
-      "select place, title, text from vault_pieces where item = ? and source = 'text' order by id",
-    ).all(id) as unknown as Piece[];
+      "select place, title, text, id as at from vault_pieces where item = ? and source = 'text' order by id",
+    ).all(id) as unknown as Numbered[];
     const at = all.findIndex((p) => p.place === place && text.endsWith(p.text));
     if (at < 0) return [];
-    const same = (p?: Piece) =>
+    const same = (p?: Numbered) =>
       !!p && (kindOf(name) === "pdf" ? p.place === place : p.title === all[at].title);
-    const next: Piece[] = [], before: Piece[] = [];
+    const next: Numbered[] = [], before: Numbered[] = [];
     let size = 0;
-    const fits = (p: Piece) => (size += p.text.length) <= most;
+    const fits = (p: Numbered) => (size += p.text.length) <= most;
     for (let i = at + 1; same(all[i]) && fits(all[i]); i++) next.push(all[i]);
     for (let i = at - 1; same(all[i]) && fits(all[i]); i--) before.unshift(all[i]);
     return [...next, ...before].map((p) => ({
       id,
       name,
       place: p.place,
+      at: p.at,
       text: p.title ? `${p.title}\n${p.text}` : p.text,
       near,
     }));

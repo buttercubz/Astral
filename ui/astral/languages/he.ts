@@ -170,6 +170,7 @@ export const he: Strings = {
   limited: "הוא הסתובב במעגל, ולכן ענה עם מה שהיה לו",
   readPart: "הוא קרא רק {part}% מתוך ”{name}”",
   readPartAndSearched: "הוא קרא {part}% מתוך ”{name}” וחיפש מילים בשאר",
+  borrowed: "שימו לב: {figures} לקוח מתוך ”{name}”, ולא מ־{about}. כדאי לבדוק לפני שמשתמשים בו",
   files: "קבצים",
   images: "תמונות",
   documents: "מסמכים",

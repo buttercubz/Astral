@@ -879,8 +879,8 @@ class Desk {
         update({}, message.content + piece.text);
         spoken?.onText(message.content);
       } else {
-        const { reason: end, tokens, speed, compacted, limit, read, plan } = piece;
-        update({ end, tokens, speed, compacted, limit, read, plan });
+        const { reason: end, tokens, speed, compacted, limit, read, borrowed, plan } = piece;
+        update({ end, tokens, speed, compacted, limit, read, borrowed, plan });
       }
     };
     let failures = 0;

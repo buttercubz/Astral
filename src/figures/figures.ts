@@ -183,18 +183,28 @@ export const GUIDE =
 
 /** After each result that brings some. Without it, with so much to read in between, it was forgotten half of the times. */
 export const REMINDER =
-  "If one of those pictures shows what you are going to explain, put it right after that step, alone on its line: ![what it shows](figure:NUMBER)";
+  "If one of those pictures shows what you are going to explain, put it right after that step, alone on its line: ![](figure:NUMBER)";
 
 /** The most for one result, and of each page. The rest would only be to choose from. */
 const MOST = 14, OF_EACH = 5;
 /** An answer does not wait longer for them. What is left goes on being looked at. */
 const PATIENCE_MS = 3_000;
 
+export interface Told {
+  id: string;
+  page: number;
+  figure: number;
+  line: string;
+}
+/** All of them together, after what those pages say. */
+export const listed = (told: Told[]): string =>
+  told.length ? `\n\n[Pictures that those pages have]\n${told.map((t) => t.line).join("\n")}` : "";
+
 /** As it is told to a model: the number of each one, and what is known about it. The pages, in order of interest. */
 export async function tellFigures(
   figures: Figures,
   places: { id: string; name: string; page: number }[],
-): Promise<string> {
+): Promise<Told[]> {
   const pages = [...new Map(places.map((p) => [`${p.id} ${p.page}`, p])).values()];
   // Each document is opened only once, if nobody has looked at it yet.
   const ids = [...new Set(pages.map((p) => p.id))];
@@ -203,15 +213,20 @@ export async function tellFigures(
       figures.of(id, pages.filter((p) => p.id === id).map((p) => p.page), PATIENCE_MS).catch(() => [])
     ),
   );
-  const lines: string[] = [];
+  const lines: Told[] = [];
   for (const { id, name, page } of pages) {
     const own = found[ids.indexOf(id)].filter((f) => f.page === page).slice(0, OF_EACH);
     for (const one of own.slice(0, MOST - lines.length)) {
       const where = figures.find(id)?.kind === "image" ? name : `${name}, page ${page}`;
       const under = one.title &&
         `, ${isStep(one.title) ? "right under the step" : "under the title"} "${one.title}"`;
-      lines.push(`- ${referenceOf(one)}, in ${where}${under}${one.label ? `. ${one.label}` : ""}`);
+      lines.push({
+        id,
+        page,
+        figure: one.id,
+        line: `- ![](${referenceOf(one)}), in ${where}${under}${one.label ? `. ${one.label}` : ""}`,
+      });
     }
   }
-  return lines.length ? `\n\n[Pictures that those pages have]\n${lines.join("\n")}` : "";
+  return lines;
 }

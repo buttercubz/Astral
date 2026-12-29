@@ -23,6 +23,7 @@ import {
   isPolite,
   LEVELS,
   mayBeToMake,
+  mayHaveChanged,
   sort,
   SORTER_TOKENS,
 } from "../router/auto.ts";
@@ -30,7 +31,7 @@ import { type Desk, specOf, type Tool, type Unavailable } from "../tools/tool.ts
 import { guide, PAINTING, READING, TOOL_NAMES, VAULT, WEB } from "../tools/toolbox.ts";
 import { GUIDE as FIGURES, SHOWS } from "../figures/figures.ts";
 import type { Make } from "../painter/studio.ts";
-import { asksIn, inContext } from "../vault/asks.ts";
+import { asksForAll, asksForDrawings, asksHow, asksIn, inContext, isBare } from "../vault/asks.ts";
 import { SURE } from "../vault/vault.ts";
 import { time } from "../device/device.ts";
 import { mayHaveTables } from "../files/tables.ts";
@@ -96,12 +97,21 @@ export interface Route {
   address?: string;
   /** Who goes on if this one runs out of room before saying anything. */
   relay?: () => Promise<Route>;
-  desk: Pick<Desk, "space" | "files" | "language" | "libraries" | "asks" | "about" | "shows">;
+  desk: Pick<Desk, "space" | "files" | "language" | "libraries" | "asks" | "about" | "how" | "shows">;
   /** What is to be kept is written apart, and which ones there are already, to tell the model. */
   artifacts: boolean;
   written?: string;
   /** They have asked for something to be kept. */
   keeps?: boolean;
+  /** It looks in the vault, and they ask how something is done, or for the drawings of what has been explained. */
+  how?: boolean;
+  drawings?: boolean;
+  /** By itself the question does not say it: "and a guide for the other one?". */
+  means?: boolean;
+  /** They want all that there is of something, and not some of it. */
+  all?: boolean;
+  /** What it knows about this may be old: it is looked for first, or it is said that it could not be. */
+  changes?: "search" | "stale";
   /** The part of an artifact that is all that has to be changed. */
   part?: Pointed;
   compact: boolean;
@@ -157,6 +167,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const those = (names: string[] = []) => names.flatMap((name) => vault.library(name) ?? []);
   const alone = says?.rest ?? question;
   const about = vault.empty ? alone : inContext(alone, users.slice(0, -1), vault.list().map((i) => i.name));
+  // "Do it" by itself is as near to a page as to any other: what counts is what they want done.
+  const wants = isBare(alone) ? isBare(about) ? "" : about : alone;
   const asksVault = (!!given || !!says) && !chosen;
   let libraries = [...those(Array.isArray(given) ? given : []), ...says?.libraries ?? []];
   if (!asksVault) {
@@ -167,7 +179,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       : users.slice(0, -1).map((said) => vault.mentioned(said)?.libraries ?? []).findLast((l) => l.length) ??
         [];
     if (
-      libraries.length && !(await vault.near(alone, libraries)).length && (await vault.near(alone)).length
+      libraries.length && !(await vault.near(wants, libraries)).length && (await vault.near(wants)).length
     ) {
       libraries = [];
     }
@@ -193,7 +205,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
     (asksVault ||
       !searches && !isPolite(question) &&
-        !!(await vault.near(alone, libraries, brings ? SURE : undefined)).length);
+        !!(await vault.near(wants, libraries, brings ? SURE : undefined)).length);
   if (part && !inVault) VAULT.forEach((n) => names.delete(n));
   // Whoever cannot paint used to say that nobody could. If it may be that, whoever sorts tells, and it is passed on.
   const { tools: few } = family.models[asked] ?? {};
@@ -309,6 +321,16 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     ? true
     : await web.offline();
 
+  const old = !inVault && !model.tools && !attached.length && !make && !part &&
+    mayHaveChanged(isBare(alone) ? about : alone);
+  const changes = !old
+    ? undefined
+    : picked.some((t) => t.name === "web_search")
+    ? "search"
+    : names.has("web_search") && await web.offline()
+    ? "stale"
+    : undefined;
+
   const think = thinkAt(model, effort), least = leastOf(model);
   const small = !!model.tools;
   const keeps = artifacts && !make && !part && asksForArtifact(question);
@@ -323,6 +345,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       small,
     })
     : undefined;
+  const inside = inVault && picked.some((t) => t.name === "search_vault");
   const speaks = request.astral?.language;
   const writes = request.astral ? speaking(users, speaks) : undefined;
   const { name: next, effort: usually } = LEVELS[2];
@@ -351,9 +374,10 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     make,
     spoken: !!spoken,
     search,
-    vault: inVault && picked.some((t) => t.name === "search_vault"),
-    // What is hard, or is going to be kept, is thought over.
-    quick: wanted || inName || own.effort || small || part || keeps || (auto?.level ?? 0) > 2 ||
+    vault: inside,
+    // What is hard, or is going to be kept or followed step by step, is thought over.
+    quick: inside && asksHow(about) || wanted || inName || own.effort || small || part || keeps ||
+        (auto?.level ?? 0) > 2 ||
         least === think
       ? undefined
       : least,
@@ -397,10 +421,24 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       "\n\n",
     ),
     own,
-    desk: { space, files, language: writes, libraries, asks: asksIn(about), about, shows: artifacts },
+    desk: {
+      space,
+      files,
+      language: writes,
+      libraries,
+      asks: asksIn(about),
+      about,
+      how: asksHow(about),
+      shows: artifacts,
+    },
     artifacts: artifacts && !make,
     written,
     keeps,
+    how: inside && !small && !spoken && asksHow(about),
+    means: inside && !!about && about !== alone && !asksForDrawings(alone),
+    all: inside && !small && !spoken && asksForAll(alone),
+    drawings: inside && artifacts && asksForDrawings(alone),
+    changes,
     part,
     compact,
     request,
@@ -475,12 +513,16 @@ async function abilities({ studio, voice, web }: Astral): Promise<string[]> {
 /** At the end and not in the instructions, or a long conversation would have to be read again. */
 function noted(
   messages: OllamaMessage[],
-  { search, video, language, written, keeps, question }: Route,
+  { search, video, language, written, keeps, how, all, drawings, means, changes, question, about }: Route,
 ): OllamaMessage[] {
   const notes = [
     written,
     keeps && "[This is something to be kept: write it as an artifact, with its tag.]",
     search === true && "[Search the internet with web_search before answering: the user has asked for it.]",
+    changes && !search && (changes === "search" ? OLD : STALE),
+    means && `[They mean: "${about!.trim().slice(0, 300)}"]`,
+    drawings ? drawn(about ?? question) : how && EVERY_STEP,
+    all && ALL_OF_IT,
     search && search !== true &&
     "[The user has asked to search the internet, but it is not possible now. Answer with what you know and say that you have not checked it.]",
     video && NO_VIDEOS[video],
@@ -497,6 +539,24 @@ function noted(
  */
 const HOURS =
   /(?<!\p{L})(?:horas?|hours?|time|heures?|uhr|uhrzeit|spät|час\p{L}*|врем\p{L}*|(?:ال)?ساعة|(?:ال)?وقت|ה?שעה|समय|बजे)(?!\p{L})|几点|幾點|时间|時間|何時/iu;
+const OLD =
+  "[This may have changed after what you learnt: search the internet with web_search before answering, even if you think you know.]";
+/** Asked for a guide with the page in front, Lupus left out loosening the nut of the axle. */
+const EVERY_STEP =
+  '[If the documents say how this is done, explain it as they do: every step, in the same order and without leaving any out, from what has to be loosened or removed first to what is tightened at the end. If they say it in a few lines, those lines are all of it, and nothing is missing. Where a torque, a pressure or a measure is needed, write the figure itself, taken from wherever it is in what you have been given: whoever is doing it cannot go and look for "the specified one" or for a table. If a page has a picture, put it alone on its line right after its step: ![](figure:NUMBER).]';
+/** Asked what a complete service needs, with the whole table in front, Lupus left out the oil, the coolant or a filter 3 times out of 6. */
+const ALL_OF_IT =
+  "[They want all of it. If it is in the documents as a list or a table, go through it row by row, from the first one to the last, and give every one without leaving any out, even if it is long.]";
+/**
+ * It had the numbers of the drawings in front, and it answered that it was not able to show them. And told only that it
+ * could, it took the question for another one, and said that the guide it had just given was not in the documents.
+ */
+const drawn = (about: string) =>
+  `[What they want is this again, now with the pictures of the documents: "${
+    about.trim().slice(0, 300)
+  }". The results say which pictures each page has, with their numbers. Write the whole explanation again, with every step in its order, and after each step that has a picture in its page put that picture, alone on its line: ![](figure:NUMBER). Begin with the explanation, without apologising or saying what you did before. Only if no page has any picture, say so.]`;
+const STALE =
+  "[This may have changed after what you learnt, and you cannot look at the internet now. Answer with what you know, and say in one sentence that it may be out of date and that you have not been able to check it.]";
 const NO_VIDEOS = {
   picture:
     "[Astral does not make videos or animations. If that is what you are asked for, say so in one sentence and offer a picture instead, without creating it yet.]",

@@ -308,6 +308,8 @@ export interface Extra {
   limit?: "steps" | "time" | "repeated";
   /** The documents of which it has only read a part, from 0 to 1. */
   read?: { name: string; part: number; searched?: boolean }[];
+  /** Figures that it gives, and that are in the document of another thing and not of what was asked. */
+  borrowed?: { figures: string[]; name: string; about: string }[];
   reasoning?: string;
   model?: string;
   effort?: string;
@@ -675,6 +677,7 @@ export type Piece =
     compacted?: Extra["compacted"];
     limit?: Extra["limit"];
     read?: Extra["read"];
+    borrowed?: Extra["borrowed"];
     plan?: Extra["plan"];
   };
 

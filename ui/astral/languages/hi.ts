@@ -171,6 +171,7 @@ export const hi: Strings = {
   limited: "बात गोल-गोल घूम रही थी, इसलिए जो मिला उसी से जवाब दे दिया",
   readPart: "“{name}” का सिर्फ़ {part}% हिस्सा पढ़ा",
   readPartAndSearched: "“{name}” का {part}% हिस्सा पढ़ा और बाकी में शब्द खोजे",
+  borrowed: "ध्यान दें: {figures} “{name}” से है, {about} से नहीं। इस्तेमाल से पहले जाँच लें",
   files: "फ़ाइलें",
   images: "इमेज",
   documents: "दस्तावेज़",

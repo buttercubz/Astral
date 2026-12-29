@@ -223,7 +223,7 @@ export class Answers {
               : { ...more, text };
           }
         } else if (piece.type === "end") {
-          const { reason, usage, compacted, limit, read, plan } = piece;
+          const { reason, usage, compacted, limit, read, borrowed, plan } = piece;
           Object.assign(extra, {
             end: reason,
             tokens: usage.promptTokens + usage.completionTokens,
@@ -231,6 +231,7 @@ export class Answers {
             compacted,
             limit,
             read: read?.length ? read : undefined,
+            borrowed: borrowed?.length ? borrowed : undefined,
             plan,
           });
           thought();

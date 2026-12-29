@@ -50,10 +50,22 @@ export function mend(given: string): string {
  * number, or leave out a part of it, and the user would see signs instead of the picture. While it is being written, the
  * last one may not have arrived whole.
  */
-export const mendFigures = (text: string, live = false) =>
+export const mendFigures = (text: string, live = false) => once(written(text, live));
+/** Two steps in a row with the same picture in their page: it is already in front. */
+const once = (text: string) => {
+  let last = "";
+  return text.replace(/!\[[^\]\n]*\]\(figure:(\d{6})\)/g, (all, id) => {
+    const again = id === last;
+    last = id;
+    return again ? "" : all;
+  });
+};
+const written = (text: string, live: boolean) =>
   (live ? text.replace(/!(?:\[[^\]\n]*(?:\](?:\([^)\n]*)?)?)?$/, "") : text)
     .replace(/!\[([^\]\n]*?)[ \t]*\(?figure:[ \t]*(\d{6})\)?[ \t]*\](?!\()/g, "![$1](figure:$2)")
     .replace(/(!\[[^\]\n]*\]\()\s*<?figure:\s*(\d{6})(?!\))(?:[^()\n]|\([^()\n]*\))*\)/g, "$1figure:$2)")
     .replace(/(?<![\]\p{L}])\(figure:\s*(\d{6})\)/gu, "![](figure:$1)")
+    // Copied as it was in what it was told.
+    .replace(/!\[what it shows\](?=\(figure:)/gi, "![]")
     // The full stop of the sentence it was in would be left alone under it.
     .replace(/(\]\(figure:\d{6}\))[ \t]*[.,;:](?=\s|$)/g, "$1");

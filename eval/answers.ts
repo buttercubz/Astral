@@ -27,6 +27,7 @@ import { userHome } from "../src/system.ts";
 import { believed } from "../src/scheduler/memory.ts";
 import { vaultTools } from "../src/tools/vault.ts";
 import { asksIn } from "../src/vault/asks.ts";
+import type { Borrowed } from "../src/vault/borrowed.ts";
 import type { Step } from "../ui/astral/api.ts";
 import { foundIn } from "../ui/astral/vault/sources.ts";
 import { type Answer, type Grade, grade, type Kind, KINDS, type Question, turnsOf } from "./grade.ts";
@@ -177,6 +178,8 @@ interface Said extends Answer {
   model: string;
   /** What it looked for, and with which tool. */
   steps: string[];
+  /** The figures that Astral has warned about, because they are of another thing. */
+  borrowed?: string[];
 }
 /** What comes attached, as the page sends it. */
 const attached = async (folder: string, name: string) => ({
@@ -229,6 +232,9 @@ async function* answer(question: Asked): AsyncGenerator<Said> {
       shown,
       used: steps.map((s) => s.name),
       model: body.model,
+      borrowed: (body.astral?.borrowed ?? []).map((b: Borrowed) =>
+        `${b.figures.join(", ")}: ${b.name}, not ${b.about}`
+      ),
       steps: steps.map((s) => `${s.name}: ${s.target ?? ""}`),
     };
   }
@@ -262,6 +268,7 @@ async function graded(question: Asked): Promise<Grade & Said> {
     wrong: all.flatMap((g) => g.wrong),
     text: (all.length > 1 ? all.filter((g) => !g.right).map((g) => g.text).join("\n") : "") || last.text,
     steps: all.flatMap((g) => g.steps),
+    borrowed: all.flatMap((g) => g.borrowed ?? []),
   };
 }
 
@@ -288,6 +295,7 @@ for (const question of questions) {
         say(
           `${mark(right)} ${question.id}  found ${mark(given)}  cites ${mark(cites)}  ${seconds.toFixed(0)}s`,
         );
+        for (const one of said.borrowed ?? []) say(`    warned: ${one}`);
         if (!right) say(`    ${wrong.join("; ")}\n    ${said.text.replace(/\s+/g, " ").slice(0, 300)}`);
       }
     } catch (error) {

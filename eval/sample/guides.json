@@ -1,0 +1,46 @@
+[
+  {
+    "id": "guide-other",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "make me a guide to fill the Norda 24 with water",
+        "needs": ["1\\.2 ?bar", "quarter|1/4|90", "blue"],
+        "from": [{ "name": "Norda 24" }]
+      },
+      {
+        "ask": "and a guide for the Norda 30?",
+        "needs": ["1\\.5 ?bar", "quarter|1/4|90"],
+        "from": [{ "name": "Norda 30" }]
+      }
+    ]
+  },
+  {
+    "id": "guide-bare",
+    "kind": "talks",
+    "turns": [
+      { "ask": "¿cómo se trata el pulgón?", "needs": ["20 ?ml"], "from": [{ "name": "huerto" }] },
+      { "ask": "hazme una guía con los pasos", "needs": ["20 ?ml", "atardecer|tarde", "siete|7"] }
+    ]
+  },
+  {
+    "id": "guide-do-it",
+    "kind": "talks",
+    "turns": [
+      { "ask": "write a haiku about the moon" },
+      { "ask": "do it again", "needs": ["[a-z]"], "world": true }
+    ]
+  },
+  {
+    "id": "several-two",
+    "kind": "several",
+    "ask": "what is the diameter of the flue of the Norda 24 and of the Norda 30?",
+    "needs": ["60 ?mm", "80 ?mm"]
+  },
+  {
+    "id": "several-three",
+    "kind": "several",
+    "ask": "compara la presión en frío y el filtro de recambio de la Norda 24 y la Norda 30",
+    "needs": ["1\\.2 ?bar", "1\\.5 ?bar", "nd-2417", "nd-3017"]
+  }
+]

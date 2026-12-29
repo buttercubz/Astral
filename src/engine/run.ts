@@ -5,6 +5,7 @@ import { type Limit, type Step, takeTurn } from "../agent/loop.ts";
 import { keeperOf, placerOf, titlerOf, withArtifacts } from "../artifacts/artifacts.ts";
 import { estimateTools } from "../compact/conversation.ts";
 import type { Part } from "../files/coverage.ts";
+import type { Borrowed } from "../vault/borrowed.ts";
 import { sameModel, type ToolCall } from "../ollama/client.ts";
 import type { Progress } from "../tools/tool.ts";
 import { PAINTING } from "../tools/toolbox.ts";
@@ -46,6 +47,8 @@ export type Piece =
     limit?: Limit;
     /** The documents that it has only seen in part. */
     read?: Part[];
+    /** Figures that are of another thing, and that it may have given as if they were of what was asked. */
+    borrowed?: Borrowed[];
     compacted?: { from: number; to: number; file: string };
     /** Of a research, when that is all that was asked for. */
     plan?: string[];
@@ -86,7 +89,8 @@ export async function* run(
       {
         tools: route.tools,
         theirs: route.theirs,
-        search: route.search,
+        // Told that it may have changed, one of them answered all the same from what it had learnt.
+        search: route.search ?? (route.changes === "search" || undefined),
         vault: route.vault,
         quick: route.quick,
         conclude: route.conclude &&
@@ -97,6 +101,7 @@ export async function* run(
         question: route.question,
         about: route.about,
         address: route.address,
+        drawings: route.drawings,
         documents: route.documents,
         counted: route.counted,
         desk: route.desk,
@@ -128,7 +133,7 @@ export async function* run(
         yield piece;
         continue;
       }
-      const { reason, calls, steps, limit, read: parts } = piece;
+      const { reason, calls, steps, limit, read: parts, borrowed } = piece;
       const compacted = talk.summary && {
         from: talk.tokens([...talk.instructions, ...talk.messages]),
         to: read,
@@ -138,7 +143,7 @@ export async function* run(
       if (steps.some((s) => s.ok && PAINTING.includes(s.name))) {
         memory.remember(talk, { density: talk.density, level: route.level, painted: true });
       }
-      yield { type: "end", reason, usage, calls, steps, limit, read: parts, compacted };
+      yield { type: "end", reason, usage, calls, steps, limit, read: parts, borrowed, compacted };
     }
   } finally {
     giveBack();

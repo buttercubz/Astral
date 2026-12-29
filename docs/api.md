@@ -52,7 +52,7 @@ Compatible with OpenAI's, at `http://127.0.0.1:8787/v1`. It asks for a key: `Aut
 | `language` | the language to answer in, unless the user writes in another: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de`, `ja` or `he`. Without it, always the one of the user |
 | `events` | when streaming, also report what is happening |
 
-When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, `found` and `library` if it looked in the vault, and `kept` if what it brings from the internet was already on this machine), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, `searched` if it searched for words in all of it) and `plan` (the parts of a research, if that is all that was asked for).
+When needed, the response carries its own `astral`: `compacted` (`from`, `to`, `file`), `tools` (each step, with `file` if it created something, `found` and `library` if it looked in the vault, and `kept` if what it brings from the internet was already on this machine), `limit` (`steps`, `time` or `repeated`, if it hit one of the limits) and `read` (for each document that it did not read whole, `name`, `part` from 0 to 1, `searched` if it searched for words in all of it), `borrowed` (`figures`, the `name` of the document of another thing where they are, and what the question was `about`) and `plan` (the parts of a research, if that is all that was asked for).
 
 ### Events
 

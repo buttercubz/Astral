@@ -2,9 +2,20 @@
 
 import { assert, assertEquals, assertMatch, assertRejects, assertStringIncludes } from "@std/assert";
 import { createApp } from "../src/api/app.ts";
-import { FirstTry } from "../src/agent/first_try.ts";
+import { FirstTry, Unmarked } from "../src/agent/first_try.ts";
 import { Clerk } from "../src/vault/clerk.ts";
-import { asksIn, inContext, subjectOf } from "../src/vault/asks.ts";
+import {
+  asksForAll,
+  asksForDrawings,
+  asksIn,
+  eachIn,
+  inContext,
+  isBare,
+  isOfAny,
+  subjectOf,
+} from "../src/vault/asks.ts";
+import { borrowed } from "../src/vault/borrowed.ts";
+import { lookIn } from "../src/vault/look.ts";
 import { named } from "../src/vault/named.ts";
 import { cut } from "../src/vault/pieces.ts";
 import { header } from "../src/voice/wav.ts";
@@ -225,6 +236,21 @@ Deno.test("the mark of what is missing is never seen, wherever it comes", () => 
     assertEquals(show("| Oil | 15W-50 |\n| Torque | **NOT_HERE** |", size), [true, ""]);
     assertEquals(show(`${long}NOT`, size), [false, `${long}NOT`]);
   }
+  // And in the answers after it: if there is nothing else, it is known, and "NO" or "Note" are something.
+  const after = (text: string, size: number) => {
+    const own = new Unmarked();
+    let seen = "";
+    for (let i = 0; i < text.length; i += size) seen += own.feed(text.slice(i, i + size));
+    return [seen + own.end(), own.only];
+  };
+  for (const size of [1, 4, 100]) {
+    assertEquals(after("NOT_HERE", size), ["", true]);
+    assertEquals(["NO", "Note this.", "NOTHING."].map((t) => after(t, size)[0]), [
+      "NO",
+      "Note this.",
+      "NOTHING.",
+    ]);
+  }
   // Too late to say nothing: what it has said is seen, and the mark is not.
   assertEquals(show(`${long}Torque: NOT_HERE.`, 5), [false, `${long}Torque: —.`]);
 });
@@ -252,6 +278,13 @@ test("if something is missing in what has been found, it thinks and looks again,
   assertEquals(await ask(), ["On April 3. The price is not there.", 2]);
   assertEquals(thinks(), [false, true, true]);
   assert(!fake.chats.at(-1).messages.some((m: { content: string }) => m.content.includes("NOT_HERE")));
+  // It may write it later, when it has looked again, and then it is asked to say it.
+  fake.script = [
+    { content: "I look again.", calls: [["search_vault", { query: "price of the workshop" }]] },
+    { content: "NOT_HERE" },
+    { content: "It is not in your documents." },
+  ];
+  assertEquals(await ask(), ["I look again.\n\nIt is not in your documents.", 2]);
   // It says it as it can, and a long answer is seen while it is written.
   fake.script = [{ content: "**NOT_HERE**\n" }, { content: "On April 3 (car.md)." }];
   assertEquals(await ask(), ["On April 3 (car.md).", 1]);
@@ -282,7 +315,7 @@ test("the vault is to look things up, and what anybody knows is answered without
   fake.script = [{ content: "NOT_HERE" }, { content: "It is a contract against risks." }];
   assertEquals((await ask("what insurance means worldwide?"))[0], "It is a contract against risks.");
   assert(!seen().includes("88-1234"), "without the documents in front");
-  assertStringIncludes(seen(), "from your own knowledge");
+  assertStringIncludes(seen(), "Their documents say nothing about it");
   // The same, and it was about something of theirs.
   fake.script = [{ content: "The policy is 88-1234 (car.md)." }];
   assertEquals(await ask("what insurance have they?"), ["The policy is 88-1234 (car.md).", 1]);
@@ -613,7 +646,41 @@ Deno.test("a question that asks several things is several searches", () => {
 Deno.test("what a question does not say is what they were talking about", () => {
   const names = ["Husqvarna Vitpilen 701 2018.md", "Husqvarna Vitpilen 801 2025.md", "Yamaha R3.pdf"];
   const first = "holgura de válvulas de la vitpilen 701";
-  assertEquals(inContext("¿y la de la 801?", [first], names), `${first} ¿y la de la 801?`);
+  assertEquals(inContext("¿y la de la 801?", [first], names), "holgura de válvulas de la vitpilen 801");
+  // A guide is not what they ask about: it is about the same as the one before.
+  const chain = "make me a guide to tension the chain";
+  assertEquals(inContext("and a guide for the Yamaha R3?", [first, chain], names), `Yamaha R3: ${chain}`);
+  assertEquals(
+    inContext("y una guía para la Yamaha R3?", [first, chain, "gracias"], names),
+    `Yamaha R3: ${chain}`,
+  );
+  // "Do it" is nothing to look for, nor asking for the drawings of what has just been explained.
+  const guide = "how do I tension the chain of the Yamaha R3?";
+  for (
+    const bare of [
+      "hazlo",
+      "why don't you add the pictures?",
+      "¿por qué no agregas las ilustraciones?",
+      "try again",
+    ]
+  ) {
+    assertEquals(isBare(bare), true, bare);
+    assertEquals(inContext(bare, [first, guide], names), guide, bare);
+  }
+  assertEquals([isBare("¿y el aceite?"), isBare("how tight?"), inContext("do it", [], names)], [
+    false,
+    false,
+    "do it",
+  ]);
+  assertEquals(["add the drawings", "¿y las fotos?", "how tight?"].map(asksForDrawings), [true, true, false]);
+  assertEquals(
+    ["what does a full service need?", "un mantenimiento completo", "todas las presiones", "how much oil?"]
+      .map(asksForAll),
+    [true, true, true, false],
+  );
+  const any = ["what is a condensing boiler?", "¿cada cuánto se riega un cactus?", "el calostro, en general"];
+  const theirs = ["is a 24 enough?", "¿tiene un fallo mi caldera?", "what is the pressure when cold?"];
+  assertEquals([any.every(isOfAny), theirs.some(isOfAny)], [true, false]);
   assertEquals(inContext("¿y el aceite?", [first, "gracias"], names), "vitpilen 701: ¿y el aceite?");
   // It says it all by itself, or there is nothing before.
   assertEquals(inContext("¿qué aceite lleva la R3?", [first], names), "¿qué aceite lleva la R3?");
@@ -684,4 +751,171 @@ test("without anybody to search by meaning, what is written without spaces is fo
   await vault.add("锅炉.txt", bytes("锅炉是容克斯牌的，保修到四月。"));
   await vault.add("房租.txt", bytes("押金是两个月的房租。"));
   assertEquals((await vault.search("锅炉的保修到什么时候？")).map((f) => f.name)[0], "锅炉.txt");
+});
+
+Deno.test("a figure of the document of another thing is known, unless it is said whose it is", () => {
+  const others = [
+    {
+      name: "KTM 390 SMC R 2025 - manual (ES).pdf",
+      text: "Tensión de la cadena 30 mm … 35 mm. Tuerca M16 100 Nm. Página 86",
+    },
+    { name: "Dominar 400.pdf", text: "Slack: 20~30 mm" },
+  ];
+  const all = { about: "svartpilen 250", others, own: ["Tuerca del eje: 90 Nm. Tapón: 15 Nm"] };
+  const of = (answer: string, known: string[] = []) =>
+    borrowed(answer, all, known).map((b) => [b.name, ...b.figures]);
+  assertEquals(of("La tensión tiene que ser de **30 mm – 35 mm** y la tuerca va a 90 Nm."), [
+    ["KTM 390 SMC R 2025 - manual (ES)", "30 mm", "35 mm"],
+  ]);
+  assertEquals(of("Entre 30 y 35 mm, y la tuerca a 100 N·m.")[0].slice(1), ["30 mm", "35 mm", "100 N·m"]);
+  // It says it, by its name or without its maker, or it is a figure that the user has given.
+  assertEquals(of("En la KTM 390 SMC R son 30-35 mm."), []);
+  assertEquals(of("La de la 390 SMC R 2025 es de 30 a 35 mm."), []);
+  assertEquals(of("Con 30 mm está floja.", ["la tengo a 30 mm"]), []);
+  // Only what is measured, and only what is there.
+  assertEquals(of("Mira la página 86, en 3 pasos, de 2025. Son 12 mm."), []);
+  assertEquals(borrowed("30 mm", { ...all, others: [] }, []), []);
+});
+
+test("what comes from another thing is told to the model, and to whoever reads the answer", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("Norda 24.md", bytes("# Chain\n\nCheck the tension of the chain each month.\n"));
+  await astral.vault.add("Tork 400.md", bytes("# Chain\n\nThe tension of the chain is 30 mm.\n"));
+  await clerk.work();
+  const say = async (content: string, ask = "what is the tension of the chain of my norda 24?") => {
+    fake.script = [{ content }, { content }];
+    const r = await post({
+      model: "astral-lupus",
+      messages: says(ask),
+      astral: { tools: "all", vault: true },
+    });
+    return (await r.json()).astral;
+  };
+  const { borrowed, tools } = await say("The tension is 30 mm.");
+  assertEquals(borrowed, [{ name: "Tork 400", about: "norda 24", figures: ["30 mm"] }]);
+  assertEquals(tools.length, 1);
+  const read = fake.chats.at(-1).messages.findLast((m: { role: string }) => m.role === "tool").content;
+  assertMatch(read, /\[Not about norda 24: Tork 400\.md\./);
+  assertEquals((await say("It is not there. The one of the Tork 400 is 30 mm.")).borrowed, undefined);
+  // Without saying of what, nobody knows whose it should be.
+  assertEquals((await say("It is 30 mm.", "what is the tension of a chain?")).borrowed, undefined);
+});
+
+test("when nothing of theirs explains how it is done, the steps of another one are given as its own", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("Norda 24.md", bytes("# Data\n\nLength of the frame: 540. Weight: 12.\n"));
+  await astral.vault.add("Tork 400.md", bytes("# Chain\n\nSet the tension of the chain: loosen the axle.\n"));
+  await clerk.work();
+  const read = async (ask: string) => {
+    fake.script = [{ content: "Well." }, { content: "Well." }];
+    await post({ model: "astral-lupus", messages: says(ask), astral: { tools: "all", vault: true } });
+    return fake.chats.at(-1).messages.findLast((m: { role: string }) => m.role === "tool").content;
+  };
+  const other = await read("how do I set the tension of the chain of my norda 24?");
+  assertMatch(other, /documents about norda 24 do not explain how this is done.* Tork 400\.md does/s);
+  assertMatch(other, /loosen the axle/);
+  // The one that has it needs no other, and a figure is not a way of doing something.
+  assert(!/do not explain how/.test(await read("how do I set the tension of the chain of my tork 400?")));
+  assert(!/do not explain how/.test(await read("what is the weight of my norda 24?")));
+});
+
+test("the pages of a document come in their order, however near each one is", async ({ astral, clerk, fake, post }) => {
+  const steps = [
+    "Loosen the nut of the axle",
+    "Turn the bolts of the tension of the chain",
+    "Tighten the nut of the axle",
+  ];
+  await astral.vault.add("Tork 400.md", bytes(steps.map((s, i) => `# Step ${i + 1}\n\n${s}.\n`).join("\n")));
+  await clerk.work();
+  fake.script = [{ content: "Done, Tork 400." }, { content: "Done, Tork 400." }];
+  await post({
+    model: "astral-lupus",
+    messages: says("how do I set the tension of the chain of the tork 400?"),
+    astral: { tools: "all", vault: true },
+  });
+  const { messages } = fake.chats.at(-1);
+  const read = messages.findLast((m: { role: string }) => m.role === "tool").content;
+  const at = steps.map((s) => read.indexOf(s));
+  assert(at.every((n) => n >= 0) && at[0] < at[1] && at[1] < at[2], `${at}`);
+  // And asked how it is done, it is told not to leave any of them out.
+  assertMatch(messages.findLast((m: { role: string }) => m.role === "user").content, /./);
+  assertMatch(JSON.stringify(messages), /every step, in the same order/);
+});
+
+test("'do it' is not looked for, and what may have changed is searched on the internet", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add(
+    "Tork 400.md",
+    bytes("# Chain\n\nTry it again and do it with the tension of the chain.\n"),
+  );
+  await clerk.work();
+  const ask = async (...all: string[]) => {
+    fake.script = [{ content: "Well." }, { content: "Well." }];
+    const messages = all.flatMap((
+      q,
+      i,
+    ) => [...(i ? [{ role: "assistant", content: "No." }] : []), ...says(q)]);
+    const r = await post({ model: "astral-draco", messages, astral: { tools: "all" } });
+    const { astral: own } = await r.json(), sent = JSON.stringify(fake.chats.at(-1).messages);
+    return [
+      own?.tools?.map((t: { name: string; target?: string }) => `${t.name} ${t.target}`) ?? [],
+      /may have changed after what you learnt/.test(sent),
+    ];
+  };
+  assertEquals(await ask("solve the Riemann hypothesis"), [
+    ["web_search solve the Riemann hypothesis"],
+    true,
+  ]);
+  assertEquals(await ask("solve the Riemann hypothesis", "try it", "do it"), [[
+    "web_search solve the Riemann hypothesis",
+  ], true]);
+  assertEquals(await ask("who painted Las Meninas?"), [[], false]);
+  // Without the internet it cannot look, and then it says that it may be old.
+  await astral.web.forget();
+  assertEquals((await ask("solve the Riemann hypothesis"))[0], []);
+  assertMatch(JSON.stringify(fake.chats.at(-1).messages), /it may be out of date/);
+  await ask("who painted Las Meninas?");
+  assert(!/it may be out of date/.test(JSON.stringify(fake.chats.at(-1).messages)));
+});
+
+Deno.test("the same asked of several is searched for in each one of them", () => {
+  const names = [
+    "Ducati Monster 937 (2021) - tightening torques of the rear axle.pdf",
+    "Yamaha YZF-R3 2019 (YZF320A) - workshop manual.pdf",
+    "Svartpilen 250 2021 (2020-2023) - data sheet.md",
+    "Vitpilen 701 2018.md",
+    "Vitpilen 801 2025.md",
+  ];
+  const of = (question: string) => eachIn(question, names).map((e) => [e.subject, ...e.asks]);
+  // What a document is does not say what it is about: these torques are not the ones of the Monster.
+  assertEquals(of("the tightening torques of the rear axle of the R3 and of the Svartpilen 250 2020"), [
+    ["R3", "tightening torques of the rear axle"],
+    ["Svartpilen 250 2020", "tightening torques of the rear axle"],
+  ]);
+  assertEquals(of("oil and filter of the Vitpilen 701 and the 801"), [
+    ["Vitpilen 701", "oil", "filter"],
+    ["Vitpilen 801", "oil", "filter"],
+  ]);
+  assertEquals(
+    of("compare the slack of the chain of the R3, the Vitpilen 701 and the Svartpilen 250, in a table")
+      .length,
+    3,
+  );
+  // Of one, or of nobody in particular.
+  assertEquals([of("the oil, the filter and the torque of the axle of the R3"), of("bread and butter")], [
+    [],
+    [],
+  ]);
+  assertEquals(
+    subjectOf("the tightening torque of the 890 R3 R", [...names, "KTM 890 Duke R.pdf"]),
+    "890 R3 R",
+  );
+});
+
+test("with a manual about it, the ones of another thing come last", async ({ astral, clerk }) => {
+  const { vault } = astral;
+  for (const [name, torque] of [["Monster 937", 145], ["Yamaha R3", 57], ["KTM 790", 110]] as const) {
+    await vault.add(`${name}.md`, bytes(`# Torques\n\nTightening torque of the rear axle: ${torque} Nm.\n`));
+  }
+  await vault.add("01-general guide.md", bytes("# Torques\n\nThe rear axle needs a torque wrench.\n"));
+  await clerk.work();
+  const found = await lookIn(vault, ["Yamaha R3: tightening torque of the rear axle"], []);
+  assertEquals(found.map((f) => f.name).slice(0, 2), ["Yamaha R3.md", "01-general guide.md"]);
 });

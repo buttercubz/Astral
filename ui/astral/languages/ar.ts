@@ -170,6 +170,7 @@ export const ar: Strings = {
   limited: "كان يدور في حلقة مفرغة، فأجاب بما لديه",
   readPart: "لم يقرأ سوى {part}% من «{name}»",
   readPartAndSearched: "قرأ {part}% من «{name}» وبحث عن كلمات في الباقي",
+  borrowed: "انتبه: {figures} مأخوذ من «{name}»، وليس عن {about}. تحقّق منه قبل استخدامه",
   files: "الملفات",
   images: "الصور",
   documents: "المستندات",

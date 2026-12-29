@@ -177,6 +177,7 @@ export const de: Strings = {
   limited: "Astral drehte sich im Kreis und hat mit dem geantwortet, was schon da war",
   readPart: "Nur {part}\u00a0% von „{name}“ gelesen",
   readPartAndSearched: "{part}\u00a0% von „{name}“ gelesen und im Rest nach Wörtern gesucht",
+  borrowed: "Achtung: {figures} stammt aus „{name}“, nicht von {about}. Vor dem Verwenden prüfen",
   files: "Dateien",
   images: "Bilder",
   documents: "Dokumente",
