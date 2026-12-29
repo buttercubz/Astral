@@ -151,6 +151,8 @@ export const hi: Strings = {
   searched: "“{target}” खोजा",
   opening: "{target} को पढ़ रहा है",
   opened: "{target} को पढ़ा",
+  calculating: "{target} पर गणना कर रहा है",
+  calculated: "{target} पर गणना की",
   lookingAtDevice: "मशीन का हाल देख रहा है",
   lookedAtDevice: "मशीन का हाल देखा",
   listing: "फ़ाइलें देख रहा है",

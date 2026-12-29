@@ -1,7 +1,8 @@
 /** How the answers about the vault are graded. Asking them needs the real models: see `eval/answers.ts`. */
 
 import { assertEquals } from "@std/assert";
-import { figuresIn, grade, KINDS, plain, type Question, turnsOf } from "../eval/grade.ts";
+import { numbersIn } from "../src/files/numbers.ts";
+import { grade, KINDS, plain, type Question, turnsOf } from "../eval/grade.ts";
 
 const from = [{ name: "R3", at: [31] }];
 const given = (place: number) => [{ name: "Yamaha R3.pdf", place }];
@@ -65,7 +66,7 @@ Deno.test("a sum is right in any way of writing it, rounded, and nothing else", 
     true,
     true,
   ]);
-  assertEquals(figuresIn("1.234").map((f) => f.value), [1.234, 1_234], "it depends on who writes it");
+  assertEquals(numbersIn("1.234").map((f) => f.value), [1.234, 1_234], "it depends on who writes it");
 });
 
 Deno.test("what anybody knows is answered without bringing up the documents, nor tools that are not for it", () => {

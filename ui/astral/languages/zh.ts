@@ -149,6 +149,8 @@ export const zh: Strings = {
   searched: "已搜索“{target}”",
   opening: "正在阅读 {target}",
   opened: "已阅读 {target}",
+  calculating: "正在计算 {target}",
+  calculated: "已计算 {target}",
   lookingAtDevice: "正在查看电脑状态",
   lookedAtDevice: "已查看电脑状态",
   listing: "正在查看文件",

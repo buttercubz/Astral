@@ -10,6 +10,7 @@ A request asks for them in `astral.tools`: by name, or `"all"`. Without that, As
 |---|---|
 | `web_search`, `web_fetch` | search and read pages, if there is an Exa key |
 | `list_files`, `read_file`, `search_files`, `view_image` | read the files of the conversation: text, code, PDF, Word, Excel and images |
+| `calculate` | [sums, averages and counts](#sums-and-tables) over the rows of a CSV or Excel file, and formulas by themselves. Whoever asks for `read_file` gets it too |
 | `search_vault`, `open_vault` | search [the vault](#the-vault) and read what is in it, if there is anything |
 | `create_file`, `edit_file` | write text files. The previous version is always kept, and there is no way to delete. In the interface, instead of `create_file` there are [artifacts](#artifacts) |
 | `create_image`, `edit_image` | paint and change images, if Pictor is running and has a model |
@@ -31,6 +32,17 @@ A model that only receives the beginning answers as if it had read everything, s
 - **From a text or a PDF** the first 24,000 characters go in, and the model cannot answer without reading more or searching in it. If it answers before that, the text is not shown and it is asked again; if it still does not read on, Astral opens the next part for it.
 - **From an Excel file** the first sheet goes in, with an index of the others: how many rows each one has, from which line, and how it begins. With that the model knows what it is missing, and it is not forced to read it.
 - **The answer says which part was read**, because Astral keeps count and not the model. It arrives in `astral.read`, and the interface puts it at the foot of the answer.
+
+## Sums and tables
+
+A model that adds up four hundred rows in its head gets lost, and says a wrong figure as surely as a right one. So it says what has to be counted, and Astral counts it.
+
+- **Of a table of 40 rows or more goes what is in it, and not its rows** ([tables.ts](../src/tools/tables.ts)): how many there are, what each column has (its values and how many times, or from which figure or date to which) and the first eight. A shorter one goes whole. If who answers has no tools, or the request does not ask for `read_file`, it also goes whole.
+- **`calculate` takes the column, which rows and for each what:** `amount`, `customer = Acme and date >= 2026-03-01`, `month of date`. It always gives how many there are, the sum, the average, the greatest and the least, with the row of these two, so that choosing the wrong one of them does no harm. The column can be a formula, `units * price`.
+- **It reads tables as each program writes them** ([files/tables.ts](../src/files/tables.ts)): with commas, semicolons or tabs, `1.234,50` or `1,234.50`, with the coin, with the day or the month first, with a title above. A row that already is a total is left out, not to count twice, and it says so.
+- **What is asked wrong is told so that it can be put right:** "there is no column 'price', the columns are…", "no row has customer = Zeta, it has Acme, Bora…". Nothing that the models write is run: conditions and formulas are read by [count.ts](../src/files/count.ts) and [formula.ts](../src/files/formula.ts), which know nothing else.
+- **A figure that nobody has counted is not answered.** With a table, or something to work out, every figure of the answer has to be in what the model has been given, or come from `calculate`. If one is not, the answer is not shown and it is asked to calculate it; if it still does not, Astral counts and gives it the result. It is seen by the figures, so it is the same in any language.
+- Without a table, `calculate` is only there when the question has something to work out, and it only takes a formula: `(128.40 + 57.90) * 1.21`, `21% of 1347.50`, or the days between two dates.
 
 ## The vault
 

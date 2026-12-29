@@ -33,6 +33,8 @@ import type { Make } from "../painter/studio.ts";
 import { asksIn, inContext } from "../vault/asks.ts";
 import { SURE } from "../vault/vault.ts";
 import { time } from "../device/device.ts";
+import { mayHaveTables } from "../files/tables.ts";
+import { asksToWorkOut } from "../tools/tables.ts";
 import type { Spoken } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { leastOf, levelIn, thinkAt } from "./effort.ts";
@@ -70,6 +72,8 @@ export interface Route {
   question: string;
   /** The documents that are not whole in the conversation. */
   documents: Attached[];
+  /** Its figures cannot come from adding up in the head: of a table, or of a formula. */
+  counted?: "table" | "formula";
   base: Base;
   /** The longest conversation that fits here. */
   limit: number;
@@ -111,7 +115,11 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     astral;
   await astral.lineup.look();
   const compact = request.astral?.compact ?? true;
-  const { messages, attached, question } = await translate(shelf, request.messages);
+  const { messages, attached, question } = await translate(
+    shelf,
+    request.messages,
+    await counts(astral, request),
+  );
   const talk = await compactor.open(messages, compact);
   const known = memory.recall(talk);
   talk.density = known?.density ?? 1;
@@ -274,6 +282,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   };
   const theirs = new Set(request.tool_choice === "none" ? [] : request.tools?.map((t) => t.function.name));
   if (attached.some((a) => a.partial)) READING.forEach((n) => names.add(n));
+  // Whoever can read a table can count over it, and sums go wrong in the head.
+  if (names.has("read_file")) names.add("calculate");
   if (Array.isArray(asks) && asks.some((n) => WEB.includes(n))) {
     const why = await web.offline();
     if (why) throw new ApiError(503, `web_${why}`, OFFLINE[why]);
@@ -288,6 +298,8 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     ? []
     : await toolbox.pick(model, sees, [...names].filter((n) => !theirs.has(n)), {
       files: files().length > 0,
+      tables: files().some((f) => mayHaveTables(f.name)),
+      sums: asksToWorkOut(question),
       spoken: !!spoken,
     });
 
@@ -353,6 +365,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     question,
     about,
     documents: attached.filter((a) => a.seen.length),
+    counted: attached.some((a) => a.table) ? "table" : asksToWorkOut(question) ? "formula" : undefined,
     base,
     limit,
     sees,
@@ -573,7 +586,23 @@ export function describe(
 }
 
 /** From OpenAI's messages to Ollama's, with the documents already read. */
-async function translate(shelf: Shelf, given: ChatRequest["messages"]) {
+/**
+ * Whether who answers will have the tool that counts, and so a long table can go without its rows. In Auto it is not known
+ * yet who it is: all of them have to be able to.
+ */
+async function counts(
+  { family, catalog }: Astral,
+  { model, tool_choice, astral }: ChatRequest,
+): Promise<boolean> {
+  const { tools = [] } = astral ?? {};
+  if (tool_choice === "none" || astral?.make || tools !== "all" && !tools.includes("read_file")) return false;
+  const one = Object.keys(family.models).find((id) => model === id || model.startsWith(`${id}-`));
+  const who = one ? [one] : LEVELS.map((l) => l.name);
+  const all = await Promise.all(who.map((id) => catalog.about(family.bases[family.models[id].base])));
+  return all.every((a) => a.tools);
+}
+
+async function translate(shelf: Shelf, given: ChatRequest["messages"], counts: boolean) {
   const attached: Attached[] = [];
   // In order, so that what was already said does not change with what comes next.
   let room = ROOM;
@@ -595,7 +624,11 @@ async function translate(shelf: Shelf, given: ChatRequest["messages"]) {
         else if (part.type === "image_url") {
           images.push(base64Of(part.image_url.url, `${param}.image_url.url`));
         } else {
-          const own = await attach(shelf, part.file, `${param}.file`, { room, asked: index === current });
+          const own = await attach(shelf, part.file, `${param}.file`, {
+            room,
+            asked: index === current,
+            counts,
+          });
           room -= own.took;
           attached.push(own);
           images.push(...own.images);

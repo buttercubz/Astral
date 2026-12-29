@@ -156,6 +156,8 @@ export const fr: Strings = {
   searched: "A cherché «\u00a0{target}\u00a0»",
   opening: "Lecture de {target}",
   opened: "A lu {target}",
+  calculating: "Calcul sur {target}",
+  calculated: "A calculé sur {target}",
   lookingAtDevice: "Vérification de l’état de l’ordinateur",
   lookedAtDevice: "A vérifié l’état de l’ordinateur",
   listing: "Consultation des fichiers",

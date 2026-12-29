@@ -7,6 +7,7 @@ import type { Document } from "../files/reader.ts";
 import { kindOf, type Shelf, type StoredFile } from "../files/shelf.ts";
 import { tokensIn } from "../compact/conversation.ts";
 import { describe } from "../tools/files.ts";
+import { outlineOf } from "../tools/tables.ts";
 
 /** What a text takes, in letters of English: one in Chinese takes more than twice as much. */
 const sizeOf = (text: string) => Math.ceil(4 * tokensIn(text));
@@ -34,13 +35,15 @@ export interface Attached {
   next?: number;
   /** It came with the last question. */
   asked: boolean;
+  /** Of a long table there is what it has in it, and its rows have to be counted. */
+  table?: boolean;
 }
 
 export async function attach(
   shelf: Shelf,
   given: { file_id?: string; file_data?: string; filename?: string },
   param: string,
-  { room, asked }: { room: number; asked: boolean },
+  { room, asked, counts }: { room: number; asked: boolean; counts: boolean },
 ): Promise<Attached> {
   const file = given.file_id
     ? shelf.get(given.file_id)
@@ -56,6 +59,12 @@ export async function attach(
     document = await shelf.document(file);
   } catch (error) {
     throw new ApiError(400, "unreadable_file", `${file.name}: ${(error as Error).message}.`, param);
+  }
+  const table = counts ? outlineOf(file.name, document) : undefined;
+  if (table) {
+    const text = `${title}, ${await describe(shelf, file)}]\n${table}`;
+    // It is not that a part is missing: it can count over all of it.
+    return { file, text, images: [], partial: true, took: sizeOf(text), seen: [], asked, table: true };
   }
   const { lines, scanned } = document;
   const text = lines.join("\n");

@@ -150,6 +150,8 @@ export const ar: Strings = {
   searched: "تم البحث عن «{target}»",
   opening: "قراءة {target}",
   opened: "تمت قراءة {target}",
+  calculating: "حساب {target}",
+  calculated: "تم حساب {target}",
   lookingAtDevice: "تفقّد حالة الجهاز",
   lookedAtDevice: "تم تفقّد حالة الجهاز",
   listing: "استعراض الملفات",

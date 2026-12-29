@@ -155,6 +155,8 @@ export const pt: Strings = {
   searched: "Buscou “{target}”",
   opening: "Lendo {target}",
   opened: "Leu {target}",
+  calculating: "Calculando em {target}",
+  calculated: "Calculou em {target}",
   lookingAtDevice: "Verificando como está o computador",
   lookedAtDevice: "Verificou como está o computador",
   listing: "Olhando os arquivos",

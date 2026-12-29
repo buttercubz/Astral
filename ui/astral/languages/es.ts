@@ -155,6 +155,8 @@ export const es: Strings = {
   searched: "Buscó «{target}»",
   opening: "Leyendo {target}",
   opened: "Leyó {target}",
+  calculating: "Calculando en {target}",
+  calculated: "Calculó en {target}",
   lookingAtDevice: "Mirando cómo está el equipo",
   lookedAtDevice: "Miró cómo está el equipo",
   listing: "Mirando los archivos",

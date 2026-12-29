@@ -153,6 +153,8 @@ export const ja: Strings = {
   searched: "「{target}」を検索しました",
   opening: "{target}を読んでいます",
   opened: "{target}を読みました",
+  calculating: "{target} を計算中",
+  calculated: "{target} を計算しました",
   lookingAtDevice: "コンピュータの状態を確認しています",
   lookedAtDevice: "コンピュータの状態を確認しました",
   listing: "ファイルを確認しています",

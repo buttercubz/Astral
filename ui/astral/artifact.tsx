@@ -42,7 +42,7 @@ import { type Place, placesIn } from "./point.ts";
 import { Remove } from "./settings.tsx";
 import { standalone } from "./standalone.ts";
 import type { Strings } from "./strings.ts";
-import { rowsIn } from "./table.ts";
+import { rowsIn } from "../../src/files/csv.ts";
 import { Button, composing, Dialog, focus, IconButton, number, tongue, useDesk, useSay } from "./ui.tsx";
 import { inWindow, keep, keepBytes, onMac } from "./window.tsx";
 

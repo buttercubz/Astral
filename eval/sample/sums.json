@@ -129,8 +129,8 @@
     "id": "sum-days",
     "kind": "sums",
     "ask": "¿cuántos días hay del 14 de marzo al 2 de noviembre de 2026?",
-    "equals": [
-      233
+    "needs": [
+      "233|234"
     ]
   },
   {

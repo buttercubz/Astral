@@ -9,6 +9,7 @@ import type { Web } from "../web/web.ts";
 import { deviceTools } from "./device.ts";
 import { fileTools } from "./files.ts";
 import { pictureTools, withWords } from "./pictures.ts";
+import { onlyFormulas, tableTools } from "./tables.ts";
 import type { Tool } from "./tool.ts";
 import { told } from "../vault/named.ts";
 import type { Library, Vault } from "../vault/vault.ts";
@@ -22,6 +23,7 @@ export const VAULT = ["search_vault", "open_vault"];
 export const TOOL_NAMES = [
   ...WEB,
   ...READING,
+  "calculate",
   "search_vault",
   "open_vault",
   "create_file",
@@ -46,6 +48,7 @@ export class Toolbox {
     this.#all = [
       ...webTools(web),
       ...fileTools(shelf, figures),
+      ...tableTools(shelf),
       ...pictureTools(studio, shelf),
       ...vaultTools(vault, figures),
       ...deviceTools(device),
@@ -60,7 +63,7 @@ export class Toolbox {
     model: Model,
     sees: boolean,
     wanted: readonly string[],
-    { files, spoken }: { files: boolean; spoken: boolean },
+    { files, tables, sums, spoken }: { files: boolean; tables: boolean; sums: boolean; spoken: boolean },
   ): Promise<Tool[]> {
     const online = wanted.some((n) => WEB.includes(n)) && !await this.web.offline();
     const kept = !this.vault.empty;
@@ -72,8 +75,10 @@ export class Toolbox {
       (!WEB.includes(name) || online) &&
       (!PAINTING.includes(name) || paints) &&
       (!VAULT.includes(name) || kept) &&
+      (tables || sums || name !== "calculate") &&
       (files || spoken || !READING.includes(name) && name !== "edit_file" && name !== "edit_image")
-    ).map((tool) => spoken && PAINTING.includes(tool.name) ? withWords(tool) : tool);
+    ).map((tool) => spoken && PAINTING.includes(tool.name) ? withWords(tool) : tool)
+      .map((tool) => tool.name === "calculate" && !tables ? onlyFormulas(tool) : tool);
   }
 }
 
@@ -110,6 +115,8 @@ export function guide(tools: Tool[], theirs: boolean, vault = "", libraries: Lib
     "If you are asked to research something, open the main pages with web_fetch before answering.",
     has("read_file") &&
     "If you bring data from a file into the answer, copy it exactly, without summarizing or correcting it, and say which rows or columns you leave out.",
+    has("calculate") &&
+    "Do not work out sums by yourself, nor while thinking: it goes wrong. Use calculate, answer with the figure that it gives, and say what has been added up or counted.",
     has("search_vault") && aboutVault(vault, libraries),
     has("create_file") && "When you create a file, do not repeat its content in the answer.",
   ].filter(Boolean).join("\n");

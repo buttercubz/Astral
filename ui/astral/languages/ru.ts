@@ -154,6 +154,8 @@ export const ru: Strings = {
   searched: "Искал «{target}»",
   opening: "Чтение {target}",
   opened: "Прочитал {target}",
+  calculating: "Считает по {target}",
+  calculated: "Посчитал по {target}",
   lookingAtDevice: "Проверка состояния компьютера",
   lookedAtDevice: "Проверил состояние компьютера",
   listing: "Просмотр файлов",

@@ -98,6 +98,7 @@ export async function* run(
         about: route.about,
         address: route.address,
         documents: route.documents,
+        counted: route.counted,
         desk: route.desk,
         limit: route.limit,
         count: (messages) => talk.tokens(messages) + estimateTools(route.specs),

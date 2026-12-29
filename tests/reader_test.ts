@@ -2,7 +2,7 @@
 
 import { assertAlmostEquals, assertEquals } from "@std/assert";
 import { hitsIn, plainOf } from "../ui/astral/find.ts";
-import { rowsIn } from "../ui/astral/table.ts";
+import { rowsIn } from "../src/files/csv.ts";
 
 const line = (text: string, y: number, x = .1) => ({ text, x, y, w: text.length / 100, h: .02, turn: 0 });
 

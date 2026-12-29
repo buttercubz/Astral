@@ -150,6 +150,8 @@ export const he: Strings = {
   searched: "חיפש ”{target}”",
   opening: "קורא את {target}",
   opened: "קרא את {target}",
+  calculating: "מחשב לפי {target}",
+  calculated: "חישב לפי {target}",
   lookingAtDevice: "בודק מה מצב המחשב",
   lookedAtDevice: "בדק מה מצב המחשב",
   listing: "עובר על הקבצים",

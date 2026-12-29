@@ -1,5 +1,7 @@
 /** Whether an answer is right, without any model that judges it: what it has to say, and where it has to come from. */
 
+import { numbersIn } from "../src/files/numbers.ts";
+
 export interface Place {
   /** Part of the name of a document. */
   name: string;
@@ -111,31 +113,9 @@ const NOT_THERE =
 const BRINGS_UP =
   /\b(?:boveda|vault|(?:tus|los|mis) (?:documentos|manuales|archivos)|(?:your|the) (?:documents|manuals|files)|(?:den|deinen) (?:\w+ )?dokumenten)\b/;
 
-/**
- * The figures that a text says, in every way in which they can be read: "1.234" is one thousand or one, depending on who
- * writes it. With how many decimals each one has, which is how far it is rounded.
- */
-export function figuresIn(text: string): { value: number; decimals: number }[] {
-  const found = text.replace(/[*_`~]/g, "").replace(/(\d)[\s\u00a0\u202f](?=\d{3}(?!\d))/g, "$1").matchAll(
-    /(?<![\d.,])[-−]?\d+(?:[.,'’]\d+)*/g,
-  );
-  return [...found].flatMap(([written]) => {
-    const text = written.replace("−", "-").replace(/['’]/g, "");
-    const all: { value: number; decimals: number }[] = [];
-    const last = text.match(/[.,](\d+)$/)?.[1];
-    if (last === undefined) return [{ value: Number(text), decimals: 0 }];
-    const whole = text.slice(0, -last.length - 1), marks: string[] = whole.match(/[.,]/g) ?? [];
-    // The last mark is the one of the decimals, and the ones before separate thousands.
-    if (!marks.includes(text.at(-last.length - 1)!)) {
-      all.push({ value: Number(`${whole.replace(/[.,]/g, "")}.${last}`), decimals: last.length });
-    }
-    if (last.length === 3) all.push({ value: Number(text.replace(/[.,]/g, "")), decimals: 0 });
-    return all;
-  });
-}
 /** Rounded as it is written, but no more than half a hundredth of it: 0 is not .4. */
 const saysFigure = (text: string, value: number) =>
-  figuresIn(text).some((f) =>
+  numbersIn(text).some((f) =>
     Math.abs(f.value - value) <= Math.min(.5 * 10 ** -f.decimals, Math.abs(value) * .005) + 1e-9
   );
 

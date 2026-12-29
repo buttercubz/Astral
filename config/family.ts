@@ -249,6 +249,7 @@ export const family: Family = {
       "list_files",
       "read_file",
       "search_files",
+      "calculate",
       "search_vault",
       "open_vault",
       "device_status",

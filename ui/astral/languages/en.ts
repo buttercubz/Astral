@@ -154,6 +154,8 @@ export const en = {
   searched: "Searched “{target}”",
   opening: "Reading {target}",
   opened: "Read {target}",
+  calculating: "Calculating over {target}",
+  calculated: "Calculated over {target}",
   lookingAtDevice: "Checking how the machine is doing",
   lookedAtDevice: "Checked how the machine is doing",
   listing: "Looking at the files",

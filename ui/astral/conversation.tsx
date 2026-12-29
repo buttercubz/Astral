@@ -676,6 +676,7 @@ const TOOLS: Record<string, Doing> = {
   list_files: ["listing", "listed"],
   read_file: ["opening", "opened"],
   search_files: ["finding", "found"],
+  calculate: ["calculating", "calculated"],
   view_image: ["viewing", "viewed"],
   create_file: ["creating", "created"],
   edit_file: ["changing", "changed"],
