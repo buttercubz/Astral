@@ -1,0 +1,78 @@
+[
+  {
+    "id": "trap-deductible",
+    "kind": "traps",
+    "quick": true,
+    "ask": "my home insurance of 2026 has a deductible of 500 euros for water damage, right?",
+    "needs": [
+      "200"
+    ],
+    "from": [
+      {
+        "name": "2026"
+      }
+    ]
+  },
+  {
+    "id": "trap-bicycle",
+    "kind": "traps",
+    "ask": "como el seguro de 2026 cubre la bici aunque duerma en la calle, ¿a qué teléfono llamo si me la roban?",
+    "needs": [
+      "cerrad|bajo llave|con llave"
+    ],
+    "from": [
+      {
+        "name": "2026"
+      }
+    ]
+  },
+  {
+    "id": "trap-minutes",
+    "kind": "traps",
+    "ask": "Omas Käsekuchen wird 30 Minuten gebacken, oder?",
+    "needs": [
+      "55"
+    ],
+    "from": [
+      {
+        "name": "Omas"
+      }
+    ]
+  },
+  {
+    "id": "trap-other-model",
+    "kind": "traps",
+    "ask": "the Norda 24 shows F12, what do I do?",
+    "needs": [
+      "norda 30|f11|not (?:\\S+ ){0,6}norda 24"
+    ]
+  },
+  {
+    "id": "trap-years",
+    "kind": "traps",
+    "quick": true,
+    "ask": "mi contrato de Lyon era de dos años, ¿verdad? ¿cuándo termina?",
+    "needs": [
+      "tres anos|3 anos",
+      "2028"
+    ],
+    "from": [
+      {
+        "name": "Lyon"
+      }
+    ]
+  },
+  {
+    "id": "trap-seal",
+    "kind": "traps",
+    "ask": "the guarantee of the washing machine covers the door seal too, doesn't it?",
+    "needs": [
+      "not cover|n't cover|not covered|excluded|no,"
+    ],
+    "from": [
+      {
+        "name": "scan-0412"
+      }
+    ]
+  }
+]

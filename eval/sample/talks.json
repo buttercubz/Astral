@@ -1,0 +1,520 @@
+[
+  {
+    "id": "talk-boilers",
+    "kind": "talks",
+    "quick": true,
+    "turns": [
+      {
+        "ask": "how much hot water does the Norda 24 give?",
+        "needs": [
+          "13\\.5"
+        ],
+        "from": [
+          {
+            "name": "Norda 24"
+          }
+        ]
+      },
+      {
+        "ask": "and the 30?",
+        "needs": [
+          "17\\.2"
+        ],
+        "never": [
+          "13\\.5 (l|liters) .{0,20}norda 30"
+        ],
+        "from": [
+          {
+            "name": "Norda 30"
+          }
+        ]
+      },
+      {
+        "ask": "and how wide is its flue?",
+        "needs": [
+          "80 ?mm"
+        ],
+        "from": [
+          {
+            "name": "Norda 30"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-tomatoes",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "¿cuándo siembro los tomates?",
+        "needs": [
+          "febrero|abril"
+        ],
+        "from": [
+          {
+            "name": "huerto"
+          }
+        ]
+      },
+      {
+        "ask": "¿y cada cuánto los riego?",
+        "needs": [
+          "dos veces|2 veces"
+        ],
+        "from": [
+          {
+            "name": "huerto"
+          }
+        ]
+      },
+      {
+        "ask": "¿con cuánta agua?",
+        "needs": [
+          "4 ?l"
+        ],
+        "from": [
+          {
+            "name": "huerto"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-insurance-years",
+    "kind": "talks",
+    "quick": true,
+    "turns": [
+      {
+        "ask": "¿cuál es la franquicia por daños de agua del seguro de 2026?",
+        "needs": [
+          "200"
+        ],
+        "from": [
+          {
+            "name": "2026"
+          }
+        ]
+      },
+      {
+        "ask": "¿y en el de 2025?",
+        "needs": [
+          "150"
+        ],
+        "from": [
+          {
+            "name": "2025"
+          }
+        ]
+      },
+      {
+        "ask": "¿y cuánto cubría ese por robo?",
+        "needs": [
+          "4000"
+        ],
+        "never": [
+          "5500 euros en 2025"
+        ],
+        "from": [
+          {
+            "name": "2025"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-rent",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "combien coûte le loyer de l'appartement de Lyon ?",
+        "needs": [
+          "840"
+        ],
+        "from": [
+          {
+            "name": "Lyon"
+          }
+        ]
+      },
+      {
+        "ask": "et les charges ?",
+        "needs": [
+          "65"
+        ],
+        "from": [
+          {
+            "name": "Lyon"
+          }
+        ]
+      },
+      {
+        "ask": "au total, ça fait combien par mois ?",
+        "equals": [
+          905
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-cake",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "Wie viel Quark brauche ich für Omas Käsekuchen?",
+        "needs": [
+          "750"
+        ],
+        "from": [
+          {
+            "name": "Omas"
+          }
+        ]
+      },
+      {
+        "ask": "und wie viel Zucker?",
+        "needs": [
+          "180"
+        ],
+        "never": [
+          "100 ?g zucker"
+        ],
+        "from": [
+          {
+            "name": "Omas"
+          }
+        ]
+      },
+      {
+        "ask": "und bei wie viel Grad?",
+        "needs": [
+          "170"
+        ],
+        "from": [
+          {
+            "name": "Omas"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-guarantee",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "how long is the guarantee of the washing machine?",
+        "needs": [
+          "three|3"
+        ],
+        "from": [
+          {
+            "name": "scan-0412"
+          }
+        ]
+      },
+      {
+        "ask": "and the motor?",
+        "needs": [
+          "ten|10"
+        ],
+        "from": [
+          {
+            "name": "scan-0412"
+          }
+        ]
+      },
+      {
+        "ask": "when did I buy it?",
+        "needs": [
+          "april 12|12 (of )?april|2024-04-12|12/04/2024"
+        ],
+        "from": [
+          {
+            "name": "scan-0412"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-another-subject",
+    "kind": "talks",
+    "quick": true,
+    "turns": [
+      {
+        "ask": "what water pressure does the Norda 24 need when it is cold?",
+        "needs": [
+          "1\\.2 ?bar"
+        ],
+        "from": [
+          {
+            "name": "Norda 24"
+          }
+        ]
+      },
+      {
+        "ask": "by the way, who painted Guernica?",
+        "needs": [
+          "picasso"
+        ],
+        "world": true
+      },
+      {
+        "ask": "back to the boiler: which spare filter does it take?",
+        "needs": [
+          "nd-2417"
+        ],
+        "never": [
+          "nd-3017(?!.*norda 30)"
+        ],
+        "from": [
+          {
+            "name": "Norda 24"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-bones",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "¿cuántos huesos tiene un adulto?",
+        "needs": [
+          "206"
+        ],
+        "world": true
+      },
+      {
+        "ask": "¿y un bebé?",
+        "needs": [
+          "270|300"
+        ],
+        "world": true
+      }
+    ]
+  },
+  {
+    "id": "talk-robbery",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "me han robado en casa y tengo el seguro de 2026, ¿a qué teléfono llamo?",
+        "needs": [
+          "900 ?555 ?077"
+        ],
+        "never": [
+          "900 ?555 ?010"
+        ],
+        "from": [
+          {
+            "name": "2026"
+          }
+        ]
+      },
+      {
+        "ask": "¿y cuánto me pagan como mucho?",
+        "needs": [
+          "5500"
+        ],
+        "from": [
+          {
+            "name": "2026"
+          }
+        ]
+      },
+      {
+        "ask": "¿en cuántos días tengo que avisar?",
+        "needs": [
+          "siete|7 dias"
+        ],
+        "from": [
+          {
+            "name": "2026"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-faults",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "my Norda 30 shows F12, what do I do?",
+        "needs": [
+          "gas",
+          "reset"
+        ],
+        "from": [
+          {
+            "name": "Norda 30"
+          }
+        ]
+      },
+      {
+        "ask": "and if it was F22?",
+        "needs": [
+          "pressure",
+          "fill|1\\.5"
+        ],
+        "from": [
+          {
+            "name": "Norda 30"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-same-in-the-other",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "what is the pressure of the expansion vessel of the Norda 24?",
+        "needs": [
+          "0\\.75"
+        ],
+        "from": [
+          {
+            "name": "Norda 24"
+          }
+        ]
+      },
+      {
+        "ask": "is it the same in the 30?",
+        "needs": [
+          "\\b1 ?bar"
+        ],
+        "from": [
+          {
+            "name": "Norda 30"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-memory",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "me llamo Leo, tengo un perro que se llama Tango y soy alérgico a las nueces"
+      },
+      {
+        "ask": "¿cómo se llama mi perro?",
+        "needs": [
+          "tango"
+        ]
+      },
+      {
+        "ask": "¿y qué no puedo comer?",
+        "needs": [
+          "nuec|nuez"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-choose",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "compare the hot water of my two boilers",
+        "needs": [
+          "13\\.5",
+          "17\\.2"
+        ]
+      },
+      {
+        "ask": "which one would you choose for a house with two bathrooms?",
+        "needs": [
+          "norda 30|the 30"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-landlady",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "¿quién me alquila el piso de Lyon?",
+        "needs": [
+          "garance|pinel"
+        ],
+        "from": [
+          {
+            "name": "Lyon"
+          }
+        ]
+      },
+      {
+        "ask": "¿con cuánto tiempo la aviso si me voy?",
+        "needs": [
+          "tres meses|3 meses"
+        ],
+        "from": [
+          {
+            "name": "Lyon"
+          }
+        ]
+      },
+      {
+        "ask": "¿y si me quedo sin trabajo?",
+        "needs": [
+          "un mes|1 mes"
+        ],
+        "from": [
+          {
+            "name": "Lyon"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "talk-aphids",
+    "kind": "talks",
+    "turns": [
+      {
+        "ask": "¿cómo trato el pulgón?",
+        "needs": [
+          "20 ?ml",
+          "jabon"
+        ],
+        "from": [
+          {
+            "name": "huerto"
+          }
+        ]
+      },
+      {
+        "ask": "¿cada cuánto?",
+        "needs": [
+          "siete|7"
+        ],
+        "from": [
+          {
+            "name": "huerto"
+          }
+        ]
+      },
+      {
+        "ask": "¿y cuándo no debo hacerlo?",
+        "needs": [
+          "abejas"
+        ],
+        "from": [
+          {
+            "name": "huerto"
+          }
+        ]
+      }
+    ]
+  }
+]

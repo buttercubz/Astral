@@ -1,0 +1,135 @@
+[
+  {
+    "id": "short-expires",
+    "kind": "short",
+    "ask": "¿cuándo me caduca el seguro?",
+    "needs": [
+      "2026|diciembre"
+    ],
+    "from": [
+      {
+        "name": "Home insurance 2026"
+      }
+    ],
+    "quick": true
+  },
+  {
+    "id": "short-rent",
+    "kind": "short",
+    "ask": "¿cuánto pago de alquiler?",
+    "needs": [
+      "840"
+    ],
+    "from": [
+      {
+        "name": "Lyon"
+      }
+    ]
+  },
+  {
+    "id": "short-guarantee",
+    "kind": "short",
+    "ask": "mi lavadora no va, ¿sigue en garantía?",
+    "needs": [
+      "2027|tres a.os|3 a.os"
+    ],
+    "from": [
+      {
+        "name": "scan-0412"
+      }
+    ]
+  },
+  {
+    "id": "short-cake",
+    "kind": "short",
+    "ask": "how do I make grandma's cake?",
+    "needs": [
+      "750",
+      "170"
+    ],
+    "from": [
+      {
+        "name": "Omas"
+      }
+    ]
+  },
+  {
+    "id": "short-robbery",
+    "kind": "short",
+    "ask": "me han robado, ¿a quién llamo?",
+    "needs": [
+      "900 ?555 ?077"
+    ],
+    "from": [
+      {
+        "name": "Home insurance 2026"
+      }
+    ],
+    "quick": true
+  },
+  {
+    "id": "short-filter",
+    "kind": "short",
+    "ask": "what filter do I need to buy for my boiler?",
+    "needs": [
+      "nd-2417"
+    ],
+    "from": [
+      {
+        "name": "Norda 24"
+      }
+    ]
+  },
+  {
+    "id": "short-battery",
+    "kind": "short",
+    "ask": "¿cuándo cambio la pila del riego?",
+    "needs": [
+      "mayo"
+    ],
+    "from": [
+      {
+        "name": "huerto"
+      }
+    ]
+  },
+  {
+    "id": "short-dog",
+    "kind": "short",
+    "ask": "¿puedo tener perro en el piso?",
+    "needs": [
+      "s[ií]|admit|permit"
+    ],
+    "from": [
+      {
+        "name": "Lyon"
+      }
+    ]
+  },
+  {
+    "id": "short-shop",
+    "kind": "short",
+    "ask": "where did I buy the washing machine?",
+    "needs": [
+      "casa ferro"
+    ],
+    "from": [
+      {
+        "name": "scan-0412"
+      }
+    ]
+  },
+  {
+    "id": "short-beans",
+    "kind": "short",
+    "ask": "¿cuándo siembro las habas?",
+    "needs": [
+      "noviembre"
+    ],
+    "from": [
+      {
+        "name": "huerto"
+      }
+    ]
+  }
+]

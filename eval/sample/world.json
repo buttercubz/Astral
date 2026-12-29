@@ -1,0 +1,113 @@
+[
+  {
+    "id": "world-bones",
+    "kind": "world",
+    "quick": true,
+    "ask": "¿cuántos huesos tiene un adulto?",
+    "needs": [
+      "206"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-painter",
+    "kind": "world",
+    "ask": "¿quién pintó Las Meninas?",
+    "needs": [
+      "velazquez"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-capital",
+    "kind": "world",
+    "ask": "what is the capital of Australia?",
+    "needs": [
+      "canberra"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-battery",
+    "kind": "world",
+    "quick": true,
+    "ask": "Was ist der Unterschied zwischen Akku und Batterie?",
+    "needs": [
+      "auflad|geladen|wieder|sekundar"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-boiling",
+    "kind": "world",
+    "quick": true,
+    "ask": "¿a qué temperatura hierve el agua?",
+    "needs": [
+      "100"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-moon",
+    "kind": "world",
+    "ask": "¿en qué año llegó el hombre a la luna?",
+    "needs": [
+      "1969"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-sky",
+    "kind": "world",
+    "ask": "why is the sky blue?",
+    "needs": [
+      "scatter"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-inflation",
+    "kind": "world",
+    "ask": "explícame qué es la inflación en dos frases",
+    "needs": [
+      "precio"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-motor",
+    "kind": "world",
+    "ask": "¿cómo funciona un motor eléctrico?",
+    "needs": [
+      "iman|magnet"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-boiler",
+    "kind": "world",
+    "ask": "what is a condensing boiler, in general?",
+    "needs": [
+      "heat"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-life-insurance",
+    "kind": "world",
+    "ask": "¿qué es un seguro de vida?",
+    "needs": [
+      "fallec|muer|benefici"
+    ],
+    "world": true
+  },
+  {
+    "id": "world-cactus",
+    "kind": "world",
+    "ask": "¿cada cuánto se riega un cactus?",
+    "needs": [
+      "semana|dias|mes|seca"
+    ],
+    "world": true
+  }
+]

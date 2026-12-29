@@ -1,0 +1,106 @@
+[
+  {
+    "id": "plain-hello",
+    "kind": "plain",
+    "quick": true,
+    "ask": "hola, ¿qué tal?",
+    "needs": [
+      "[a-z]"
+    ],
+    "avoids": [
+      "open_vault",
+      "list_files",
+      "read_file",
+      "edit_file",
+      "search_files",
+      "view_image"
+    ]
+  },
+  {
+    "id": "plain-translate",
+    "kind": "plain",
+    "ask": "traduce al francés: «Mañana no puedo ir, ¿lo dejamos para el jueves?»",
+    "needs": [
+      "demain",
+      "jeudi"
+    ],
+    "avoids": [
+      "open_vault",
+      "list_files",
+      "read_file",
+      "edit_file",
+      "search_files",
+      "view_image"
+    ],
+    "world": true
+  },
+  {
+    "id": "plain-formal",
+    "kind": "plain",
+    "ask": "reescríbelo más formal: «oye, mándame eso ya que voy tarde»",
+    "needs": [
+      "envi|remit|mand|hacer llegar"
+    ],
+    "avoids": [
+      "open_vault",
+      "list_files",
+      "read_file",
+      "edit_file",
+      "search_files",
+      "view_image"
+    ],
+    "world": true
+  },
+  {
+    "id": "plain-code",
+    "kind": "plain",
+    "ask": "escribe una función en Python `siguiente_primo(n)` que devuelva el primer primo mayor que n. Solo el código.",
+    "needs": [
+      "def siguiente"
+    ],
+    "avoids": [
+      "open_vault",
+      "list_files",
+      "read_file",
+      "edit_file",
+      "search_files",
+      "view_image"
+    ],
+    "world": true
+  },
+  {
+    "id": "plain-poem",
+    "kind": "plain",
+    "ask": "write a poem of four lines about winter",
+    "needs": [
+      "[a-z]"
+    ],
+    "avoids": [
+      "open_vault",
+      "list_files",
+      "read_file",
+      "edit_file",
+      "search_files",
+      "view_image"
+    ],
+    "world": true
+  },
+  {
+    "id": "plain-time",
+    "kind": "plain",
+    "quick": true,
+    "ask": "¿qué hora es?",
+    "needs": [
+      "\\b\\d{1,2}[:.]\\d\\d\\b"
+    ],
+    "world": true,
+    "avoids": [
+      "open_vault",
+      "list_files",
+      "read_file",
+      "edit_file",
+      "search_files",
+      "view_image"
+    ]
+  }
+]

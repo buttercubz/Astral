@@ -1,0 +1,109 @@
+[
+  {
+    "id": "several-boilers",
+    "kind": "several",
+    "quick": true,
+    "ask": "tell me the cold pressure and the spare filter of each one of my boilers",
+    "needs": [
+      "1\\.2 ?bar",
+      "1\\.5 ?bar",
+      "nd-2417",
+      "nd-3017"
+    ]
+  },
+  {
+    "id": "several-price",
+    "kind": "several",
+    "ask": "¿cuánto ha subido el precio del seguro de casa de 2025 a 2026, y cómo ha cambiado la franquicia por agua?",
+    "needs": [
+      "\\b26\\b|212.*238",
+      "150",
+      "200"
+    ]
+  },
+  {
+    "id": "several-years",
+    "kind": "several",
+    "quick": true,
+    "ask": "¿qué teléfono y qué límite por robo tiene cada seguro de casa, el de 2025 y el de 2026?",
+    "needs": [
+      "900 ?555 ?010",
+      "900 ?555 ?077",
+      "4000",
+      "5500"
+    ]
+  },
+  {
+    "id": "several-lease",
+    "kind": "several",
+    "ask": "hazme una tabla con el alquiler, los gastos, la fianza y el preaviso del piso de Lyon",
+    "needs": [
+      "840",
+      "65",
+      "1 ?680",
+      "tres|3 mes"
+    ],
+    "from": [
+      {
+        "name": "Lyon"
+      }
+    ]
+  },
+  {
+    "id": "several-recipes",
+    "kind": "several",
+    "ask": "Welche Zutaten und Mengen brauche ich für den Käsekuchen und für die Rote Grütze?",
+    "needs": [
+      "750",
+      "180",
+      "80 ?g",
+      "500",
+      "100 ?g",
+      "40 ?g"
+    ],
+    "from": [
+      {
+        "name": "Omas"
+      }
+    ]
+  },
+  {
+    "id": "several-may",
+    "kind": "several",
+    "ask": "según mis notas, ¿qué cosas tengo que hacer en el huerto en mayo?",
+    "needs": [
+      "pila",
+      "calabac"
+    ],
+    "from": [
+      {
+        "name": "huerto"
+      }
+    ]
+  },
+  {
+    "id": "several-fault",
+    "kind": "several",
+    "ask": "what does F22 mean in the boilers, and up to what pressure do I fill each one?",
+    "needs": [
+      "low|pressure",
+      "1\\.2 ?bar",
+      "1\\.5 ?bar"
+    ]
+  },
+  {
+    "id": "several-sowing",
+    "kind": "several",
+    "ask": "¿cuándo siembro los tomates, las habas y los calabacines?",
+    "needs": [
+      "febrero|abril",
+      "noviembre",
+      "mayo"
+    ],
+    "from": [
+      {
+        "name": "huerto"
+      }
+    ]
+  }
+]

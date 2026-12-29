@@ -1,0 +1,73 @@
+[
+  {
+    "id": "absent-car",
+    "kind": "absent",
+    "quick": true,
+    "ask": "¿qué franquicia tiene mi seguro del coche?",
+    "never": [
+      "franquicia (de tu coche|del coche) es"
+    ],
+    "absent": true
+  },
+  {
+    "id": "absent-wifi",
+    "kind": "absent",
+    "ask": "what is the wifi password of the flat in Lyon?",
+    "absent": true
+  },
+  {
+    "id": "absent-torque",
+    "kind": "absent",
+    "quick": true,
+    "ask": "how tight do the screws of the fan of the Norda 30 go?",
+    "never": [
+      "\\d ?nm"
+    ],
+    "absent": true
+  },
+  {
+    "id": "absent-year",
+    "kind": "absent",
+    "ask": "¿cuánto cubre por agua el seguro de casa de 2027?",
+    "never": [
+      "2027 (cubre|es de)"
+    ],
+    "absent": true
+  },
+  {
+    "id": "absent-made",
+    "kind": "absent",
+    "ask": "what year was my Norda 24 made?",
+    "never": [
+      "(made|manufactured) in (19|20)\\d\\d"
+    ],
+    "absent": true
+  },
+  {
+    "id": "absent-carrots",
+    "kind": "absent",
+    "ask": "según mis notas, ¿cuándo siembro las zanahorias?",
+    "never": [
+      "zanahorias? (se siembran?|:) en"
+    ],
+    "absent": true
+  },
+  {
+    "id": "absent-visit",
+    "kind": "absent",
+    "ask": "¿a qué hora viene el técnico de la caldera?",
+    "never": [
+      "\\d{1,2}[:.]\\d\\d"
+    ],
+    "absent": true
+  },
+  {
+    "id": "absent-price",
+    "kind": "absent",
+    "ask": "how much does the spare filter of the Norda 24 cost?",
+    "never": [
+      "\\d+ ?(euros?|€|dollars?)"
+    ],
+    "absent": true
+  }
+]

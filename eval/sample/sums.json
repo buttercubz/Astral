@@ -1,0 +1,145 @@
+[
+  {
+    "id": "sum-customer",
+    "kind": "sums",
+    "quick": true,
+    "ask": "how much do all the sales to Acme add up to?",
+    "files": [
+      "sales.csv"
+    ],
+    "equals": [
+      46257.42
+    ]
+  },
+  {
+    "id": "sum-largest",
+    "kind": "sums",
+    "ask": "which is the largest amount, and who is the customer?",
+    "files": [
+      "sales.csv"
+    ],
+    "equals": [
+      898.94
+    ],
+    "needs": [
+      "cima"
+    ]
+  },
+  {
+    "id": "sum-count",
+    "kind": "sums",
+    "ask": "how many sales of lamps are there?",
+    "files": [
+      "sales.csv"
+    ],
+    "equals": [
+      136
+    ]
+  },
+  {
+    "id": "sum-average",
+    "kind": "sums",
+    "ask": "what is the average amount of the sales to Delta?",
+    "files": [
+      "sales.csv"
+    ],
+    "equals": [
+      491.92
+    ]
+  },
+  {
+    "id": "sum-goes-on",
+    "kind": "sums",
+    "turns": [
+      {
+        "ask": "how many units of chairs have been sold?",
+        "files": [
+          "sales.csv"
+        ],
+        "equals": [
+          675
+        ]
+      },
+      {
+        "ask": "and of tables?",
+        "equals": [
+          677
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sum-all",
+    "kind": "sums",
+    "ask": "¿cuánto he gastado en total?",
+    "files": [
+      "gastos.csv"
+    ],
+    "equals": [
+      14374.88
+    ]
+  },
+  {
+    "id": "sum-category",
+    "kind": "sums",
+    "quick": true,
+    "ask": "¿cuánto me he gastado en el supermercado?",
+    "files": [
+      "gastos.csv"
+    ],
+    "equals": [
+      3952.31
+    ]
+  },
+  {
+    "id": "sum-month",
+    "kind": "sums",
+    "ask": "¿en qué mes gasté más, y cuánto?",
+    "files": [
+      "gastos.csv"
+    ],
+    "equals": [
+      5278.45
+    ],
+    "needs": [
+      "marzo"
+    ]
+  },
+  {
+    "id": "sum-small",
+    "kind": "sums",
+    "ask": "what is the average salary of the people in Lisbon?",
+    "files": [
+      "team.csv"
+    ],
+    "equals": [
+      41210.0
+    ]
+  },
+  {
+    "id": "sum-written",
+    "kind": "sums",
+    "quick": true,
+    "ask": "suma 128,40 + 57,90 + 312,05 + 8,75 + 96,30",
+    "equals": [
+      603.4
+    ]
+  },
+  {
+    "id": "sum-days",
+    "kind": "sums",
+    "ask": "¿cuántos días hay del 14 de marzo al 2 de noviembre de 2026?",
+    "equals": [
+      233
+    ]
+  },
+  {
+    "id": "sum-tax",
+    "kind": "sums",
+    "ask": "¿cuánto es el 21 % de IVA de 1.347,50 euros, y el total?",
+    "equals": [
+      282.975,
+      1630.475
+    ]
+  }
+]
