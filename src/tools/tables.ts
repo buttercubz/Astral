@@ -71,7 +71,12 @@ export function tableTools(shelf: Shelf): Tool[] {
       // They fill in both, and then the formula says "average" or repeats the column: it is the table that they ask about.
       const alone = !!formula && /\d/.test(formula) && !column && !where && !by;
       if (alone) return { text: `${formula} = ${workOut(formula)}`, vouched: true, target: formula };
-      if (!column && formula && /[*+/-]/.test(formula)) column = formula;
+      // "average(amount) where customer = Delta": all of it in one place.
+      if (!column && formula) {
+        const [own, which] = `${formula}`.split(/\s+where\s+/i);
+        column = own as typeof column;
+        where ??= which as typeof where;
+      }
       const all = desk.files().filter((f) => mayHaveTables(f.name));
       const found = file ? findFile(desk, file) : all.length === 1 ? all[0] : undefined;
       if (!found) {

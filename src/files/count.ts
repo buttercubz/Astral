@@ -325,15 +325,7 @@ export function tellCount(table: Table, { what, figures, all, groups, shown }: C
   }
   if (groups) {
     const seen = groups.slice(0, MOST_GROUPS), sums = groups.some((g) => g.result.sum !== undefined);
-    text.push("", `Each one | rows${sums ? " | sum | average | greatest | least" : ""}`);
-    for (const { name, result: r } of seen) {
-      text.push(
-        [name, r.rows, ...(sums ? [r.sum, r.average, r.greatest, r.least].map((n) => n ?? "-") : [])].join(
-          " | ",
-        ),
-      );
-    }
-    if (groups.length > seen.length) text.push(`[${groups.length - seen.length} more]`);
+    // First of all: with the list in front, at times they took the first of it.
     if (groups.length > 1) {
       const size = (g: typeof groups[number]) => g.result.sum ?? g.result.rows;
       const most = groups.reduce((a, b) => size(b) > size(a) ? b : a),
@@ -346,6 +338,15 @@ export function tellCount(table: Table, { what, figures, all, groups, shown }: C
         }.`,
       );
     }
+    text.push("", `Each one | rows${sums ? " | sum | average | greatest | least" : ""}`);
+    for (const { name, result: r } of seen) {
+      text.push(
+        [name, r.rows, ...(sums ? [r.sum, r.average, r.greatest, r.least].map((n) => n ?? "-") : [])].join(
+          " | ",
+        ),
+      );
+    }
+    if (groups.length > seen.length) text.push(`[${groups.length - seen.length} more]`);
   }
   if (shown.length) text.push("", table.columns.map((c) => c.name).join(" | "), ...shown.map(row));
   if (all.empty) {

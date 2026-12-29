@@ -127,6 +127,12 @@ Deno.test("of a long table goes what there is in it and not its rows, and the mo
   await ask(rows, { tools: ["read_file"] });
   assertMatch(fake.chats.at(-1).messages.at(-1).content, /average of amount = 30\.5\b/);
 
+  fake.script = [{ calls: [["calculate", { formula: "average(amount) where customer = Acme" }]] }, {
+    content: "30.5.",
+  }];
+  await ask(rows, { tools: ["read_file"] });
+  assertMatch(fake.chats.at(-1).messages.at(-1).content, /average of amount = 30\.5\b/);
+
   // Few rows are seen better whole, and whoever has no tools has to see them all.
   await ask(rows.slice(0, 10), { tools: ["read_file"] });
   assertStringIncludes(first(), "Acme,9.5");
