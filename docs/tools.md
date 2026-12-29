@@ -44,10 +44,6 @@ A model that adds up four hundred rows in its head gets lost, and says a wrong f
 - **A figure that nobody has counted is not answered.** With a table, or something to work out, every figure of the answer has to be in what the model has been given, or come from `calculate`. If one is not, the answer is not shown and it is asked to calculate it; if it still does not, Astral counts and gives it the result. It is seen by the figures, so it is the same in any language.
 - Without a table, `calculate` is only there when the question has something to work out, and it only takes a formula: `(128.40 + 57.90) * 1.21`, `21% of 1347.50`, or the days between two dates.
 
-## How freely they answer
-
-Many models come with the temperature that is good for stories, and with it the same question about the same page was right one time and wrong the next. So Astral chooses it for each message ([temperature.ts](../src/engine/temperature.ts)), as a part of the usual one of the model: a fifth if there is something to count, a third if the answer is written in a document, in the vault or on the internet, or if it is code, and the usual one for the rest. "A story with my notes of the garden" is a story. The one that the request brings goes before, and the one that the user has set, too. And asking for another answer to the same brings the usual one back, or it would be the same again.
-
 ## The vault
 
 What the user wants Astral to know, for every conversation: PDF, Word, Excel, Markdown, text, images and recordings. It does not leave the machine.

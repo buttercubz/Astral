@@ -38,7 +38,6 @@ import { asksToWorkOut } from "../tools/tables.ts";
 import type { Spoken } from "../voice/voice.ts";
 import type { Astral } from "./astral.ts";
 import { leastOf, levelIn, thinkAt } from "./effort.ts";
-import { temperatureFor } from "./temperature.ts";
 import { attach, type Attached, ROOM } from "./attached.ts";
 import { facts, introduce } from "./identity.ts";
 import { type Language, LANGUAGES, speaking } from "./language.ts";
@@ -73,8 +72,6 @@ export interface Route {
   question: string;
   /** The documents that are not whole in the conversation. */
   documents: Attached[];
-  /** If it is not the usual one of the model. The one of the request and the one of the user go before. */
-  temperature?: number;
   /** Its figures cannot come from adding up in the head: of a table, or of a formula. */
   counted?: "table" | "formula";
   base: Base;
@@ -264,7 +261,7 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   const effort = levelIn(model.efforts, level);
 
   const base = family.bases[model.base];
-  const { limit: fits, sees, tools: able, temperature: usualTemperature } = await catalog.about(base);
+  const { limit: fits, sees, tools: able } = await catalog.about(base);
   const limit = Math.min(own.context ?? fits, fits);
   if (!limit) {
     throw new ApiError(503, "model_does_not_fit", `${name} does not fit in the memory of this machine.`);
@@ -368,14 +365,6 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
     question,
     about,
     documents: attached.filter((a) => a.seen.length),
-    // Without anything of its own, it is as an ordinary model.
-    temperature: !request.astral ? undefined : temperatureFor(usualTemperature, {
-      question,
-      counts: attached.some((a) => a.table) || asksToWorkOut(question),
-      reads: inVault || attached.length > 0 || search === true,
-      codes: asksForCode(question),
-      again: request.astral?.again,
-    }),
     counted: attached.some((a) => a.table) ? "table" : asksToWorkOut(question) ? "formula" : undefined,
     base,
     limit,
@@ -574,7 +563,7 @@ export async function compose(astral: Astral, route: Route, talk: Conversation) 
       // For the MLX models it is only a hint. For the rest it has to be always the same, or Ollama loads them again.
       num_ctx: limit,
       num_predict: output,
-      temperature: request.temperature ?? own.temperature ?? route.temperature,
+      temperature: request.temperature ?? own.temperature,
       top_p: request.top_p ?? own.top_p,
       top_k: own.top_k,
       min_p: own.min_p,
