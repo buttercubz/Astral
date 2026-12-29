@@ -727,6 +727,10 @@ class Desk {
     spoken?: Spoken,
   ): Promise<Message | undefined> {
     if (this.#state.live[talk]) return;
+    /** One that failed or was stopped half way is not an answer. */
+    const answered = Object.values(this.#state.messages[talk] ?? {}).some((m) =>
+      m.parent === parent && m.role === "assistant" && m.extra.end === "stop"
+    );
     const stop = new AbortController();
     let message: Message = {
       id: spoken?.answer ?? uuid(),
@@ -773,6 +777,7 @@ class Desk {
         vault: vault?.length === 0 ? true : vault,
         // And it goes on in the same ones, until they choose others.
         libraries: vault ? undefined : this.#libraries(talk, parent),
+        again: answered || undefined,
         voice: spoken?.language,
         language: languageOf(this.#state.settings.language),
         artifacts: spoken || make ? undefined : this.#written(talk, parent),

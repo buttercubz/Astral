@@ -693,6 +693,7 @@ export interface ChatRequest {
     make?: Make;
     search?: boolean;
     vault?: true | string[];
+    again?: true;
     research?: "plan" | string[];
     /** Where to look, if it does. */
     libraries?: string[];

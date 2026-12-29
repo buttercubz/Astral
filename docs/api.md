@@ -48,6 +48,7 @@ Compatible with OpenAI's, at `http://127.0.0.1:8787/v1`. It asks for a key: `Aut
 | `artifacts` | `true` if you can show [artifacts](tools.md#artifacts) and [the pictures of the documents](tools.md#the-pictures-of-the-documents). With a list, these are the ones there are already, by the ids of their files, and no other is told to the model |
 | `viewing` | the artifact that the user has in front, by the id of its file: the model gets what it says |
 | `pointing` | the part of `viewing` that has to be changed: `from` and `to`, in letters of what it says, and `words` if only some have been marked. With `last`, it is of the last version, and if there is another since it goes in that one. The model is asked only for that part, and Astral puts it in its place. Or `about`, also with `last`: what it is like, if a script makes it and it is not written there |
+| `again` | `true` if there is an answer already and another one is wanted: it is given with the usual temperature of the model, also if it is about a document. [How it is chosen](tools.md#how-freely-they-answer) |
 | `voice` | `true`, `"en"` or `"es"`: the answer is going to be said out loud. `true` is English |
 | `language` | the language to answer in, unless the user writes in another: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de`, `ja` or `he`. Without it, always the one of the user |
 | `events` | when streaming, also report what is happening |

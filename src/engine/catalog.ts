@@ -12,6 +12,8 @@ export interface About {
   limit: number;
   sees: boolean;
   tools: boolean;
+  /** The one that it comes with, or the one of Ollama. */
+  temperature: number;
 }
 
 export class Catalog {
@@ -31,6 +33,7 @@ export class Catalog {
       // Unknown: let Ollama say what is wrong.
       sees: info?.capabilities.includes("vision") ?? true,
       tools: info?.capabilities.includes("tools") ?? true,
+      temperature: Number(info?.parameters?.match(/^temperature\s+([\d.]+)/m)?.[1] ?? .8),
     };
   }
 

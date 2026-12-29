@@ -137,6 +137,8 @@ const chatRequest = z.strictObject({
     ]).optional(),
     /** If it does look, only in these libraries. */
     libraries: z.array(z.string().min(1).max(200)).max(50).optional(),
+    /** There is an answer already, and they want another: it is given with more freedom. */
+    again: z.boolean().optional(),
     /** The answer is going to be said out loud, in English unless it says another. */
     voice: z.union([z.boolean(), z.enum(SPOKEN)]).optional(),
     /** The language to answer in, unless the user writes in another one. */

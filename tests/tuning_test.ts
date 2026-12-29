@@ -1,4 +1,5 @@
 import { assertEquals, assertMatch } from "@std/assert";
+import { isMadeUp, temperatureFor } from "../src/engine/temperature.ts";
 import { says, start, until } from "./helpers.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -123,4 +124,64 @@ test("settings that make no sense are as if they were not there", async ({ post,
   set({ "astral-lupus": { temperature: 99 }, other: 3 });
   assertEquals((await post({ model: "astral-lupus", messages: says("hello") })).status, 200);
   assertEquals(fake.chats[0].options.temperature, undefined);
+});
+
+Deno.test("what has to be exact is answered with less freedom, and what is made up is not", () => {
+  const task = { question: "how much?", counts: false, reads: false, codes: false };
+  assertEquals(temperatureFor(1, task), undefined, "the one of the model");
+  assertEquals([
+    temperatureFor(1, { ...task, counts: true, reads: true }),
+    temperatureFor(1, { ...task, reads: true }),
+    temperatureFor(.6, { ...task, codes: true }),
+  ], [.2, .35, .21]);
+  assertEquals(temperatureFor(1, { ...task, reads: true, again: true }), undefined, "it would say the same");
+  assertEquals(
+    temperatureFor(1, { ...task, reads: true, question: "escribe un cuento con mis notas" }),
+    undefined,
+  );
+  const yes = [
+    "un poema de otoño",
+    "dame ideas para cenar",
+    "Write a story",
+    "ein Gedicht",
+    "придумай имя",
+    "写一首诗",
+  ];
+  const no = [
+    "¿cuánto aceite lleva?",
+    "resume el contrato",
+    "what does it cost?",
+    "la historia del faro",
+    "الزيت",
+  ];
+  assertEquals([yes.every(isMadeUp), no.some(isMadeUp)], [true, false]);
+});
+
+test("the temperature goes with what is asked, unless somebody has set it", async (a) => {
+  const { post, fake, set, astral } = a;
+  await astral.vault.add(
+    "car.md",
+    new TextEncoder().encode("# Car insurance\n\nThe policy expires on April 3.\n"),
+  );
+  while (await astral.vault.index()) { /* the next ones */ }
+  const with_ = async (content: string, more = {}, body = {}) => {
+    await (await post({
+      model: "astral-lupus",
+      messages: says(content),
+      astral: { tools: "all", ...more },
+      ...body,
+    })).text();
+    return fake.chats.at(-1).options.temperature;
+  };
+  const about = "when does the car insurance policy expire?";
+  const usual = await with_("hello there");
+  assertEquals(usual, undefined);
+  assertEquals([await with_(about), await with_("add 12.5 + 30")], [.28, .16]);
+  assertEquals([await with_(about, { again: true }), await with_("a poem about my car insurance policy")], [
+    undefined,
+    undefined,
+  ]);
+  assertEquals(await with_(about, {}, { temperature: .9 }), .9);
+  set({ "astral-lupus": { temperature: .5 } });
+  assertEquals(await with_(about), .5);
 });
