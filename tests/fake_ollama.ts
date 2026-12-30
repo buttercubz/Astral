@@ -93,6 +93,12 @@ export class FakeOllama {
   brought = new Set<string>();
   // deno-lint-ignore no-explicit-any
   chats: any[] = [];
+  /**
+   * What it is given only to have it read: a conversation that ends with its answer, and a single token to write. They
+   * are apart, and leave no trace in `events` nor take anything from `script`: they come by themselves after every answer.
+   */
+  // deno-lint-ignore no-explicit-any
+  reads: any[] = [];
   /** `load x`, `unload x`, `chat x`, in order. */
   events: string[] = [];
   /** How long each one was last asked to stay. */
@@ -131,6 +137,8 @@ export class FakeOllama {
   });
   /** How long it takes to read what it is given. */
   readingMs = 0;
+  /** And how long it really waits, when it is only given something to read. */
+  readMs = 0;
   heard = "Hello, Astral.";
   /** Somebody has closed the connection while it was speaking. */
   silenced = false;
@@ -300,12 +308,13 @@ export class FakeOllama {
 
   // deno-lint-ignore no-explicit-any
   async #chat(body: any): Promise<Response> {
-    this.chats.push(body);
+    const reads = body.options?.num_predict === 1 && body.messages.at(-1).role === "assistant";
+    (reads ? this.reads : this.chats).push(body);
     this.#load(body.model);
     this.kept.set(body.model, body.keep_alive);
-    this.events.push(`chat ${body.model}`);
+    if (!reads) this.events.push(`chat ${body.model}`);
     this.mostAtOnce = Math.max(this.mostAtOnce, ++this.#now);
-    const order = body.messages.at(-1).content;
+    const order = reads ? "" : body.messages.at(-1).content;
     const free = () => this.#now--;
     if (order === "fail") {
       free();
@@ -319,7 +328,7 @@ export class FakeOllama {
     let closed = false;
     const stop = () => {
       closed = true;
-      this.stopped++;
+      if (!reads) this.stopped++;
       free();
     };
     const stream = new ReadableStream({
@@ -340,7 +349,8 @@ export class FakeOllama {
             free();
             return controller.error(new Error("killed"));
           }
-          const scene = this.exam?.(body) ??
+          if (reads) await sleep(this.readMs);
+          const scene = reads ? undefined : this.exam?.(body) ??
             (body.format || order.startsWith("Summarize this") ? undefined : this.script.shift());
           if (scene) {
             if (scene.thinking) line({ message: { thinking: scene.thinking }, done: false });

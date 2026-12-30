@@ -58,17 +58,16 @@ test("a long conversation is summarized after answering, and the next request is
   assertEquals(first.astral, undefined);
   await idle(a);
   // The answer, the summary with everything already read, and the reading of the short version.
-  assertEquals(a.fake.chats.length, 3);
+  assertEquals([a.fake.chats.length, a.fake.reads.length], [2, 1]);
   assertEquals(a.fake.chats[1].messages.slice(0, 8), a.fake.chats[0].messages);
   assertEquals(heads(a.fake.chats[1].messages.slice(8)), ["a:Hello t", "u:Summari"]);
-  assertEquals(a.fake.chats[2].options.num_predict, 1);
 
   const second = await a.ask(next(talk));
-  const sent = a.fake.chats[3].messages;
+  const sent = a.fake.chats[2].messages;
   assertEquals(heads(sent), ["s:You are", "u:m0 xxxx", "a:Summary", "u:m6 xxxx", "a:Hello t", "u:sigue"]);
   assertMatch(sent[2].content, /Hotel 217/);
   assert(second.astral.compacted.from > 7_000 && second.astral.compacted.to < 3_000);
-  assertEquals(a.fake.chats[3].messages.slice(0, 5), a.fake.chats[2].messages);
+  assertEquals(sent.slice(0, 5), a.fake.reads[0].messages);
 });
 
 test("the summary is a file to read, and its name is safe", async (a) => {
@@ -272,4 +271,67 @@ test("a summary made with the last question and its answer in front is not for a
   await idle(a);
   assertEquals(files(a.folder).length, 1, "the one that is made then goes on in the same file");
   assert((await a.ask(next(edited))).astral.compacted);
+});
+
+test("after an answer the conversation is left read as the next message will bring it", async (a) => {
+  const body = { astral: { tools: ["web_search"] } };
+  a.fake.script = [{ calls: [["web_search", { query: "the time in Rome" }]] }, { content: "It is late." }];
+  const talk: Said[] = [{ role: "user", content: "what time is it in Rome?" }];
+  assertEquals((await a.ask(talk, body)).choices[0].message.content, "It is late.");
+  await idle(a);
+  // The question went with a note beside it, and the answer came after what a tool gave.
+  const [asked, answered] = a.fake.chats, [read] = a.fake.reads;
+  assertMatch(asked.messages.at(-1).content, /\[It is .+ now\.\]/);
+  assertEquals(answered.messages.at(-1).role, "tool");
+  // What is read has neither, because the next message will not bring them.
+  const said = { role: "assistant", content: "It is late." } as Said;
+  assertEquals([a.fake.reads.length, read.messages], [1, [asked.messages[0], ...talk, said]]);
+  assertEquals([read.think, read.tools, read.options], [asked.think, asked.tools, {
+    num_ctx: asked.options.num_ctx,
+    num_predict: 1,
+  }]);
+  await a.ask([...talk, said, { role: "user", content: "and in Lima?" }], body);
+  assertEquals(a.fake.chats.at(-1).messages.slice(0, 3), read.messages, "so it goes on from there");
+});
+
+test("nobody waits for a conversation to be left read: with somebody behind, it is done later", async (a) => {
+  const hi = { role: "assistant", content: "Hello there!" } as Said;
+  const first = a.ask([{ role: "user", content: "slow" }]);
+  await until(() => a.fake.chats.length === 1);
+  const second = a.ask([{ role: "user", content: "hello" }, hi, { role: "user", content: "slow" }]);
+  await first;
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assertEquals([a.fake.chats.length, a.fake.reads.length], [2, 0], "the one behind is answered first");
+  await second;
+  await idle(a);
+  assertEquals(a.fake.reads.map((r) => r.messages.length), [5, 3], "and then both are read");
+
+  // If who arrives goes on with the same conversation, what was left of it is in what they bring.
+  a.fake.readMs = 150;
+  const one: Said[] = [{ role: "user", content: "one" }];
+  await a.ask(one);
+  await until(() => a.fake.reads.length === 3);
+  const start = Date.now();
+  await a.ask([...one, hi, { role: "user", content: "two" }]);
+  assert(Date.now() - start < 100, "it does not wait for the reading to end");
+  await idle(a);
+  assertEquals(a.fake.reads.slice(2).map((r) => r.messages.length), [3, 5]);
+
+  // If it is another one, as when the page asks for a name for the conversation, it is taken up again afterwards.
+  await a.ask([{ role: "user", content: "three" }]);
+  await until(() => a.fake.reads.length === 5);
+  a.fake.readMs = 0;
+  await a.ask([{ role: "user", content: "a name for it" }, hi, { role: "user", content: "please" }]);
+  await idle(a);
+  assertEquals(a.fake.reads.slice(4).map((r) => r.messages.length), [3, 5, 3]);
+});
+
+test("a model that is not in memory any more is not brought back only to read", async (a) => {
+  await a.ask(long(3));
+  await idle(a);
+  assertEquals(a.fake.reads.length, 1);
+  a.fake.unlisted.add("lfm3");
+  await a.ask(next(long(3)));
+  await idle(a);
+  assertEquals(a.fake.reads.length, 1);
 });

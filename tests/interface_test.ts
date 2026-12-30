@@ -213,7 +213,7 @@ test("the stream says who answers and what is being loaded, if it is asked to", 
   ]);
   assertEquals(await events({ astral: { events: true } }), [routed]);
   assertEquals(await events(), []);
-  assert(!astral.scheduler.status().busy);
+  await until(() => !astral.scheduler.status().busy);
 });
 
 test("the user puts models in memory and takes them out", async ({ fake, send, get }) => {

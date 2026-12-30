@@ -21,7 +21,7 @@ import { cut } from "../src/vault/pieces.ts";
 import { header } from "../src/voice/wav.ts";
 import { cuts } from "../ui/astral/vault/cuts.ts";
 import { foundIn } from "../ui/astral/vault/sources.ts";
-import { says, start } from "./helpers.ts";
+import { says, start, until } from "./helpers.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const CAR =
@@ -172,6 +172,8 @@ test("whoever asks for something goes first, and what was half way is not lost",
   const answer = await client.chat.completions.create({ model: "astral-lupus", messages: says("hello") });
   assertEquals(answer.choices[0].finish_reason, "stop");
   await working;
+  // What has been answered is left read first, and that is a moment.
+  await until(() => !astral.scheduler.status().busy);
   fake.script = [{ content: "A dog." }, { content: "The photo of a dog" }];
   await clerk.work();
   assertEquals(vault.texts(photo).map((t) => t.text), ["A dog."]);

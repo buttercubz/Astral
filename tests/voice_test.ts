@@ -228,8 +228,8 @@ test("who has grown is loaded afresh while its answer is being said", async ({ p
   const { choices } = await ask();
   await until(() => !astral.scheduler.status().busy);
   assertEquals(moves(), [`load ${LUPUS}`, `unload ${LUPUS}`, `load ${LUPUS}`]);
-  const [real, read] = fake.chats.slice(-2);
-  assertEquals(read.options.num_predict, 1);
+  const real = fake.chats.at(-1), read = fake.reads.at(-1);
+  assertEquals([fake.reads.length, read.options.num_predict], [1, 1], "only when it has been loaded afresh");
   assertEquals(read.messages, [...real.messages, { role: "assistant", content: choices[0].message.content }]);
   assertEquals(read.tools, real.tools, "or it would have to read it all again");
   assertEquals([...fake.loaded.keys()].sort(), [LUPUS, EARS, MOUTH].sort());
@@ -277,8 +277,8 @@ test("pictures are made by voice too: only who answers leaves, and it is back be
 
   await until(() => !astral.scheduler.status().busy);
   assertEquals([...fake.loaded.keys()].sort(), [LUPUS, EARS, MOUTH].sort());
-  const [real, read] = fake.chats;
-  assertEquals([fake.chats.length, read.options.num_predict], [2, 1], "it only comes back to read");
+  const [real] = fake.chats, [read] = fake.reads;
+  assertEquals([fake.chats.length, fake.reads.length], [1, 1], "it only comes back to read");
   assertEquals(read.messages, [...real.messages, { role: "assistant", content: order.words }]);
   assertMatch(real.messages[0].content, /use create_image at once/);
   const tool = real.tools.find((t: Any) => t.function.name === "create_image").function.parameters;

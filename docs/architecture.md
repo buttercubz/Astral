@@ -56,13 +56,13 @@ flowchart LR
 4. **The request waits for its turn** (`run.ts`). If the conversation is about to stop fitting, it is summarized first.
 5. **Room is made** in memory for that model and that conversation.
 6. **The model answers** (`loop.ts`): it asks for tools, they run, it gets the results and goes on, until it finishes or hits a limit.
-7. **The turn is given back**, whatever happens. While the answer is being read, the conversation is summarized in the background if needed.
+7. **The turn is given back**, whatever happens. While the answer is being read, the conversation is left read for the next message, as that one will bring it, and summarized first if it has got long.
 
 If only an image is requested, steps 5 and 6 change: a model writes the order for the painter and the closing sentence, leaves memory if the two do not fit together, and Pictor paints (`draw.ts`).
 
 ## The queue and the memory
 
-**There is one user, so there is one queue** ([scheduler.ts](../src/scheduler/scheduler.ts)): one request after another. Work that nobody is waiting for (summarizing, preparing the vault, putting a model back in its place) runs in the background, only if the queue is empty, and is interrupted if someone arrives. Only speaking out loud runs outside the queue, because it has to be heard while the model writes.
+**There is one user, so there is one queue** ([scheduler.ts](../src/scheduler/scheduler.ts)): one request after another. Work that nobody is waiting for (summarizing, leaving a conversation read, preparing the vault, putting a model back in its place) runs in the background, only if the queue is empty, and is interrupted if someone arrives. Only speaking out loud runs outside the queue, because it has to be heard while the model writes.
 
 **Astral decides what is in memory, not Ollama.** Before each request it looks at what each model really takes, which is more than when it was loaded: Ollama keeps earlier conversations and does not let go of them. If the next thing does not fit:
 

@@ -159,6 +159,6 @@ export async function* run(
     giveBack();
     // Between two sentences there is no time to summarize. It is done when it goes on in writing.
     if (answered && route.spoken) voice.rest(route.base, (s) => compactor.read(route, talk, answer, s));
-    else if (answered && answer && route.compact) compactor.after(route, talk, answer);
+    else if (answered && answer) compactor.after(route, talk, answer);
   }
 }
