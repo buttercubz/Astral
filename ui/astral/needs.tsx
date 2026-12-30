@@ -12,6 +12,7 @@ import { desk } from "./desk.ts";
 import { told } from "./failures.ts";
 import type { Say, Strings } from "./strings.ts";
 import { Button, Dialog, focus, IconButton, number, useDesk, useSay } from "./ui.tsx";
+import { newest, watch } from "./watch.ts";
 
 export type Part = "chat" | "vault" | "voice" | "images";
 
@@ -42,22 +43,39 @@ const PROBLEMS: Record<NonNullable<Supply["problem"]>, keyof Strings> = {
 export const sizeOf = (bytes: number) =>
   bytes < 1e9 ? `${number(bytes / 1e6)} MB` : `${number(bytes / 1e9, 1)} GB`;
 
+/** What a double click takes, in ms. */
+const TWICE = 500;
+
+/**
+ * The rows whose request is on its way. Install and Cancel are the same button, which changes when the answer comes: a
+ * double click on Install began the download and stopped it at once. A row waits for its answer, and no less than a
+ * double click takes, because here the answer comes sooner than that.
+ */
+export function useAsking() {
+  const [asking, setAsking] = useState<readonly string[]>([]);
+  const ask = async (name: string, what: () => Promise<unknown>) => {
+    if (asking.includes(name)) return;
+    setAsking((now) => [...now, name]);
+    await Promise.all([what(), new Promise((done) => setTimeout(done, TWICE))]).catch(() => {});
+    setAsking((now) => now.filter((n) => n !== name));
+  };
+  return [asking, ask] as const;
+}
+
 /** It is looked at while it is in sight, more often while something is on its way. */
 function useSupplies() {
   const [all, setAll] = useState<Supplies>();
   const [away, setAway] = useState(false);
   const [problem, setProblem] = useState<Failure | null>(null);
+  const [fresh] = useState(newest);
+  const [asking, ask] = useAsking();
   const moving = Object.values(all?.models ?? {}).some((m) => m.downloading);
   const load = () =>
-    api.supplies().then((now) => {
+    fresh(api.supplies(), (now) => {
       setAll(now);
       setAway(false);
-    }, () => setAway(true));
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, moving ? 700 : 2_500);
-    return () => clearInterval(timer);
-  }, [moving]);
+    }).catch(() => setAway(true));
+  useEffect(() => watch(load, moving ? 700 : 2_500), [moving]);
   // Something can be done that could not.
   const there = JSON.stringify([
     Object.entries(all?.models ?? {}).filter(([, m]) => m.installed).map(([name]) => name),
@@ -71,7 +89,7 @@ function useSupplies() {
   const act = async (what: Promise<Supplies>) => {
     setProblem(null);
     try {
-      setAll(await what);
+      await fresh(what, setAll);
     } catch (error) {
       setProblem(error as Failure);
     }
@@ -80,8 +98,9 @@ function useSupplies() {
     all,
     away,
     problem,
-    bring: (names: string[]) => names.forEach((name) => act(api.bring(name))),
-    pause: (name: string) => act(api.pause(name)),
+    asking,
+    bring: (names: string[]) => names.forEach((name) => ask(name, () => act(api.bring(name)))),
+    pause: (name: string) => ask(name, () => act(api.pause(name))),
   };
 }
 
@@ -93,7 +112,7 @@ export function Needs({ about, onClose, onBack, onPainter }: {
   onPainter: () => void;
 }) {
   const say = useSay();
-  const { all, away, problem, bring, pause } = useSupplies();
+  const { all, away, problem, asking, bring, pause } = useSupplies();
   const { parts, models = {}, pictor } = all ?? {};
   return (
     <Dialog title={say("needs")} onClose={onClose} onBack={onBack} wide>
@@ -114,6 +133,7 @@ export function Needs({ about, onClose, onBack, onPainter }: {
           roles={Object.entries(parts[part]) as [Role, string][]}
           models={models}
           wanted={about === part}
+          asking={asking}
           onBring={bring}
           onPause={pause}
         />
@@ -161,11 +181,12 @@ function Section({ title, ready, wanted, action, children }: {
   );
 }
 
-function Models({ title, roles, models, wanted, onBring, onPause }: {
+function Models({ title, roles, models, wanted, asking, onBring, onPause }: {
   title: string;
   roles: [Role, string][];
   models: Record<string, Supply>;
   wanted: boolean;
+  asking: readonly string[];
   onBring: (names: string[]) => void;
   onPause: (name: string) => void;
 }) {
@@ -196,6 +217,7 @@ function Models({ title, roles, models, wanted, onBring, onPause }: {
               name={name}
               what={say(ROLES[role])}
               supply={models[name]}
+              busy={asking.includes(name)}
               onBring={() => onBring([name])}
               onPause={() => onPause(name)}
             />
@@ -207,10 +229,12 @@ function Models({ title, roles, models, wanted, onBring, onPause }: {
 }
 
 /** Also for who has nothing yet, over the box to write in. */
-export function Model({ name, what, supply, onBring, onPause, onForget }: {
+export function Model({ name, what, supply, busy, onBring, onPause, onForget }: {
   name: string;
   what: string;
   supply: Supply;
+  /** What was asked of it has not been answered yet. */
+  busy: boolean;
   onBring: () => void;
   onPause: () => void;
   /** If it is not something that Astral asks for, it can be left. */
@@ -239,14 +263,20 @@ export function Model({ name, what, supply, onBring, onPause, onForget }: {
           : (
             <Button
               onClick={downloading ? onPause : onBring}
+              disabled={busy}
               aria-label={`${say(downloading ? "cancel" : begun ? "goOn" : "needInstall")}: ${what}`}
-              className="h-9 shrink-0 px-3 text-sm max-sm:h-11"
+              className="h-9 shrink-0 px-3 text-sm disabled:opacity-40 max-sm:h-11"
             >
               {say(downloading ? "cancel" : begun ? "goOn" : "needInstall")}
             </Button>
           )}
         {onForget && !downloading && (
-          <IconButton label={say("removeTitle", { name })} onClick={onForget}>
+          <IconButton
+            label={say("removeTitle", { name })}
+            disabled={busy}
+            onClick={onForget}
+            className="disabled:opacity-40"
+          >
             <X strokeWidth={1.75} />
           </IconButton>
         )}

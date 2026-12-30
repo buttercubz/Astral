@@ -6,11 +6,12 @@ import { cn } from "@/lib/utils.ts";
 import { api, type Failure, type OllamaIs, type Own, type Service } from "./api.ts";
 import { desk } from "./desk.ts";
 import { told } from "./failures.ts";
-import { Model, Out, sizeOf } from "./needs.tsx";
+import { Model, Out, sizeOf, useAsking } from "./needs.tsx";
 import { Remove } from "./settings.tsx";
 import type { Strings } from "./strings.ts";
 import { MARKS, numberIn } from "./numbers.ts";
 import { Button, Dialog, focus, IconButton, number, tongue, useDesk, useSay } from "./ui.tsx";
+import { newest, watch } from "./watch.ts";
 
 const LIBRARY = "https://ollama.com/search";
 const PROBLEMS: Record<string, keyof Strings> = {
@@ -33,22 +34,23 @@ export function OllamaItself({ onClose, onBack }: { onClose: () => void; onBack?
   const [removing, setRemoving] = useState<Own | null>(null);
   const [emptying, setEmptying] = useState(false);
   const { models: ours } = useDesk("models");
+  const [fresh] = useState(newest);
+  const [asking, ask] = useAsking();
   const moving = Object.values(now?.coming ?? {}).some((m) => m.downloading);
   // While Ollama is closed there is nothing to look at, and saying that it is not there would frighten.
   useEffect(() => {
     if (doing) return;
     let gone = false;
     const look = () =>
-      api.ollama.see().then((all) => {
+      fresh(api.ollama.see(), (all) => {
         if (gone) return;
         setNow(all);
         setAway(false);
-      }, () => gone || setAway(true));
-    look();
-    const timer = setInterval(look, moving ? 700 : 3_000);
+      }).catch(() => gone || setAway(true));
+    const stop = watch(look, moving ? 700 : 3_000);
     return () => {
       gone = true;
-      clearInterval(timer);
+      stop();
     };
   }, [moving, doing]);
   const there = now?.models?.map((m) => m.name).join();
@@ -62,7 +64,7 @@ export function OllamaItself({ onClose, onBack }: { onClose: () => void; onBack?
     setProblem("");
     setDoing(kind);
     try {
-      setNow(await what);
+      await fresh(what, setNow);
       return true;
     } catch (error) {
       const failure = error as Failure, known = PROBLEMS[failure.code];
@@ -123,12 +125,13 @@ export function OllamaItself({ onClose, onBack }: { onClose: () => void; onBack?
               name={name}
               what={name.split("/").at(-1)!}
               supply={supply}
-              onBring={() => act(api.ollama.bring(name))}
-              onPause={() => act(api.ollama.pause(name))}
+              busy={asking.includes(name)}
+              onBring={() => ask(name, () => act(api.ollama.bring(name)))}
+              onPause={() => ask(name, () => act(api.ollama.pause(name)))}
               // If it is here already, it is only the new version that is left.
               onForget={now!.models?.some((m) => m.name === name)
                 ? undefined
-                : () => act(api.ollama.remove(name))}
+                : () => ask(name, () => act(api.ollama.remove(name)))}
             />
           ))}
         </ul>
@@ -223,6 +226,8 @@ function Installed({ model: m, users, busy, onUpdate, onRemove }: {
 function Add({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
   const say = useSay();
   const [name, setName] = useState("");
+  /** On its way: Enter twice asked for it twice. */
+  const [adding, setAdding] = useState(false);
   return (
     <form
       className="mt-4"
@@ -230,7 +235,10 @@ function Add({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
         e.preventDefault();
         // As it is copied from the web: with `ollama run` before it.
         const given = name.trim().replace(/^ollama (run|pull) /, "");
-        if (given && await onAdd(given)) setName("");
+        if (!given || adding) return;
+        setAdding(true);
+        if (await onAdd(given)) setName("");
+        setAdding(false);
       }}
     >
       <label htmlFor="ollama-add" className="flex items-baseline justify-between gap-4 text-sm">
@@ -249,7 +257,7 @@ function Add({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
           onChange={(e) => setName(e.target.value)}
           className={cn(field, "min-w-0 flex-1")}
         />
-        <Button type="submit" disabled={!name.trim()} className="disabled:opacity-40">
+        <Button type="submit" disabled={!name.trim() || adding} className="disabled:opacity-40">
           {say("needInstall")}
         </Button>
       </div>

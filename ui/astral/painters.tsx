@@ -8,6 +8,7 @@ import { told } from "./failures.ts";
 import { Remove } from "./settings.tsx";
 import type { Strings } from "./strings.ts";
 import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
+import { newest, watch } from "./watch.ts";
 
 export const PAINTERS: Record<PainterName, { name: string; about: keyof Strings }> = {
   flux3: { name: "FLUX 3", about: "flux3About" },
@@ -28,14 +29,13 @@ export function Painters({ onClose, onBack }: { onClose: () => void; onBack?: ()
   /** Taking its time: it waits for what is being painted, or for the network. */
   const [busy, setBusy] = useState<PainterName>();
 
+  const [fresh] = useState(newest);
   const coming = all && NAMES.find((n) => all[n].downloading);
-  const load = () => api.painters().then(setAll, () => {});
+  const load = () => fresh(api.painters(), setAll).catch(() => {});
   useEffect(() => void load(), []);
   // It is only looked at while something moves.
   useEffect(() => {
-    if (!coming) return;
-    const timer = setInterval(load, 1_000);
-    return () => clearInterval(timer);
+    if (coming) return watch(load, 1_000);
   }, [coming]);
   const there = all && NAMES.filter((n) => all[n].installed);
   // What can be made has changed.
@@ -50,7 +50,7 @@ export function Painters({ onClose, onBack }: { onClose: () => void; onBack?: ()
     setBusy(of);
     setProblem("");
     try {
-      setAll(await what());
+      await fresh(what(), setAll);
     } catch (error) {
       const { code } = error as Failure;
       const { size, got } = all![of];

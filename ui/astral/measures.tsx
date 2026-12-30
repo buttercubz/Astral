@@ -8,8 +8,10 @@ import { REFUSED, same } from "./advanced.tsx";
 import { desk } from "./desk.ts";
 import { told } from "./failures.ts";
 import { Constellation } from "./figure.tsx";
+import { useAsking } from "./needs.tsx";
 import type { Strings } from "./strings.ts";
 import { Button, Dialog, IconButton, number, useDesk, useSay } from "./ui.tsx";
+import { newest, watch } from "./watch.ts";
 
 const plain = (name: string) => name.replace(/:latest$/, "");
 
@@ -20,22 +22,25 @@ export function Measuring({ onClose, onBack }: { onClose: () => void; onBack?: (
   const [problem, setProblem] = useState("");
   /** Who is changing of model. */
   const [moving, setMoving] = useState<string | null>(null);
+  const [fresh] = useState(newest);
+  /** Stopping appears where starting was: a double click on one must not reach the other. */
+  const [asking, ask] = useAsking();
+  const waits = asking.includes("measure");
   const working = !!all?.now;
   useEffect(() => {
     let gone = false;
-    const look = () => api.measures.see().then((found) => gone || setAll(found), () => {});
-    look();
-    const timer = setInterval(look, working ? 1_000 : 5_000);
+    const look = () => fresh(api.measures.see(), (found) => gone || setAll(found));
+    const stop = watch(look, working ? 1_000 : 5_000);
     return () => {
       gone = true;
-      clearInterval(timer);
+      stop();
     };
   }, [working, family]);
 
   const act = async (what: () => Promise<Measures>) => {
     setProblem("");
     try {
-      setAll(await what());
+      await fresh(what(), setAll);
     } catch (error) {
       setProblem(told(say, error as Failure));
     }
@@ -70,7 +75,13 @@ export function Measuring({ onClose, onBack }: { onClose: () => void; onBack?: (
                   {now.left > 0 && ` · ${say("m_left", { count: now.left })}`}
                 </span>
               </p>
-              <Button onClick={() => act(api.measures.stop)} className="shrink-0">{say("m_stop")}</Button>
+              <Button
+                onClick={() => ask("measure", () => act(api.measures.stop))}
+                disabled={waits}
+                className="shrink-0 disabled:opacity-40"
+              >
+                {say("m_stop")}
+              </Button>
             </div>
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-foreground/10">
               <div
@@ -83,7 +94,12 @@ export function Measuring({ onClose, onBack }: { onClose: () => void; onBack?: (
         : left.length > 0 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">{say("m_time")}</p>
-            <Button kind="main" onClick={() => act(() => api.measures.start())} className="shrink-0">
+            <Button
+              kind="main"
+              onClick={() => ask("measure", () => act(() => api.measures.start()))}
+              disabled={waits}
+              className="shrink-0 disabled:opacity-40"
+            >
               {say("m_start")}
             </Button>
           </div>
