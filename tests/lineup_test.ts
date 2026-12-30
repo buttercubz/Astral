@@ -149,6 +149,43 @@ test("it is measured just loaded, without the conversations it had", async ({ fa
   assertEquals(fake.events.slice(0, 2), ["unload new:4b", "load new:4b"]);
 });
 
+test("one that turns out not to fit leaves the memory, and it is not loaded again to find out the same", async ({ fake, put, call }) => {
+  fake.takes.set("new:4b", 30);
+  const [status, { error }] = await put("lupus", "new:4b");
+  assertEquals([status, error.code], [409, "does_not_fit"]);
+  assertEquals(fake.events, ["load new:4b", "unload new:4b"]);
+  const known = (await call("GET", "/app/bases"))[1].find((b: Any) => b.ollama === "new:4b");
+  assertEquals([known.measured, known.memoryGB, known.fits], [true, 31.2, false]);
+  assertEquals((await put("lupus", "new:4b"))[1].error.code, "does_not_fit");
+  assertEquals(fake.events.filter((e) => e === "load new:4b").length, 1);
+});
+
+test("what Ollama does not say that it takes is not written down as measured", async ({ fake, put, call, store }) => {
+  const measured = async () =>
+    (await call("GET", "/app/bases"))[1].find((b: Any) => b.ollama === "new:4b").measured;
+  fake.unlisted.add("new:4b");
+  assertEquals((await put("lupus", "new:4b"))[0], 200);
+  assertEquals([await measured(), "new:4b" in (store.setting("lineup") as Any).measured], [false, false]);
+  fake.unlisted.clear();
+  await put("draco", "new:4b");
+  assertEquals([await measured(), (store.setting("lineup") as Any).measured["new:4b"]], [true, 9.9]);
+});
+
+test("one that loses its place leaves the memory, because nobody would take it out any more", async ({ fake, put, ask }) => {
+  await put("lupus", "new:4b");
+  await ask({ model: "astral-lupus" });
+  fake.loaded.set("someone-elses", 2);
+  assertEquals(fake.loaded.has("new:4b"), true);
+  await put("lupus", null);
+  assertEquals([...fake.loaded.keys()].sort(), ["lfm3", "someone-elses"]);
+  // If another name still has it, it stays.
+  await put("lupus", "new:4b");
+  await put("draco", "new:4b");
+  await ask({ model: "astral-lupus" });
+  await put("lupus", null);
+  assertEquals(fake.loaded.has("new:4b"), true);
+});
+
 test("two names can share a model, and each one says its effort in the words of that model", async ({ fake, put, ask }) => {
   await put("draco", "gemma4:26b");
   assertEquals(fake.events, ["load lfm3"], "what is already known does not have to be measured");

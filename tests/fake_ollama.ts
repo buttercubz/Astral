@@ -115,6 +115,10 @@ export class FakeOllama {
   exam?: (body: any) => FakeOllama["script"][number] | undefined;
   /** The ones that are there but do not load. */
   breaks = new Set<string>();
+  /** What one takes once loaded, when it is not what its file says. */
+  takes = new Map<string, number>();
+  /** The ones that are loaded and it does not list. */
+  unlisted = new Set<string>();
   sorted: unknown = null;
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
   parts = ["How much is the car insurance?", "What is new in Deno 3?"];
@@ -161,7 +165,7 @@ export class FakeOllama {
         this.events.push(`evict ${oldest}`);
       }
       this.events.push(`load ${model}`);
-      this.loaded.set(model, SIZES[model]);
+      this.loaded.set(model, this.takes.get(model) ?? SIZES[model]);
     }
     this.mostGB = Math.max(this.mostGB, [...this.loaded.values()].reduce((a, b) => a + b, 0));
   }
@@ -175,7 +179,7 @@ export class FakeOllama {
     if (this.down) return Response.json({ error: "starting" }, { status: 503 });
     if (path === "/api/version") return Response.json({ version: "0.40.25" });
     if (path === "/api/ps") {
-      const models = [...this.loaded].map(([name, gb]) => ({
+      const models = [...this.loaded].filter(([name]) => !this.unlisted.has(name)).map(([name, gb]) => ({
         name: name.includes(":") ? name : `${name}:latest`,
         // The one of the vault works without the graphics card.
         size: (name === "embeddinggemma" ? .7 : gb) * 1e9,

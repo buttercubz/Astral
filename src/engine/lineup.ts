@@ -232,17 +232,46 @@ export class Lineup {
         this.#mustFit(chosen, id);
         const { base } = chosen[id];
         if (!this.#known(name) && !(base.ollama in measured)) {
-          measured[base.ollama] = base.memoryGB = (await this.measure(base, signal)).memoryGB;
-          this.#sign(prints, base.ollama);
-          this.#mustFit(chosen, id);
+          const { memoryGB, seen } = await this.measure(base, signal);
+          base.memoryGB = memoryGB;
+          if (seen) {
+            measured[base.ollama] = memoryGB;
+            this.#sign(prints, base.ollama);
+            // Kept at once. If it turned out not to fit, each new try loaded it again to find out the same.
+            this.store.saveSetting("lineup", { ...this.#saved(), measured, prints } satisfies Saved);
+          }
+          try {
+            this.#mustFit(chosen, id);
+          } catch (error) {
+            // It was loaded only to know. Nobody is going to use it, and it is not in the family for Astral to take it out.
+            await this.ollama.unload(base.ollama).catch(() => {});
+            throw error;
+          }
         }
       }
+      const before = Object.values(this.family.bases).map((b) => b.ollama);
       this.store.saveSetting("lineup", { chosen: { ...kept, ...chosen }, measured, prints } satisfies Saved);
       await this.check();
+      await this.#letGo(before);
       const small = this.family.bases[this.family.models[this.family.scribe].base];
       if (small.resident) await this.ollama.load(small.ollama, this.scheduler.keep(small)).catch(() => {});
     } finally {
       giveBack();
+    }
+  }
+
+  /**
+   * Whoever has lost its place leaves the memory. It is not in the family any more, so Astral would count it as somebody
+   * else's and never take it out to make room.
+   */
+  async #letGo(before: string[]): Promise<void> {
+    const now = Object.values(this.family.bases);
+    const loaded = await this.ollama.loaded().catch(() => []);
+    for (const name of before) {
+      if (now.some((b) => sameModel(b.ollama, name)) || !loaded.some((m) => sameModel(m.name, name))) {
+        continue;
+      }
+      await this.ollama.unload(name).catch(() => {});
     }
   }
 
@@ -275,8 +304,14 @@ export class Lineup {
     else delete prints[name];
   }
 
-  /** Loading it is the only way of knowing what it takes, and whether it works. Call it during a turn. */
-  async measure(base: Base, signal: AbortSignal): Promise<{ memoryGB: number; loadSeconds: number }> {
+  /**
+   * Loading it is the only way of knowing what it takes, and whether it works. Call it during a turn. If Ollama does not
+   * list it afterwards nothing has been `seen`, and `memoryGB` is still the guess.
+   */
+  async measure(
+    base: Base,
+    signal: AbortSignal,
+  ): Promise<{ memoryGB: number; loadSeconds: number; seen: boolean }> {
     let loadSeconds = base.loadSeconds;
     await this.scheduler.makeRoom(base, LEAST_TOKENS, signal);
     try {
@@ -294,7 +329,11 @@ export class Lineup {
     const found = (await this.ollama.loaded()).find((m) => sameModel(m.name, base.ollama));
     const sizeGB = found && believed(found, base.memoryGB);
     // It grows a little with the first answer.
-    return { memoryGB: sizeGB ? Math.round(sizeGB * 1.04 * 10) / 10 : base.memoryGB, loadSeconds };
+    return {
+      memoryGB: sizeGB ? Math.round(sizeGB * 1.04 * 10) / 10 : base.memoryGB,
+      loadSeconds,
+      seen: !!sizeGB,
+    };
   }
 
   /**
