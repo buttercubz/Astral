@@ -1,5 +1,7 @@
 /** From what is written to what is said. */
 
+import { languageOf } from "../../../src/engine/language.ts";
+
 export interface Sentence {
   /** As it is said. */
   text: string;
@@ -89,6 +91,14 @@ export function plain(text: string): string {
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu, "")
     .replace(/^[\s,]+|[\s,]+$/g, "")
     .replace(/\s+/g, " ");
+}
+
+/**
+ * The language they have changed to, if they have. The ear always names one of the two, also for a word that could be
+ * of either, and an "ok" must not turn the conversation into English: that one changes nothing.
+ */
+export function tongueOf<T extends string>(text: string, heard: T | undefined): T | undefined {
+  return heard && languageOf(text) === heard ? heard : undefined;
 }
 
 const wordsOf = (text: string) =>

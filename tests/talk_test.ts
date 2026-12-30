@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { Ear, PIECE, wav, waveOf } from "../ui/astral/voice/ear.ts";
-import { echoes, patience, plain, Sentences } from "../ui/astral/voice/words.ts";
+import { echoes, patience, plain, Sentences, tongueOf } from "../ui/astral/voice/words.ts";
 
 /** Word by word, as a model writes. */
 function said(text: string) {
@@ -46,6 +46,17 @@ Deno.test("what is only for the eyes is left out", () => {
     "Mira la guía o astral.dev",
   );
   assertEquals(plain("el archivo mi_casa.txt con `deno run`"), "el archivo mi_casa.txt con deno run");
+});
+
+Deno.test("they change language with a sentence, and not with a word that could be of either", () => {
+  assertEquals(tongueOf("¿Quién eres?", "es"), "es");
+  assertEquals(tongueOf("Who are you?", "en"), "en");
+  // The ear always says one of the two.
+  assertEquals([tongueOf("Ok.", "en"), tongueOf("No.", "es"), tongueOf("", undefined)], [
+    undefined,
+    undefined,
+    undefined,
+  ]);
 });
 
 Deno.test("it waits longer when they have not finished", () => {

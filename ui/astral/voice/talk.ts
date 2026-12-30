@@ -6,7 +6,7 @@ import { Ear, join, wav } from "./ear.ts";
 import { openMicrophone, Refused } from "./microphone.ts";
 import { Mouth } from "./mouth.ts";
 import { learn, speaker, type Strings } from "../strings.ts";
-import { echoes, patience, Sentences } from "./words.ts";
+import { echoes, patience, Sentences, tongueOf } from "./words.ts";
 
 export type Phase =
   | "opening"
@@ -266,7 +266,7 @@ export class Talk {
       if (hearing.signal.aborted) return;
       if (!/[\p{L}\p{N}]/u.test(text) || echoes(text, this.#under)) return this.#back();
       this.#words = text.trim();
-      this.#tongue = language;
+      this.#tongue = tongueOf(text, language);
       this.#set({ you: this.#words, error: "" });
     } catch (error) {
       if (hearing.signal.aborted) return;
