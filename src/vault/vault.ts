@@ -84,6 +84,8 @@ const LETTERS = 16_000;
 const BESIDE = 1_400;
 /** Of the words of what is said about it, this part may be in its name already. */
 const REPEATED = .4;
+/** The questions whose meaning is remembered. A search for several things, each one in several documents, is a dozen. */
+const ASKED = 64;
 /** "Yamaha R3 - workshop manual.pdf" needs no explanation, and it would be read in every answer. "scan001.pdf" does. */
 function saysMore({ name, about }: Pick<Item, "name" | "about">): boolean {
   const wordsOf = (text: string) => (plain(text).match(/[\p{L}\p{N}]{3,}/gu) ?? []).map(stem);
@@ -104,8 +106,11 @@ export class Vault {
   /** Talking, the places that Ollama has are all taken: one more would put out whoever listens. Then, by words. */
   crowded: () => boolean = () => false;
   #vectors?: { ids: number[]; all: Float32Array; size: number };
-  /** The last question and what it means: to know whether to look, and then to look. */
-  #asked?: { question: string; vector: number[] };
+  /**
+   * The last questions and what they mean: to know whether to look, and then to look in each library and in each
+   * document. While Ollama is still saying it too, so that whoever asks the same meanwhile waits for that answer.
+   */
+  #asked = new Map<string, Promise<number[] | undefined>>();
 
   constructor(
     readonly folder: string,
@@ -428,16 +433,37 @@ export class Vault {
     return this.#vectors = { ids: rows.map((r) => r.id), all, size };
   }
 
+  /**
+   * What each question means. The ones that nobody has asked yet go to Ollama together: one by one, each was a call of
+   * a tenth of a second, and a list of four things made eight.
+   */
+  #meanings(questions: string[]): Promise<(number[] | undefined)[]> {
+    const fresh = [...new Set(questions)].filter((q) => !this.#asked.has(q));
+    if (fresh.length) {
+      const asks = fresh.map((q) => `task: search result | query: ${q.slice(0, 2_000)}`);
+      const all = this.#embed(asks, "20s", 20_000);
+      fresh.forEach((question, i) => {
+        const own = all.then((vectors) => vectors?.[i]);
+        this.#asked.set(question, own);
+        // What nobody could say now may be said the next time.
+        const forget = () => void (this.#asked.get(question) === own && this.#asked.delete(question));
+        own.then((vector) => vector || forget(), forget);
+      });
+    }
+    const found = questions.map((q) => this.#asked.get(q)!);
+    while (this.#asked.size > ASKED) this.#asked.delete(this.#asked.keys().next().value!);
+    return Promise.all(found);
+  }
+  /** What is going to be searched for, when it is known beforehand: Ollama is asked for all of it at once. */
+  async expect(questions: string[]): Promise<void> {
+    if (this.meaning && this.#all().ids.length) await this.#meanings(questions);
+  }
+
   /** How near each piece is. */
   async #measure(question: string): Promise<[id: number, near: number][]> {
     const { ids, all, size } = this.#all();
     if (!ids.length) return [];
-    if (this.#asked?.question !== question) {
-      const asks = `task: search result | query: ${question.slice(0, 2_000)}`;
-      const [vector] = await this.#embed([asks], "20s", 20_000) ?? [];
-      this.#asked = vector && { question, vector };
-    }
-    const wanted = this.#asked?.vector;
+    const [wanted] = await this.#meanings([question]);
     if (wanted?.length !== size) return [];
     return ids.map((id, i): [number, number] => {
       let sum = 0;

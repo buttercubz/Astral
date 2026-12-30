@@ -18,6 +18,7 @@ import { borrowed } from "../src/vault/borrowed.ts";
 import { lookIn } from "../src/vault/look.ts";
 import { named } from "../src/vault/named.ts";
 import { cut } from "../src/vault/pieces.ts";
+import { Vault } from "../src/vault/vault.ts";
 import { header } from "../src/voice/wav.ts";
 import { cuts } from "../ui/astral/vault/cuts.ts";
 import { foundIn } from "../ui/astral/vault/sources.ts";
@@ -1074,4 +1075,42 @@ test("with a manual about it, the ones of another thing come last", async ({ ast
   await clerk.work();
   const found = await lookIn(vault, ["Yamaha R3: tightening torque of the rear axle"], []);
   assertEquals(found.map((f) => f.name).slice(0, 2), ["Yamaha R3.md", "01-general guide.md"]);
+});
+
+test("what a search is going to ask is asked of Ollama at once, and it finds the same", async ({ astral, clerk, fake }) => {
+  const { vault, ollama, family } = astral;
+  const matters = ["Engine oil", "Spark plug", "Tire pressure", "Chain tension"];
+  const sheet = (whose: string) =>
+    matters.map((m) => `# ${m}\n\n${m} of the motorcycle: ${whose} ${"and so on ".repeat(40)}`).join("\n\n");
+  const mine = await vault.add("Falcon 250 2021 (2020-2023).md", bytes(sheet("MINE")));
+  for (const other of ["125", "200", "390"]) {
+    await vault.add(`Falcon ${other} 2020.md`, bytes(sheet("OTHER")));
+  }
+  await clerk.work();
+  const things = matters.map((m) => `${m} Falcon 250 2020`);
+  const asked = async <T>(search: () => Promise<T>): Promise<[T, string[]]> => {
+    const before = fake.events.length, found = await search();
+    return [found, fake.events.slice(before).filter((e) => e.startsWith("embed"))];
+  };
+  // The same vault, asking for each thing when it gets to it, as it used to.
+  const slow = new Vault(vault.folder, vault.db, ollama, family.vault.embeds);
+  slow.expect = () => Promise.resolve();
+  const [before, one] = await asked(() => lookIn(slow, things, []));
+  const [after, together] = await asked(() => lookIn(vault, things, []));
+  assertEquals(after, before);
+  assert(after.length > 8 && after.slice(0, 4).every((f) => f.text.includes("MINE")));
+  assertEquals(
+    [one.length, together],
+    [8, ["embed 4", "embed 4"]],
+    "each thing, and each one without the name",
+  );
+  assertEquals((await asked(() => lookIn(vault, things, [])))[1], [], "and it is remembered");
+
+  // In several libraries it is the same question, and they are all looked into at the same time.
+  const [own, others] = [vault.addLibrary("Mine"), vault.addLibrary("Others")];
+  for (const item of vault.list()) vault.move(item.id, item.id === mine.id ? own.id : others.id);
+  const [both, once] = await asked(() =>
+    vault.search("how tight does the chain have to be?", 8, [own, others])
+  );
+  assertEquals([new Set(both.map((f) => f.name)).size > 1, once], [true, ["embed 1"]]);
 });

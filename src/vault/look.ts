@@ -28,6 +28,7 @@ export async function lookIn(
     return !vault.meaning || near.some((f) => f.near) ? near : [];
   };
   const all: Found[][] = [];
+  await vault.expect(things);
   for (const thing of things) {
     all.push(await search(thing, things.length > 1 ? OF_EACH : 2 * OF_EACH, libraries));
   }
@@ -50,10 +51,11 @@ export async function lookIn(
   const inside: Found[][] = [];
   // Inside of the sheet of a motorcycle its name says nothing, and it took the place of what is looked for.
   const known = new Set(about.flatMap((i) => says(i.name)));
-  // One thing after another, because it remembers what the last one means.
   const within = Math.max(OF_EACH + 1, Math.floor(most / (about.length * things.length || 1)));
-  for (const thing of about.length ? things : []) {
-    for (const item of about) inside.push(await vault.search(without(thing, known), within, item));
+  const bare = about.length ? things.map((thing) => without(thing, known)) : [];
+  await vault.expect(bare);
+  for (const thing of bare) {
+    for (const item of about) inside.push(await vault.search(thing, within, item));
   }
 
   const found = new Map<string, Found>();
