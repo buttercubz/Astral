@@ -28,7 +28,7 @@ import type { Library } from "../vault/vault.ts";
 import { DAY, type Kept, MONTH } from "../web/kept.ts";
 import { closed, NOTHING_MORE } from "./json.ts";
 import { lookIn } from "../vault/look.ts";
-import { Citations, type Source, Sources } from "./sources.ts";
+import { Citations, hostOf, type Source, Sources } from "./sources.ts";
 import { WORDS } from "./words.ts";
 
 /** As many as can be read in a quarter of an hour. */
@@ -50,6 +50,8 @@ const MOST_THINGS = 8;
 const BRIEF = 2;
 /** Of a part, in letters. The same as in the page and in `api/schema.ts`. */
 const LONGEST = 400;
+/** Of each thing that they had said before, in letters. With a long paste among them, there was no room for the plan. */
+const BEFORE = 1_000;
 /** After this it writes with what it has. */
 const MOST_MS = 25 * 60_000;
 /**
@@ -141,7 +143,9 @@ export async function study(astral: Astral, request: ChatRequest): Promise<Study
   const chosen = Array.isArray(asked.vault) ? asked.vault : asked.libraries ?? [];
   const order: Order = {
     question,
-    before: said.slice(0, -1).slice(-4),
+    before: said.slice(0, -1).slice(-4).map((text) =>
+      text.length > BEFORE ? `${text.slice(0, BEFORE)}…` : text
+    ),
     parts: Array.isArray(research) ? research : undefined,
     onlyPlan: research === "plan",
     language: speaking(said, asked.language) ?? asked.language ?? "en",
@@ -246,7 +250,7 @@ async function* run(
       break;
     }
     const take = async (texts: Text[], more: boolean) => {
-      const { notes: found, read } = await takeNotes(astral, readerOf(order), {
+      const taken = await takeNotes(astral, readerOf(order), {
         part: ask,
         things,
         question,
@@ -254,8 +258,8 @@ async function* run(
         texts,
         more,
       }, signal);
-      notes[i].push(...found);
-      return read;
+      notes[i].push(...taken.notes);
+      return taken;
     };
 
     if (!vault.empty) {
@@ -293,9 +297,11 @@ async function* run(
     const [id, running] = begin("web_search", query);
     yield running;
     const wanted: { title: string; url: string }[] = [];
+    /** What was noted from the extracts of this search. */
+    let extract: Note[] = [];
     try {
       const results = (await web.search(query, RESULTS, signal, old)).filter((r) => r.text.trim());
-      const read = results.length
+      const { notes: found, read } = results.length
         ? await take(
           results.map(({ title, url, text }) => ({
             source: sources.of({ kind: "web", title, url }),
@@ -303,7 +309,8 @@ async function* run(
           })),
           true,
         )
-        : [];
+        : { notes: [], read: [] };
+      extract = found;
       wanted.push(...read.map((r) => ({ title: r.title, url: r.url! })));
       const listed = results.map(({ title, url }) => ({ title, url }));
       yield finish({ id, name: "web_search", target: query, ok: true, pages: listed, kept });
@@ -319,7 +326,12 @@ async function* run(
       kept = undefined;
       try {
         const text = (await web.page(url, signal, old)).text.slice(0, PAGE);
-        await take([{ source: sources.of({ kind: "web", title, url }), text }], false);
+        const source = sources.of({ kind: "web", title, url });
+        const whole = await take([{ source, text }], false);
+        // What its extract said is in the whole page too, and whoever writes would read it twice.
+        if (whole.notes.length) {
+          notes[i] = notes[i].filter((n) => n.source !== source || !extract.includes(n));
+        }
         yield finish({ id, name: "web_fetch", target: title, ok: true, pages: [{ title, url }], kept });
       } catch {
         signal.throwIfAborted(); // a page that cannot be read is not the end of it
@@ -329,13 +341,12 @@ async function* run(
   }
 
   const citations = new Citations(sources, language);
-  const messages = report(order, parts, notes);
   let usage = NOTHING, reason = "", begun = false;
   let failure: unknown;
   try {
-    for await (
-      const chunk of asking(astral, writer, messages, { signal, tokens: astral.family.outputTokens })
-    ) {
+    const tokens = astral.family.outputTokens;
+    const messages = report(order, parts, fitted(order, parts, notes, tokens));
+    for await (const chunk of asking(astral, writer, messages, { signal, tokens })) {
       const { thinking, content } = chunk.message ?? {};
       if (thinking) yield { type: "reasoning", text: thinking };
       begun ||= !!content?.trim();
@@ -576,20 +587,49 @@ async function takeNotes(
   return { notes: taken.slice(0, most), read: chosen };
 }
 
+// Who says it goes next to what is said. In a list of its own, a shop that copies a manual ended up being the manual.
+const from = ({ n, title, url }: Source) =>
+  url
+    ? `Says ${hostOf(url)}, a page on the internet, in "${title}" [${n}]:`
+    : `Says a document that the user has, "${title}" [${n}]:`;
+/** What was found for a part, as whoever writes reads it. */
+function told(part: string, notes: Note[]): string {
+  const sources = [...new Set(notes.map((n) => n.source))];
+  const said = sources.map((source) =>
+    [from(source), ...notes.filter((n) => n.source === source).map((n) => `- ${n.fact}`)].join("\n")
+  );
+  return `## ${part}\n\n${said.join("\n\n") || "(nothing was found)"}`;
+}
+
+/**
+ * The notes that whoever writes can read and still have room to write. With more than fit, the report was not written
+ * at all. Each part keeps its share, and what goes is the last thing that the source with the most to say has said.
+ */
+function fitted(order: Order, parts: string[], notes: Note[][], output: number): Note[][] {
+  const { limit } = order.writer;
+  const lettersIn = (all: Note[][]) =>
+    report(order, parts, all).reduce((sum, m) => sum + m.content.length, 0);
+  // Three letters for each token, as `asking` counts them. Half of the window is to write, if a whole report is more.
+  const most = 3 * (limit - Math.min(output, limit / 2) - 100);
+  if (lettersIn(notes) <= most) return notes;
+  const share = Math.max(0, most - lettersIn(parts.map(() => []))) / parts.length;
+  const fit = notes.map((all, i) => {
+    const own = [...all];
+    while (own.length && told(parts[i], own).length > share) {
+      const longest = [...Map.groupBy(own, (n) => n.source).values()].reduce((a, b) =>
+        b.length > a.length ? b : a
+      );
+      own.splice(own.lastIndexOf(longest.at(-1)!), 1);
+    }
+    return own;
+  });
+  // Without room for any of them, it is better that it cannot write than that it writes that nothing was found.
+  return fit.some((own) => own.length) ? fit : notes;
+}
+
 function report({ question, language }: Order, parts: string[], notes: Note[][]): OllamaMessage[] {
   const empty = parts.filter((_, i) => !notes[i].length);
-  // Who says it goes next to what is said. In a list of its own, a shop that copies a manual ended up being the manual.
-  const from = ({ n, title, url }: Source) =>
-    url
-      ? `Says ${new URL(url).hostname}, a page on the internet, in "${title}" [${n}]:`
-      : `Says a document that the user has, "${title}" [${n}]:`;
-  const found = parts.map((part, i) => {
-    const sources = [...new Set(notes[i].map((n) => n.source))];
-    const said = sources.map((source) =>
-      [from(source), ...notes[i].filter((n) => n.source === source).map((n) => `- ${n.fact}`)].join("\n")
-    );
-    return `## ${part}\n\n${said.join("\n\n") || "(nothing was found)"}`;
-  });
+  const found = parts.map((part, i) => told(part, notes[i]));
   return [{
     role: "system",
     content: `You write the report of a research from what others have found. Today is ${today()}.

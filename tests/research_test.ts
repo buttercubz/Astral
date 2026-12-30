@@ -1,6 +1,6 @@
 /** A research: its plan, where it looks, what never leaves this machine, and where each fact comes from. */
 
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { assert, assertEquals, assertMatch, assertStringIncludes } from "@std/assert";
 import { family } from "../config/family.ts";
 import { closed, NOTHING_MORE } from "../src/research/json.ts";
 import { lookIn, tell } from "../src/vault/look.ts";
@@ -90,6 +90,62 @@ test("each part is looked for in the vault and outside, and the report says wher
   assertMatch(
     written.messages.at(-1).content,
     /a document that the user has, "car\.md" \[1\]:\n- [\s\S]*Says deno\.com, a page on the internet, in "Deno 3" \[2\]:\n- /,
+  );
+  // Of a page that has been read whole, what was noted from its extract is not said again.
+  assertEquals(written.messages.at(-1).content.match(/^- (?:Deno 3 is out|Todo lo nuevo).*$/gm), [
+    "- Todo lo nuevo.",
+    "- Todo lo nuevo.",
+  ]);
+});
+
+test("a long paste from before does not leave the plan without room", async ({ ask, fake }) => {
+  const messages = [
+    { role: "user", content: `Look at this log: ${"line of the log ".repeat(60_000)}` },
+    { role: "assistant", content: "It is a log." },
+    { role: "user", content: QUESTION },
+  ];
+  const answer = await ask("plan", { messages });
+  assertEquals(answer.astral.plan, fake.parts);
+  const asked = fake.chats[0].messages.at(-1).content;
+  assert(asked.length < 1_500 && asked.includes("Look at this log") && asked.endsWith(QUESTION));
+});
+
+test("with more notes than whoever writes can read, each part keeps the first of each source", async (a) => {
+  const { ask, fake, keep, store } = a;
+  await keep("car.md", CAR);
+  store.saveSetting("params", { "astral-draco": { context: 8_000 } });
+  fake.notes = (asked) => ({
+    notes: Array.from({ length: 24 }, (_, i) => ({
+      fact: `Fact ${i} of ${asked.match(/^\[Text 1: (.*)\]$/m)![1]}: ${"and so on ".repeat(30)}`,
+      text: 1,
+    })),
+    read: [1],
+  });
+  fake.script = [{ content: "It costs 412 euros [1]." }];
+  const answer = await ask(true);
+  const written = fake.chats.at(-1).messages, said = written.at(-1).content as string;
+  const size = written.reduce((sum: number, m: Any) => sum + m.content.length, 0) / 3;
+  assert(size < 4_000, "half of its window is left to write");
+  assertMatch(
+    answer.choices[0].message.content,
+    /^It costs 412 euros \[1\]\.\n\n## Sources/,
+    "and it is written",
+  );
+  // The first ones of the document and of the page, in each part that has them: what goes is what each one said last.
+  assertEquals(said.match(/^- Fact 0 of car\.md/gm)?.length, 1);
+  assertEquals(said.match(/^- Fact 0 of Deno 3/gm)?.length, 2);
+  assert(!said.includes("Fact 23 of") && !said.includes("(nothing was found)"));
+});
+
+test("an address that is not one does not lose what was found", async ({ ask, fake, exa }) => {
+  exa.results = [{ title: "", url: "not an address", text: "Something is new in Deno 3." }];
+  fake.script = [{ content: "It is new [1]." }];
+  const answer = await ask(true);
+  assertMatch(answer.choices[0].message.content, /^It is new \[\[1\]\]\(not%20an%20address\)\./);
+  assertMatch(answer.choices[0].message.content, /## Sources\n\n1\. \[not an address\]/);
+  assertStringIncludes(
+    fake.chats.at(-1).messages.at(-1).content,
+    "Says not an address, a page on the internet",
   );
 });
 

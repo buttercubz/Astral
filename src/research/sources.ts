@@ -30,6 +30,9 @@ export class Sources {
   get = (n: number): Source | undefined => [...this.#all.values()][n - 1];
 }
 
+/** Whose page it is. What is not an address stays as it comes: it cannot be the end of a whole research. */
+export const hostOf = (url: string) => URL.parse(url)?.hostname || url;
+
 /** An address with brackets would end the link before its time. */
 const linkable = (url: string) => url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\s/g, "%20");
 const clean = (title: string) => title.replace(/\s+/g, " ").replace(/[[\]]/g, "").trim();
@@ -105,7 +108,7 @@ export class Citations {
 
   #told({ title, url, place = 0 }: Source): string {
     if (url) {
-      return `[${clean(title) || new URL(url).hostname}](${linkable(url)})`;
+      return `[${clean(title) || hostOf(url)}](${linkable(url)})`;
     }
     const kind = kindOf(title), words = WORDS[this.language];
     if (kind === "image") return title;
