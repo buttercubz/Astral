@@ -215,7 +215,7 @@ On the M4 Pro with 24 GB, on December 23, 2026.
 | | |
 |---|---|
 | Looking at a page | 1.6 to 2.5 s. Above 900 × 1273 pixels it takes longer and does not read better |
-| Listening | 25 times faster than the recording, with 93% of the words. Almost everything it gets wrong is numbers written in digits |
+| Listening | 20 to 33 times faster than the recording, with [the ear](#the-ear) |
 | The meanings, without the GPU | 10 to 13 chunks per second. A question, 0.15 s, and 0.7 if the model has to be loaded |
 | Comparing 20,000 chunks, about 8,000 pages | 7 ms |
 
@@ -264,7 +264,8 @@ Between two Macs, through a tunnel: a greeting with Corvus, 2.7 s; rewriting wit
 | How much Lupus grows with each spoken answer | 0.4 GB |
 | What a conversation uses, measured with LFM3-VL | 14 KB per token; its architecture says 12.3 |
 | LFM3-VL after 24 minutes of use | from 1.8 to 4.8 GB |
-| LFM3-Audio and Phonon, working | 2.2 and 0.14 GB |
+| Phonon, working | 0.14 GB |
+| The ear, while it listens | about 150 MB, outside Ollama. Nothing after 3 minutes without a sound |
 
 ## Images
 
@@ -313,7 +314,7 @@ They understand Spanish as well as English, tested with FLUX.2. A mistake seen i
 
 ## Voice
 
-With synthetic voices:
+With synthetic voices. The first four were measured with the model that listened before, `lfm3-audio`, and have not been measured again with [the ear](#the-ear):
 
 | | |
 |---|---|
@@ -325,6 +326,24 @@ With synthetic voices:
 | With Draco at `low` | 5 s median |
 | Misheard words | 1.5 to 4.5%, almost all of them in "Ollama" |
 | A photo requested by voice | 24.6 s until the closing sentence |
+
+### The ear
+
+TinyASR against the model that listened before, `lfm3-audio`, on the M4 Pro and with the same recordings for both:
+
+| | TinyASR | `lfm3-audio` |
+|---|--:|--:|
+| Words wrong reading aloud, in Spanish | 5.4% | 4.4% |
+| The same, in English | 6.1% | 3.2% |
+| Words wrong in phone calls to a bank, in Spanish | 22.4% | 21.6% |
+| The same, in English | 27.5% | 26.5% |
+| Speed | 20 to 33 times faster than the recording | the same |
+| Memory | about 150 MB | 2.8 GB |
+| On the disk | 37 MB | 2.1 GB |
+
+- **Telling the language:** between Spanish and English, none wrong of 220 recordings. With Italian and Portuguese to choose from too, one of 100.
+- **Through Astral,** two sentences of a synthetic voice, of a little over 3 seconds each, came back right in 0.21 to 0.25 s, and in 0.6 the first time, which is when it starts.
+- **It has not been tried yet with a real microphone and a real voice.**
 
 ## On a 24 GB Mac
 
@@ -339,7 +358,7 @@ On December 23, 2026, on an M4 Pro with other programs open and swap already in 
 
 - **The 26B works, but it is tight:** 14% of the memory was left free, and 9 GB moved between memory and disk. A short function with Draco took 25 s, loading included.
 - **Sorting with e4b:** of the 50 new requests, 45 with the correct type and 46 with exactly the right model, 3 falling short and no hard one sent to Corvus, in 0.31 s.
-- **Voice:** opening it, 4.1 s; a written answer, 2.7 s. It transcribed two synthetic sentences correctly.
+- **Voice:** opening it, 4.1 s; a written answer, 2.7 s. It transcribed two synthetic sentences correctly. That was with the model that listened before.
 
 ## What is not measured
 
@@ -350,4 +369,5 @@ On December 23, 2026, on an M4 Pro with other programs open and swap already in 
 - Summarizing a long conversation without losing facts: there is only one short test, 10 of 10.
 - Auto and voice with a model other than the one Lupus comes with.
 - The vault with long recordings and with `gemma4:26b` looking at the pages.
+- The spoken conversation since it listens with the ear: how long it takes to answer, and how often the model that answers has to be loaded again now that it has 2.2 GB more.
 - Any machine other than those two.

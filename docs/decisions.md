@@ -31,7 +31,9 @@
 | **The diagrams, with Mermaid** | when the medium model drew one as an SVG, the arrows were in the wrong place. It takes 3.5 MB, in a script that is only loaded when there is a diagram |
 | **What a page keeps, next to its file** | the storage of the browser would be lost in another browser or on the phone, and an artifact has none, because it is locked in |
 | **No videos** | Astral had them until December 23, 2026. A 5-second clip without sound took over a minute, or over two at a large size, with 10 GB of memory and 22 of disk, and open models are not good enough yet. They were removed in a single commit, so that they can be brought back |
-| **When speaking, only three models** | that is what Ollama keeps. With four, they pushed each other out and every sentence paid for a reload |
+| **When speaking, nobody else in Ollama** | it keeps three. The one that answers, the voice and the model that listened filled them, and with a fourth they pushed each other out and every sentence paid for a reload. The ear is not in Ollama, and the place it left has not been given to anybody yet |
+| **The ear comes with Astral, and is not a model of Ollama** | TinyASR takes 37 MB and about 150 MB of memory, where `lfm3-audio` took 2.1 GB and 2.8. It needs no turn and takes the place of no model, so nothing has to be installed to dictate. It gets more words wrong when somebody reads aloud, 5.4% against 4.4% in Spanish and 6.1% against 3.2% in English, and the same on a bad phone line. [The figures](measurements.md#the-ear) |
+| **Without the language, it is Spanish or English** | the ear also knows Italian and Portuguese, but with the four to choose from it took one recording in a hundred for another language, and between two, none of 220. The other two have to be asked for |
 | **The suggestions are not touched** | choosing another model is stored separately, and you can always go back |
 
 ## What to know about Ollama
@@ -45,7 +47,7 @@ Seen in its code or by running it, in version 0.40.25:
 - **While one is loading, `/api/ps` can come back empty** for a moment.
 - **Closing the connection is what stops a model.**
 - **Without `truncate: false` and `shift: false`**, a conversation that does not fit loses its beginning without warning.
-- **Voice models do not load until they have something to say**, and when they transcribe silence they make up a "Gracias" ("Thank you").
+- **A voice does not load until it has something to say.**
 - **The MLX engine applies** `temperature`, `top_p`, `top_k`, `min_p`, the penalties, `repeat_last_n`, `seed` and `stop`.
 
 ## What to know about `deno desktop`
