@@ -256,6 +256,10 @@ export class Vault {
   }
   async bring(item: Item, n: number, of: number, start: number, bytes: Uint8Array) {
     if (item.parts === null) this.db.prepare("update vault set parts = ? where id = ?").run(of, item.id);
+    // With the document open in two places, like the desk and the phone, both bring it. What one has brought already is
+    // not looked at again, unless it could not be drawn then.
+    const there = this.db.prepare("select state from vault_parts where item = ? and n = ?").get(item.id, n);
+    if (there && there.state !== "failed") return;
     if (bytes.length) {
       await Deno.mkdir(`${this.folder}/${item.id}/.partes`, { recursive: true });
       await Deno.writeFile(this.#part(item.id, n), bytes);

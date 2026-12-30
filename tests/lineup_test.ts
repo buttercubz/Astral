@@ -400,9 +400,10 @@ test("one with a slash in its name, that only reads, does not leave the family b
 
   // And if nobody can, it waits: it is not that it could not be read.
   for (const id of ["draco", "cetus"]) await put(id, "someone/text:4b");
-  await vault.bring(photo, 1, 1, 0, new TextEncoder().encode("jpeg"));
+  const other = await vault.add("other.png", new TextEncoder().encode("png"));
+  await vault.bring(other, 1, 1, 0, new TextEncoder().encode("jpeg"));
   await clerk.work();
-  const { waiting, failed } = vault.progress(photo);
+  const { waiting, failed } = vault.progress(other);
   assertEquals([waiting, failed], [1, 0]);
 });
 

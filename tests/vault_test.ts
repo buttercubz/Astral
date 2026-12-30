@@ -148,6 +148,27 @@ test("every page of a PDF is looked at, and how depends on whether it has text",
   assertStringIncludes(vault.open(pdf, 1).text, "[page 1]");
 });
 
+test("a page that two windows bring is looked at once, and one that could not be drawn can come again", async ({ astral, clerk, fake }) => {
+  const { vault } = astral;
+  const photo = await vault.add("photo.png", bytes("png"));
+  await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
+  await vault.bring(photo, 1, 1, 0, new Uint8Array());
+  assertEquals(vault.progress(photo).waiting, 1, "the other window could not draw it, and this one had");
+  fake.script = [{ content: "A dog." }, { content: "The photo of a dog" }];
+  await clerk.work();
+  // The phone had the document open too, and sends what the desk has already sent.
+  await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
+  const { waiting, looked } = vault.progress(photo);
+  assertEquals([waiting, looked, vault.next()], [0, 1, undefined]);
+  assertEquals([...Deno.readDirSync(`${vault.folder}/${photo.id}`)].map((e) => e.name), ["photo.png"]);
+
+  const other = await vault.add("other.png", bytes("png"));
+  await vault.bring(other, 1, 1, 0, new Uint8Array());
+  assertEquals(vault.progress(other).failed, 1);
+  await vault.bring(other, 1, 1, 0, bytes("jpeg"));
+  assertEquals([vault.progress(other).failed, vault.next()?.item], [0, other.id]);
+});
+
 test("a recording is found with its minute, and silences say nothing", async ({ astral, clerk, fake }) => {
   const { vault } = astral;
   const talk = await vault.add("meeting.m4a", bytes("sound"));
