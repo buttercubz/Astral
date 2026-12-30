@@ -13,6 +13,8 @@ import type { Tool } from "./tool.ts";
 const USUAL = 10, MOST = 20;
 /** And of the document that the model has chosen. */
 const OF_ONE = 5;
+/** The names that are told when what the model says could be several documents. */
+const ALIKE = 20;
 /**
  * How much nearer the pages of another thing have to be to say that the documents of this one do not explain it. In the
  * sheets with only data the nearest was at .30 to .35, and in the manuals that do explain it at .41 or more.
@@ -40,6 +42,14 @@ export function vaultTools(vault: Vault, figures: Figures): Tool[] {
   const which = (name: string, only: Library[]) => {
     const item = vault.named(name, only);
     if (item) return item;
+    if (!name.trim()) throw new Error(`The name of the document is missing. There are:\n${vault.tell(only)}`);
+    // Asked for "manual", it got the last one that had come, and it was read as the one they wanted.
+    const several = vault.alike(name, only);
+    if (several.length > 1) {
+      const names = several.slice(0, ALIKE).map((i) => `- ${i.name}`);
+      if (several.length > ALIKE) names.push(`- and ${several.length - ALIKE} more`);
+      throw new Error(`'${name}' could be any of these. Say the whole name of one:\n${names.join("\n")}`);
+    }
     if (vault.named(name)) {
       throw new Error(`The user wants it only from ${told(only)}, and '${name}' is not there`);
     }

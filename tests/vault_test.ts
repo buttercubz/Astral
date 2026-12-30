@@ -110,6 +110,41 @@ test("it finds what is said in another way, and also names and figures", async (
   assertEquals(vault.list().length, 2, "what cannot be opened is not kept");
 });
 
+test("a name that several documents have, or no name at all, opens none of them", async ({ astral, fake, post }) => {
+  const { vault } = astral;
+  await vault.add("Yamaha R3 - manual.md", bytes("# Chain\n\nThe slack of the chain is 35 mm.\n"));
+  await vault.add("KTM 390 - manual.md", bytes("# Chain\n\nThe slack of the chain is 5 mm.\n"));
+  assertEquals(
+    ["Yamaha R3 - manual.md", "ktm 390 - MANUAL", "r3", "manual", ".md", "", " "].map((n) =>
+      vault.named(n)?.name
+    ),
+    [
+      "Yamaha R3 - manual.md",
+      "KTM 390 - manual.md",
+      "Yamaha R3 - manual.md",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ],
+  );
+  const told = async (document: string) => {
+    fake.script = [{ calls: [["open_vault", { document }]] }, { content: "Which one?" }];
+    await post({
+      model: "astral-lupus",
+      messages: says("open the manual"),
+      astral: { tools: ["open_vault"] },
+    });
+    return fake.chats.at(-1).messages.at(-1).content as string;
+  };
+  assertMatch(
+    await told("manual"),
+    /^Error: 'manual' could be any of these.*\n- KTM 390 - manual\.md\n- Yamaha R3 - manual\.md$/,
+  );
+  assertMatch(await told(""), /^Error: The name of the document is missing\. There are:\n- KTM 390/);
+  assertStringIncludes(await told("r3"), "35 mm");
+});
+
 test("without who searches by meaning it searches by words", async ({ astral, clerk, fake }) => {
   fake.missing.add("embeddinggemma");
   const { vault } = astral;

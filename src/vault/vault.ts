@@ -195,12 +195,17 @@ export class Vault {
   move = (item: string, library: string | null) =>
     this.db.prepare("update vault set library = ? where id = ?").run(library, item);
 
-  /** By its name, as a model says it. */
+  /** By its name, as a model says it. A word that several have, like "manual", is none of them. */
   named(name: string, only: Library[] = []): Item | undefined {
-    const wanted = plain(name), all = this.#in(only);
+    const wanted = plain(name), all = this.#in(only), alike = this.alike(name, only);
     return all.find((i) => plain(i.name) === wanted) ??
       all.find((i) => plain(i.name).replace(/\.[^.]+$/, "") === wanted.replace(/\.[^.]+$/, "")) ??
-      all.find((i) => plain(i.name).includes(wanted));
+      (alike.length === 1 ? alike[0] : undefined);
+  }
+  /** The ones that have it in their name. With nothing there is none: nothing is in every name, and the last one was opened. */
+  alike(name: string, only: Library[] = []): Item[] {
+    const wanted = plain(name);
+    return wanted ? this.#in(only).filter((i) => plain(i.name).includes(wanted)) : [];
   }
   get empty(): boolean {
     return !this.db.prepare("select 1 from vault_pieces limit 1").get();
