@@ -228,6 +228,29 @@ Deno.test({
 });
 
 Deno.test({
+  name: "an answer stays in sight if where the conversation ends could not be kept, and it is tried again",
+  ...page,
+  async fn() {
+    await quiet();
+    const before = asked.length;
+    trouble.push({ method: "PATCH", path: /\/app\/conversations\//, times: 2, status: 500 });
+    await desk.send("forever and ever", []);
+    await until(() => trouble.every((t) => t.times < 2));
+    const answer = messages().at(-1)!;
+    assertEquals([answer.role, desk.talk(open()).leaf, desk.get().trouble], ["assistant", answer.id, null]);
+    assert(talks.get(open())!.leaf !== answer.id, "Astral does not know yet");
+    await back(() => talks.get(open())!.leaf === answer.id);
+    assertEquals(
+      [desk.talk(open()).leaf, desk.get().trouble],
+      [answer.id, null],
+      "and nothing had to be said",
+    );
+    assertEquals(asked.slice(before).filter((a) => a === `PATCH /app/conversations/${open()}`).length, 3);
+    desk.stop(open());
+  },
+});
+
+Deno.test({
   name: "stopping while Astral is out of reach goes on until Astral has heard it",
   ...page,
   async fn() {

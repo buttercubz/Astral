@@ -511,6 +511,28 @@ class Desk {
       this.complain();
     }
   }
+  /**
+   * The conversation ends now in the answer that begins. That goes in a request of its own, and when it failed the question
+   * and its answer left the screen while it was still being written, and were hidden after loading the page again. Here
+   * it stays, and it is asked again until it is kept: for the last time once the answer has ended.
+   */
+  async #endIn(talk: string, leaf: string) {
+    const change = { leaf, updated: Date.now() };
+    this.#set({ talks: this.#sorted(this.#state.talks.map((t) => t.id === talk ? { ...t, ...change } : t)) });
+    for (let failures = 0;; failures++) {
+      const live = this.#state.live[talk]?.message === leaf;
+      try {
+        // Later, only where it ends: by then somebody else may have said when it was last touched.
+        return void await api.changeTalk(talk, failures ? { leaf } : change);
+      } catch (error) {
+        const gone = !isAway(error) && (error as Failure).code === "not_found";
+        // Deleted meanwhile, or they have gone to another branch and that one is what counts.
+        if (gone || this.talk(talk)?.leaf !== leaf) return;
+        if (!live) return this.complain();
+        await pause(PATIENCE_MS[Math.min(failures, PATIENCE_MS.length - 1)]);
+      }
+    }
+  }
   rename(id: string, title: string) {
     const own = title.trim().slice(0, 200);
     if (own && own !== this.talk(id)?.title) this.#change(id, { title: own });
@@ -786,7 +808,7 @@ class Desk {
       }
     }, () => {});
     this.#put(talk, message);
-    this.#change(talk, { leaf: message.id, updated: Date.now() });
+    this.#endIn(talk, message.id);
 
     const { make: made, search, vault, research, pointing } = this.#state.messages[talk][parent].extra;
     const make = made === "video" ? undefined : made; // it was asked for when there were: now a model answers
