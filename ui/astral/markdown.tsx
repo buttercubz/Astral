@@ -14,6 +14,7 @@ import { FigureOf, isFigure } from "./figures.tsx";
 import { Formula } from "./formula.tsx";
 import { type Formulated, read } from "./math.ts";
 import { mendFigures } from "./mend.ts";
+import { definitions } from "./tags.ts";
 
 /** Longer than this, reading it all again with each word is noticed. */
 const LONG = 12_000;
@@ -50,21 +51,33 @@ const Drawn = memo(function Drawn({ text: whole, live = false }: {
 }) {
   const text = useSlower(whole, live && whole.length > LONG ? Math.min(400, whole.length / 200) : 0);
   const blocks = useMemo(() => read(mendFigures(text, live)), [text, live]);
+  const links = useMemo(() => definitions(blocks), [blocks]);
   return (
     <div className="astral-text" data-live={live || undefined}>
       {blocks.map((token, i) => (
-        <Block key={i} token={token} raw={token.raw} live={live && i === blocks.length - 1} />
+        <Block
+          key={i}
+          token={token}
+          raw={token.raw}
+          // Code has no links, and a long block is what costs most to draw again.
+          links={token.type === "code" ? "" : links}
+          live={live && i === blocks.length - 1}
+        />
       ))}
     </div>
   );
 });
 
-/** While an answer grows, only its last block changes. */
+/**
+ * While an answer grows, only its last block changes. Unless the address of a link comes apart, at the end
+ * ("[1]: https://…"): then a paragraph above says the same and is drawn in another way, and it stayed as plain text
+ * until the conversation was opened again.
+ */
 const Block = memo(
-  function Block({ token, live }: { token: Token; raw: string; live: boolean }) {
+  function Block({ token, live }: { token: Token; raw: string; links: string; live: boolean }) {
     return <>{block(token, live)}</>;
   },
-  (a, b) => a.raw === b.raw && a.live === b.live,
+  (a, b) => a.raw === b.raw && a.links === b.links && a.live === b.live,
 );
 
 const HEADINGS = ["h2", "h3", "h4", "h5", "h6", "h6"] as const;
@@ -135,6 +148,9 @@ function block(token: Token, live = false): ReactNode {
       return formula(token);
     case "hr":
       return <hr />;
+    // The address of a link that is given apart: it is in the link already.
+    case "def":
+      return null;
     case "text":
       return <p dir="auto">{inline((token as Tokens.Text).tokens) ?? plain(token)}</p>;
     default:

@@ -109,6 +109,21 @@ export function tidy(tokens: Token[], read: (text: string) => Token[]): Token[] 
   });
 }
 
+/**
+ * The addresses that links are given apart ("[1]: https://…"), wherever they are written, as one text. They usually come
+ * at the end, and turn into links words that were written long before.
+ */
+export const definitions = (tokens: Token[] = []): string =>
+  tokens.map((t) =>
+    t.type === "def"
+      ? t.raw
+      : t.type === "list"
+      ? definitions((t as Tokens.List).items)
+      : t.type === "blockquote" || t.type === "list_item"
+      ? definitions(t.tokens)
+      : ""
+  ).join("");
+
 /** Also inside bold, links and the like. */
 function within(tokens: Token[]): Token[] {
   return line(tokens).map((t) =>

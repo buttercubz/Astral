@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { read } from "../ui/astral/math.ts";
+import { definitions } from "../ui/astral/tags.ts";
 
 /** What would be seen, with a letter for each shape: `strong(…)`. */
 function seen(value: unknown): string {
@@ -59,4 +60,21 @@ Deno.test("any other tag is text, and so is everything in code", () => {
 Deno.test("while it is being written", () => {
   sees('It is <span style="color:red">BA', "¶It is BA");
   sees("Son 10<sup>3", "¶Son 10<sup>3");
+});
+
+Deno.test("the address of a link that comes at the end changes a paragraph that says the same", () => {
+  const kinds = (text: string) => (read(text)[0] as { tokens: { type: string }[] }).tokens.map((t) => t.type);
+  const before = "see [the guide][1] today\n\nand more",
+    after = `${before}\n\n[1]: https://example.com/guide\n`;
+  assertEquals([read(before)[0].raw, kinds(before)], ["see [the guide][1] today", ["text"]]);
+  assertEquals([read(after)[0].raw, kinds(after)], ["see [the guide][1] today", ["text", "link", "text"]]);
+  // What tells the page to draw that paragraph again.
+  assertEquals(definitions(read(before)), "");
+  assertEquals(definitions(read(after)), "[1]: https://example.com/guide\n");
+  const inside = "> [a]: https://a.example\n\n- one\n\n  [b]: https://b.example";
+  assertEquals(
+    definitions(read(inside)),
+    "[a]: https://a.example[b]: https://b.example",
+    "also in a quote or a list",
+  );
 });
