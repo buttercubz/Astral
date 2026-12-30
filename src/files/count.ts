@@ -308,7 +308,9 @@ export function count(table: Table, { column, where, by, rows = 0 }: Asked): Cou
   const groups = new Map<string, number[]>();
   for (const row of own) {
     const name = `${at(each, row) ?? "(empty)"}`;
-    groups.set(name, [...groups.get(name) ?? [], row]);
+    const group = groups.get(name);
+    if (group) group.push(row);
+    else groups.set(name, [row]);
   }
   const results = [...groups].map(([name, rows]) => ({ name, result: resultOf(rows, figures) }));
   // The greatest first, months too: whatever else is said, small models take the first one of the list.

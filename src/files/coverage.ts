@@ -25,6 +25,9 @@ export class Coverage {
   /** `now` is whether it matters for this answer. The beginnings that came with older messages do not, by themselves. */
   see({ name, lines, from, to }: Seen, now = true) {
     const own = this.#files.get(name) ?? { lines, seen: new Set(), searched: false, now };
+    // It has been written again meanwhile, and what was seen was of the other one. With a longer one, counting the
+    // lines of this one in the old one ended the answer with an error.
+    if (!same(own.lines, lines)) [own.lines, own.seen] = [lines, new Set()];
     for (let i = from; i < Math.min(to, lines.length); i++) own.seen.add(i);
     own.now ||= now;
     this.#files.set(name, own);
@@ -44,3 +47,7 @@ export class Coverage {
     });
   }
 }
+
+/** Opened again it is another list, with the same lines. */
+const same = (a: string[], b: string[]) =>
+  a === b || a.length === b.length && a.every((line, i) => line === b[i]);

@@ -164,3 +164,15 @@ Deno.test("a line that had to be cut is not taken as seen", () => {
   const two = begin({ lines: ["a short one", ...lines], sections: [], scanned: [] }, false);
   assertEquals([two.ranges, two.next], [[[0, 1]], 2]);
 });
+
+Deno.test("what was read of a file that has been written again says nothing of the new one", () => {
+  const coverage = new Coverage(), before = ["one", "two", "three", "four", "five", "six"];
+  coverage.see({ name: "notes.md", lines: before, from: 0, to: 2 });
+  // Opened again it is another list, with the same lines.
+  coverage.see({ name: "notes.md", lines: [...before], from: 2, to: 3 });
+  assertEquals(coverage.parts, [{ name: "notes.md", part: 0.5 }]);
+  // The model makes it longer, and reads its end.
+  const after = [...before, "seven", "eight", "nine", "ten"];
+  coverage.see({ name: "notes.md", lines: after, from: 8, to: 10 });
+  assertEquals(coverage.parts, [{ name: "notes.md", part: 0.184 }]);
+});
