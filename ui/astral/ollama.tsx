@@ -411,6 +411,8 @@ function Amount({ label, unit, min, max, whole, value, onChange }: {
   return (
     <span className="relative">
       <input
+        // A number reads from left to right in every language: in Arabic and Hebrew, -1 was drawn as "1-".
+        dir="ltr"
         aria-label={label}
         inputMode={min < 0 ? "text" : "decimal"}
         value={text}
@@ -422,7 +424,8 @@ function Amount({ label, unit, min, max, whole, value, onChange }: {
         }}
         onBlur={() => setText(written(value))}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className={cn(field, "text-end", unit && "pe-12")}
+        // Where it was, said by its side: the box no longer follows the direction of the page, and the unit does.
+        className={cn(field, "text-right rtl:text-left", unit && "pr-12 rtl:pr-3 rtl:pl-12")}
       />
       {unit && (
         <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">

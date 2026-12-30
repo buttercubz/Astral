@@ -398,7 +398,8 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
   useEffect(() => setText(written(shown)), [shown]);
   const label = say(`p_${key}` as keyof Strings);
   const accept = () => {
-    if (!text.trim()) return onChange(undefined);
+    // Leaving a box that had nothing of its own is not a change: it was saving the settings again each time.
+    if (!text.trim()) return value === undefined ? setText(written(shown)) : onChange(undefined);
     const n = numberIn(text, step >= 1);
     if (n === undefined) return setText(written(shown));
     const fits = Math.min(max, Math.max(min, step >= 1 ? Math.round(n) : n));
@@ -423,6 +424,8 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
         />
       )}
       <input
+        // A number reads from left to right in every language: in Arabic and Hebrew, -1 was drawn as "1-".
+        dir="ltr"
         inputMode={min < 0 ? "text" : "decimal"}
         aria-label={label}
         value={text}
@@ -430,7 +433,11 @@ function Amount({ range: { key, min, max, step, slider }, value, factory, onChan
         onChange={(e) => setText(e.target.value)}
         onBlur={accept}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className={cn(field, "h-10 px-3 text-end max-sm:h-11", slider ? "w-20" : "w-full")}
+        className={cn(
+          field,
+          "h-10 px-3 text-right max-sm:h-11 rtl:text-left",
+          slider ? "w-20" : "w-full",
+        )}
       />
     </div>
   );
