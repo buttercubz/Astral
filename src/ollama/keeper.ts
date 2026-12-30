@@ -30,6 +30,12 @@ export class Keeper {
   everyMs = 250;
   closingMs = 20_000;
   openingMs = 40_000;
+  /** How long until it tries again what it could not set on opening, twice as long each time, and the longest. */
+  againMs = 5_000;
+  mostAgainMs = 5 * 60_000;
+  /** With nobody asking for this long, closing Ollama for a moment cuts nobody off. */
+  calmMs = 30_000;
+  #retry: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     readonly family: Family,
@@ -127,19 +133,76 @@ export class Keeper {
   }
 
   /**
-   * On opening Astral. After starting the Mac nothing is left of what was set, and Ollama may have opened before. If it is
-   * working for somebody else it is not closed: the page says that it is waiting.
+   * On opening Astral. After starting the Mac nothing is left of what was set, and Ollama may have opened before, or not
+   * be there yet: Astral gave up then, and Settings went on showing what Ollama did not have. What cannot be done now is
+   * tried again later. If Ollama is working for somebody else it is not closed: the page says that it is waiting.
    */
   async begin(signal: AbortSignal) {
     const saved = this.#saved();
-    if (!saved || !await this.host?.can()) return;
+    if (!saved || !this.host) return;
     const wanted = Object.entries(environmentOf(saved.settings));
     const now = await Promise.all(wanted.map(([name]) => this.host!.read(name)));
     if (!saved.waiting && wanted.every(([, value], i) => (value ?? "") === now[i])) return;
     this.store.saveSetting("ollama", { ...saved, waiting: true } satisfies Saved);
+    let done = false;
+    try {
+      done = await this.#settle(signal);
+    } finally {
+      if (!done) this.#later(signal, this.againMs);
+    }
+  }
+
+  /** One try at what is waiting. Says whether nothing is left to do. */
+  async #settle(signal: AbortSignal): Promise<boolean> {
+    if (!this.#saved()?.waiting) return true; // somebody has done it meanwhile, from Settings
+    if (!await this.host!.can() || await this.#lent()) return false;
     await this.#alone(signal, async () => {
-      if (!(await this.ollama.loaded()).length) await this.#again(saved.settings);
+      const saved = this.#saved();
+      if (saved?.waiting && !await this.#lent()) await this.#again(saved.settings);
     });
+    return !this.#saved()?.waiting;
+  }
+
+  /**
+   * Whether somebody else has a model there. The ones of Astral do not count: the small one that it loads on opening kept
+   * the settings waiting for ever, and with the turn in hand none of them is answering. One that does not answer is
+   * working for nobody.
+   */
+  async #lent(): Promise<boolean> {
+    const { bases, voice: { hears, speaks }, vault: { embeds } } = this.family;
+    const own = [...Object.values(bases), hears, embeds].map((m) => m.ollama).concat(
+      Object.values(speaks.ollama),
+    );
+    const loaded = await this.ollama.loaded().catch(() => []);
+    return loaded.some((m) => !own.some((name) => sameModel(name, m.name)));
+  }
+
+  /** Nobody is being answered or has just been, nobody is talking and nothing is on its way: it can be closed for a moment. */
+  #calm(): boolean {
+    const { scheduler, supplies } = this, { busy, background } = scheduler.status();
+    return !(busy && !background) && !scheduler.held.length && scheduler.quietMs() >= this.calmMs &&
+      !Object.values(supplies.coming()).some((c) => c.downloading);
+  }
+
+  /** Tries again in a while. On starting the Mac, Ollama shows up some seconds after Astral. */
+  #later(signal: AbortSignal, ms: number) {
+    if (signal.aborted) return;
+    const forget = () => clearTimeout(this.#retry);
+    clearTimeout(this.#retry);
+    this.#retry = setTimeout(async () => {
+      signal.removeEventListener("abort", forget);
+      let done = false;
+      try {
+        done = this.#calm() && await this.#settle(signal);
+      } catch (error) {
+        if (!signal.aborted) {
+          console.error(JSON.stringify({ level: "error", ollama: (error as Error).message }));
+        }
+      }
+      if (!done) this.#later(signal, Math.min(ms * 2, this.mostAgainMs));
+    }, ms);
+    Deno.unrefTimer(this.#retry);
+    signal.addEventListener("abort", forget, { once: true });
   }
 
   /** What it had read is lost, and it reads it again when somebody goes back to that conversation. */

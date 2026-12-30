@@ -147,7 +147,7 @@ In Settings → Ollama there is everything that can be managed without a termina
 | Answers at once | `OLLAMA_NUM_PARALLEL` |
 | Models in the cloud | `OLLAMA_NO_CLOUD` |
 
-Ollama only reads them when it starts, so applying them closes it for a couple of seconds, and it waits if Astral is answering. macOS forgets them when it is turned off: Astral sets them again on opening. If somebody else is using Ollama at that moment it is not closed, and Settings say that they are waiting.
+Ollama only reads them when it starts, so applying them closes it for a couple of seconds, and it waits if Astral is answering. macOS forgets them when it is turned off: Astral sets them again on opening. If Ollama has not opened yet, or somebody else is using it at that moment, it is not closed: Settings say that they are waiting, and Astral tries again by itself, when it is answering nobody.
 
 **With 24 GB, "Let them go at once" is worth it.** Measured on an M4 Pro with four conversations of some 5,000 tokens: 38 seconds later, `lfm3-lite` was at 1.21 GB instead of 1.51, and `gemma4-lite:26b` at 14.9 instead of 15.5. Going back to a conversation took the same.
 

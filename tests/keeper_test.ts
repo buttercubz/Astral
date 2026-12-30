@@ -180,29 +180,92 @@ test("if it does not close, or nobody can close it from here, it is told", async
   assertEquals([settings, waiting], [{ disk_gb: 5 }, true], "for when it is opened again");
 });
 
-Deno.test("after starting the Mac it is set again, unless somebody is using it", async () => {
+/** Astral as it opens after the Mac has started: what was set is kept, and Ollama has none of it. */
+async function reopen(
+  settings: Service,
+  ready: (all: Awaited<ReturnType<typeof open>>) => unknown = () => {},
+) {
   const store = new Store(":memory:");
-  store.saveSetting("ollama", { settings: { chats: "soon" }, waiting: false });
-  const signal = new AbortController().signal;
-  const first = await open(store);
-  await first.astral.ollama.load("new:4b", "5m");
-  await first.astral.keeper.begin(signal);
-  assertEquals([first.fake.events.includes("stop ollama"), (await first.call("GET", "")).waiting], [
-    false,
-    true,
-  ]);
-  await first.close();
+  store.saveSetting("ollama", { settings, waiting: false });
+  const all = await open(store);
+  Object.assign(all.astral.keeper, { againMs: 5, mostAgainMs: 20, calmMs: 0 });
+  await ready(all);
+  await all.astral.keeper.begin(all.astral.closing.signal);
+  const stops = () => all.fake.events.filter((e) => e === "stop ollama").length;
+  const end = async () => {
+    await all.close();
+    store.close();
+  };
+  return { ...all, stops, end };
+}
 
-  const second = await open(store);
-  await second.astral.keeper.begin(signal);
+Deno.test("after starting the Mac it is set again, unless somebody is using it", async () => {
+  const first = await reopen({ chats: "soon" }, ({ astral }) => astral.ollama.load("new:4b", "5m"));
+  assertEquals([first.stops(), (await first.call("GET", "")).waiting], [0, true]);
+  // When they have finished with it, nobody has to ask again.
+  first.fake.loaded.delete("new:4b");
+  await until(() => first.host.opened.get("OLLAMA_KV_CACHE_POLICY") === "lean");
+  await until(() => !first.astral.scheduler.status().busy);
+  assertEquals((await first.call("GET", "")).waiting, false);
+  await first.end();
+
+  const second = await reopen({ chats: "soon" });
   assertEquals([second.host.opened.get("OLLAMA_KV_CACHE_POLICY"), (await second.call("GET", "")).waiting], [
     "lean",
     false,
   ]);
-  await second.astral.keeper.begin(signal);
-  assertEquals(second.fake.events.filter((e) => e === "stop ollama").length, 1, "only once");
-  await second.close();
-  store.close();
+  await second.astral.keeper.begin(second.astral.closing.signal);
+  assertEquals(second.stops(), 1, "only once");
+  await second.end();
+});
+
+Deno.test("if Astral opens before Ollama, it is set as soon as Ollama shows up", async () => {
+  const { fake, host, stops, call, astral, end } = await reopen(
+    { chats: "soon", disk_gb: 40 },
+    ({ fake }) => {
+      fake.down = true;
+    },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assertEquals([stops(), astral.store.setting("ollama")], [0, {
+    settings: { chats: "soon", disk_gb: 40 },
+    waiting: true,
+  }]);
+  fake.down = false;
+  await until(() => host.opened.get("OLLAMA_KV_CACHE_DISK_SIZE") === "40GiB");
+  await until(() => !astral.scheduler.status().busy);
+  assertEquals([stops(), (await call("GET", "")).waiting], [1, false]);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assertEquals(stops(), 1, "and it is left alone after that");
+  await end();
+});
+
+Deno.test("the models that Astral has loaded itself do not keep the settings waiting", async () => {
+  const { fake, host, call, end } = await reopen({ chats: "soon" }, async ({ astral }) => {
+    await astral.ollama.load("lfm3", -1);
+    await astral.ollama.load("gemma4:26b", "30m");
+  });
+  assertEquals([host.opened.get("OLLAMA_KV_CACHE_POLICY"), (await call("GET", "")).waiting], ["lean", false]);
+  assertEquals(fake.events.at(-1), "load lfm3", "the small one is back");
+  await end();
+});
+
+Deno.test("what is waiting is not set in the middle of an answer, nor while they are talking", async () => {
+  const { fake, host, stops, astral, end } = await reopen({ chats: "soon" }, ({ fake }) => {
+    fake.down = true;
+  });
+  const giveBack = await astral.scheduler.turn(astral.closing.signal);
+  astral.scheduler.held = ["lfm3-audio"];
+  fake.down = false;
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assertEquals(stops(), 0);
+  giveBack();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assertEquals(stops(), 0, "somebody is still talking");
+  astral.scheduler.held = [];
+  await until(() => host.opened.get("OLLAMA_KV_CACHE_POLICY") === "lean");
+  await until(() => !astral.scheduler.status().busy);
+  await end();
 });
 
 Deno.test("what was set before by hand is seen, and nobody closes anything for it", async () => {
