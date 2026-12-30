@@ -17,7 +17,7 @@ import {
 import { borrowed } from "../src/vault/borrowed.ts";
 import { lookIn } from "../src/vault/look.ts";
 import { named } from "../src/vault/named.ts";
-import { cut } from "../src/vault/pieces.ts";
+import { cut, pieces } from "../src/vault/pieces.ts";
 import { Vault } from "../src/vault/vault.ts";
 import { header } from "../src/voice/wav.ts";
 import { cuts } from "../ui/astral/vault/cuts.ts";
@@ -272,6 +272,41 @@ test("a recording is found with its minute, and silences say nothing", async ({ 
   const { text } = vault.open(vault.get(talk.id)!);
   assertEquals(text.match(/\[minute .*\]/g), ["[minute 0:00]", "[minute 1:35]"]);
   assertEquals(fake.events.filter((e) => e.startsWith("hear")).length, 2);
+});
+
+test("what is found in a recording, or in what was seen in a page, comes with what is around it", async ({ astral }) => {
+  const { vault } = astral;
+  const talk = await vault.add("meeting.m4a", bytes("sound"));
+  const said = [
+    "We open the meeting at nine.",
+    "The budget is fourteen thousand euros.",
+    "Then we voted on it.",
+  ];
+  // Not in their order: what could not be heard at first is heard later.
+  for (const n of [3, 1, 2]) {
+    const part = { item: talk.id, n, start: (n - 1) * 28, written: 0 };
+    await vault.bring(talk, n, 3, part.start, wav(2_000));
+    await vault.done(part, "heard", pieces(said[n - 1], part.start));
+  }
+  const [heard] = await vault.search("budget", 1);
+  assertEquals([heard.place, vault.besides(heard).map((f) => [f.place, f.text])], [28, [[56, said[2]], [
+    0,
+    said[0],
+  ]]]);
+
+  const pdf = await vault.add(
+    "report.pdf",
+    await Deno.readFile(new URL("samples/long.pdf", import.meta.url)),
+  );
+  const seen = ["Table of sales: January 40.", "A chart of the zeppelin fleet.", "A stamp of the town hall."];
+  await vault.done({ item: pdf.id, n: 2, start: 0, written: 0 }, "seen", seen.flatMap((s) => pieces(s, 2)));
+  await vault.done({ item: pdf.id, n: 3, start: 0, written: 0 }, "seen", pieces("A photo of a bridge.", 3));
+  const [chart] = await vault.search("zeppelin", 1, pdf);
+  assertEquals(
+    vault.besides(chart).map((f) => [f.place, f.text]),
+    [[2, seen[2]], [2, seen[0]]],
+    "of its page",
+  );
 });
 
 test("whoever asks for something goes first, and what was half way is not lost", async ({ astral, clerk, fake, client }) => {

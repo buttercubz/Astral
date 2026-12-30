@@ -585,10 +585,14 @@ export class Vault {
   }
 
   /** What is beside it in the same page or under the same title, up to so many letters: first what comes after. */
-  besides({ id, name, place, text, near }: Found, most = BESIDE): Found[] {
+  besides({ id, name, place, at: own, text, near }: Found, most = BESIDE): Found[] {
+    // Among its own kind. A recording is heard in pieces of under half a minute, and what a model saw in a page is
+    // not in its text: found there, it came with nothing around it.
+    const { source = "text" } = this.db.prepare("select source from vault_pieces where id = ?").get(own) ??
+      {};
     const all = this.db.prepare(
-      "select place, title, text, id as at from vault_pieces where item = ? and source = 'text' order by id",
-    ).all(id) as unknown as Numbered[];
+      "select place, title, text, id as at from vault_pieces where item = ? and source = ? order by place, id",
+    ).all(id, source) as unknown as Numbered[];
     const at = all.findIndex((p) => p.place === place && text.endsWith(p.text));
     if (at < 0) return [];
     const same = (p?: Numbered) =>
