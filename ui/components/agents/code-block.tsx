@@ -30,6 +30,9 @@ export type CodeBlockStatus = "streaming" | "complete";
 /** One identity for the default, so the highlighted-line Set stays memoized. */
 const NO_LINES: number[] = [];
 
+/** Distance from the end of the code that still counts as reading its last lines. */
+const FOLLOW_PX = 40;
+
 export interface CodeBlockProps {
   /** The source code to show. May grow while `status` is "streaming". */
   code: string;
@@ -88,9 +91,27 @@ export function CodeBlock({
     return line;
   });
 
+  // New lines are followed only while the reader is at the end. A slow model
+  // writes a long block for minutes, and being taken down with every word made
+  // its beginning impossible to read until it was whole.
+  const followingRef = useRef(true);
+  const lastTopRef = useRef(0);
+  const handleScroll = () => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const distance =
+      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+    // Code can grow between a scroll and its event, so being far from the end
+    // is not enough: only a reader who goes up stops following.
+    const up = viewport.scrollTop < lastTopRef.current - 1;
+    lastTopRef.current = viewport.scrollTop;
+    if (distance <= FOLLOW_PX) followingRef.current = true;
+    else if (up) followingRef.current = false;
+  };
+
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport || !streaming) return;
+    if (!viewport || !streaming || !followingRef.current) return;
 
     const frame = requestAnimationFrame(() => {
       if (viewport.scrollHeight <= viewport.clientHeight) return;
@@ -104,7 +125,7 @@ export function CodeBlock({
       }
     });
     return () => cancelAnimationFrame(frame);
-  });
+  }, [code, streaming, reduce]);
 
   return (
     <div
@@ -149,6 +170,7 @@ export function CodeBlock({
 
       <div
         ref={viewportRef}
+        onScroll={handleScroll}
         role={streaming ? "log" : undefined}
         aria-live={streaming ? "polite" : undefined}
         className="overflow-auto pb-3 [scrollbar-width:thin]"
