@@ -300,7 +300,9 @@ export async function* takeTurn(
         }
       } catch (error) {
         if (signal.aborted || brake || ++misused > MOST_MISUSED || !isBadCall(error)) throw error;
-        if (attempt) continue;
+        // Of a first try that nobody has seen, nothing is kept. One that was long enough to be seen was written again
+        // whole right after itself.
+        if (attempt && !attempt.shows) continue;
         // It has called something that is not a tool, and Ollama gives up. What it has said so far stays.
         spoke ||= !!answer.content && !owes.length;
         if (answer.content) said.push({ role: "assistant", content: answer.content });

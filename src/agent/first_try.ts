@@ -28,6 +28,11 @@ export class FirstTry {
 
   constructor(private readonly found: { name: string; place: number }[] = []) {}
 
+  /** Something of it has been seen already, so it cannot be taken back. */
+  get shows() {
+    return this.#shows;
+  }
+
   /** It will not do, and there is no need to wait until it ends. */
   get missing() {
     return !this.#shows && this.#waiting.search(MARK) >= 0;

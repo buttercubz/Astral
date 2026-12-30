@@ -300,6 +300,27 @@ test("if something is missing in what has been found, it thinks and looks again,
   assertEquals(fake.chats.at(-1).think, true);
 });
 
+test("a first try that was already being read is not written again after a call that cannot be read", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("car.md", bytes(CAR));
+  await clerk.work();
+  const long = "The policy expires on April 3 (car.md). ".repeat(50);
+  const error = 'invalid arguments in call to tool "page.html": invalid character';
+  const ask = async () => {
+    const messages = says("when does the car insurance policy expire?");
+    const response = await post({ model: "astral-lupus", messages, astral: { tools: "all" } });
+    return (await response.json()).choices[0].message.content;
+  };
+  fake.script = [{ content: long, error }, { content: "That is all." }];
+  assertEquals(await ask(), `${long}\n\nThat is all.`);
+  assertEquals(fake.chats.at(-2).think, false, "it was the first try");
+  const [first, bad] = fake.chats.at(-1).messages.slice(-2);
+  assertEquals([first.role, first.content], ["assistant", long]);
+  assertMatch(bad.content, /not a call to any of your tools/);
+  // One that nobody had seen yet is as if it had not been.
+  fake.script = [{ content: "The policy", error }, { content: "On April 3 (car.md)." }];
+  assertEquals(await ask(), "On April 3 (car.md).");
+});
+
 test("the vault is to look things up, and what anybody knows is answered without it", async ({ astral, clerk, fake, post }) => {
   await astral.vault.add("car.md", bytes(CAR));
   await clerk.work();
