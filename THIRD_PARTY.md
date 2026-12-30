@@ -1,6 +1,6 @@
 # Third-party components
 
-Parts of the interface are adapted from these libraries. Their licenses ask to keep these notices.
+Parts of the interface are adapted from these libraries, and what Astral hears with is the work of others. Their licenses ask to keep these notices.
 
 ## beUI
 
@@ -1308,6 +1308,64 @@ This software is provided by the copyright holders and contributors “as is” 
 ## Babylon.js
 
 https://www.babylonjs.com. Draws the universe, `ui/astral/universe`. Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0.
+
+## TinyASR
+
+https://github.com/dkaraush/tinyasr and https://huggingface.co/TelegramMessenger/TinyASR. What Astral hears with, inside the program and unchanged: the recognizer (`tinyasr.wasm`), its speech pack for English, Spanish, Italian and Portuguese (`en-es-it-pt.tzf.gz`) and tinylid, which tells the language (`tinylid.bin.gz`). Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0. Which version of each one is in `scripts/ear.ts`.
+
+Its authors say that the models were trained primarily on YODAS v3 (https://huggingface.co/datasets/espnet/yodas3, by ESPnet, CC BY 3.0), a corpus of Creative Commons-licensed YouTube audio, and that tinylid is a Whisper-tiny encoder at 4 bits. Whisper is by OpenAI:
+
+```
+MIT License
+
+Copyright (c) 2022 OpenAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Silero VAD
+
+https://github.com/snakers4/silero-vad. It tells where somebody is talking (`silero_vad.onnx.gz`). It comes with TinyASR, and is inside the program unchanged.
+
+```
+MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## The stars
 

@@ -198,7 +198,7 @@ Astral has no relation to Astral, the company behind `uv` and `ruff`.
 
 ## Model licenses
 
-Astral's license is MIT and covers only its code. The models are not included: each person downloads them and accepts their license.
+Astral's license is MIT and covers only its code. The models are not included: each person downloads them and accepts their license. The exception is what Astral hears with, which comes inside the program: its notices are in [THIRD_PARTY.md](../THIRD_PARTY.md).
 
 | | |
 |---|---|
@@ -206,5 +206,7 @@ Astral's license is MIT and covers only its code. The models are not included: e
 | EmbeddingGemma | Gemma Terms of Use: it allows commercial use, with a list of prohibited uses that must be passed on to anyone who is given the model |
 | Muse Glimmer 1.5 | Apache 2.0, with a usage policy of its own |
 | FLUX 3 Image Klein | FLUX Kommunity License: commercial use only below 5 million dollars a year. Astral shows it before downloading the model |
-| LFM3 and LFM3-Audio | LFM Open License: commercial use only below 10 million dollars a year |
+| LFM3 | LFM Open License: commercial use only below 10 million dollars a year |
+| TinyASR, with its speech pack and tinylid | Apache 2.0. Inside the program |
+| Silero VAD, which comes with TinyASR | MIT. Inside the program |
 | **Phonon in Spanish** | CC BY-NC 4.0: **no commercial use** |
