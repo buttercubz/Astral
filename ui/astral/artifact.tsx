@@ -34,7 +34,7 @@ import {
 } from "@/components/motion/dropdown-menu.tsx";
 import { cn } from "@/lib/utils.ts";
 import { api, type Artifact, type Listed, pageOf, type Pointing, type Step, type Writing } from "./api.ts";
-import { desk, type View } from "./desk.ts";
+import { desk, STOPPED, type View } from "./desk.ts";
 import { drawDiagram, useDiagram } from "./diagram.tsx";
 import { drawAll } from "./figures.tsx";
 import { Markdown } from "./markdown.tsx";
@@ -116,6 +116,9 @@ export function ArtifactCard({ talk, step, writing }: { talk: string; step?: Ste
 
 /** Next to the conversation or, where there is no room, over it. */
 /** What somebody was changing by hand and has not kept, by its file: leaving it and coming back does not lose it. */
+/** Whoever stops a question before it gets there has not lost anything, and is told nothing. */
+const complain = (error: unknown) => void ((error as { code?: string })?.code === STOPPED || desk.complain());
+
 const halfWritten = new Map<string, string>();
 
 export function ArtifactPanel({ view }: { view: View }) {
@@ -182,8 +185,8 @@ export function ArtifactPanel({ view }: { view: View }) {
     try {
       await desk.send(wish, [], { pointing });
       stopPointing();
-    } catch {
-      desk.complain();
+    } catch (error) {
+      complain(error);
     }
   };
 
@@ -832,7 +835,7 @@ function Failing({ of: { talk, file }, problem, onClose }: {
           desk.look({ talk, file });
           // What the page says goes as its own words: sent as the user's, a page could ask for anything with it.
           desk.send(say("artifactFixAsk", { name: file.name, problem: quoted(problem) }), [])
-            .catch(() => desk.complain());
+            .catch(complain);
         }}
         className="flex shrink-0 items-center gap-2"
       >
