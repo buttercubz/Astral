@@ -137,6 +137,13 @@ const messages = () => Object.values(desk.get().messages[open()] ?? {}) as Messa
 const quiet = () => until(() => !desk.get().live[open()] && !desk.get().handing[open()]);
 /** The network says that it is back, and the page stops waiting to try again: as many times as it takes. */
 const back = (condition: () => boolean) => until(() => (dispatchEvent(new Event("online")), condition()));
+/** A conversation that was made somewhere else: the page learns of it when it is looked at again. */
+async function elsewhere(talk: Row, ...messages: Row[]) {
+  talks.set(talk.id as string, { model: "astral-lupus", updated: 1, pinned: 0, place: null, ...talk });
+  kept.set(talk.id as string, messages);
+  dispatchEvent(new Event("focus"));
+  await until(() => !!desk.talk(talk.id));
+}
 
 interface Message {
   id: string;
@@ -272,5 +279,48 @@ Deno.test({
     const { content, extra } = messages().find((m) => m.id === answer.id)!;
     assertEquals([content, extra.end], ["Once upon a time there was", "stopped"]);
     assertEquals(asked.filter((a) => a === `DELETE /app/answers/${answer.id}`).length, 3);
+  },
+});
+
+Deno.test({
+  name: "an answer that is being written is found again when the page comes back with a hiccup",
+  ...page,
+  async fn() {
+    const [id, question, answer] = [0, 0, 0].map(() => crypto.randomUUID());
+    const half = { id: answer, parent: question, role: "assistant", content: "Half", extra: { end: "lost" } };
+    const asking = { id: question, parent: null, role: "user", content: "long", extra: {}, at: 1 };
+    await elsewhere({ id, title: "long", leaf: answer }, asking, { ...half, at: 2 });
+    const soFar = { astral: { event: "so_far", message: { content: "Half of", extra: {} } }, choices: [] };
+    followed.set(answer, () => new Response(line(soFar) + said(" it") + END));
+    trouble.push({ method: "GET", path: /\/app\/answers\//, times: 2 });
+    desk.show(id);
+    await until(() => desk.get().live[id]?.phase === "away");
+    assertEquals(messages().at(-1)!.content, "Half", "it is busy, and nobody can ask for another answer");
+    await back(() => !desk.get().live[id]);
+    const { content, extra } = messages().at(-1)!;
+    assertEquals([content, extra.end], ["Half of it", "stop"]);
+  },
+});
+
+Deno.test({
+  name: "an answer that ended while it was looked for is read again",
+  ...page,
+  async fn() {
+    const [id, question, answer] = [0, 0, 0].map(() => crypto.randomUUID());
+    const row = { id: answer, parent: question, role: "assistant", at: 2 };
+    const asking = { id: question, parent: null, role: "user", content: "short", extra: {}, at: 1 };
+    await elsewhere({ id, title: "short", leaf: answer }, asking, {
+      ...row,
+      content: "Almost",
+      extra: { end: "lost" },
+    });
+    // Nobody is writing it by the time the page asks.
+    followed.set(answer, () => {
+      kept.set(id, [asking, { ...row, content: "Almost all", extra: { end: "stop" } }]);
+      return Response.json({ error: { message: "Not found", code: "not_found" } }, { status: 404 });
+    });
+    desk.show(id);
+    await until(() => messages().at(-1)?.content === "Almost all");
+    assertEquals([messages().at(-1)!.extra.end, desk.get().live[id]], ["stop", undefined]);
   },
 });

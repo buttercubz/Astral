@@ -324,7 +324,7 @@ class Desk {
     this.#set({ open: id });
   }
   /** False if it is not there any more, and nothing if nobody has answered. */
-  async #read(id: string): Promise<boolean | undefined> {
+  async #read(id: string, listen = true): Promise<boolean | undefined> {
     let found;
     try {
       found = await api.open(id);
@@ -338,20 +338,32 @@ class Desk {
     this.#set({ messages: { ...this.#state.messages, [id]: messages }, talks: this.#sorted(talks) });
     // The last one may still be being written, if it was asked for from another page or before closing this one.
     const last = found.messages.findLast((m) => m.role === "assistant");
-    if (last?.extra.end === "lost") this.#comeBack(id, last);
+    if (listen && last?.extra.end === "lost") this.#comeBack(id, last);
     return true;
   }
   async #comeBack(talk: string, message: Message) {
     const stop = new AbortController();
     const listening = follow(message.id, stop.signal);
-    // The first thing it says is how far it has got. If there is nothing, it was really lost.
-    const first = await listening.next().catch(() => null);
-    if (!first || first.done || this.#state.live[talk]) return stop.abort();
-    const whole = async function* () {
-      yield first.value;
-      yield* listening;
-    };
-    await this.#settle(talk, await this.#receive(talk, message, whole(), stop), null);
+    let pieces: AsyncGenerator<Piece>;
+    try {
+      // The first thing it says is how far it has got.
+      const first = await listening.next();
+      if (first.done) return;
+      pieces = (async function* () {
+        yield first.value;
+        yield* listening;
+      })();
+    } catch (error) {
+      // Nobody is writing it: it ended a moment ago, or it was really lost. What Astral has kept says which.
+      if (!isAway(error)) return void await this.#read(talk, false);
+      // With one hiccup of the connection it was taken for lost, and asking again began a second answer while this one
+      // went on. Whoever listens looks for it again until Astral answers.
+      pieces = follow(message.id, stop.signal);
+    }
+    if (this.#state.live[talk]) return stop.abort();
+    const heard = await this.#receive(talk, message, pieces, stop);
+    // Still lost: nothing has happened in the conversation.
+    if (heard.extra.end !== "lost") await this.#settle(talk, heard, null);
   }
   show(id: string | null) {
     const hash = id ? `#/c/${id}` : "";
