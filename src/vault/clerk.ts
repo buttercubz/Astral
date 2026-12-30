@@ -149,7 +149,10 @@ export class Clerk {
       this.#looking = this.#listening = false;
     }
   }
-  /** When it ends, or right away if somebody was faster. */
+  /**
+   * When it ends, or right away if somebody was faster. A moment after it ends, in fact, when the turn has been given
+   * back: whoever goes on at once from here would find it taken.
+   */
   #background(work: (signal: AbortSignal) => Promise<void>): Promise<void> {
     return new Promise((resolve) => {
       let begun = false;
@@ -158,7 +161,7 @@ export class Clerk {
         return work(signal).catch((error) => {
           // Somebody has arrived, or Ollama is not there. What was half way is done again another time.
           if (!signal.aborted && !(error instanceof OllamaError)) throw error;
-        }).finally(resolve);
+        }).finally(() => setTimeout(resolve));
       });
       if (!begun) resolve();
     });
