@@ -1,11 +1,11 @@
 # Images and voice
 
-All of this is optional. Astral checks on each request whether it is available, and does not offer it if it is not.
+Images and speaking are optional. Astral checks on each request whether they are available, and does not offer them if they are not. Listening comes with Astral.
 
 | | With what | Where it runs |
 |---|---|---|
 | Creating and changing images | FLUX 3 Image Klein or FLUX.2 klein 4B, with mflux | Pictor, `painter/pictor.py`, port 8790 |
-| Listening | `lfm3-audio` | Ollama |
+| Listening | TinyASR, inside the program | Astral itself, in a worker of its own |
 | Speaking | `phonon:es`, `phonon:en` | Ollama |
 
 ## Images
@@ -100,32 +100,41 @@ It is a single Python file with no dependencies of its own: copy it to wherever 
 
 ## Voice
 
-Talking to Astral takes three models: one that listens (`lfm3-audio`), the one that answers, and one that speaks (`phonon:es` or `phonon:en`). All three run in Ollama. The ones that listen and speak are optional.
+Talking to Astral takes the ear, the model that answers and one that speaks (`phonon:es` or `phonon:en`). The last two run in Ollama, and the one that speaks is optional. The ear is not a model of Ollama: it comes with Astral, and it is the same one for dictation, voice notes, the spoken conversation, `/v1/audio/transcriptions` and the recordings in the vault.
 
 ```python
 astral.audio.transcriptions.create(model="astral-ear", language="es", file=open("sentence.wav", "rb")).text
 astral.audio.speech.create(model="astral-voice", voice="", input="Hello.")    # WAV; also response_format="pcm"
 ```
 
-- **What goes in is WAV**, 16-bit and with one channel. Silence returns an empty text, because the model, if given silence, hears "Gracias" ("Thank you").
+- **What goes in is WAV**, 16-bit and with one channel, at any rate. Silence returns an empty text, and nobody is asked.
 - **What comes out is WAV or PCM** at 24 kHz, as it is generated. There is no MP3. A request accepts 4,096 characters, and `language`, in `extra_body` with the library of OpenAI, is `en` unless you say `es`. `voice` is ignored: there is one for each language.
-- **It is better not to give the language when transcribing.** With the wrong one, "Who are you?" becomes "¿Quién eres?" or something meaningless; without it, all ten test sentences came out right. The response carries `language` if the text makes it clear that it is Spanish or English.
-- **Speaking does not wait for a turn**, so that the first sentence can be heard while the model writes the rest. Listening does.
+- **It hears English, Spanish, Italian and Portuguese, one of them in each sound.** With `language` it is heard in that one. Without it, the ear tells whether it is Spanish or English, and only those two: among the four it took one recording in a hundred for another language, and between the two, none of 220. Italian and Portuguese have to be asked for. Any other language is rejected.
+- **It is better not to give the language unless you are sure.** Told the wrong one, a sentence in English came back empty, and one in Spanish as broken Portuguese: one try of each, with a synthetic voice. The response carries `language`: the one that was given, or the one that was heard.
+- **Neither listening nor speaking waits for a turn.** Speaking, so that the first sentence can be heard while the model writes the rest. Listening, because it does not use the graphics card or the memory of the models: it can be dictated to while an answer is being written.
 - **What is said in a spoken conversation is not stored** and does not appear in the log. Voice notes are stored: they are one more file of the conversation and are deleted with it. The models do not see them, only their transcription.
 
-**The continuous conversation** is opened by the interface with `POST /app/voice`. Ollama does not keep more than three models at once (`OLLAMA_MAX_LOADED_MODELS`; here, `mostLoaded`), so while it lasts only those three stay and Corvus leaves. When it is closed, or after 3 minutes without news, everything goes back to how it was. It starts in the language of the page and changes to the one being spoken; the voice for the other language leaves before the new one comes in.
+**The continuous conversation** is opened by the interface with `POST /app/voice`, which leaves the ear started and two models in Ollama: the one that answers and the voice. While it lasts only those two stay there, and Corvus leaves: Ollama keeps three at once unless it is set otherwise (`OLLAMA_MAX_LOADED_MODELS`; here, `mostLoaded`), and the one that answers grows with each answer. When it is closed, or after 3 minutes without news, everything goes back to how it was. It starts in the language of the page and changes to the one being spoken, when a whole sentence makes it clear: a word that could be of either changes nothing. The voice for the other language leaves before the new one comes in.
 
 With `"astral": {"voice": true}` the model answers the way people speak, in one to three sentences and without reasoning. In Auto, Lupus answers, without sorting. Long conversations are summarized when you go back to writing.
 
-It can also create and change images. The model leaves memory meanwhile, so it writes beforehand the sentence that will be said at the end, and comes back while that sentence is playing. The ones that listen and speak stay.
+It can also create and change images. If there is no room for both, the model leaves memory meanwhile, so it writes beforehand the sentence that will be said at the end, and comes back while that sentence is playing. The voice stays.
 
-On the M1 Max, from another Mac and with synthetic voices, the answer starts to play about 0.7 seconds after the sentence is received. Counting the time the page takes to notice that you have finished, 1.3 to 1.6. Lupus grows by about 0.4 GB with each answer and has to be reloaded every 15 or so: this is done while the previous answer is playing, so that you do not notice.
+On the M1 Max, from another Mac and with synthetic voices, the answer started to play about 0.7 seconds after the sentence was received. Counting the time the page takes to notice that you have finished, 1.3 to 1.6. Lupus grew by about 0.4 GB with each answer and had to be reloaded every 15 or so: this is done while the previous answer is playing, so that you do not notice. All of that was measured with the model that listened before, which took 2.2 GB of the same memory, and has not been measured again.
 
-**License:** Phonon in Spanish is CC BY-NC 4.0, with no commercial use.
+### The ear
+
+It is [TinyASR](https://github.com/dkaraush/tinyasr), the recognizer of Telegram: a program compiled to WebAssembly and three models, 37 MB in all. One writes what is said in English, Spanish, Italian and Portuguese, another tells where somebody is talking, and the third tells in which language. [ear.ts](../src/voice/ear.ts) runs them in a worker with no permissions, so that a long recording does not keep everybody else waiting, and what is heard never leaves that worker except as text.
+
+- **It comes inside the program.** Every build puts its four files next to the page: [scripts/ear.ts](../scripts/ear.ts) downloads them the first time, checks that each one is the file that was tried, and keeps them in `.ear`. Astral itself never downloads them. Without a network the build goes on without them and says so; an installer is not made without them.
+- **It takes about 150 MB while it listens**, and gives them back after 3 minutes with nothing to hear. Starting it again takes a moment.
+- **If it is not there**, as in a checkout that was built without a network, dictation, voice notes and talking say so, the recordings in the vault wait, and there is nothing to install.
+
+Against the model that listened before, `lfm3-audio`, and with the same recordings for both on the M4 Pro, it gets more words wrong when somebody reads aloud, 5.4% against 4.4% in Spanish and 6.1% against 3.2% in English, and the same on a bad phone line. It is as fast, 20 to 33 times faster than the recording, with a twentieth of the memory and a fiftieth of the disk: [the figures](measurements.md#the-ear). **It has not been tried yet with a real microphone and a real voice.**
 
 ### How the page listens
 
-It is in [ui/astral/voice](../ui/astral/voice). The microphone gives pieces of 20 ms at 16 kHz, and [ear.ts](../ui/astral/voice/ear.ts) decides when a sentence begins and ends by how far the volume is above the noise of the room. It also requires the pitch of a voice: a knock does not have it, and the model that transcribes would hear "Gracias".
+It is in [ui/astral/voice](../ui/astral/voice). The microphone gives pieces of 20 ms at 16 kHz, and [ear.ts](../ui/astral/voice/ear.ts) decides when a sentence begins and ends by how far the volume is above the noise of the room. It also requires the pitch of a voice, which a knock does not have.
 
 - **After 260 ms of silence it is already being transcribed.** When the answer is requested depends on how the sentence ends: after 480 ms if it is a question, 650 if it ends in a period, 900 if it has no punctuation and 1,500 if it is left hanging ("and", "for"). This is in `patience`, in [words.ts](../ui/astral/voice/words.ts).
 - **If you go on speaking**, that is discarded and joined with what is new.

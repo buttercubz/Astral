@@ -33,7 +33,7 @@ The author has also published two families of builds that take less memory, for 
 
 If the one of Lupus does not see, images go to another one that does, and so does preparing the vault.
 
-Others that are not in the family work around it: the one that listens (`lfm3-audio`), the one that speaks (`phonon:es` and `phonon:en`) and the one that paints (Pictor). They are explained in [images and voice](images-and-voice.md).
+Others that are not in the family work around it: the one that speaks (`phonon:es` and `phonon:en`), the one that paints (Pictor) and the ear, which is not in Ollama and comes with Astral. They are explained in [images and voice](images-and-voice.md).
 
 All four introduce themselves with their Astral name. The instructions that they share are in [src/engine/identity.ts](../src/engine/identity.ts) and are short on purpose: they are read in every conversation. If someone asks, they say that they run on open models, on a machine that belongs to the user. **They answer in the language that is chosen in the interface, unless you write to them in another:** see [languages](interface.md#languages).
 

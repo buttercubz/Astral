@@ -166,7 +166,7 @@ Some things need more models. Whatever is missing is marked where it is used, an
 |---|---|
 | chatting | any model that can hold a conversation. To begin with, `ollama pull gemma4:e4b`, which sees images and uses tools |
 | searching the vault by meaning | `ollama pull embeddinggemma` |
-| dictating, talking, and recordings in the vault | `ollama pull lfm3-audio`, and `phonon:en` or `phonon:es` to answer aloud |
+| answering aloud | `ollama pull phonon:en` or `phonon:es`. Dictating, voice notes and the recordings in the vault need nothing: what Astral listens with comes inside it |
 | pictures | [Pictor](docs/images-and-voice.md), a separate program for Macs with Apple silicon. Astral leaves it ready and says how to start it |
 
 ## Use it from your own apps

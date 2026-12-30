@@ -51,7 +51,9 @@ ollama pull gemma4:26b
 ollama pull muse-glimmer-1.5
 ```
 
-For the [vault](tools.md#the-vault) to understand what is asked, you also need `embeddinggemma` (0.6 GB). To talk, and for the recordings in the vault, `lfm3-audio` (2.1 GB), `phonon:es` and `phonon:en` (0.1 each). Astral does not download anything until you ask for it.
+For the [vault](tools.md#the-vault) to understand what is asked, you also need `embeddinggemma` (0.6 GB). For Astral to answer out loud, `phonon:es` or `phonon:en` (0.1 each). Astral does not download anything until you ask for it.
+
+What it listens with, for dictation, voice notes, talking and the recordings in the vault, comes inside it and needs nothing: see [the ear](images-and-voice.md#the-ear). If an earlier Astral had you install `lfm3-audio` for that, Astral does not use it any more, and `ollama rm lfm3-audio` gives back its 2.1 GB.
 
 ### On a 24 GB Mac
 
@@ -70,7 +72,9 @@ Astral works out the memory they can use, 19.1 GB. The large one only fits alone
 ```bash
 deno task compile
 ```
-On a Mac this makes `Astral.app`, of about 74 MB, with the server and the page inside, and `./astral`, which is the same app from the terminal. On Windows and Linux it makes the folder `Astral`, with the program inside.
+On a Mac this makes `Astral.app`, with the server, the page and what it listens with inside, and `./astral`, which is the same app from the terminal. It was about 74 MB before it carried the 37 of the ear, and has not been weighed since. On Windows and Linux it makes the folder `Astral`, with the program inside.
+
+The first time, it brings those 37 MB from the internet and keeps them in `.ear` for the next ones. Without them it stops and says so: an app that cannot hear is not made. `deno task start` and `deno task build` go on without them, and then Astral says that it cannot listen.
 
 | | |
 |---|---|

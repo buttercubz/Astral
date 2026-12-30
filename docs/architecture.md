@@ -37,7 +37,7 @@ flowchart LR
 | `src/compact/` | the summaries |
 | `src/measure/` | measuring the installed models: what they are asked (`exam.ts`), asking it (`examiner.ts`) and which one suits each place (`suggest.ts`) |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |
-| `src/voice/` | the spoken conversation |
+| `src/voice/` | the spoken conversation (`voice.ts`), and what Astral hears with: asking it (`ear.ts`) and the worker that runs it (`listener.ts`) |
 | `src/web/` | Exa, which searches and reads pages, its key, and what is kept of what has been read (`kept.ts`) |
 | `src/device/` | what the machine with the models is like and how it is doing |
 | `src/ollama/` | the only part that talks to Ollama (`client.ts`), and looking after it from the settings (`keeper.ts`): how it can be set (`service.ts`), and closing it and opening it again on a Mac (`host.ts`) |
@@ -62,13 +62,13 @@ If only an image is requested, steps 5 and 6 change: a model writes the order fo
 
 ## The queue and the memory
 
-**There is one user, so there is one queue** ([scheduler.ts](../src/scheduler/scheduler.ts)): one request after another. Work that nobody is waiting for (summarizing, leaving a conversation read, preparing the vault, putting a model back in its place) runs in the background, only if the queue is empty, and is interrupted if someone arrives. Only speaking out loud runs outside the queue, because it has to be heard while the model writes.
+**There is one user, so there is one queue** ([scheduler.ts](../src/scheduler/scheduler.ts)): one request after another. Work that nobody is waiting for (summarizing, leaving a conversation read, preparing the vault, putting a model back in its place) runs in the background, only if the queue is empty, and is interrupted if someone arrives. Speaking out loud runs outside the queue, because it has to be heard while the model writes. So does listening: [the ear](images-and-voice.md#the-ear) is not a model of Ollama, and takes nothing from the ones that are.
 
 **Astral decides what is in memory, not Ollama.** Before each request it looks at what each model really takes, which is more than when it was loaded: Ollama keeps earlier conversations and does not let go of them. If the next thing does not fit:
 
 1. a model that is not permanent leaves: the smallest one that is enough or, if none is enough, the largest;
 2. if that is not enough, the one that has grown is reloaded;
-3. in a spoken conversation, the three models that it needs are the last to leave. Among them, the one that answers goes first, because it is the only one that Astral puts back in its place afterwards.
+3. in a spoken conversation, the two models that it needs are the last to leave. Of them, the one that answers goes first, because it is the only one that Astral puts back in its place afterwards.
 
 Pictor is not in Ollama, but it uses the same memory: it counts and leaves like any other. Models that do not belong to Astral count and are not touched. Also, **Ollama does not keep more than three models at once**; Astral knows this (`mostLoaded`) and takes one out before Ollama chooses on its own.
 
