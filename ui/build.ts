@@ -29,6 +29,8 @@ async function languages(dist: string) {
 }
 
 export async function build({ minify = true, dist = `${root}dist` } = {}) {
+  // Whatever an older build left there would travel inside every installer, which takes the whole folder.
+  await Deno.remove(dist, { recursive: true }).catch(() => {});
   await Deno.mkdir(dist, { recursive: true });
   const small = minify ? ["--minify"] : [];
   await Promise.all([

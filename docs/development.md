@@ -4,7 +4,7 @@
 |---|---|
 | `deno task dev` | the interface at `http://127.0.0.1:8788`, with a simulated Ollama. It reloads by itself. With `python3 painter/pictor.py --pretend` running next to it, it also pretends to paint and to download |
 | `deno task start` | the real Astral, without compiling |
-| `deno task build` | only the page, in `dist/` |
+| `deno task build` | only the page, in `dist/`, which it empties first: the script of the page, the ones that are only asked for when they are needed (PDFs, diagrams and the colours of code) and a file with the words of each language |
 | `deno task compile` | the app for this machine and this user |
 | `deno task dmg` | the disks for Mac, in `releases/`. They start from `ui/dmg/base.dmg`, which already has the background and the place of each icon |
 | `deno task windows`, `deno task linux` | the installers for the other systems, from any of them |

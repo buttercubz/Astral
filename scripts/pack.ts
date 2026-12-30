@@ -53,8 +53,11 @@ const permissions = (system: System, folders?: { read: string[]; write: string[]
   `--allow-run=${RUN[system].join()}`,
 ];
 
+/** How it ended. Whoever runs several at once lets them all end before saying that one has failed. */
+const ended = async (...args: string[]) =>
+  (await new Deno.Command(deno, { args, cwd: root }).spawn().status).code;
 async function run(...args: string[]) {
-  const { code } = await new Deno.Command(deno, { args, cwd: root }).spawn().status;
+  const code = await ended(...args);
   if (code) Deno.exit(code);
 }
 
@@ -71,7 +74,7 @@ const ICON: Record<System, string> = {
   linux: "ui/icon.png",
 };
 const pack = (output: string, system: System, allowed: string[], ...more: string[]) =>
-  run(
+  ended(
     "desktop",
     "--node-modules-dir=none",
     ...allowed,
@@ -119,7 +122,8 @@ switch (task) {
   case "compile": {
     await bundle();
     const own = [astral, `${home}/Downloads`, ...also];
-    await pack("Astral", here, permissions(here, { read: own, write: own }));
+    const code = await pack("Astral", here, permissions(here, { read: own, write: own }));
+    if (code) Deno.exit(code);
     if (here === "darwin") await Deno.copyFile(`${root}/src/astral.sh`, `${root}/astral`);
     break;
   }
@@ -129,25 +133,33 @@ switch (task) {
     if (task === "dmg" && here !== "darwin") throw new Error("A disk for the Mac can only be made on a Mac");
     await bundle();
     // Each system by itself, and inside of it always `Astral`: the name of the file is also that of the program.
-    await Promise.all(TARGETS[task].map(async (target) => {
+    // If one fails the others go on to their end: stopping there killed the one next to it and left its folder behind.
+    const all = await Promise.allSettled(TARGETS[task].map(async (target) => {
       const work = `${releases}/${target}`, cpu = target.startsWith("aarch64") ? "arm64" : "x64";
       await Deno.mkdir(work, { recursive: true });
-      for (const kind of KINDS[task]) {
-        const system = task === "dmg" ? "darwin" : task, name = task === "dmg" ? "mac" : task;
-        await pack(
-          `${work}/Astral${kind === "app" ? "" : `.${kind}`}`,
-          system,
-          permissions(system),
-          "--target",
-          target,
-        );
-        const file = `${releases}/Astral-${name}-${cpu}`;
-        if (kind === "app") await makeDisk(`${work}/Astral.app`, `${file}.dmg`);
-        else await Deno.rename(`${work}/Astral.${kind}`, `${file}.${kind}`);
+      try {
+        for (const kind of KINDS[task]) {
+          const system = task === "dmg" ? "darwin" : task, name = task === "dmg" ? "mac" : task;
+          const code = await pack(
+            `${work}/Astral${kind === "app" ? "" : `.${kind}`}`,
+            system,
+            permissions(system),
+            "--target",
+            target,
+          );
+          if (code) throw new Error(`${target}: it could not be packed as ${kind} (${code})`);
+          const file = `${releases}/Astral-${name}-${cpu}`;
+          if (kind === "app") await makeDisk(`${work}/Astral.app`, `${file}.dmg`);
+          else await Deno.rename(`${work}/Astral.${kind}`, `${file}.${kind}`);
+        }
+      } finally {
+        await Deno.remove(work, { recursive: true }).catch(() => {});
       }
-      await Deno.remove(work, { recursive: true });
     }));
     for (const { name } of Deno.readDirSync(releases)) console.log(`releases/${name}`);
+    const failed = all.filter((one) => one.status === "rejected");
+    for (const { reason } of failed) console.error(reason instanceof Error ? reason.message : reason);
+    if (failed.length) Deno.exit(1);
     break;
   }
   default:
