@@ -97,6 +97,8 @@ export interface Installed {
 const LOADING_MS = 10 * 60_000;
 /** A slow computer that reads a whole book, or that writes a long file in one call to a tool, says nothing for many minutes. */
 const SILENCE_MS = 30 * 60_000;
+/** A download tells how far it has got several times a second. Checking a file of 20 GB at the end is its longest silence. */
+const STALLED_MS = 5 * 60_000;
 
 export class Ollama {
   /** `patienceMs` is for what it answers at once. Without it, an Ollama that has hung would hang the whole page. */
@@ -219,21 +221,41 @@ export class Ollama {
    * Brings a model from Ollama's library, and tells how far it has got, in bytes. Stopping it loses nothing: Ollama
    * goes on from there the next time.
    */
-  async *pull(model: string, signal: AbortSignal): AsyncGenerator<{ got: number; size: number }> {
-    const response = await this.#send("/api/pull", { model, stream: true }, signal);
-    /** It comes in several pieces, and each one is told by itself. */
-    const pieces = new Map<string, { got: number; size: number }>();
-    type News = { status?: string; error?: string; digest?: string; total?: number; completed?: number };
-    for await (const { status, error, digest, total, completed = 0 } of linesOf<News>(response, signal)) {
-      if (error) throw new OllamaError("failed", error);
-      if (status === "success") return;
-      if (!digest || !total) continue;
-      pieces.set(digest, { got: completed, size: total });
-      const all = [...pieces.values()];
-      yield {
-        got: all.reduce((sum, p) => sum + p.got, 0),
-        size: all.reduce((sum, p) => sum + p.size, 0),
-      };
+  async *pull(
+    model: string,
+    signal: AbortSignal,
+    silenceMs = STALLED_MS,
+  ): AsyncGenerator<{ got: number; size: number }> {
+    // If it stops telling without closing, it would stay at its percentage for ever.
+    const silent = new AbortController(), either = AbortSignal.any([signal, silent.signal]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const listen = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => silent.abort(new DOMException("Ollama says nothing", "TimeoutError")),
+        silenceMs,
+      );
+    };
+    try {
+      listen();
+      const response = await this.#send("/api/pull", { model, stream: true }, either);
+      /** It comes in several pieces, and each one is told by itself. */
+      const pieces = new Map<string, { got: number; size: number }>();
+      type News = { status?: string; error?: string; digest?: string; total?: number; completed?: number };
+      for await (const { status, error, digest, total, completed = 0 } of linesOf<News>(response, signal)) {
+        listen();
+        if (error) throw new OllamaError("failed", error);
+        if (status === "success") return;
+        if (!digest || !total) continue;
+        pieces.set(digest, { got: completed, size: total });
+        const all = [...pieces.values()];
+        yield {
+          got: all.reduce((sum, p) => sum + p.got, 0),
+          size: all.reduce((sum, p) => sum + p.size, 0),
+        };
+      }
+    } finally {
+      clearTimeout(timer);
     }
     throw new OllamaError("unreachable", "Ollama has stopped in the middle of the download");
   }
@@ -245,13 +267,14 @@ export class Ollama {
       .embeddings;
   }
 
-  /** What is said in a sound. */
+  /** What is said in a sound. Whoever asks holds the only turn, so it does not wait for ever either. */
   async hear(model: string, wav: Uint8Array<ArrayBuffer>, language: string | undefined, signal: AbortSignal) {
     const form = new FormData();
     form.set("model", model);
     form.set("file", new File([wav], "sound.wav", { type: "audio/wav" }));
     if (language) form.set("language", language);
-    return (await this.#ask<{ text: string }>("/v1/audio/transcriptions", form, signal)).text;
+    const patient = AbortSignal.any([signal, AbortSignal.timeout(this.silenceMs)]);
+    return (await this.#ask<{ text: string }>("/v1/audio/transcriptions", form, patient)).text;
   }
 
   /** Says it, and gives the sound as it is made. Closing it is what stops it. */
@@ -260,7 +283,9 @@ export class Ollama {
     input: string,
     signal: AbortSignal,
   ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
-    return (await this.#send("/v1/audio/speech", { model, input, response_format: "pcm" }, signal)).body!;
+    // The voice is loaded with a first word while the turn is held: a hung Ollama would keep it.
+    const patient = AbortSignal.any([signal, AbortSignal.timeout(this.silenceMs)]);
+    return (await this.#send("/v1/audio/speech", { model, input, response_format: "pcm" }, patient)).body!;
   }
 
   async #send(path: string, body?: unknown, signal?: AbortSignal, method = "POST"): Promise<Response> {
@@ -298,6 +323,8 @@ async function* linesOf<T>(response: Response, signal: AbortSignal): AsyncGenera
       rest = lines.pop()!;
       for (const line of lines) if (line.trim()) yield JSON.parse(line);
     }
+    // The last line may come without its end, and it is the one that says that all went well.
+    if (rest.trim()) yield JSON.parse(rest);
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof SyntaxError) throw new OllamaError("failed", "Ollama has said something strange");

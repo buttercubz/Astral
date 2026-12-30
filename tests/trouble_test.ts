@@ -12,6 +12,8 @@ import { Scheduler } from "../src/scheduler/scheduler.ts";
 import { Store } from "../src/store/store.ts";
 import { Clerk } from "../src/vault/clerk.ts";
 import { Vault } from "../src/vault/vault.ts";
+import { Voice } from "../src/voice/voice.ts";
+import { header } from "../src/voice/wav.ts";
 import { FakeVault } from "./fake_exa.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { says, start, until } from "./helpers.ts";
@@ -330,6 +332,58 @@ test("whoever stops answering in the middle does not keep everybody waiting", as
   };
   assertEquals((await assertRejects(listen, OllamaError)).kind, "unreachable");
   assertEquals((await assertRejects(listen, OllamaError)).kind, "unreachable", "and it can be asked again");
+});
+
+test("a sound that Ollama never finishes hearing or saying gives the turn back", async ({ fake, astral }) => {
+  fake.hangs.add("/v1/audio/transcriptions").add("/v1/audio/speech");
+  const ollama = new Ollama(fake.url, 10_000, 100), never = new AbortController().signal;
+  const voice = new Voice(astral.family, ollama, astral.scheduler);
+  const loud = new Uint8Array(44 + 3_200);
+  loud.set(header(16_000, 3_200));
+  new Int16Array(loud.buffer, 44).fill(2_000);
+  assertEquals((await assertRejects(() => voice.hear(loud, "en", never), OllamaError)).kind, "unreachable");
+  assertEquals(astral.scheduler.status().busy, false, "the next one is answered");
+  const said = await assertRejects(() => ollama.speak("phonon:en", "Hello.", never), OllamaError);
+  assertEquals(said.kind, "unreachable");
+  // Getting the three ready holds the turn too.
+  await assertRejects(() => voice.open(astral.family.bases.gemma, "en", never), OllamaError);
+  assertEquals([astral.scheduler.held, astral.scheduler.status().busy], [[], false]);
+});
+
+test("a download that stops telling how far it has got is told, and does not wait for ever", async ({ fake }) => {
+  const ollama = new Ollama(fake.url), got: number[] = [];
+  const bring = async () => {
+    for await (const { got: so } of ollama.pull("embeddinggemma", new AbortController().signal, 100)) {
+      got.push(so);
+    }
+  };
+  // The fake one stays half way until it is told how it ends.
+  assertEquals((await assertRejects(bring, OllamaError)).kind, "unreachable");
+  assertEquals(got, [300, 400]);
+  await until(() => fake.events.includes("stop embeddinggemma"));
+});
+
+Deno.test("the last line that Ollama says counts, also without its end", async () => {
+  const lines = (...all: unknown[]) => all.map((line) => JSON.stringify(line)).join("\n");
+  const said: Record<string, string> = {
+    "/api/pull": lines({ status: "pulling a", digest: "a", total: 9, completed: 9 }, { status: "success" }),
+    "/api/chat": lines({ message: { content: "Hello" }, done: false }, { done: true, done_reason: "stop" }),
+  };
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    (request) => new Response(said[new URL(request.url).pathname]),
+  );
+  const ollama = new Ollama(`http://127.0.0.1:${server.addr.port}`), never = new AbortController().signal;
+  try {
+    assertEquals((await Array.fromAsync(ollama.pull("x", never))).length, 1, "it has arrived whole");
+    const chat = { model: "x", messages: says("hello"), think: false, keep_alive: 0, options: {} };
+    assertEquals((await Array.fromAsync(ollama.chat(chat, never))).at(-1)?.done, true);
+    said["/api/chat"] = said["/api/chat"].slice(0, -5);
+    const cut = await assertRejects(() => Array.fromAsync(ollama.chat(chat, never)), OllamaError);
+    assertEquals(cut.kind, "failed", "half a line is not an answer");
+  } finally {
+    await server.shutdown();
+  }
 });
 
 test("a system that asks for a password before giving the key keeps nobody waiting", async ({ exa, store }) => {

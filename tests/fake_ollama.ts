@@ -162,7 +162,12 @@ export class FakeOllama {
   #server = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, (r) => this.#answer(r));
   url = `http://127.0.0.1:${this.#server.addr.port}`;
 
-  close = () => this.#server.shutdown();
+  /** With a sound of some size behind it, the server is not told that whoever sent it has left. */
+  #closing = new AbortController();
+  close = () => {
+    this.#closing.abort();
+    return this.#server.shutdown();
+  };
 
   /** Like the real one, it keeps three and takes out the oldest by itself. */
   #load(model: string) {
@@ -181,7 +186,8 @@ export class FakeOllama {
   async #answer(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (this.hangs.has(path)) {
-      await new Promise((resolve) => request.signal.addEventListener("abort", resolve));
+      const gone = AbortSignal.any([request.signal, this.#closing.signal]);
+      await new Promise((resolve) => gone.addEventListener("abort", resolve));
       return new Response(null);
     }
     if (this.down) return Response.json({ error: "starting" }, { status: 503 });
