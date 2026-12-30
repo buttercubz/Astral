@@ -48,8 +48,9 @@ export class Clerk {
   #triedAt = -Infinity;
   /** How many times each page has failed by itself. Until Astral is opened again. */
   #failed = new Map<string, number>();
-  /** When whoever looks or listens could not do it with anything, and how long they are left alone after that. */
-  #brokenAt = -Infinity;
+  /** When whoever looks, and whoever listens, last failed with everything. */
+  #brokenAt = { sees: -Infinity, hears: -Infinity };
+  /** How long they are left alone after that: every try would load the model again. */
   againMs = 60_000;
 
   constructor(
@@ -114,7 +115,11 @@ export class Clerk {
   /** What nobody can do now. The one that listens is optional, and a recording cannot keep the rest waiting for it. */
   async #cannot() {
     const hears = () => this.catalog.info(this.family.voice.hears.ollama).then(() => true, () => false);
-    return { blind: !await this.#whoSees(), deaf: !!this.vault.next({ blind: true }) && !await hears() };
+    const broken = (at: number) => Date.now() - at < this.againMs;
+    return {
+      blind: broken(this.#brokenAt.sees) || !await this.#whoSees(),
+      deaf: broken(this.#brokenAt.hears) || !!this.vault.next({ blind: true }) && !await hears(),
+    };
   }
 
   async #free(): Promise<boolean> {
@@ -141,7 +146,7 @@ export class Clerk {
   }
 
   async #look() {
-    if (this.#looking || Date.now() - this.#brokenAt < this.againMs) return;
+    if (this.#looking) return;
     this.#looking = true;
     try {
       if (await this.#free()) await this.#background((signal) => this.#understandAll(signal));
@@ -172,8 +177,12 @@ export class Clerk {
     /** The ones that have failed this time. They are tried again another time, and the rest does not wait for them. */
     const but: Part[] = [];
     for (let part; !signal.aborted && (part = this.vault.next({ ...cannot, but }));) {
-      this.#listening = kindOf(this.vault.get(part.item)!.name) === "sound";
-      if (!await this.#understand(part, signal)) but.push(part);
+      const sound = kindOf(this.vault.get(part.item)!.name) === "sound";
+      this.#listening = sound;
+      const how = await this.#understand(part, signal);
+      if (how !== "done") but.push(part);
+      // Then the others of its kind wait too, and the rest goes on: a recording is not for whoever looks.
+      if (how === "nobody") cannot[sound ? "deaf" : "blind"] = true;
     }
     this.#listening = false;
     for (let item; !signal.aborted && (item = this.#nameless());) {
@@ -187,8 +196,11 @@ export class Clerk {
     }
   }
 
-  /** Says whether it is over with it: understood, or given up. If not, it is still waiting. */
-  async #understand(part: Part, signal: AbortSignal): Promise<boolean> {
+  /**
+   * `done` is that it is over with it: understood, or given up. If not, it is still waiting: for another try, or
+   * because `nobody` can look at anything now.
+   */
+  async #understand(part: Part, signal: AbortSignal): Promise<"done" | "later" | "nobody"> {
     const item = this.vault.get(part.item)!, sound = kindOf(item.name) === "sound";
     let text: string;
     try {
@@ -201,24 +213,24 @@ export class Clerk {
         // said the same as for a page that it cannot read, and all the pages were given up for good, one after another.
         if (error.kind !== "failed" && error.kind !== "rejected") throw error;
         if (!await this.#works(sound, signal)) {
-          this.#brokenAt = Date.now();
+          this.#brokenAt[sound ? "hears" : "sees"] = Date.now();
           console.warn(JSON.stringify({ level: "warning", vault: "nobody can look", kind: error.kind }));
-          throw error;
+          return "nobody";
         }
         const key = `${part.item} ${part.n}`, times = (this.#failed.get(key) ?? 0) + 1;
         this.#failed.set(key, times);
-        if (times < TRIES) return false;
+        if (times < TRIES) return "later";
         this.#failed.delete(key);
       }
       console.warn(
         JSON.stringify({ level: "warning", vault: "part failed", kind: (error as Error).name, n: part.n }),
       );
       await this.vault.done(part, "seen", null);
-      return true;
+      return "done";
     }
     const place = sound ? part.start : part.n;
     await this.vault.done(part, sound ? "heard" : "seen", text ? pieces(text, place) : []);
-    return true;
+    return "done";
   }
 
   /** Whether whoever looks or listens can do it now, with what cannot fail by itself: a white square, or a silence. */

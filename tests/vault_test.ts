@@ -239,8 +239,10 @@ test("every page of a PDF is looked at, and how depends on whether it has text",
   assertStringIncludes(vault.open(pdf, 1).text, "[page 1]");
 });
 
-test("while whoever looks at the pages fails with all of them, they wait", async ({ astral, clerk, fake }) => {
+test("while whoever looks at the pages fails with all of them, they wait, and a recording does not", async ({ astral, clerk, fake }) => {
   const { vault } = astral;
+  const talk = await vault.add("meeting.m4a", bytes("sound"));
+  await vault.bring(talk, 1, 1, 0, wav(2_000));
   const pdf = await vault.add(
     "invoice.pdf",
     await Deno.readFile(new URL("samples/long.pdf", import.meta.url)),
@@ -249,20 +251,20 @@ test("while whoever looks at the pages fails with all of them, they wait", async
   for (let n = 1; n <= pages; n++) await vault.bring(pdf, n, pages, 0, bytes(`page ${n}`));
   // As when Ollama cannot load the model: it says so for whatever it is asked.
   fake.exam = () => ({ error: "llama runner process has terminated" });
-  await clerk.work();
+  const looked = () => fake.chats.filter((c) => c.messages[0].images).length;
   await clerk.work();
   const { waiting, failed } = vault.progress(pdf);
   assertEquals([waiting, failed], [pages, 0], "it is not their fault");
-  assertEquals(
-    fake.chats.length,
-    2,
-    "the first page and a white square, and then it is left alone for a while",
-  );
-  assertEquals(fake.chats[1].messages[0].images.length, 1);
+  assertEquals(looked(), 2, "the first page, and a white square");
+  assertEquals(vault.texts(talk).map((t) => t.text), ["Hello, Astral."], "it is not for whoever looks");
+  await clerk.work();
+  assertEquals(looked(), 2, "and it is left alone for a while");
 
   clerk.againMs = 0;
   fake.exam = undefined;
-  fake.script = [...Array(pages).fill({ content: "NOTHING." }), { content: "A test report" }];
+  fake.script = [...Array(pages).fill({ content: "NOTHING." }), { content: "A test report" }, {
+    content: "A talk",
+  }];
   await clerk.work();
   const after = vault.progress(pdf);
   assertEquals([after.looked, after.waiting, after.failed], [pages, 0, 0]);
