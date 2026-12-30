@@ -56,7 +56,7 @@ function labels(root: HTMLElement, language: string, unit: string) {
       y: 0,
       width: 0,
     }));
-    return { name, element, own };
+    return { name, element, own, width: 0 };
   });
   const known = Object.entries(famous).map(([name, star]) => ({
     element: add("astral-famous", spell(name)),
@@ -67,32 +67,50 @@ function labels(root: HTMLElement, language: string, unit: string) {
     element.style.opacity = seen ? "1" : "0";
     if (seen) element.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   };
-  return (view: View) => {
+  /**
+   * How wide each name is. Asking in every frame, between one name and the next, made the browser work out the page
+   * again each time. They are measured once, and again when the letters or the window are others.
+   */
+  const forget = () => {
+    for (const figure of names) {
+      figure.width = 0;
+      for (const o of figure.own) o.width = 0;
+    }
+  };
+  let wide = 0, tall = 0;
+  const write = (view: View) => {
     const taken: [number, number, number, number][] = [];
     const free = (x: number, y: number, w: number, h: number) => {
       if (taken.some(([a, b, c, d]) => x < c && x + w > a && y < d && y + h > b)) return false;
       taken.push([x, y, x + w, y + h]);
       return true;
     };
-    const { center } = view,
-      wide = root.clientWidth,
-      sphere = !view.at && !view.flying && view.journey === null;
-    for (const { name, element, own } of names) {
-      const spots = own.map((o) => view.spot(o.star)), seen = spots.filter((s) => s.seen).length;
-      const x = spots.reduce((sum, s) => sum + s.x, 0) / spots.length;
-      const top = Math.min(...spots.map((s) => s.y)), bottom = Math.max(...spots.map((s) => s.y));
-      // Below its figure, or above it when there is no sphere left below.
-      const low = Math.hypot(x - center.x, bottom + 26 - center.y) < center.radius * .97;
-      const w = element.offsetWidth, y = low ? bottom + 6 : top - 42;
-      const inside = Math.sqrt(Math.max(0, (center.radius * .97) ** 2 - (y + 15 - center.y) ** 2)) - w / 2;
-      const left = Math.max(center.x - inside, Math.min(center.x + inside, x)) - w / 2;
-      const on = sphere && seen > spots.length * .6 && !view.hidden.includes(name);
-      show(element, left, y, on);
-      if (on) taken.push([left - 6, y - 2, left + w + 6, y + 32]);
+    if (view.width !== wide || view.height !== tall) forget();
+    wide = view.width, tall = view.height;
+    const { center } = view, sphere = !view.at && !view.flying && view.journey === null;
+    for (const figure of names) {
+      const { name, element, own } = figure;
+      // Its stars are only looked for when something is going to be written by them: the name of the figure on the
+      // sphere, or their own names from inside it. On the journey, and in the other three figures, nothing is.
+      const named = sphere && !view.hidden.includes(name), within = view.at === name && view.inside >= .35;
+      const spots = named || within ? own.map((o) => view.spot(o.star)) : [];
+      if (named) {
+        const seen = spots.filter((s) => s.seen).length;
+        const x = spots.reduce((sum, s) => sum + s.x, 0) / spots.length;
+        const top = Math.min(...spots.map((s) => s.y)), bottom = Math.max(...spots.map((s) => s.y));
+        // Below its figure, or above it when there is no sphere left below.
+        const low = Math.hypot(x - center.x, bottom + 26 - center.y) < center.radius * .97;
+        const w = figure.width ||= element.offsetWidth, y = low ? bottom + 6 : top - 42;
+        const inside = Math.sqrt(Math.max(0, (center.radius * .97) ** 2 - (y + 15 - center.y) ** 2)) - w / 2;
+        const left = Math.max(center.x - inside, Math.min(center.x + inside, x)) - w / 2;
+        const on = seen > spots.length * .6;
+        show(element, left, y, on);
+        if (on) taken.push([left - 6, y - 2, left + w + 6, y + 32]);
+      } else show(element, 0, 0, false);
 
       own.forEach((o, i) => {
         const p = spots[i];
-        if (view.at !== name || view.inside < .35 || !p.seen) {
+        if (!within || !p.seen) {
           o.x = null;
           return show(o.element, 0, 0, false);
         }
@@ -118,11 +136,16 @@ function labels(root: HTMLElement, language: string, unit: string) {
       });
     }
     for (const { element, star } of known) {
+      if (!sphere || wide <= 640) {
+        show(element, 0, 0, false);
+        continue;
+      }
       const p = view.spot(star), x = p.x + 9, y = p.y - 8;
       const inner = Math.hypot(p.x + 30 - center.x, p.y - center.y) < center.radius * .9;
-      show(element, x, y, sphere && wide > 640 && p.seen && inner && free(x, y, 62, 16));
+      show(element, x, y, p.seen && inner && free(x, y, 62, 16));
     }
   };
+  return Object.assign(write, { forget });
 }
 
 /** The free part of the page, for whoever draws there. */
@@ -141,7 +164,7 @@ export function UniverseView({ model, room, night, busy, hidden, arriving, onArr
   model: Name | null;
   room: Place;
   night: boolean;
-  /** Something is being answered, and the graphics card is not for this. */
+  /** Something is being answered, or there is a dialog in front, and the graphics card is not for this. */
   busy: boolean;
   /** The ones that are not shown. */
   hidden: Name[];
@@ -161,8 +184,13 @@ export function UniverseView({ model, room, night, busy, hidden, arriving, onArr
     try {
       const made = createUniverse(canvas.current!, (view) => write.current?.(view));
       universe.current = made;
-      Object.assign(globalThis, { astralUniverse: made });
-      return () => made.dispose();
+      const all = globalThis as { astralUniverse?: Universe };
+      all.astralUniverse = made;
+      return () => {
+        made.dispose();
+        // Whoever still pointed at it kept the whole sky in memory while the conversation was open.
+        if (all.astralUniverse === made) delete all.astralUniverse;
+      };
     } catch {
       // Without WebGL there is still the rest of the page.
       setBroken(true);
@@ -171,7 +199,17 @@ export function UniverseView({ model, room, night, busy, hidden, arriving, onArr
   }, []);
   useEffect(() => {
     write.current = names.current && labels(names.current, document.documentElement.lang, say("lightYears"));
+    universe.current?.wake();
   }, [say]);
+  // Measured before the letters of the page have come, a name is as wide as in another font.
+  useEffect(() => {
+    const again = () => {
+      write.current?.forget();
+      universe.current?.wake();
+    };
+    document.fonts.addEventListener("loadingdone", again);
+    return () => document.fonts.removeEventListener("loadingdone", again);
+  }, []);
   useEffect(() => {
     universe.current?.room(room.now);
     room.tell = (free) => universe.current?.room(free);

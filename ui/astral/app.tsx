@@ -344,7 +344,7 @@ function Page() {
             model={figureOf(choice.model)}
             room={room}
             night={night}
-            busy={answering}
+            busy={answering || quiet}
             hidden={unseen}
             arriving={arriving}
             onArrived={arrived}

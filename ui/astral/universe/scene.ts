@@ -42,6 +42,9 @@ export interface View {
   journey: number | null;
   /** The figures that the user does not want to see. Their stars are still in the sky. */
   hidden: readonly Name[];
+  /** The size of the canvas. */
+  width: number;
+  height: number;
   /** The sphere on the page. */
   center: { x: number; y: number; radius: number };
   spot(star: number): Spot;
@@ -72,6 +75,9 @@ const UP = new Vector3(0, 1, 0);
 const FILL = .92;
 /** The same as `--background`. */
 const PAPER = new Color4(1, 1, 1, 1), NIGHT = new Color4(.024, .034, .044, 1);
+/** What the journey comes through. */
+const DEEP = new Color4(.012, .018, .026, 1);
+const SIDES = ["x", "y", "width", "height"] as const;
 
 const places = Object.fromEntries(NAMES.map((name) => {
   const own = shapes[name].stars, far = own.map((i) => distance[i]).sort((a, b) => a - b);
@@ -89,10 +95,21 @@ const ease = (t: number) => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 const near = (a: number, b: number, by = .002) => Math.abs(a - b) < by;
 
 export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) => void) {
-  const engine = new Engine(canvas, true, { powerPreference: "low-power", audioEngine: false });
-  const density = Math.min(devicePixelRatio, 2);
-  engine.setHardwareScalingLevel(1 / density);
+  const engine = new Engine(canvas, true, {
+    powerPreference: "low-power",
+    audioEngine: false,
+    // Without this the picture of the whole window stayed in memory after the sky had gone, for all of a conversation.
+    loseContextOnDispose: true,
+  });
+  let density = 0;
+  /** As many pixels as the screen has, and never more than twice. Asked again, because a window goes from one to another. */
+  const sharpen = () => {
+    const now = Math.min(devicePixelRatio, 2);
+    if (now !== density) engine.setHardwareScalingLevel(1 / (density = now));
+  };
+  sharpen();
   const scene = new Scene(engine);
+  const sky = scene.clearColor = new Color4(0, 0, 0, 1);
   scene.skipPointerMovePicking = true;
   scene.detachControl();
   const camera = new FreeCamera("camera", new Vector3(0, 0, -300), scene);
@@ -171,7 +188,7 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
   });
   const pieces = [milky, circles, links, all, figures];
 
-  let at: Name | null = null, still = false, moving = true, ink = 0;
+  let at: Name | null = null, still = false, behind = false, moving = true, ink = 0;
   let inside = 0, side = 0, yaw = 3.98, pitch = .06, flight = 1, milk = 0;
   let from: Pose, pose: Pose | undefined;
   const drag = { x: 0, y: 0 };
@@ -183,12 +200,42 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
     second = 0,
     waited = 0,
     landed: (() => void) | null = null;
-  let last = 0, clock = 0, pending = 4, frame = 0;
+  let last = 0, clock = 0, pending = 4, frame = 0, gone = false;
+  /** The canvas, as the page has it. Asking in each frame makes the browser work out the whole page again. */
+  let width = canvas.clientWidth || 1, height = canvas.clientHeight || 1;
+  /** Nobody is looking: something is answering or there is a dialog in front, or the window is behind another. */
+  const held = () => still || behind;
+  // Made once and used in every frame, thirty times a second.
+  const lens = new Matrix(), screen = new Vector2(), seen = NAMES.map(() => 1);
+  const facing = new Vector3(), place = new Vector3(), flat = new Vector3();
+  const view: View = {
+    at,
+    inside,
+    flying: false,
+    journey: null,
+    hidden,
+    width,
+    height,
+    center: { x: 0, y: 0, radius: 0 },
+    spot(star) {
+      const i = star * 3, far = RADIUS + (distance[star] - RADIUS) * inside;
+      const x = direction[i], y = direction[i + 1], z = direction[i + 2];
+      Vector3.TransformCoordinatesToRef(
+        place.set(x * far, y * far, z * far),
+        scene.getTransformMatrix(),
+        flat,
+      );
+      return {
+        x: (flat.x + 1) / 2 * width,
+        y: (1 - flat.y) / 2 * height,
+        seen: flat.z > 0 && flat.z < 1 && (inside > .3 || x * facing.x + y * facing.y + z * facing.z > .12),
+      };
+    },
+  };
 
   /** Where the camera has to be now. */
   function aim(now: number): Pose {
-    const height = canvas.clientHeight || 1,
-      r = shown ?? room,
+    const r = shown ?? room,
       tall = r.height / height,
       wide = r.width / height;
     if (!at) {
@@ -225,11 +272,8 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
   function draw(ms: number) {
     const passed = Math.min(.05, (ms - last) / 1000 || .016);
     last = ms, clock += passed;
-    const width = canvas.clientWidth || 1, height = canvas.clientHeight || 1;
     if (!shown || !moving || sliding) shown = { ...room };
-    else {for (const k of ["x", "y", "width", "height"] as const) {
-        shown[k] += (room[k] - shown[k]) * Math.min(1, passed * 5);
-      }}
+    else for (const k of SIDES) shown[k] += (room[k] - shown[k]) * Math.min(1, passed * 5);
 
     // There are graphics cards that never get it ready. The page cannot be used until it arrives, so it arrives.
     if (trip && !trip.ready() && (waited += passed) > 6) land();
@@ -241,8 +285,8 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
       pose = { eye: now.eye, look: now.look, angle: .82 };
       if (now.over) land();
     } else {
-      if (!at && !still) yaw += passed * .035;
-      const settling = flight < 1 || !still;
+      if (!at && !held()) yaw += passed * .035;
+      const settling = flight < 1 || !held();
       if (settling) {
         side += ((at ? 1 : 0) - side) * Math.min(1, passed * (at && flight < .9 ? .2 : 1.1));
         inside += ((at && flight > .55 ? 1 : 0) - inside) * Math.min(1, passed * (at ? 1.8 : 4.5));
@@ -264,11 +308,13 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
     camera.fov = pose.angle;
     camera.setTarget(pose.look);
     // What matters goes to the free part by moving the picture and not by turning the camera, which would stretch it.
-    const lens = Matrix.PerspectiveFovLH(
+    Matrix.PerspectiveFovLHToRef(
       pose.angle,
       width / height,
       camera.minZ,
       camera.maxZ,
+      lens,
+      true,
       engine.isNDCHalfZRange,
     );
     const x = (shown.x + shown.width / 2) / width * 2 - 1, y = 1 - (shown.y + shown.height / 2) / height * 2;
@@ -276,8 +322,9 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
     lens.addAtIndex(9, y);
     camera.freezeProjectionMatrix(lens);
 
-    const seen = NAMES.map((name) => hidden.includes(name) && name !== at ? 0 : 1);
-    const focus = at ? NAMES.indexOf(at) : -1, screen = new Vector2(width * density, height * density);
+    NAMES.forEach((name, i) => seen[i] = hidden.includes(name) && name !== at ? 0 : 1);
+    const focus = at ? NAMES.indexOf(at) : -1;
+    screen.set(width * density, height * density);
     for (const p of pieces) {
       p.mesh.setEnabled(arrived > 0);
       p.paint.setVector3("eye", pose.eye);
@@ -295,47 +342,40 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
     }
     milky.paint.setFloat("size", RADIUS * .985 + inside * 6000);
     // It always comes through the night, also when it arrives on a white page.
-    scene.clearColor = Color4.Lerp(new Color4(.012, .018, .026, 1), ink ? PAPER : NIGHT, arrived);
+    Color4.LerpToRef(DEEP, ink ? PAPER : NIGHT, arrived, sky);
     scene.render();
 
-    const matrix = scene.getTransformMatrix(), facing = pose.eye.normalizeToNew();
-    const fit = Math.min(shown.width, shown.height) * FILL / 2;
-    onDraw({
-      at,
-      inside,
-      flying: flight < 1,
-      journey: seconds,
-      hidden,
-      center: { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2, radius: fit },
-      spot(star) {
-        const p = toward(star), place = p.scale(RADIUS + (distance[star] - RADIUS) * inside);
-        const q = Vector3.TransformCoordinates(place, matrix);
-        return {
-          x: (q.x + 1) / 2 * width,
-          y: (1 - q.y) / 2 * height,
-          seen: q.z > 0 && q.z < 1 && (inside > .3 || Vector3.Dot(p, facing) > .12),
-        };
-      },
-    });
+    pose.eye.normalizeToRef(facing);
+    const { center } = view;
+    center.x = shown.x + shown.width / 2, center.y = shown.y + shown.height / 2;
+    center.radius = Math.min(shown.width, shown.height) * FILL / 2;
+    view.at = at, view.inside = inside, view.flying = flight < 1, view.journey = seconds;
+    view.hidden = hidden, view.width = width, view.height = height;
+    onDraw(view);
   }
 
   function busy() {
     if (trip || flight < 1 || pending > 0 || milky.mesh.isVisible && milk < 1) {
       return true;
     }
-    if (shown && (["x", "y", "width", "height"] as const).some((k) => !near(shown![k], room[k], .3))) {
-      return true;
-    }
-    return !still && moving || !near(inside, at ? 1 : 0, .001) && moving;
+    if (shown && SIDES.some((k) => !near(shown![k], room[k], .3))) return true;
+    return !held() && moving || !near(inside, at ? 1 : 0, .001) && moving;
   }
   const loop = (ms: number) => {
+    frame = 0;
+    // With nothing to draw it asks for no more frames: asking for each one kept the page awake under a dialog.
+    if (document.hidden || !busy()) return;
     frame = requestAnimationFrame(loop);
     // The journey happens once, and deserves every frame.
-    if (document.hidden || ms - last < (trip ? 12 : 31) || !busy()) return;
+    if (ms - last < (trip ? 12 : 31)) return;
     pending--;
     draw(ms);
   };
-  const wake = () => pending = 4;
+  /** Something has changed: it is drawn again, and it goes on if there is more to draw. */
+  const wake = () => {
+    pending = 4;
+    if (!frame && !gone) frame = requestAnimationFrame(loop);
+  };
 
   function land() {
     trip?.dispose();
@@ -354,11 +394,31 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
 
   let grabbed: [number, number] | null = null;
   const sizes = new ResizeObserver(() => {
+    width = canvas.clientWidth || 1, height = canvas.clientHeight || 1;
+    sharpen();
     engine.resize();
     wake();
   });
   sizes.observe(canvas);
-  frame = requestAnimationFrame(loop);
+  const over = new AbortController(), until = { signal: over.signal };
+  /** A window that goes to another screen keeps its size: only this says that its pixels are others. */
+  const screens = () =>
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener("change", () => {
+      sharpen();
+      wake();
+      screens();
+    }, { once: true, ...until });
+  screens();
+  // Behind another window it holds still, and it goes on when this one is used again. A press says so too.
+  const back = () => {
+    if (!behind) return;
+    behind = false;
+    wake();
+  };
+  addEventListener("blur", () => behind = true, until);
+  addEventListener("focus", back, until);
+  addEventListener("pointerdown", back, until);
+  document.addEventListener("visibilitychange", wake, until);
 
   return {
     /** To the figure of a model, or back to the sphere. */
@@ -412,6 +472,7 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
       shown = { ...room };
       trip = journey(scene, aim(0).eye);
       second = waited = 0;
+      wake();
       return new Promise((resolve) => landed = resolve);
     },
     skip() {
@@ -439,8 +500,12 @@ export function createUniverse(canvas: HTMLCanvasElement, onDraw: (view: View) =
       for (let i = 0; i < frames && (!trip || second < until); i++) draw(last + (trip ? 16 : 34));
       return trip ? second : null;
     },
+    /** What is around it has changed, and the names have to be put in their place again. */
+    wake,
     dispose() {
+      gone = true;
       cancelAnimationFrame(frame);
+      over.abort();
       sizes.disconnect();
       engine.dispose();
     },
