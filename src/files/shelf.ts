@@ -44,11 +44,18 @@ const TYPES: Record<string, string> = {
   wav: "audio/wav",
   mp3: "audio/mpeg",
   m4a: "audio/mp4",
+  m4b: "audio/mp4",
   aac: "audio/aac",
   ogg: "audio/ogg",
+  oga: "audio/ogg",
   opus: "audio/ogg",
   flac: "audio/flac",
+  aiff: "audio/aiff",
+  aif: "audio/aiff",
+  caf: "audio/x-caf",
   mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
 };
 const extensionOf = (name: string) => name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? "";
 export const kindOf = (name: string) => KINDS[extensionOf(name)] ?? "text";

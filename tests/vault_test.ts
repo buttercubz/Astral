@@ -2,6 +2,7 @@
 
 import { assert, assertEquals, assertMatch, assertRejects, assertStringIncludes } from "@std/assert";
 import { createApp } from "../src/api/app.ts";
+import { typeOf } from "../src/files/shelf.ts";
 import { FirstTry, Unmarked } from "../src/agent/first_try.ts";
 import { Clerk } from "../src/vault/clerk.ts";
 import {
@@ -18,7 +19,7 @@ import { borrowed } from "../src/vault/borrowed.ts";
 import { lookIn } from "../src/vault/look.ts";
 import { named } from "../src/vault/named.ts";
 import { cut, pieces } from "../src/vault/pieces.ts";
-import { Vault } from "../src/vault/vault.ts";
+import { kindOf, Vault } from "../src/vault/vault.ts";
 import { header } from "../src/voice/wav.ts";
 import { cuts } from "../ui/astral/vault/cuts.ts";
 import { foundIn } from "../ui/astral/vault/sources.ts";
@@ -654,6 +655,14 @@ test("the page keeps, brings the parts and deletes, and nobody else can", async 
   assertEquals((await send("DELETE", `/libraries/${library.id}`)).status, 204);
   assertEquals((await send("DELETE", `/${photo.id}`)).status, 204);
   assertEquals((await send("GET", `/${photo.id}/file`)).status, 404);
+});
+
+Deno.test("every recording that the vault takes is given back as a sound, and not as a text", () => {
+  const kinds = "mp3 m4a m4b aac wav ogg oga opus flac aiff aif caf webm mp4 mov".split(" ");
+  for (const kind of kinds) {
+    assertEquals(kindOf(`talk.${kind}`), "sound");
+    assertMatch(typeOf(`talk.${kind}`), /^(?:audio|video)\/[\w-]+$/, kind);
+  }
 });
 
 Deno.test("a library is understood by how it is named, and not by chance", () => {
