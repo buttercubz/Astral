@@ -140,7 +140,9 @@ export function Picker({ label, trigger, triggerClass, panelClass, children }: {
       return close();
     }
     if (e.key === "Tab") return setOpen(false);
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    // In a page from right to left a row is laid the other way round, and the next one is on the left.
+    const along = document.documentElement.dir === "rtl" ? -1 : 1;
+    const step = { ArrowDown: 1, ArrowRight: along, ArrowUp: -1, ArrowLeft: -along }[e.key];
     if (!step) return;
     e.preventDefault();
     const all = options();

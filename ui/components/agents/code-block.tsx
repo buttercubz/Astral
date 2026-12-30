@@ -170,6 +170,10 @@ export function CodeBlock({
 
       <div
         ref={viewportRef}
+        // Code reads from left to right in every language. In an Arabic or
+        // Hebrew page its lines went to the right, with the indentation there
+        // and each closing ";" or "{" at the wrong end.
+        dir="ltr"
         onScroll={handleScroll}
         role={streaming ? "log" : undefined}
         aria-live={streaming ? "polite" : undefined}

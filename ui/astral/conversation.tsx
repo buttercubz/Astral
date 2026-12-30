@@ -173,7 +173,7 @@ function Versions({ count, index, go }: Pick<Turn, "count" | "index" | "go">) {
         onClick={() => go(-1)}
         className="w-7 disabled:opacity-30"
       >
-        <ChevronLeft />
+        <ChevronLeft className="rtl:-scale-x-100" />
       </IconButton>
       {index + 1}/{count}
       <IconButton
@@ -182,7 +182,7 @@ function Versions({ count, index, go }: Pick<Turn, "count" | "index" | "go">) {
         onClick={() => go(1)}
         className="w-7 disabled:opacity-30"
       >
-        <ChevronRight />
+        <ChevronRight className="rtl:-scale-x-100" />
       </IconButton>
     </span>
   );
@@ -771,7 +771,8 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
     const thoughts = {
       id: "reasoning",
       type: "text" as const,
-      content: <div className="astral-thought">{reasoning}</div>,
+      // In the direction of what it thinks, like each paragraph of what it answers.
+      content: <div dir="auto" className="astral-thought">{reasoning}</div>,
     };
     // And if they were reading it when it finished, it does not move from where it was.
     if (working || open) items.unshift(thoughts);
