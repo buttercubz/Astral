@@ -302,7 +302,8 @@ export function PdfReader({ name, load, first: wanted = 1, mark, seen, onSave, o
         "0": () => zoomTo(null),
         f: find,
       }
-      : writing
+      // With Shift, the arrows make longer what is marked.
+      : writing || e.shiftKey
       ? {}
       : {
         ArrowRight: () => goTo(page + 1),
@@ -457,14 +458,20 @@ export function PdfReader({ name, load, first: wanted = 1, mark, seen, onSave, o
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           <div
             ref={scroller}
+            // A page of a document is not laid out as the interface is: from right to left, where it is counts the
+            // other way round, and each step of the zoom threw it to one side.
+            dir="ltr"
             tabIndex={0}
             role="document"
             aria-label={name}
             onScroll={seenNow}
             className="relative min-h-0 min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto bg-foreground/[0.05] outline-none [scrollbar-width:thin]"
           >
-            {broken && <p role="alert" className="p-6 text-muted-foreground">{say("unreadable", { name })}
-            </p>}
+            {broken && (
+              <p role="alert" dir={document.documentElement.dir} className="p-6 text-muted-foreground">
+                {say("unreadable", { name })}
+              </p>
+            )}
             <div style={{ height: pdf ? tops.at(-1)! - GAP + EDGE : 0, width: wide }} className="relative">
               {drawn.map((n) => {
                 const [w, h] = sizes[n - 1], scale = scaleOf(n);
@@ -575,6 +582,12 @@ const Sheet = memo(
         over.abort();
       };
     }, [pdf, width]);
+    // A page that is left behind gives back its drawing. A phone lets a page keep only so many, and after going fast
+    // through a long manual the next ones stayed blank.
+    useEffect(() => {
+      const own = canvas.current!;
+      return () => void (own.width = own.height = 0);
+    }, []);
     useEffect(() => {
       let gone = false;
       if (shown) words(n).then((all) => gone || setWritten(all));
