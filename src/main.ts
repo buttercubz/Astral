@@ -49,6 +49,7 @@ if (await running()) {
 } else {
   if (windowed) await wakeOllama();
   const store = openStore();
+  store.tidy();
   const { finished, close } = await serve(home, store).catch(cannotOpen);
   for (const signal of os === "windows" ? ["SIGINT"] as const : ["SIGINT", "SIGTERM"] as const) {
     Deno.addSignalListener(signal, close);

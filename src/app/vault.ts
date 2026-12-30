@@ -17,8 +17,10 @@ const tooBig = () => {
   throw new ApiError(413, "request_too_large", `Files can have up to ${MOST / 1024 / 1024} MB.`);
 };
 
-export function vaultApi({ vault, clerk }: Astral) {
+export function vaultApi({ vault, clerk, store, scheduler }: Astral) {
   const app = new Hono();
+  /** A document takes room in the database, and it goes back to the disk once nobody is being answered. */
+  const giveBack = () => store.giveBackLater(() => !scheduler.status().busy);
   const find = (id: string) => {
     const item = vault.get(id);
     if (!item) throw new ApiError(404, "not_found", "It is not there any more.");
@@ -90,6 +92,7 @@ export function vaultApi({ vault, clerk }: Astral) {
   });
   app.delete("/:id", async (c) => {
     await vault.remove(find(c.req.param("id")).id);
+    giveBack();
     return c.body(null, 204);
   });
   /** A picture of a page, or a fragment of a recording: the page knows how to draw and to decode them. */

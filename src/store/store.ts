@@ -40,13 +40,21 @@ export interface SummaryRow {
   times: number;
 }
 
+/** Making the file smaller stops everything for a moment, so it has to give back at least this, in bytes and in share. */
+const WORTH = { bytes: 8_000_000, share: .2 };
+/** What it waits after something is deleted, so that whoever deleted it is answered first. */
+const LATER_MS = 1_000;
+
 export class Store {
   /** The interface keeps its own tables in the same file. */
   readonly db: DatabaseSync;
+  #later: ReturnType<typeof setTimeout> | undefined;
 
   constructor(path: string) {
     this.db = new DatabaseSync(path);
+    // The first line is only heeded by a file that is new: it is what lets it give back what is deleted.
     this.db.exec(`
+      pragma auto_vacuum = incremental;
       pragma journal_mode = wal;
       pragma busy_timeout = 5000;
       pragma foreign_keys = on;
@@ -200,7 +208,48 @@ export class Store {
     return this.db.prepare("select * from usage order by rowid").all();
   }
 
+  /**
+   * When Astral starts, before anybody is answered. There is a row of usage for each request and nothing took them
+   * away: a year of them is enough to look back.
+   */
+  tidy() {
+    this.db.exec("delete from usage where at < datetime('now', '-1 year')");
+    this.giveBack();
+  }
+
+  /**
+   * The file does not get smaller by itself: what is deleted stays as room inside of it, and forgetting 60 MB of the
+   * internet left it as big as before. When that room is a good share of the file it goes back to the disk, and it
+   * says so. It is for when nobody is being answered, because nothing else is done meanwhile.
+   *
+   * A file from before was not made to give anything back, and only writing it whole again changes that. Deno lets
+   * that be done only by a program with every permission, which Astral never has: until then, such a file stays as big
+   * as it has ever been, and what is deleted in it is room for what comes next.
+   */
+  giveBack(): boolean {
+    try {
+      const count = (what: string) => Object.values(this.db.prepare(`pragma ${what}`).get()!)[0] as number;
+      const free = count("freelist_count");
+      if (free * count("page_size") < WORTH.bytes || free < count("page_count") * WORTH.share) return false;
+      if (!count("auto_vacuum")) this.db.exec("vacuum");
+      this.db.prepare("pragma incremental_vacuum").all();
+      // Up to here it is only said in the log of the database: the file changes when it is passed to it.
+      this.db.exec("pragma wal_checkpoint(truncate)");
+      return true;
+    } catch {
+      return false; // it stays as it was
+    }
+  }
+
+  /** After deleting something that may be big. A moment later, and not until `quiet` says that nobody is waiting. */
+  giveBackLater(quiet: () => boolean, waitMs = LATER_MS) {
+    clearTimeout(this.#later);
+    this.#later = setTimeout(() => quiet() ? this.giveBack() : this.giveBackLater(quiet, waitMs), waitMs);
+    Deno.unrefTimer(this.#later);
+  }
+
   close() {
+    clearTimeout(this.#later);
     this.db.close();
   }
 }

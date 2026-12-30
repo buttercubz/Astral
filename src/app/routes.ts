@@ -171,6 +171,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     return data;
   };
   const missing = () => new ApiError(404, "not_found", "It is not there any more.");
+  /** What has been deleted goes back to the disk, once nobody is being answered. */
+  const giveBack = () => store.giveBackLater(() => !scheduler.status().busy);
 
   app.use("/app/*", async (c, next) => {
     if (!session.allows(c)) {
@@ -295,6 +297,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   /** What was kept of the internet. It will be asked for again. */
   app.delete("/app/web/kept", async (c) => {
     web.kept?.clear();
+    giveBack();
     return c.json(await web.status());
   });
   app.delete("/app/web/key", async (c) => {
@@ -515,6 +518,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     }
     await shelf.removeAll(id);
     library.remove(id);
+    giveBack();
     return c.body(null, 204);
   });
 

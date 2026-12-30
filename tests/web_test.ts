@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertMatch, assertRejects } from "@std/assert";
+import { DatabaseSync } from "node:sqlite";
 import { family } from "../config/family.ts";
 import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
@@ -343,4 +344,67 @@ Deno.test("what was kept by the Astral of before is still there, and counted", a
   kept.clear();
   assertEquals(kept.size(), 0);
   store.close();
+});
+
+Deno.test("what is forgotten goes back to the disk when it is a good share of the file, and not while somebody is answered", async () => {
+  const folder = await Deno.makeTempDir({ prefix: "astral-" }), path = `${folder}/astral.sqlite`;
+  const sizeOf = (store: Store, path: string) => {
+    store.db.exec("pragma wal_checkpoint(truncate)");
+    return Deno.statSync(path).size;
+  };
+  const fill = async (store: Store, path: string) => {
+    const kept = new Kept(store.db);
+    for (let n = 0; n < 12; n++) {
+      await kept.page(`https://a.com/${n}`, DAY, () => Promise.resolve({ text: "x".repeat(1_000_000) }));
+    }
+    return [kept, sizeOf(store, path)] as const;
+  };
+  const store = new Store(path), size = () => sizeOf(store, path);
+  try {
+    const key = await store.createKey("phone"), [kept, full] = await fill(store, path);
+    assert(full > 12_000_000);
+    assertEquals(store.giveBack(), false, "there is nothing to give back");
+    kept.clear();
+    assertEquals(size(), full, "by itself the file stays as big");
+    assertEquals([store.giveBack(), store.giveBack()], [true, false]);
+    assert(size() < full / 10, `${size()}`);
+    assertEquals([(await store.findKey(key))?.name, kept.size()], ["phone", 0], "and the rest is as it was");
+
+    // After deleting, a moment later, and only once nobody is being answered.
+    let quiet = false;
+    assertEquals((await fill(store, path))[1], full);
+    kept.clear();
+    store.giveBackLater(() => quiet, 5);
+    await new Promise((next) => setTimeout(next, 40));
+    assertEquals(size(), full);
+    quiet = true;
+    await new Promise((next) => setTimeout(next, 40));
+    assert(size() < full / 10);
+
+    // The usage of over a year ago goes when Astral starts.
+    const row = { key: 1, model: "m", effort: "low", base: "b", outcome: "stop", totalMs: 1 };
+    const none = { promptTokens: null, completionTokens: null, waitedMs: null };
+    for (const request of ["old", "new"]) store.record({ request, ...row, ...none });
+    store.db.exec("update usage set at = datetime('now', '-13 months') where request = 'old'");
+    store.tidy();
+    assertEquals(store.usage().map((u) => u.request), ["new"]);
+
+    // A file from before was not made for this. Whether it can be written again or not, nothing in it is lost.
+    const old = `${folder}/old.sqlite`, made = new DatabaseSync(old);
+    made.exec("create table settings (name text primary key, value text not null) strict");
+    made.close();
+    const before = new Store(old);
+    try {
+      before.saveSetting("theme", "dark");
+      const [things, big] = await fill(before, old);
+      things.clear();
+      assertEquals(before.giveBack(), sizeOf(before, old) < big / 10);
+      assertEquals([before.setting("theme"), things.size()], ["dark", 0]);
+    } finally {
+      before.close();
+    }
+  } finally {
+    store.close();
+    await Deno.remove(folder, { recursive: true });
+  }
 });
