@@ -97,7 +97,7 @@ export interface Installed {
 const LOADING_MS = 10 * 60_000;
 /** A slow computer that reads a whole book, or that writes a long file in one call to a tool, says nothing for many minutes. */
 const SILENCE_MS = 30 * 60_000;
-/** A download tells how far it has got several times a second. Checking a file of 20 GB at the end is its longest silence. */
+/** A download says how far it has got several times a second. Checking 20 GB at the end is its longest silence. */
 const STALLED_MS = 5 * 60_000;
 
 export class Ollama {

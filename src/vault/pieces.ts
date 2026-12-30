@@ -12,7 +12,7 @@ export interface Piece {
 
 /** Longer ones mix subjects, and shorter ones do not say what they are about. In letters. */
 const MOST = 1_100, ENOUGH = 600;
-/** A row as the readers write it, with no line under its head: `12 | Hinge | 3.5` from Excel, `| Hinge | 3.5 |` from Word. */
+/** A row as the readers write it, with no line under its head: `12 | Hinge | 3.5` in Excel, `| Hinge | 3.5 |` in Word. */
 const ROW = /^\d+ \||^\s*\|.*\|\s*$/;
 /** How many of its cells say something. */
 const cellsIn = (row: string) => row.replace(/^\d+ \|/, "").split("|").filter((c) => c.trim()).length;

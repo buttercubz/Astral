@@ -207,7 +207,7 @@ export class Vault {
       all.find((i) => plain(i.name).replace(/\.[^.]+$/, "") === wanted.replace(/\.[^.]+$/, "")) ??
       (alike.length === 1 ? alike[0] : undefined);
   }
-  /** The ones that have it in their name. With nothing there is none: nothing is in every name, and the last one was opened. */
+  /** The ones that have it in their name. None for an empty one: it is in every name, and it opened the last document. */
   alike(name: string, only: Library[] = []): Item[] {
     const wanted = plain(name);
     return wanted ? this.#in(only).filter((i) => plain(i.name).includes(wanted)) : [];
@@ -588,11 +588,10 @@ export class Vault {
   besides({ id, name, place, at: own, text, near }: Found, most = BESIDE): Found[] {
     // Among its own kind. A recording is heard in pieces of under half a minute, and what a model saw in a page is
     // not in its text: found there, it came with nothing around it.
-    const { source = "text" } = this.db.prepare("select source from vault_pieces where id = ?").get(own) ??
-      {};
+    const piece = this.db.prepare("select source from vault_pieces where id = ?").get(own);
     const all = this.db.prepare(
       "select place, title, text, id as at from vault_pieces where item = ? and source = ? order by place, id",
-    ).all(id, source) as unknown as Numbered[];
+    ).all(id, piece?.source ?? "text") as unknown as Numbered[];
     const at = all.findIndex((p) => p.place === place && text.endsWith(p.text));
     if (at < 0) return [];
     const same = (p?: Numbered) =>
