@@ -81,6 +81,60 @@ Deno.test("a document is cut by its titles and its pages, and nothing is lost", 
   assertEquals(pages.map((p) => [p.place, p.text]), [[1, "a a a\nb b b"], [2, "c c c"]]);
 });
 
+test("every piece of a table says what its columns are, whoever has written it", async ({ astral }) => {
+  const first = (all: { text: string }[]) => [...new Set(all.map((p) => p.text.split("\n")[0]))];
+  const bolts = (row: (i: number) => string) => Array.from({ length: 80 }, (_, i) => row(i));
+  const count = (all: { text: string }[], words: string) =>
+    all.map((p) => p.text).join("\n").split(words).length - 1;
+  // Excel: the number of the row, and no line under the head. Each sheet has its own, and a title over it is not it.
+  const sheet = (name: string) => [
+    `1 | Parts of the ${name}`,
+    "2 | Part | Code | Price",
+    ...bolts((i) => `${i + 3} | Bolt number ${i} | B-${i} | ${i}.50`),
+  ];
+  const excel = cut({
+    lines: [...sheet("R3"), ...sheet("Duke")],
+    sections: [{ name: "R3", line: 1 }, { name: "Duke", line: 83 }],
+    scanned: [],
+  }, false);
+  const duke = excel.filter((p) => p.title === "Duke");
+  assert(duke.length > 2);
+  assertEquals(first(duke), ["1 | Parts of the Duke", "2 | Part | Code | Price"]);
+  assertEquals([count(excel, "Bolt number"), count(duke, "| Part |")], [160, duke.length], "once in each");
+  // Word: only the rows.
+  const word = cut({
+    lines: [
+      "The prices of this year.",
+      "| Part | Price |",
+      ...bolts((i) => `| Bolt number ${i} | ${i}.50 |`),
+    ],
+    sections: [],
+    scanned: [],
+  }, false);
+  assert(word.length > 2);
+  assertEquals(first(word), ["The prices of this year.", "| Part | Price |"]);
+  assertEquals([count(word, "Bolt number"), count(word, "| Part |")], [80, word.length]);
+  // A CSV: lines that only whoever knows that it is one can tell from any other text.
+  const lines = ["part;code;price", ...bolts((i) => `Bolt number ${i};B-${i};${i},50`)];
+  const csv = cut({ lines, sections: [], scanned: [] }, false, true);
+  assertEquals([first(csv), count(csv, "Bolt number"), count(csv, "part;")], [[lines[0]], 80, csv.length]);
+  assertEquals(
+    first(cut({ lines, sections: [], scanned: [] }, false)).length,
+    csv.length,
+    "a text is not a table",
+  );
+  const kept = await astral.vault.add("parts.csv", bytes(lines.join("\n")));
+  assertEquals(first(astral.vault.texts(kept)), [lines[0]]);
+  // A head that takes a whole piece is not put over each row.
+  const wide = `| ${"A_very_long_name_of_a_column | ".repeat(40)}`.trim();
+  const rows = cut({
+    lines: [wide, ...bolts((i) => `| ${`${i} | `.repeat(40)}`.trim())],
+    sections: [],
+    scanned: [],
+  }, false);
+  assertEquals(count(rows, "A_very_long_name"), 40);
+});
+
 test("it finds what is said in another way, and also names and figures", async ({ astral, clerk }) => {
   const { vault } = astral;
   await vault.add("car.md", bytes(CAR));

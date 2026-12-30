@@ -238,7 +238,7 @@ export class Vault {
       "insert into vault (id, name, path, size, at, parts, library) values (?, ?, ?, ?, ?, ?, ?)",
     )
       .run(id, name, `${id}/${name}`, size, Date.now(), parts, library);
-    if (document) this.write(id, null, "text", cut(document, kind === "pdf"));
+    if (document) this.write(id, null, "text", cut(document, kind === "pdf", /\.[ct]sv$/i.test(name)));
     return this.get(id)!;
   }
 
