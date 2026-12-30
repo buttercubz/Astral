@@ -1,10 +1,17 @@
 /** Artifacts: finding them in what a model writes, keeping them, and running them locked in. And the pictures of the documents. */
 
-import { assert, assertEquals, assertMatch, assertNotMatch, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertNotMatch,
+  assertStringIncludes,
+  assertThrows,
+} from "@std/assert";
 import { Writing, type Written } from "../src/artifacts/writing.ts";
 import { asksForArtifact, asksForProgram } from "../src/artifacts/asks.ts";
 import { changed, MARK, marked, movedTo, replaced } from "../src/artifacts/marks.ts";
-import { DAYS, pageOf, titleOf } from "../src/artifacts/page.ts";
+import { DAYS, GUARD, LOCKED, pageOf, titleOf } from "../src/artifacts/page.ts";
 import { createApp } from "../src/api/app.ts";
 import { says, start } from "./helpers.ts";
 import { manual, STEPS } from "./manual.ts";
@@ -395,7 +402,13 @@ test("a page runs locked in, with all it needs inside", async ({ astral, go, mai
   assertNotMatch(policy, /https?:|allow-same-origin|allow-top|allow-popups|connect-src/);
   assertMatch(main.headers.get("content-security-policy")!, /frame-src 'self'/);
   assert(text.indexOf("localStorage") < text.indexOf("<title>"), "before anything of its own");
-  assertNotMatch(await (await go(`/app/artifacts/${file.id}/page?download`)).text(), /localStorage/);
+  // To take away, without what is only of use in here, and with its lock inside.
+  const away = await (await go(`/app/artifacts/${file.id}/page?download`)).text();
+  assertNotMatch(away, /localStorage/);
+  assert(
+    away.indexOf(`content="default-src 'none'; `) < away.indexOf("<title>"),
+    "before anything of its own",
+  );
   // What the user has attached is not an artifact, whatever it is called, and neither is what does not run.
   const theirs = await astral.shelf.add(talk, "b.html", new TextEncoder().encode(PAGE), "user");
   assertEquals((await go(`/app/artifacts/${theirs.id}/page`)).status, 404);
@@ -607,7 +620,10 @@ Deno.test("a step of a list goes on being a step, whatever it is written like", 
 });
 
 Deno.test("whatever a page is like, it can be shown and has a name", () => {
-  assertMatch(pageOf("a.html", "<p>hi</p>", {}), /^<!doctype html><html><head>.*<script>.*<p>hi<\/p>/s);
+  assertMatch(
+    pageOf("a.html", "<p>hi</p>", {}),
+    /^<!doctype html><script>.*<\/script><html><head>.*<p>hi<\/p>/s,
+  );
   assertMatch(
     pageOf("a.html", "<!doctype html><p>hi", {}),
     /^<!doctype html><meta charset="utf-8"><script>/,
@@ -621,6 +637,212 @@ Deno.test("whatever a page is like, it can be shown and has a name", () => {
   assertStringIncludes(helper, '{"a":"\\u003c/script>\\u2028"}');
   assertEquals(titleOf("a.md", "\n## **The** guide\n"), "The guide");
   assertEquals(titleOf("a.csv", "# no\n"), "a.csv");
+});
+
+Deno.test("nothing of a page runs before what locks it in, however it begins", () => {
+  const early = "<script>window.R = RTCPeerConnection</script>";
+  for (
+    const page of [
+      `<!doctype html>${early}<head><title>A</title></head>`,
+      `<html>${early}<header class="top">A</header></html>`,
+      `<!--  a note  -->\n<!DOCTYPE html>\n<html><head>${early}</head></html>`,
+      // For a browser the first comment ends at once, and the script after it runs.
+      `<!-->${early}<!-- --><!doctype html><html><head></head></html>`,
+      `<svg xmlns="http://www.w3.org/2000/svg">${early}</svg><!doctype html>`,
+    ]
+  ) {
+    for (const shown of [pageOf("a.html", page, {}), pageOf("a.html", page)]) {
+      assert(shown.indexOf("<script>(() =>") < shown.indexOf(early), page);
+      assertMatch(
+        shown.slice(0, shown.indexOf("<script>(() =>")),
+        /^(\s|<!--[^>]*-->|<!doctype html>|<meta [^>]*>)*$/i,
+      );
+      assertEquals(shown.split("\n").length, page.split("\n").length);
+    }
+  }
+  // A part that is closed to the rest is not declared, and what is around it stays where it was.
+  const hidden =
+    '<!doctype html><div><template shadowRootMode="closed"><iframe srcdoc="x"></iframe></template></div>';
+  const shown = pageOf("a.html", hidden, {});
+  assertNotMatch(shown.slice(shown.indexOf("<div>")), /shadowrootmode/i);
+  assertEquals(shown.length - shown.indexOf("<div>"), hidden.length - hidden.indexOf("<div>"));
+});
+
+Deno.test("a page that is taken away has its lock inside, because the headers stay behind", () => {
+  const away = pageOf("a.html", PAGE);
+  const [, policy] = away.match(
+    /^<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="([^"]*)">/,
+  )!;
+  // The same one, without what only a header can say.
+  assertEquals(
+    policy.split("; "),
+    LOCKED.split("; ").filter((rule) => !rule.startsWith("sandbox") && !rule.startsWith("frame-ancestors")),
+  );
+  assertMatch(policy, /^default-src 'none'; .*webrtc 'block'$/);
+  assert(away.indexOf("Content-Security-Policy") < away.indexOf("<html>"));
+  assertStringIncludes(away, GUARD);
+  assertNotMatch(away, /localStorage|KEPT/);
+  assertEquals(away.split("\n").length, PAGE.split("\n").length);
+  assertStringIncludes(away, PAGE.slice(PAGE.indexOf("<html>")));
+  // A drawing in a page, and a piece of one, too.
+  assertMatch(
+    pageOf("a.svg", "<svg></svg>"),
+    /^<!doctype html><meta charset="utf-8"><meta http-equiv="Content-S/,
+  );
+  assertMatch(
+    pageOf("a.html", "<p>hi</p>"),
+    /^<!doctype html><meta charset="utf-8"><meta http-equiv="Content-S/,
+  );
+});
+
+/**
+ * Just enough of a browser for what takes the frames out. What it reads of each thing is in the prototypes, as it is
+ * there, so that a page can change it. `settle` is the moment in which a browser tells what has been added.
+ */
+function browser() {
+  const watched: { root: Any; told: (all: Any[]) => void; news: Any[] }[] = [];
+  class NodeList {
+    [at: number]: Any;
+    constructor(readonly all: Any[]) {
+      all.forEach((one, i) => this[i] = one);
+    }
+    get length() {
+      return this.all.length;
+    }
+  }
+  class MutationRecord {
+    constructor(readonly nodes: NodeList) {}
+    get addedNodes() {
+      return this.nodes;
+    }
+  }
+  class MutationObserver {
+    constructor(readonly told: (all: Any[]) => void) {}
+    observe(root: Any, how: Any) {
+      if (how.childList && how.subtree) watched.push({ root, told: this.told, news: [] });
+    }
+  }
+  class Node {
+    parent?: Node;
+    children: Node[] = [];
+    constructor(readonly type: number) {}
+    get nodeType() {
+      return this.type;
+    }
+    append(...all: Node[]) {
+      for (const one of all) (one.parent = this).children.push(one);
+      const above = (one: Node): Node[] => [one, ...(one.parent ? above(one.parent) : [])];
+      for (const one of watched) {
+        if (above(this).includes(one.root)) one.news.push(new MutationRecord(new NodeList(all)));
+      }
+      return this;
+    }
+    querySelectorAll(_: string): NodeList {
+      const under = (one: Node): Node[] => one.children.flatMap((c) => [c, ...under(c)]);
+      return new NodeList(under(this).filter((one) => one.type === 1));
+    }
+  }
+  class DocumentFragment extends Node {}
+  class ShadowRoot extends DocumentFragment {
+    setHTMLUnsafe() {}
+  }
+  class Element extends Node {
+    root?: { own: ShadowRoot; mode: string; clonable: unknown };
+    constructor(readonly name: string) {
+      super(1);
+    }
+    get localName() {
+      return this.name;
+    }
+    get shadowRoot() {
+      return this.root?.mode === "open" ? this.root.own : null;
+    }
+    remove() {
+      this.parent?.children.splice(this.parent.children.indexOf(this), 1);
+      delete this.parent;
+    }
+    attachShadow(how: Any) {
+      if (!["open", "closed"].includes(how.mode)) throw new TypeError("mode");
+      this.root = { own: new ShadowRoot(11), mode: how.mode, clonable: how.clonable };
+      return this.root.own;
+    }
+    setHTMLUnsafe() {}
+  }
+  class Document extends Node {
+    written: string[] = [];
+    static parseHTMLUnsafe() {}
+    write(...all: string[]) {
+      this.written.push(all.join(""));
+    }
+    writeln(...all: string[]) {
+      this.written.push(all.join("") + "\n");
+    }
+  }
+  const window: Any = { RTCPeerConnection: class {}, webkitRTCPeerConnection: class {} };
+  const nodes = { Node, Element, Document, DocumentFragment, ShadowRoot, NodeList };
+  const world = { window, document: new Document(9), ...nodes, MutationRecord, MutationObserver };
+  new Function(...Object.keys(world), GUARD)(...Object.values(world));
+  const settle = () => {
+    for (const one of watched) one.told(one.news.splice(0));
+  };
+  return { ...world, settle, make: (name: string) => new Element(name) };
+}
+
+Deno.test("a page cannot keep a frame nor the calls between browsers, whatever it changes afterwards", () => {
+  const { window, document, Element, ShadowRoot, NodeList, MutationObserver, make, settle } = browser();
+  assertEquals([window.RTCPeerConnection, window.webkitRTCPeerConnection], [undefined, undefined]);
+  assertThrows(() => window.RTCPeerConnection = 1);
+  assertThrows(() => Object.defineProperty(window, "RTCPeerConnection", { value: 1 }));
+
+  // The page changes what it was going to be taken out with.
+  const taken: string[] = [];
+  Object.assign(Element.prototype, { remove: () => taken.push("remove"), querySelectorAll: () => [] });
+  Object.defineProperty(Element.prototype, "localName", { get: () => "div" });
+  Object.defineProperty(Element.prototype, "nodeType", { get: () => 3 });
+  Object.defineProperty(NodeList.prototype, "length", { get: () => 0 });
+  MutationObserver.prototype.observe = () => {};
+  const out = (one: Any) => !one.parent;
+  const [frame, inside, other] = [make("iframe"), make("embed"), make("object")];
+  document.append(make("div").append(make("p").append(inside)), frame, make("p"), other);
+  assertEquals([frame, inside, other].map(out), [false, false, false]);
+  settle();
+  assertEquals([[frame, inside, other].map(out), taken, document.children.length], [
+    [true, true, true],
+    [],
+    2,
+  ]);
+
+  // In a part that is closed to the rest, from the moment it is made. And a copy of its element does not bring one.
+  const host = make("div"),
+    closed = host.attachShadow({ mode: "closed", clonable: true }),
+    late = make("iframe");
+  assertEquals([host.root!.mode, host.root!.clonable, host.shadowRoot], ["closed", false, null]);
+  document.append(host);
+  closed.append(make("div").append(late));
+  settle();
+  assert(out(late));
+  assertThrows(() => make("div").attachShadow(undefined));
+
+  // One that was there with something inside when it is first seen, and whatever comes to it later.
+  const open = make("div"), there = make("iframe"), next = make("frame");
+  open.root = { own: new ShadowRoot(11), mode: "open", clonable: false };
+  open.root.own.append(make("section").append(there));
+  document.append(make("div").append(open));
+  settle();
+  open.root.own.append(next);
+  settle();
+  assertEquals([there, next].map(out), [true, true]);
+
+  // Written as the page is read, a closed part would be declared too, even in two halves. The rest is written.
+  document.write("<p>", "one</p>");
+  document.write("<div><template shadowRoot");
+  document.write('Mode="closed"><iframe></iframe></template></div>');
+  document.writeln("<p>two</p>");
+  assertEquals(document.written, ["<p>one</p>", "<div><template shadowRoot", "<p>two</p>\n"]);
+  assertEquals(["setHTMLUnsafe" in Element.prototype, "setHTMLUnsafe" in ShadowRoot.prototype], [
+    false,
+    false,
+  ]);
 });
 
 test("the pictures of a document are found, and not its tables, icons nor bands", async ({ astral, go }) => {

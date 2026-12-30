@@ -42,6 +42,84 @@ export const DAYS = `
   } });
 `;
 /**
+ * It takes away the calls between browsers, WebRTC: the policy forbids them, but Chromium does not look at it. And the
+ * frames inside, where there would be another one: each is taken out as soon as it is put in, before it loads.
+ *
+ * It runs before anything of the page, and what it needs from the browser it takes then. A page that changed
+ * `Element.prototype.remove` afterwards kept its frame, so nothing here is asked of an element, a list or a text in the
+ * way a page could have changed: not `one.remove()`, not `for … of`, not a pattern.
+ *
+ * A frame could also hide in a part of the page that is closed to the rest, a shadow root, so each one is watched from
+ * the moment it is made, with what it has inside. The ones that nobody would see being made are not made: a copy of an
+ * element does not bring its own, and one cannot be declared in what is written with `document.write`. `pageOf` sees
+ * to the ones that are declared in the page itself.
+ *
+ * All in one line, so that the lines of what fails are still those of the page.
+ */
+export const GUARD = `(() => {
+  const { apply } = Reflect, { create, defineProperty, getOwnPropertyDescriptor } = Object;
+  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection"]) {
+    try { defineProperty(window, name, { value: undefined, writable: false, configurable: false }); } catch {}
+  }
+  const got = (own, name) => getOwnPropertyDescriptor(own.prototype, name).get;
+  const kind = got(Node, "nodeType"), called = got(Element, "localName"), rootOf = got(Element, "shadowRoot");
+  const added = got(MutationRecord, "addedNodes"), count = got(NodeList, "length");
+  const inElement = Element.prototype.querySelectorAll, inDocument = Document.prototype.querySelectorAll;
+  const inRoot = DocumentFragment.prototype.querySelectorAll;
+  const remove = Element.prototype.remove, attach = Element.prototype.attachShadow;
+  const Observer = MutationObserver, observe = Observer.prototype.observe;
+  const seen = new WeakSet(), has = seen.has, add = seen.add;
+  const how = create(null), never = create(null);
+  how.childList = how.subtree = true;
+  never.value = false;
+  const each = (list, work) => {
+    for (let i = 0, n = apply(count, list, []); i < n; i++) { try { work(list[i]); } catch {} }
+  };
+  const look = (one) => {
+    const name = apply(called, one, []);
+    if (name === "iframe" || name === "frame" || name === "object" || name === "embed") return apply(remove, one, []);
+    const root = apply(rootOf, one, []);
+    if (root) watch(root);
+  };
+  const clear = (node) => {
+    const type = apply(kind, node, []);
+    if (type === 1) look(node);
+    const inside = type === 1 ? inElement : type === 9 ? inDocument : type === 11 ? inRoot : null;
+    if (inside) each(apply(inside, node, ["*"]), look);
+  };
+  const watch = (root) => {
+    if (apply(has, seen, [root])) return;
+    apply(add, seen, [root]);
+    const told = (all) => { for (let i = 0; i < all.length; i++) each(apply(added, all[i], []), clear); };
+    apply(observe, new Observer(told), [root, how]);
+    clear(root);
+  };
+  watch(document);
+  Element.prototype.attachShadow = function (wanted) {
+    const root = apply(attach, this, [defineProperty(create(wanted ?? null), "clonable", never)]);
+    watch(root);
+    return root;
+  };
+  for (const [own, name] of [[Element.prototype, "setHTMLUnsafe"], [ShadowRoot.prototype, "setHTMLUnsafe"], [Document, "parseHTMLUnsafe"]]) {
+    try { delete own[name]; } catch {}
+  }
+  const lower = String.prototype.toLowerCase, includes = String.prototype.includes, slice = String.prototype.slice;
+  let wrote = "";
+  for (const name of ["write", "writeln"]) {
+    const write = Document.prototype[name];
+    if (typeof write !== "function") continue;
+    Document.prototype[name] = function (...all) {
+      let text = "";
+      for (let i = 0; i < all.length; i++) text += all[i];
+      const now = apply(lower, wrote + text, []);
+      if (apply(includes, now, ["shadowrootmode"])) return;
+      wrote = apply(slice, name === "write" ? now : now + " ", [-13]);
+      return apply(write, this, [text]);
+    };
+  }
+})();`.replace(/\n\s*/g, " ");
+
+/**
  * What a page expects from a browser and there is not in here: somewhere to keep things, which goes to the server through
  * the interface, and notices. And it says what fails, so that it can be fixed, and which link has been pressed, because it is
  * the user who opens it. When they want to point at something, it says what they have pressed.
@@ -51,9 +129,6 @@ export const DAYS = `
  *
  * In the window of the Mac, it is told to take the keys that nobody uses, so that they do not make a sound.
  *
- * It also takes away the calls between browsers, WebRTC: the policy forbids them, but Chromium does not look at it, and
- * in a frame of its own there would be another one. That is why there are none.
- *
  * All in one line, so that the lines of what fails are still those of the page.
  */
 const HELPER = `(() => {
@@ -61,25 +136,6 @@ const HELPER = `(() => {
   addEventListener("error", (e) => e.message && tell({ problem: e.message + (e.lineno ? " (" + e.lineno + ")" : "") }));
   addEventListener("unhandledrejection", (e) => tell({ problem: String(e.reason?.message ?? e.reason) }));
   try { ${DAYS} } catch {}
-  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
-    try { Object.defineProperty(window, name, { value: undefined }); } catch {}
-  }
-  const watch = (root) => new MutationObserver((all) => {
-    for (const { addedNodes } of all) for (const node of addedNodes) {
-      if (!(node instanceof Element)) continue;
-      for (const one of [node, ...node.querySelectorAll("*")]) {
-        if (/^(iframe|frame|object|embed)$/i.test(one.localName)) one.remove();
-        else if (one.shadowRoot) watch(one.shadowRoot);
-      }
-    }
-  }).observe(root, { childList: true, subtree: true });
-  watch(document);
-  const attach = Element.prototype.attachShadow;
-  Element.prototype.attachShadow = function (how) {
-    const root = attach.call(this, how);
-    watch(root);
-    return root;
-  };
   const store = (all, changed) => {
     const size = () => [...all].reduce((n, [k, v]) => n + k.length + v.length, 0);
     const own = {
@@ -229,7 +285,17 @@ export const MOST_KEPT = 1_000_000;
 const inScript = (value: unknown) =>
   JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 const helper = (kept: Record<string, string>) =>
-  `<script>{const KEPT = ${inScript(kept)}, MOST = ${MOST_KEPT}, MARK = "${MARK}"; ${HELPER}}</script>`;
+  `<script>${GUARD}{const KEPT = ${
+    inScript(kept)
+  }, MOST = ${MOST_KEPT}, MARK = "${MARK}"; ${HELPER}}</script>`;
+
+/**
+ * What goes inside of a page that is taken away. The headers stay behind, and opened from the disk whatever a model
+ * wrote in it would have the whole internet. Here a policy cannot say `sandbox` nor `frame-ancestors`.
+ */
+const LOCK = `<meta http-equiv="Content-Security-Policy" content="${
+  LOCKED.split("; ").filter((rule) => !/^(sandbox|frame-ancestors) /.test(rule)).join("; ")
+}"><meta http-equiv="x-dns-prefetch-control" content="off"><script>${GUARD}</script>`;
 
 const isDrawing = (name: string) => /\.svg$/i.test(name);
 export const runs = (name: string) => /\.(html|svg)$/i.test(name);
@@ -237,23 +303,35 @@ export const runs = (name: string) => /\.(html|svg)$/i.test(name);
 const STAGE =
   "html,body{height:100%;margin:0;background:#fff}body{display:grid;place-items:center;padding:16px;box-sizing:border-box}svg{max-width:100%;max-height:100%;height:auto}";
 
-/** With `kept`, it has what it needs in here, and what it had kept before. To take it away, it goes as it was written. */
+/**
+ * Up to where a page only says what kind of document it is. A comment may come before that, but only one without a
+ * `>` inside: for a browser `<!-->` is a whole comment, and here a script after it would be taken for a part of it.
+ */
+const START = /^(?:\s|<!--[^>]*-->)*<!doctype[^>]*>/i;
+
+/**
+ * With `kept`, it has what it needs in here, and what it had kept before. To take it away, it goes as it was written,
+ * with its lock inside.
+ */
 export function pageOf(name: string, text: string, kept?: Record<string, string>): string {
-  const help = kept ? helper(kept) : "";
+  let whole = text;
   if (isDrawing(name)) {
     const drawing = text.replace(/^\s*<\?xml[^>]*>/, "").replace(/^\s*<!doctype[^>]*>/i, "");
-    return `<!doctype html><html><head><meta charset="utf-8">${help}<style>${STAGE}</style></head><body>${drawing}</body></html>`;
+    whole =
+      `<!doctype html><html><head><meta charset="utf-8"><style>${STAGE}</style></head><body>${drawing}</body></html>`;
+  } else if (!/<html[\s>]|<!doctype/i.test(text)) {
+    whole =
+      `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body>\n${text}</body></html>`;
   }
-  const own = /<html[\s>]|<!doctype/i.test(text)
-    ? text
-    : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body>\n${text}</body></html>`;
-  if (!help) return own;
-  // Before anything of its own, or it would be late.
-  const [first] = own.match(/<head[^>]*>/i) ?? own.match(/<html[^>]*>/i) ?? own.match(/<!doctype[^>]*>/i) ??
-    [""];
-  const at = own.indexOf(first) + first.length;
-  const letters = /<meta[^>]+charset/i.test(own) ? "" : '<meta charset="utf-8">';
-  return `${own.slice(0, at)}${letters}${help}${own.slice(at)}`;
+  // A part of the page that is declared closed as it is written would hide a frame from whoever takes them out. With
+  // one letter changed it is not declared, and nothing moves from its place.
+  const own = whole.replace(/(shadowrootmod)e/gi, "$1_");
+  // Before anything of its own, or it would be late. It used to go after the first <head, which a page can write after
+  // a script that keeps what is going to be taken away, and which <header was taken for.
+  const at = own.match(START)?.[0].length ?? 0;
+  // From the disk nobody says which letters it is written in, and only its beginning is looked at to know.
+  const letters = !kept || !/<meta[^>]+charset/i.test(own) ? '<meta charset="utf-8">' : "";
+  return `${own.slice(0, at)}${letters}${kept ? helper(kept) : LOCK}${own.slice(at)}`;
 }
 
 /** The pictures of the documents that it shows. */
