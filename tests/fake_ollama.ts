@@ -125,6 +125,10 @@ export class FakeOllama {
   takes = new Map<string, number>();
   /** The ones that are loaded and it does not list. */
   unlisted = new Set<string>();
+  /** How long one takes to come into memory, when it is not there. */
+  loadMs = 0;
+  /** Which build of each one is on disk, for whoever wants to tell them apart. */
+  prints = new Map<string, string>();
   sorted: unknown = null;
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
   parts = ["How much is the car insurance?", "What is new in Deno 3?"];
@@ -203,7 +207,11 @@ export class FakeOllama {
     }
     if (path === "/api/tags") {
       const here = Object.keys(INFO).filter((m) => !this.#away(m));
-      const models = here.map((m) => ({ name: m.includes(":") ? m : `${m}:latest`, size: SIZES[m] * 1e9 }));
+      const models = here.map((m) => ({
+        name: m.includes(":") ? m : `${m}:latest`,
+        size: SIZES[m] * 1e9,
+        digest: this.prints.get(m),
+      }));
       return Response.json({ models });
     }
     if (path === "/v1/audio/transcriptions") {
@@ -272,6 +280,7 @@ export class FakeOllama {
           this.events.push(`unload ${body.model}`);
         }, 30);
       } else if (INFO[body.model].capabilities.includes("completion")) {
+        if (this.loadMs && !this.loaded.has(body.model)) await sleep(this.loadMs);
         this.#load(body.model);
         this.kept.set(body.model, body.keep_alive);
       }
@@ -316,6 +325,7 @@ export class FakeOllama {
   async #chat(body: any): Promise<Response> {
     const reads = body.options?.num_predict === 1 && body.messages.at(-1).role === "assistant";
     (reads ? this.reads : this.chats).push(body);
+    if (this.loadMs && !this.loaded.has(body.model)) await sleep(this.loadMs);
     this.#load(body.model);
     this.kept.set(body.model, body.keep_alive);
     if (!reads) this.events.push(`chat ${body.model}`);

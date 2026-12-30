@@ -307,6 +307,35 @@ test("a model is measured and it is kept, until it is another build", async ({ a
   assertEquals((await found()).result, null);
 });
 
+test("loading it again after somebody has asked for something is not part of the question", async (a) => {
+  const { astral, fake, call } = a;
+  const { filter } = GRINDERS.find((g) => g.name === "Hallen 30")!;
+  fake.exam = (body) => ({
+    content: body.messages.at(-1).content === DOCUMENTS[1].ask ? `The filter ${filter}.` : "NOT_HERE",
+  });
+  (astral.examiner as { patienceMs: number }).patienceMs = 400;
+  fake.loadMs = 700;
+  // Somebody asks for something during the first question, so it leaves memory when it has answered it.
+  const status = astral.scheduler.status.bind(astral.scheduler);
+  astral.scheduler.status = () => ({ ...status(), waiting: Number(fake.chats.length === 1) });
+  await call("POST", "/app/measures", { models: ["new:4b"] });
+  await astral.examiner.working;
+  assertEquals(fake.events.filter((e) => e === "unload new:4b").length, 2, "then, and at the end");
+  const { result } = (await call("GET", "/app/measures")).models.find((m: Any) => m.ollama === "new:4b");
+  assertEquals(result.documents, [4, 15], "the second one is right, and in time");
+});
+
+test("what is kept is of the build that was there when it began", async ({ astral, fake, store, call }) => {
+  fake.prints.set("new:4b", "one");
+  // It is brought again half way, and it is another one.
+  fake.exam = () => (fake.prints.set("new:4b", "two"), { content: "NOT_HERE" });
+  await call("POST", "/app/measures", { models: ["new:4b"] });
+  await astral.examiner.working;
+  assertEquals((store.setting("measures") as Any)["new:4b"].print, "one");
+  const now = (await call("GET", "/app/measures")).models.find((m: Any) => m.ollama === "new:4b");
+  assertEquals(now.result, null, "so nobody takes it for a measure of the new one");
+});
+
 test("whoever asks for something only waits for one question", async ({ astral, fake, call }) => {
   fake.exam = (body) => body.model === "new:4b" ? { content: "NOT_HERE" } : undefined;
   await call("POST", "/app/measures", { models: ["new:4b"] });

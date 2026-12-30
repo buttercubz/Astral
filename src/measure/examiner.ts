@@ -159,8 +159,9 @@ export class Examiner {
       Object.assign(this.#now!, { ollama: name, done: 0, of: 1, left: names.length - i - 1 });
       this.#failed.delete(name);
       try {
-        const found = await this.#examine(name, signal);
+        // Which one it is, before asking it anything: brought again meanwhile, the new one kept the marks of the old one.
         const print = (await this.ollama.installed()).find((m) => sameModel(m.name, name))?.print;
+        const found = await this.#examine(name, signal);
         const at = new Date().toISOString();
         this.store.saveSetting("measures", { ...this.#kept(), [name]: { ...found, exam: EXAM, print, at } });
         this.lineup.learn(name, found.memoryGB);
@@ -190,8 +191,13 @@ export class Examiner {
       const end = await this.scheduler.turn(signal);
       let goesOn = false;
       try {
-        if (first) await this.scheduler.makeRoom(base, TOKENS, signal);
-        else first = await this.lineup.measure(base, signal);
+        if (first) {
+          await this.scheduler.makeRoom(base, TOKENS, signal);
+          // It has left if somebody has asked for something meanwhile. Loading it again is not part of the question:
+          // it used to count in its time, and a right answer was marked late.
+          const there = (await this.ollama.loaded()).some((m) => sameModel(m.name, base.ollama));
+          if (!there) await this.ollama.load(base.ollama, this.scheduler.keep(base));
+        } else first = await this.lineup.measure(base, signal);
         const { said, chunks, late } = await this.#sit(base, sitting, mark, signal);
         const [right, of] = marks[sitting.part] ?? [0, 0];
         marks[sitting.part] = [right + Number(!late && isRight(sitting.question, said)), of + 1];
