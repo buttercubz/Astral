@@ -124,11 +124,6 @@ export class Scheduler {
     await this.#clear(base.ollama, needGB(base, tokens), signal);
   }
 
-  /** The same, for one that always takes the same. */
-  async makeRoomFor(name: string, sizeGB: number, signal: AbortSignal) {
-    await this.#clear(name, sizeGB, signal);
-  }
-
   /** The same, to paint. Returns the big model that has left, if any. */
   async makeRoomToPaint({ name, peakGB }: Painter, signal: AbortSignal): Promise<Base | undefined> {
     const gone = await this.#clear(name, peakGB, signal);
@@ -210,7 +205,7 @@ export class Scheduler {
     const [held, free] = [true, false].map((h) => passing.filter((p) => this.held.includes(p.name) === h));
     const grown = excess > 0 && present.find((p) => p.resident && p.sizeGB > p.memoryGB + WORTH_GB);
     const itself = own && own.sizeGB > need + WORTH_GB && !tried.has(name) ? name : undefined;
-    // Of the three of a spoken conversation, the one that answers goes first: it is the only one that is brought back.
+    // Of the two of a spoken conversation, the one that answers goes first: it is the only one that is brought back.
     const answers = held.filter((p) => this.#base(p.name));
     return (enough(free) || grown || undefined)?.name ?? itself ?? (enough(answers) ?? enough(held))?.name;
   }

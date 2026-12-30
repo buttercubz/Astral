@@ -13,7 +13,6 @@ import { Store } from "../src/store/store.ts";
 import { Clerk } from "../src/vault/clerk.ts";
 import { Vault } from "../src/vault/vault.ts";
 import { Voice } from "../src/voice/voice.ts";
-import { header } from "../src/voice/wav.ts";
 import { FakeVault } from "./fake_exa.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { says, start, until } from "./helpers.ts";
@@ -79,10 +78,10 @@ test("when a model cannot do what it has to and goes round in circles, its last 
   assertEquals(answer.choices[0].message.content, words);
 });
 
-test("without anybody to listen, a recording waits and the rest is looked at", async ({ astral, fake }) => {
+test("without anybody to listen, a recording waits and the rest is looked at", async ({ astral, ear }) => {
   const { vault, figures, family, ollama, scheduler, catalog } = astral;
-  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
-  fake.missing.add("lfm3-audio");
+  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, { usual: 0, another: 0 });
+  ear.missing = true;
   const picture = await vault.add("boiler.png", new Uint8Array([1, 2, 3]));
   await vault.bring(picture, 1, 1, 0, new Uint8Array([1, 2, 3]));
   const talk = await vault.add("meeting.m4a", new Uint8Array([1])); // the last one, so it would go first
@@ -334,18 +333,13 @@ test("whoever stops answering in the middle does not keep everybody waiting", as
   assertEquals((await assertRejects(listen, OllamaError)).kind, "unreachable", "and it can be asked again");
 });
 
-test("a sound that Ollama never finishes hearing or saying gives the turn back", async ({ fake, astral }) => {
-  fake.hangs.add("/v1/audio/transcriptions").add("/v1/audio/speech");
+test("a sound that Ollama never finishes saying gives the turn back", async ({ fake, astral, ear }) => {
+  fake.hangs.add("/v1/audio/speech");
   const ollama = new Ollama(fake.url, 10_000, 100), never = new AbortController().signal;
-  const voice = new Voice(astral.family, ollama, astral.scheduler);
-  const loud = new Uint8Array(44 + 3_200);
-  loud.set(header(16_000, 3_200));
-  new Int16Array(loud.buffer, 44).fill(2_000);
-  assertEquals((await assertRejects(() => voice.hear(loud, "en", never), OllamaError)).kind, "unreachable");
-  assertEquals(astral.scheduler.status().busy, false, "the next one is answered");
+  const voice = new Voice(astral.family, ollama, astral.scheduler, ear);
   const said = await assertRejects(() => ollama.speak("phonon:en", "Hello.", never), OllamaError);
   assertEquals(said.kind, "unreachable");
-  // Getting the three ready holds the turn too.
+  // Getting the two ready holds the turn too.
   await assertRejects(() => voice.open(astral.family.bases.gemma, "en", never), OllamaError);
   assertEquals([astral.scheduler.held, astral.scheduler.status().busy], [[], false]);
 });

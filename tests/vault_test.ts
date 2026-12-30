@@ -40,9 +40,12 @@ const wav = (loud: number) => {
 type All = Awaited<ReturnType<typeof start>> & { clerk: Clerk };
 const test = (name: string, run: (a: All) => Promise<void>) =>
   Deno.test(name, async () => {
-    const all = await start(), { vault, figures, family, ollama, scheduler, catalog } = all.astral;
+    const all = await start(), { vault, figures, family, ollama, scheduler, catalog, ear } = all.astral;
     // Without waiting for a quiet moment.
-    const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+    const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, {
+      usual: 0,
+      another: 0,
+    });
     try {
       await run({ ...all, clerk });
     } finally {
@@ -317,19 +320,49 @@ test("a page that two windows bring is looked at once, and one that could not be
   assertEquals([vault.progress(other).failed, vault.next()?.item], [0, other.id]);
 });
 
-test("a recording is found with its minute, and silences say nothing", async ({ astral, clerk, fake }) => {
+test("a recording is found with its minute, and silences say nothing", async ({ astral, clerk, fake, ear }) => {
   const { vault } = astral;
   const talk = await vault.add("meeting.m4a", bytes("sound"));
   assertEquals([talk.parts, vault.empty], [null, true]);
   await vault.bring(talk, 1, 3, 0, wav(2_000));
   await vault.bring(talk, 2, 3, 28, wav(0));
   await vault.bring(talk, 3, 3, 95, wav(2_000));
-  fake.heard = "The budget is fourteen thousand euros.";
+  ear.heard = "The budget is fourteen thousand euros.";
   fake.script = [{ content: "A meeting" }];
   await clerk.work();
   const { text } = vault.open(vault.get(talk.id)!);
   assertEquals(text.match(/\[minute .*\]/g), ["[minute 0:00]", "[minute 1:35]"]);
-  assertEquals(fake.events.filter((e) => e.startsWith("hear")).length, 2);
+  assertEquals(ear.asked.map((a) => [a.language, a.among]), Array(2).fill([undefined, ["es", "en"]]));
+});
+
+test("while the ear fails with every recording they wait, and one that fails by itself is given up", async ({ astral, clerk, fake, ear }) => {
+  const { vault } = astral;
+  const photo = await vault.add("photo.png", bytes("png"));
+  await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
+  const talk = await vault.add("meeting.m4a", bytes("sound"));
+  await vault.bring(talk, 1, 2, 0, wav(2_000));
+  await vault.bring(talk, 2, 2, 28, wav(2_000));
+  const state = () => {
+    const { waiting, failed } = vault.progress(talk);
+    return [waiting, failed, vault.progress(photo).waiting];
+  };
+  fake.script = [{ content: "A photo" }, { content: "A photo of something" }];
+  ear.dead = true;
+  await clerk.work();
+  assertEquals(state(), [2, 0, 0], "it is not their fault, and a picture is not for whoever listens");
+  assertEquals(ear.asked.length, 2, "the first piece, and a silence");
+  await clerk.work();
+  assertEquals(ear.asked.length, 2, "and it is left alone for a while");
+
+  // It hears a silence, so it is these two that it cannot make out.
+  clerk.againMs = 0;
+  ear.dead = false;
+  ear.broken = true;
+  await clerk.work();
+  await clerk.work();
+  assertEquals(state(), [2, 0, 0], "they are tried again");
+  await clerk.work();
+  assertEquals(state(), [0, 2, 0], "three times is enough");
 });
 
 test("what is found in a recording, or in what was seen in a page, comes with what is around it", async ({ astral }) => {
@@ -845,8 +878,11 @@ Deno.test("under the answer goes what it says it comes from, by its page", () =>
 });
 
 Deno.test("it does not take a big model from whoever may still be talking to it, and the small one does not count", async () => {
-  const all = await start(), { vault, figures, family, ollama, scheduler, catalog } = all.astral;
-  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 60_000 });
+  const all = await start(), { vault, figures, family, ollama, scheduler, catalog, ear } = all.astral;
+  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, {
+    usual: 0,
+    another: 60_000,
+  });
   const photo = await vault.add("photo.png", bytes("png"));
   await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
   await all.client.chat.completions.create({ model: "astral-draco", messages: says("hello") });

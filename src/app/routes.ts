@@ -208,6 +208,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
       port: options.port,
       paints: canPaint,
       has: loaded ? supplies.has() : undefined,
+      /** It is not a model of Ollama: it is known whether or not Ollama answers. */
+      hears: await astral.ear.there(),
       empty: !!loaded && lineup.empty,
       gpuGB: family.gpuGB,
       marginGB: family.marginGB,

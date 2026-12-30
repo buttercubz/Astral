@@ -127,9 +127,9 @@ test("words are looked for inside of the library, however many there are outside
 });
 
 test("the vault is looked at again once there is somebody to search by meaning", async (a) => {
-  const { astral, fake } = a, { vault, figures, family, ollama, scheduler, catalog } = astral;
+  const { astral, fake } = a, { vault, figures, family, ollama, scheduler, catalog, ear } = astral;
   await vault.add("home.md", bytes("# Rental\n\nThe deposit of the rental is two months.\n"));
-  await new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 }).work();
+  await new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, { usual: 0, another: 0 }).work();
   fake.missing.add("embeddinggemma");
   assertEquals([await vault.near("the deposit of the rental"), vault.meaning], [[], false]);
   fake.missing.delete("embeddinggemma");

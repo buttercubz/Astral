@@ -16,6 +16,7 @@ import { Painter } from "../painter/client.ts";
 import { Studio } from "../painter/studio.ts";
 import { Clerk } from "../vault/clerk.ts";
 import { kindOf as keptAs, Vault } from "../vault/vault.ts";
+import { type Hearing, noEar } from "../voice/ear.ts";
 import { Voice } from "../voice/voice.ts";
 import { Exa } from "../web/exa.ts";
 import { Web } from "../web/web.ts";
@@ -42,6 +43,7 @@ export interface Astral {
   painter: Painter;
   studio: Studio;
   tuning: Tuning;
+  ear: Hearing;
   voice: Voice;
   lineup: Lineup;
   supplies: Supplies;
@@ -75,6 +77,8 @@ export interface Around {
   host?: Host;
   /** Where Ollama leaves the conversations that it has read. */
   cache?: string;
+  /** What it hears with. It comes next to the page, and only the program itself knows where that is. */
+  ear?: Hearing;
 }
 
 /** Without saying which internet, none: only the program itself uses the real one. */
@@ -90,7 +94,7 @@ export function assemble(
   ollama: Ollama,
   store: Store,
   folders: Folders,
-  { painter: paints, web = nowhere(store), machine, host, cache }: Around = {},
+  { painter: paints, web = nowhere(store), machine, host, cache, ear = noEar }: Around = {},
 ): Astral {
   family = structuredClone(family); // it changes when the user puts another model behind a name
   const shelf = new Shelf(folders.files, store.db);
@@ -104,7 +108,7 @@ export function assemble(
   const vault = new Vault(folders.vault ?? `${folders.files}-vault`, store.db, ollama, family.vault.embeds);
   const figures = new Figures(store.db, (id) => sourceIn(vault, shelf, id));
   vault.onRemove = shelf.onRemove = (id) => figures.forget(id);
-  const voice = new Voice(family, ollama, scheduler);
+  const voice = new Voice(family, ollama, scheduler, ear);
   vault.crowded = () => scheduler.held.length > 0;
   const supplies = new Supplies(family, ollama, catalog, lineup, vault, voice);
   const closing = new AbortController();
@@ -125,6 +129,7 @@ export function assemble(
     painter,
     studio,
     tuning,
+    ear,
     voice,
     lineup,
     supplies,
@@ -133,7 +138,7 @@ export function assemble(
     web,
     device,
     vault,
-    clerk: new Clerk(vault, figures, family, ollama, scheduler, catalog, undefined, () => {
+    clerk: new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, undefined, () => {
       const chosen = store.setting("language") as string | undefined;
       return chosen && chosen in LANGUAGES ? chosen as Language : undefined;
     }),

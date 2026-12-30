@@ -6,6 +6,7 @@ import { Ollama } from "../src/ollama/client.ts";
 import { header } from "../src/voice/wav.ts";
 import { Store } from "../src/store/store.ts";
 import { numberIn } from "../ui/astral/numbers.ts";
+import { FakeEar } from "./fake_ear.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { FakePainter } from "./fake_painter.ts";
 import { until } from "./helpers.ts";
@@ -33,7 +34,7 @@ async function open() {
   const astral = assemble(family, new Ollama(fake.url), store, {
     summaries: folder,
     files: `${folder}/files`,
-  }, { painter: painter.url });
+  }, { painter: painter.url, ear: new FakeEar() });
   const app = createApp(astral, { port: 8787, page: folder });
   const call = (path: string, init: RequestInit = {}, headers: Record<string, string> = {}) =>
     app.request(HERE + path, { ...init, headers: { host: "127.0.0.1:8787", ...headers } });
@@ -298,7 +299,7 @@ test("a spoken conversation begins with everything loaded and read, and ends as 
   };
   assertEquals((await (await get("/app/status")).json()).makes.voice, true);
   assertEquals(await voice({ on: true, model: "astral-auto" }), [200, true]);
-  assertEquals([...fake.loaded.keys()].sort(), ["gemma4:26b", "lfm3-audio", "phonon:en"]);
+  assertEquals([...fake.loaded.keys()].sort(), ["gemma4:26b", "phonon:en"]);
   assertEquals(fake.chats.map((c) => c.options.num_predict), [1]);
 
   const chat = {

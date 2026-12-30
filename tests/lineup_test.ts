@@ -6,6 +6,7 @@ import { effortsOf, leastOf, levelIn, waysOf } from "../src/engine/effort.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
 import { Clerk } from "../src/vault/clerk.ts";
+import { FakeEar } from "./fake_ear.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { says, until } from "./helpers.ts";
 
@@ -23,7 +24,7 @@ async function open() {
     const astral = assemble(family, new Ollama(fake.url), store, {
       summaries: folder,
       files: `${folder}/files`,
-    });
+    }, { ear: new FakeEar() });
     await astral.lineup.check();
     const app = createApp(astral, { port: 8787, page: folder });
     const cookie = (await app.request(`${HERE}/`, { headers: { host: "127.0.0.1:8787" } })).headers
@@ -108,7 +109,7 @@ test("another one for Lupus: it is loaded once to measure it, and auto and the v
     false,
   ]]);
   assertEquals((await call("POST", "/app/voice", { on: true }))[0], 200);
-  assertEquals([...fake.loaded.keys()].sort(), ["lfm3-audio", "new:4b", "phonon:en"]);
+  assertEquals([...fake.loaded.keys()].sort(), ["new:4b", "phonon:en"]);
   await astral.voice.close();
 
   // It is still so the next time, and it does not have to be measured again.
@@ -388,8 +389,8 @@ test("one with a slash in its name, that only reads, does not leave the family b
   assertEquals((await ask({ model: "astral-lupus" })).model, "astral-lupus");
 
   // The vault is looked at by whoever can.
-  const { vault, figures, ollama, scheduler, catalog, family } = astral;
-  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 });
+  const { vault, figures, ollama, scheduler, catalog, family, ear } = astral;
+  const clerk = new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, { usual: 0, another: 0 });
   await until(() => !scheduler.status().busy);
   const photo = await vault.add("photo.png", new TextEncoder().encode("png"));
   await vault.bring(photo, 1, 1, 0, new TextEncoder().encode("jpeg"));

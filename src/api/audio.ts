@@ -4,9 +4,9 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Astral } from "../engine/astral.ts";
-import { SPOKEN, type Spoken } from "../voice/voice.ts";
+import { UNDERSTOOD } from "../voice/ear.ts";
+import { SPOKEN } from "../voice/voice.ts";
 import { header, sounds } from "../voice/wav.ts";
-import { languageOf } from "../engine/language.ts";
 import { ApiError, unsupported } from "./errors.ts";
 
 export const HEARS = "astral-ear", SPEAKS = "astral-voice";
@@ -17,17 +17,16 @@ const tooBig = () => {
   throw new ApiError(413, "request_too_large", `The sound is over ${MOST / 1024 / 1024} MB.`);
 };
 
-const language = z.enum(SPOKEN);
 const heard = z.strictObject({
   model: z.string().default(HEARS),
-  language: language.optional(),
+  language: z.enum(UNDERSTOOD).optional(),
   response_format: z.literal("json").optional(),
   temperature: z.coerce.number().optional(), // it always hears the same
 });
 const said = z.strictObject({
   model: z.string().default(SPEAKS),
   input: z.string().trim().min(1).max(4_096),
-  language: language.default("en"),
+  language: z.enum(SPOKEN).default("en"),
   response_format: z.enum(["pcm", "wav"]).default("wav"),
   speed: z.literal(1).optional(),
   voice: z.unknown().optional(), // OpenAI's library always sends one, and here there is a single one per language
@@ -67,10 +66,11 @@ export function audioApi({ voice }: Astral) {
     } catch (error) {
       throw new ApiError(400, "invalid_audio_format", `${(error as Error).message}.`, "file");
     }
-    const text = anything ? await voice.hear(wav, language, c.req.raw.signal) : "";
-    // OpenAI says it too, when it is asked for more detail. Here only if what has been heard makes it clear.
-    const clear = languageOf(text);
-    return c.json({ text, language: SPOKEN.includes(clear as Spoken) ? clear : undefined });
+    const { text, language: inIt } = anything
+      ? await voice.hear(wav, language, c.req.raw.signal)
+      : { text: "", language: "" };
+    // OpenAI says the language too, when it is asked for more detail. Here always, unless nobody talks.
+    return c.json({ text, language: inIt || undefined });
   });
 
   app.post("/speech", async (c) => {

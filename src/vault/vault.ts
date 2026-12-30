@@ -103,7 +103,10 @@ export class Vault {
   #missedAt = -Infinity;
   /** Whoever keeps something about it. */
   onRemove: (id: string) => void = () => {};
-  /** Talking, the places that Ollama has are all taken: one more would put out whoever listens. Then, by words. */
+  /**
+   * Talking, nobody else comes into Ollama. Where it keeps two models, or a third that is not of Astral is there, one
+   * more would put out the voice or whoever answers. Then, by words.
+   */
   crowded: () => boolean = () => false;
   #vectors?: { ids: number[]; all: Float32Array; size: number };
   /**

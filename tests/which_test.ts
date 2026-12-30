@@ -90,14 +90,15 @@ Deno.test("it is known in any language that it was Astral who asked", () => {
 type All = Awaited<ReturnType<typeof start>>;
 const test = (name: string, run: (say: Say, all: All) => Promise<void>) =>
   Deno.test(name, async () => {
-    const all = await start(), { vault, figures, family, ollama, scheduler, catalog } = all.astral;
+    const all = await start(), { vault, figures, family, ollama, scheduler, catalog, ear } = all.astral;
     try {
       const oil = "# Oil\n\nThe oil that the engine takes: 1.7 litres.\n";
       for (const name of ["Norda 24 2016.md", "Norda 24 2020.md", "Tork 400.md"]) {
         await vault.add(name, new TextEncoder().encode(oil));
       }
       await vault.add("Notes.md", new TextEncoder().encode("# Garden\n\nThe tomatoes are sown in March.\n"));
-      await new Clerk(vault, figures, family, ollama, scheduler, catalog, { usual: 0, another: 0 }).work();
+      await new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, { usual: 0, another: 0 })
+        .work();
       await run(async (messages, astral = {}, model = "astral-lupus") => {
         const asks = all.fake.chats.length;
         all.fake.script = [{ content: "1.7 litres, Norda 24 2020." }, {

@@ -241,7 +241,7 @@ export class Examiner {
     };
   }
 
-  /** Talking out loud there are no waits, and it needs its three models in memory. */
+  /** Talking out loud there are no waits, and it needs its two models in memory. */
   async #quiet(signal: AbortSignal) {
     while (this.scheduler.held.length) {
       signal.throwIfAborted();

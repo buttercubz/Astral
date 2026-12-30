@@ -2,6 +2,7 @@
 
 import { OllamaError } from "../ollama/client.ts";
 import { PainterError } from "../painter/client.ts";
+import { Deaf } from "../voice/ear.ts";
 import { logPlace } from "./log.ts";
 
 export class ApiError extends Error {
@@ -35,6 +36,7 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError(499, "client_closed", "The client has left.");
   }
   if (error instanceof PainterError) return new ApiError(error.status, error.code, `${error.message}.`);
+  if (error instanceof Deaf) return new ApiError(503, "cannot_hear", `${error.message}.`);
   if (error instanceof OllamaError) {
     switch (error.kind) {
       case "unreachable":

@@ -1,7 +1,8 @@
 /**
  * Whoever gets the vault ready: looks at the pages and the pictures, listens to the recordings and writes what there is
  * in them, so that it can be found. Nobody waits for it: it works when no one is using the models, one page at a time,
- * and stops as soon as somebody asks for something.
+ * and stops as soon as somebody asks for something. The recordings need no model, but they wait like the pages: an
+ * hour of them is two or three minutes of a processor that does nothing else.
  *
  * All the pages of a PDF are looked at, also the ones with text: a table or a chart comes out of it as loose figures, or
  * does not come out at all.
@@ -14,6 +15,7 @@ import type { Figures } from "../figures/figures.ts";
 import { png } from "../files/png.ts";
 import { type Ollama, OllamaError, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
+import { Deaf, GUESSED, type Hearing } from "../voice/ear.ts";
 import { silence, sounds } from "../voice/wav.ts";
 import { type Language, LANGUAGES } from "../engine/language.ts";
 import { pieces } from "./pieces.ts";
@@ -43,7 +45,6 @@ export class Clerk {
   #timer?: ReturnType<typeof setInterval>;
   #looking = false;
   #indexing = false;
-  #listening = false;
   #illustrating = false;
   #triedAt = -Infinity;
   /** How many times each page has failed by itself. Until Astral is opened again. */
@@ -60,6 +61,7 @@ export class Clerk {
     readonly ollama: Ollama,
     readonly scheduler: Scheduler,
     readonly catalog: Catalog,
+    readonly ear: Hearing,
     readonly quiet: { usual: number; another: number } = {
       usual: QUIET_MS,
       another: QUIET_WITH_ANOTHER_MS,
@@ -95,15 +97,15 @@ export class Clerk {
     }
   }
 
-  /** It does not use the graphics card, but it takes one of the places that Ollama has: not while there are three others. */
+  /** It does not use the graphics card, but it takes one of the places that Ollama has: not while somebody is talking. */
   async #index() {
-    if (this.#indexing || this.#listening || this.vault.crowded()) return;
+    if (this.#indexing || this.vault.crowded()) return;
     // It may have been installed meanwhile, but there is no need to ask all the time.
     if (!this.vault.meaning && Date.now() - this.#triedAt < 30_000) return;
     this.#triedAt = Date.now();
     this.#indexing = true;
     try {
-      while (!this.#listening && await this.vault.index()) { /* the next ones */ }
+      while (await this.vault.index()) { /* the next ones */ }
     } finally {
       this.#indexing = false;
     }
@@ -112,13 +114,12 @@ export class Clerk {
   #baseOf = (name: string): Base => this.family.bases[this.family.models[name].base];
   /** It may be one that only reads. */
   #whoSees = () => this.catalog.whoSees(this.family.vault.looks);
-  /** What nobody can do now. The one that listens is optional, and a recording cannot keep the rest waiting for it. */
+  /** What nobody can do now. The ear may not have come with this Astral, and a recording cannot keep the rest waiting for it. */
   async #cannot() {
-    const hears = () => this.catalog.info(this.family.voice.hears.ollama).then(() => true, () => false);
     const broken = (at: number) => Date.now() - at < this.againMs;
     return {
       blind: broken(this.#brokenAt.sees) || !await this.#whoSees(),
-      deaf: broken(this.#brokenAt.hears) || !!this.vault.next({ blind: true }) && !await hears(),
+      deaf: broken(this.#brokenAt.hears) || !await this.ear.there(),
     };
   }
 
@@ -151,7 +152,7 @@ export class Clerk {
     try {
       if (await this.#free()) await this.#background((signal) => this.#understandAll(signal));
     } finally {
-      this.#looking = this.#listening = false;
+      this.#looking = false;
     }
   }
   /**
@@ -178,13 +179,11 @@ export class Clerk {
     const but: Part[] = [];
     for (let part; !signal.aborted && (part = this.vault.next({ ...cannot, but }));) {
       const sound = kindOf(this.vault.get(part.item)!.name) === "sound";
-      this.#listening = sound;
       const how = await this.#understand(part, signal);
       if (how !== "done") but.push(part);
       // Then the others of its kind wait too, and the rest goes on: a recording is not for whoever looks.
       if (how === "nobody") cannot[sound ? "deaf" : "blind"] = true;
     }
-    this.#listening = false;
     for (let item; !signal.aborted && (item = this.#nameless());) {
       const { text } = this.vault.open(item, 0, 3_000);
       const line = await this.#ask(
@@ -208,13 +207,15 @@ export class Clerk {
       text = sound ? await this.#hear(bytes, signal) : await this.#see(part, item.name, bytes, signal);
     } catch (error) {
       signal.throwIfAborted();
-      if (error instanceof OllamaError) {
+      if (error instanceof OllamaError || error instanceof Deaf) {
         // If it is not this page, but whoever looks at it, it is left for later. When Ollama could not load the model it
         // said the same as for a page that it cannot read, and all the pages were given up for good, one after another.
-        if (error.kind !== "failed" && error.kind !== "rejected") throw error;
+        // The ear does not say either whether it is itself that fails or this recording that takes it too long.
+        const kind = error instanceof Deaf ? "deaf" : error.kind;
+        if (kind === "unreachable" || kind === "missing") throw error;
         if (!await this.#works(sound, signal)) {
           this.#brokenAt[sound ? "hears" : "sees"] = Date.now();
-          console.warn(JSON.stringify({ level: "warning", vault: "nobody can look", kind: error.kind }));
+          console.warn(JSON.stringify({ level: "warning", vault: "nobody can look", kind }));
           return "nobody";
         }
         const key = `${part.item} ${part.n}`, times = (this.#failed.get(key) ?? 0) + 1;
@@ -236,18 +237,16 @@ export class Clerk {
   /** Whether whoever looks or listens can do it now, with what cannot fail by itself: a white square, or a silence. */
   async #works(sound: boolean, signal: AbortSignal): Promise<boolean> {
     try {
-      if (sound) {
-        const { ollama, memoryGB } = this.family.voice.hears;
-        await this.scheduler.makeRoomFor(ollama, memoryGB, signal);
-        await this.ollama.hear(ollama, silence(), undefined, signal);
-      } else {
+      // In a language, so that it goes all the way: asked which one it is, a silence is none and nothing else is tried.
+      if (sound) await this.ear.hear(silence(), GUESSED[0], signal);
+      else {
         const blank = await png(new Uint8Array(BLANK * BLANK).fill(255), BLANK, BLANK);
         await this.#ask("Answer just OK.", [blank.toBase64()], signal);
       }
       return true;
     } catch (error) {
       signal.throwIfAborted();
-      if (!(error instanceof OllamaError)) throw error;
+      if (!(error instanceof OllamaError) && !(error instanceof Deaf)) throw error;
       return false;
     }
   }
@@ -268,11 +267,10 @@ export class Clerk {
     return /^\W*nothing\W*$/i.test(said) || repeats(said, own) ? "" : said;
   }
 
+  /** Nobody says which language a recording is in. */
   async #hear(wav: Uint8Array<ArrayBuffer>, signal: AbortSignal): Promise<string> {
-    if (!sounds(wav)) return ""; // in a silence it would hear a "thank you"
-    const { ollama, memoryGB } = this.family.voice.hears;
-    await this.scheduler.makeRoomFor(ollama, memoryGB, signal);
-    return (await this.ollama.hear(ollama, wav, undefined, signal)).trim();
+    if (!sounds(wav)) return ""; // there is nobody to wake up for it
+    return (await this.ear.hear(wav, undefined, signal, GUESSED)).text;
   }
 
   async #ask(content: string, images: string[], signal: AbortSignal): Promise<string> {

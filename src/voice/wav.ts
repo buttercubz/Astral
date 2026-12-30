@@ -29,7 +29,7 @@ export function silence(): Uint8Array<ArrayBuffer> {
   return wav;
 }
 
-/** Whether there is anything to hear. Of a silence, a model makes up a "thank you". Throws if it is not one of these. */
+/** Whether there is anything to hear: for a silence nobody is asked. Throws if it is not one of these. */
 export function sounds(wav: Uint8Array): boolean {
   const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
   const word = (at: number) => at + 4 <= wav.length ? new TextDecoder().decode(wav.subarray(at, at + 4)) : "";

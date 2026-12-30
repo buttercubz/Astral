@@ -6,6 +6,7 @@ import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
+import { FakeEar } from "./fake_ear.ts";
 import { FakeOllama } from "./fake_ollama.ts";
 import { FakePainter } from "./fake_painter.ts";
 import { until } from "./helpers.ts";
@@ -24,7 +25,7 @@ async function open() {
   const astral = assemble(family, new Ollama(fake.url), store, {
     summaries: folder,
     files: `${folder}/files`,
-  }, { painter: painter.url });
+  }, { painter: painter.url, ear: new FakeEar() });
   astral.lineup.everyMs = 0;
   const home = `${folder}/home`;
   await Deno.mkdir(home);

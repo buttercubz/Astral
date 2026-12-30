@@ -9,6 +9,7 @@ import { Ollama } from "./ollama/client.ts";
 import { thisHost } from "./ollama/host.ts";
 import type { Store } from "./store/store.ts";
 import { conversationsOfOllama, onMac } from "./system.ts";
+import { Ear } from "./voice/ear.ts";
 import { Exa } from "./web/exa.ts";
 import { keychain } from "./web/keychain.ts";
 import { Kept } from "./web/kept.ts";
@@ -84,16 +85,18 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   else if (memory) Object.assign(family, roomIn(memory, elsewhere ? 0 : await limitByHand()));
   family.gpuGB = Number(Deno.env.get("ASTRAL_GPU_GB") ?? family.gpuGB);
   family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
+  // Once compiled the page is inside the program, in the same place. What it hears with comes next to it.
+  const page = `${import.meta.dirname}/../dist`;
   const around = {
     painter,
+    ear: new Ear(page),
     web: new Web(new Exa(), keychain(home), store, new Kept(store.db)),
     machine,
     // Only the one of this machine can be looked after.
     ...(!elsewhere && { host: thisHost(), cache: conversationsOfOllama() }),
   };
   const astral = assemble(family, ollama, store, folders, around);
-  // Once compiled the page is inside the program, in the same place.
-  const app = createApp(astral, { port: PORT, page: `${import.meta.dirname}/../dist`, home });
+  const app = createApp(astral, { port: PORT, page, home });
 
   await Promise.all([astral.lineup.check(), astral.device.look()]);
   for (const problem of await astral.catalog.problems()) {
