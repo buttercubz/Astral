@@ -27,6 +27,14 @@ async function inside(url: string): Promise<string> {
   });
 }
 
+/** What a piece of code is drawn inside of, as `code-block.tsx` marks it. */
+const CODE = "[data-state][aria-busy]";
+/** Each line is an element of its own, with nothing between them: read all at once it was a single line. */
+function codeIn(pre: Element): string {
+  const lines = [...pre.querySelectorAll(":scope > code > span")];
+  return lines.length ? lines.map((line) => line.textContent).join("\n") : pre.textContent ?? "";
+}
+
 /** From what is on the screen: it is already made of elements, and never of what a model has written as HTML. */
 export async function standalone(title: string, shown: HTMLElement): Promise<Uint8Array> {
   const own = shown.cloneNode(true) as HTMLElement;
@@ -43,13 +51,17 @@ export async function standalone(title: string, shown: HTMLElement): Promise<Uin
     image.style.width = width;
     figure.replaceChildren(image, caption);
   }
-  // A piece of code comes with its button and its bar.
+  // A piece of code comes with its button and its bar, and only those go away: inside a step of a list, the whole
+  // list went with them and one piece of code was all that was left of the guide.
   for (const pre of own.querySelectorAll("pre")) {
     const block = document.createElement("pre");
-    block.textContent = pre.textContent;
-    let whole: Element = pre;
-    while (whole.parentElement && whole.parentElement !== own) whole = whole.parentElement;
-    whole.replaceWith(block);
+    block.textContent = codeIn(pre);
+    (pre.closest(CODE) ?? pre).replaceWith(block);
+  }
+  // A box of a task is not there to be filled in: without its kind it was an empty field to write in.
+  for (const box of own.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) {
+    if (box.parentElement) box.parentElement.style.listStyle = "none";
+    box.replaceWith(box.checked ? "☑ " : "☐ ");
   }
   for (const element of own.querySelectorAll("*")) {
     if (element.closest("math")) continue;
