@@ -37,6 +37,12 @@ const FIGURE = new RegExp(
   "iu",
 );
 
+/**
+ * No figure is this long. And a cell with thousands of spaces took minutes to be told that it was not one: what may be
+ * between its digits may also be around them, and every way of sharing them out was tried.
+ */
+const LONGEST = 60;
+
 /** Whether a column writes its decimals with a comma. `1.234` alone does not say, and then it is as the rest of the file. */
 export function usesComma(texts: string[], semicolons: boolean): boolean {
   for (const text of texts) {
@@ -49,7 +55,8 @@ export function usesComma(texts: string[], semicolons: boolean): boolean {
   return semicolons;
 }
 export function figureIn(text: string, comma: boolean): { value: number; decimals: number } | null {
-  const [, less, before, inside, digits, after] = text.trim().match(FIGURE) ?? [];
+  const own = text.trim();
+  const [, less, before, inside, digits, after] = own.length > LONGEST ? [] : own.match(FIGURE) ?? [];
   if (!digits) return null;
   const clean = digits.replace(/['’\s\u00a0\u202f]/g, "").replace(comma ? /\./g : /,/g, "").replace(",", ".");
   const value = Number(clean);

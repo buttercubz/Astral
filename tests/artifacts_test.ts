@@ -478,6 +478,29 @@ Deno.test("a part goes in its place, and only that part", () => {
   assertEquals(replaced(text, part, long), text.replace("Drain it.", long));
 });
 
+Deno.test("what is added to a part may say a line that is somewhere else, and nothing of it is lost", () => {
+  const guide = [
+    "# Guide\n\n## Step 1\n\nInstall it:\n\n```bash\nbrew install x\n```",
+    "## Step 2\n\nRun the tool.",
+    "## Step 3\n\nCheck it:\n\n```bash\nx --check\n```\n",
+  ].join("\n\n");
+  const from = guide.indexOf("Run the tool."), part = { from, to: from + 13 };
+  const block = "Run the tool:\n\n```bash\nx --run\n```", now = guide.replace("Run the tool.", block);
+  assertEquals(replaced(guide, part, block), now);
+  // With the title of its step above and the next step below, or all of it, only what is of this one.
+  assertEquals(replaced(guide, part, `## Step 2\n\n${block}\n\n## Step 3\n\nMade up.`), now);
+  assertEquals(replaced(guide, part, `# Guide\n\n${block}`), now);
+  assertEquals(replaced(guide, part, now), now);
+  // A table like the one that comes next is another table.
+  const parts = "We need two.\n\n| Part | Torque |\n| --- | --- |\n| Axle | 100 |\n";
+  const table = "| Part | Torque |\n| --- | --- |\n| Nut | 50 |";
+  assertEquals(replaced(parts, { from: 0, to: 12 }, table), parts.replace("We need two.", table));
+  // And a block that begins as the one before it ended.
+  const code = "```\nold\n```\n\nThen this.\n";
+  const at = code.indexOf("Then"), other = "```\nnew\n```";
+  assertEquals(replaced(code, { from: at, to: at + 10 }, other), code.replace("Then this.", other));
+});
+
 Deno.test("only the lines that they say are changed, and only if it is clear which ones", () => {
   const page = "<!doctype html>\n<script>\n  if (a) {\n    b();\n  }\n  c();\n  c();\n</script>";
   const say = (old: string, now: string) => changed(page, `<old>${old}</old><new>${now}</new>`.slice(5, -6));

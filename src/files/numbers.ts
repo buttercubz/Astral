@@ -31,7 +31,7 @@ function readings(text: string): Reading[][] {
 }
 
 /** What goes before each thing of a list, and what anybody counts with the fingers. */
-const LISTED = /^\s*\d+[.)]\s/gm, FEW = 3;
+const LISTED = /^[^\S\n]*\d+[.)]\s/gm, FEW = 3;
 /** Whether every figure that it says was in what it has been given, rounded or not. */
 export function grounded(text: string, given: string[]): boolean {
   const known = new Set(given.flatMap((g) => numbersIn(g).map((n) => Math.abs(n.value))));

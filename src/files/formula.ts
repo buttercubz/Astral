@@ -7,6 +7,17 @@ export class Misasked extends Error {}
 type Piece = string | number | Column;
 const SIGN = /^(?:\*\*|[*+/×÷·^()%−-])/;
 const SAME: Record<string, string> = { "×": "*", "·": "*", "÷": "/", "−": "-", "**": "^" };
+/** "21% of 300" is a product. */
+const OF = /^(?:of|de)(?![\p{L}\p{N}_])/iu;
+/** It says in what it is counted, and nothing to work out. */
+const COIN = /^[€$£]/;
+
+/** How much of what is written is the name of a column, whatever its capitals, accents or spaces. */
+function taken(rest: string, name: string): number {
+  const wanted = plain(name);
+  for (let i = 1; i <= rest.length; i++) if (plain(rest.slice(0, i)) === wanted) return i;
+  return name.length;
+}
 
 function piecesOf(text: string, columns: Column[]): Piece[] {
   const names = [...columns].sort((a, b) => b.name.length - a.name.length);
@@ -15,10 +26,14 @@ function piecesOf(text: string, columns: Column[]): Piece[] {
   // other, so each figure is read by itself, and only "1.234" as the rest: in "1.347,50 * 0.21", the .21 was 21.
   const usual = usesComma(text.match(/\d[\d.,]*\d/g) ?? [], false);
   const comma = (piece: string) => /^0[.,]\d+$/.test(piece) ? piece[1] === "," : usesComma([piece], usual);
-  let rest = text.trim().replace(/\bof\b|\bde\b/gi, "*").replace(/[€$£]/g, "");
+  // A column comes first: "precio de venta" and "Importe (€)" are names. With "of" and the coins taken out of the whole
+  // text before looking, neither of them was ever found, and the model was told that they were there.
+  let rest = text.trim();
   while (rest) {
     const column = names.find((c) => plain(rest).startsWith(plain(c.name)));
-    const [piece] = column ? [column.name] : rest.match(/^\d+(?:[.,]\d+)*/) ?? rest.match(SIGN) ?? [];
+    const [piece] = column
+      ? [rest.slice(0, taken(rest, column.name))]
+      : rest.match(/^\d+(?:[.,]\d+)*/) ?? rest.match(SIGN) ?? rest.match(OF) ?? rest.match(COIN) ?? [];
     if (!piece) {
       const there = names.length
         ? `. The columns with figures are: ${names.map((c) => c.name).join(", ")}`
@@ -27,7 +42,10 @@ function piecesOf(text: string, columns: Column[]): Piece[] {
         `'${text}' cannot be worked out: write only figures, + - * / and parentheses${there}`,
       );
     }
-    pieces.push(column ?? (/\d/.test(piece) ? figureIn(piece, comma(piece))!.value : SAME[piece] ?? piece));
+    if (column) pieces.push(column);
+    else if (/\d/.test(piece)) pieces.push(figureIn(piece, comma(piece))!.value);
+    else if (OF.test(piece)) pieces.push("*");
+    else if (!COIN.test(piece)) pieces.push(SAME[piece] ?? piece);
     rest = rest.slice(piece.length).trim();
   }
   return pieces;

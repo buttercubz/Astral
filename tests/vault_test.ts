@@ -775,6 +775,11 @@ Deno.test("a figure of the document of another thing is known, unless it is said
   // Only what is measured, and only what is there.
   assertEquals(of("Mira la página 86, en 3 pasos, de 2025. Son 12 mm."), []);
   assertEquals(borrowed("30 mm", { ...all, others: [] }, []), []);
+  // A list of thousands of numbers is read once, and not again from each of its digits.
+  const began = performance.now(), many = Array.from({ length: 12_000 }, (_, i) => (i * .7).toFixed(1));
+  assertEquals(of(`[${many.join(",")}] 0.${"0".repeat(40_000)}`), []);
+  assertEquals(of(`[${many.join(",")}] Son 30 mm.`), [["KTM 390 SMC R 2025 - manual (ES)", "30 mm"]]);
+  assert(performance.now() - began < 1_000, "in no time");
 });
 
 test("what comes from another thing is told to the model, and to whoever reads the answer", async ({ astral, clerk, fake, post }) => {

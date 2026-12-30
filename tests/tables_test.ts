@@ -2,10 +2,10 @@
 
 import { assert, assertEquals, assertMatch, assertStringIncludes, assertThrows } from "@std/assert";
 import { type Asked, count, tellCount } from "../src/files/count.ts";
-import { Misasked, workOut } from "../src/files/formula.ts";
+import { formula, Misasked, workOut } from "../src/files/formula.ts";
 import { asksToWorkOut } from "../src/tools/tables.ts";
 import { grounded } from "../src/files/numbers.ts";
-import { figureIn, tablesOf } from "../src/files/tables.ts";
+import { type Column, figureIn, tablesOf } from "../src/files/tables.ts";
 import { says, start } from "./helpers.ts";
 
 const table = (text: string, name = "x.csv") =>
@@ -84,6 +84,11 @@ Deno.test("a table is read whoever has written it: commas, coins, titles above a
     figureIn(t, true)?.value
   );
   assertEquals(figures, [1_234.5, -12, -3, 5, 7, undefined, undefined]);
+  // What is not a figure is told at once, however long it is: a cell with spaces used to take minutes.
+  const began = performance.now();
+  for (const first of ["1", "(", "€"]) assertEquals(figureIn(`${first}${" ".repeat(30_000)}x`, false), null);
+  assert(grounded(`${"\n".repeat(40_000)}There are 3.`, []));
+  assert(performance.now() - began < 1_000, "in no time");
   const excel = tablesOf("x.xlsx", {
     lines: ["1 | Part | Price", "3 | Hinge | 12.5", "1 | Who", "2 | Ann"],
     sections: [{ name: "Costs", line: 1 }, { name: "People", line: 3 }],
@@ -172,6 +177,23 @@ Deno.test("nothing is added up in the head: without files, or with one that has 
   await astral.shelf.add(space, "sales.csv", new TextEncoder().encode(SALES), "user");
   assertEquals(await offered(), true);
   await close();
+});
+
+Deno.test("a column is called by its name, whatever words or signs it has", () => {
+  const column = (name: string, values: number[]): Column => ({ name, kind: "figures", values, decimals: 2 });
+  const columns = [
+    column("precio de venta", [10, 20]),
+    column("Importe (€)", [5, 6]),
+    column("unidades", [2, 3]),
+  ];
+  const worked = (text: string) => formula(text, columns)(1);
+  assertEquals(worked("precio de venta * unidades"), 60);
+  assertEquals(worked("Importe (€) * 1.5"), 9);
+  assertEquals(worked("PRECIO  DE VENTA - importe (€)"), 14);
+  // "Of" is a product where no name begins, and a coin says nothing to work out.
+  assertEquals(worked("21% de precio de venta"), 4.2);
+  assertEquals(worked("50 % of unidades + 1 €"), 2.5);
+  assertThrows(() => worked("coste de venta * 2"), Misasked, "precio de venta, Importe (€), unidades");
 });
 
 Deno.test("a formula is worked out by itself, however its figures are written, and nothing else is", () => {

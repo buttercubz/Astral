@@ -26,8 +26,9 @@ export interface Borrowed {
 /** Only what is measured. A page, a year or a step is not something that somebody will do wrong. */
 const UNIT =
   "(?:mm|cm|km\\/h|km|m|n\\s?[·.⋅-]?\\s?m|kpa|mpa|bar|psi|ml|cc|cm³|litros?|liters?|litres?|l|mg|kg|g|kw|cv|hp|w|v|ma|ah|a|rpm|min|h|°\\s?c|ºc|°|€|euros?|eur|\\$|%)";
+// It does not begin in the middle of another one: a long list of numbers was tried again from each of its digits.
 const FIGURE = new RegExp(
-  `(\\d+(?:[.,]\\d+)*)(?:(?:\\s*${UNIT})?\\s*(?:-|–|—|…|\\.\\.\\.|~|a|to|y|and|bis|à)\\s*(\\d+(?:[.,]\\d+)*))?\\s*(${UNIT})(?![\\p{L}\\d])`,
+  `(?<![\\d.,])(\\d+(?:[.,]\\d+)*)(?:(?:\\s*${UNIT})?\\s*(?:-|–|—|…|\\.\\.\\.|~|a|to|y|and|bis|à)\\s*(\\d+(?:[.,]\\d+)*))?\\s*(${UNIT})(?![\\p{L}\\d])`,
   "giu",
 );
 const unit = (text: string) =>

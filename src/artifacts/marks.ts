@@ -57,19 +57,47 @@ export function marked(source: string): string {
 }
 
 const linesOf = (text: string) => text.split("\n").map((l) => l.trim()).filter((l) => l.length > 3);
+/** How many lines in a row have to be the same as in the document, when they could be anywhere in it. */
+const ENOUGH = 3;
 /**
  * Whoever was asked only for a part has at times written more: what is around it too, or all of it. They have not seen it
- * all, so what they add is made up. Only what is between the lines that were before and the ones that were after is taken.
+ * all, so what they add is made up. What goes up to the line that was right before the part is left out, and so is what
+ * goes from the line that was right after it.
+ *
+ * A line that is somewhere else in the document is not, by itself, what was around. With "```bash" in another step,
+ * whoever added a command to this one lost the opening of its block and all they had said before it.
  */
 function within(written: string, source: string, { from, to }: Part): string {
   const own = new Set(linesOf(source.slice(from, to)));
-  const known = (text: string) => new Set(linesOf(text).filter((l) => !own.has(l)));
-  const before = known(source.slice(0, from)), after = known(source.slice(to));
-  const lines = written.split("\n"), is = (all: Set<string>, line: string) => all.has(line.trim());
-  const start = lines.findIndex((l) => is(after, l));
-  const first = lines.slice(0, start < 0 ? undefined : start).findLastIndex((l) => is(before, l)) + 1;
-  const last = lines.findIndex((l, i) => i >= first && is(after, l));
-  return lines.slice(first, last < 0 ? undefined : last).join("\n").trim();
+  const said = (text: string) => text.split("\n").map((l) => l.trim());
+  const before = said(source.slice(0, from)).filter(Boolean), after = said(source.slice(to)).filter(Boolean);
+  const times = Map.groupBy([...before, ...after], (line) => line);
+  /** It says something: the opening of a block or the row of a table are the same in many places. */
+  const telling = (line: string) => line.length > 3 && !own.has(line) && !/^(?:```|~~~|\|)/.test(line);
+  /** And it is only once in the document, so nobody writes it again by chance. */
+  const alone = (line: string) => telling(line) && times.get(line)?.length === 1;
+  const lines = written.split("\n"), all = said(written);
+  /** Where the lines that say something are. */
+  const full = all.flatMap((line, i) => line ? [i] : []);
+  /** Whether from this line on, forwards or backwards, it goes on as the document does from that one. */
+  const goesOn = (at: number, around: string[], place: number, step: 1 | -1) => {
+    let n = 0, tells = false;
+    const mine = () => all[full[at + n * step]], theirs = () => around[place + n * step];
+    while (n < ENOUGH && mine() !== undefined && mine() === theirs()) {
+      tells ||= telling(mine());
+      n++;
+    }
+    // Or as far as either of them goes.
+    const ends = mine() === undefined || theirs() === undefined;
+    return n > 0 && (n === ENOUGH || tells && ends || alone(around[place]));
+  };
+  let lead = full.findLastIndex((_, at) => goesOn(at, before, before.length - 1, -1));
+  // Or the titles of where it is, which are not right before it.
+  const title = (line = "") => /^#{1,6}\s/.test(line) && alone(line) && before.includes(line);
+  if (lead < 0) { while (title(all[full[lead + 1]])) lead++; }
+  const first = lead < 0 ? 0 : full[lead] + 1;
+  const last = full.find((i, at) => i >= first && goesOn(at, after, 0, 1));
+  return lines.slice(first, last).join("\n").trim();
 }
 /** All of a page, when only a part was asked for. If it is not the same page, it is made up. */
 function isPage(written: string, source: string, { from, to }: Part): boolean {
