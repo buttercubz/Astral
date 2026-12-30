@@ -7,11 +7,11 @@
 
 import type { Family } from "../../config/family.ts";
 import { introduce } from "../engine/identity.ts";
-import type { Route } from "../engine/route.ts";
+import { dress, type Route } from "../engine/route.ts";
 import { addUsage, type Usage, usageOf } from "../engine/usage.ts";
 import { type Ollama, OllamaError, type OllamaMessage } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
-import { Conversation } from "./conversation.ts";
+import { Conversation, estimateTools, type Memory } from "./conversation.ts";
 import type { SummaryFiles } from "./files.ts";
 
 /** Room for a summary. Thinking goes on top, for the ones that think. */
@@ -21,6 +21,10 @@ const THINKING_TOKENS = 8_000;
 const WORTH_TOKENS = 2_000;
 /** Summaries of summaries lose something each time. */
 const FROM_THE_ORIGINAL_EVERY = 4;
+/** The least that has to be left to answer. With less, the answer was cut after a few words. */
+const ANSWER_TOKENS = 2_000;
+/** How far from having to do it before answering, with the user waiting, it is done after answering. */
+const AHEAD = 3 / 4;
 
 const SECTIONS = ["Goal", "Decisions", "Exact data", "Files created", "Pending", "Preferences"];
 
@@ -38,6 +42,7 @@ export class Compactor {
     readonly ollama: Ollama,
     readonly scheduler: Scheduler,
     readonly files: SummaryFiles,
+    readonly memory: Memory,
   ) {}
 
   /** Separates the instructions and changes the old part for its summary, if there is one. */
@@ -49,19 +54,21 @@ export class Compactor {
 
   /** Whether `before` will have work to do, which may take minutes. */
   needed(route: Route, talk: Conversation): boolean {
-    const limit = most(route);
-    return talk.tokens() >= limit && !!this.#cut(talk, kept(route));
+    const adds = this.#adds(route, talk);
+    return talk.tokens() >= most(route, adds) && !!this.#cut(talk, kept(route, adds)) &&
+      !this.#leftAlone(route, talk, adds);
   }
 
   /** Before answering, only when the conversation is about not to fit. Adds what it uses to `usage`. */
   async before(route: Route, talk: Conversation, signal: AbortSignal, usage: Usage): Promise<Conversation> {
-    const limit = most(route);
-    while (talk.tokens() >= limit) {
-      const cut = this.#cut(talk, kept(route));
+    const adds = this.#adds(route, talk), limit = most(route, adds);
+    while (talk.tokens() >= limit && !this.#leftAlone(route, talk, adds)) {
+      const cut = this.#cut(talk, kept(route, adds));
       if (!cut) break; // it is all in the first message or in the last ones
       // The question that is waiting stays out, or the model would answer it instead of summarizing.
       const last = talk.messages.findLastIndex((m) => m.role === "user");
-      const fits = (end: number) => talk.tokens(talk.upTo(end)) + this.#room(route) < route.limit;
+      const fits = (end: number) =>
+        this.#sent(route, talk, asking(talk, talk.upTo(end))) + this.#room(route) < route.limit;
       let end = last;
       let covers: number = cut;
       if (!fits(end)) {
@@ -71,10 +78,18 @@ export class Compactor {
         end = covers;
       }
       try {
-        talk = await this.#summarize(route, talk, talk.upTo(end), covers, signal, usage);
+        talk = await this.#summarize(
+          route,
+          talk,
+          talk.upTo(end),
+          covers,
+          talk.prints[end - 1],
+          signal,
+          usage,
+        );
       } catch (error) {
         // If it still fits, a long conversation is better than none.
-        if (signal.aborted || talk.tokens() + this.#room(route) >= route.limit) throw error;
+        if (signal.aborted || !this.#answers(route, talk, adds)) throw error;
         break;
       }
     }
@@ -87,8 +102,11 @@ export class Compactor {
    */
   after(route: Route, talk: Conversation, answer: string): void {
     const said: OllamaMessage = { role: "assistant", content: answer };
-    if (talk.tokens([...talk.current, said]) < route.model.compact.after) return;
-    const cut = this.#cut(talk, kept(route));
+    const adds = this.#adds(route, talk);
+    // With little room, waiting for what is usual left every summary for `before`, with the user waiting.
+    const due = Math.min(route.model.compact.after, most(route, adds) * AHEAD);
+    if (talk.tokens([...talk.current, said]) < due || this.#failed(talk)) return;
+    const cut = this.#cut(talk, kept(route, adds));
     if (!cut) return;
     this.scheduler.background(async (signal) => {
       const start = Date.now();
@@ -98,9 +116,12 @@ export class Compactor {
         const whole = new Conversation([...talk.instructions, ...talk.messages]);
         whole.density = talk.density;
         const again = times % FROM_THE_ORIGINAL_EVERY === 0 &&
-          whole.tokens() + this.#room(route) < route.limit;
+          this.#sent(route, whole, asking(whole, [...whole.messages, said])) + this.#room(route) <
+            route.limit;
         const source = again ? whole.messages : talk.upTo(talk.messages.length);
-        const short = await this.#summarize(route, talk, [...source, said], cut, signal);
+        // It has the last question and this answer in front, and tells them too.
+        const read = new Conversation([...talk.messages, said]).prints.at(-1)!;
+        const short = await this.#summarize(route, talk, [...source, said], cut, read, signal);
         await this.#ask(route, short, [...short.current, said], 1, signal);
       } catch (error) {
         outcome = signal.aborted
@@ -134,15 +155,17 @@ export class Compactor {
     talk: Conversation,
     source: OllamaMessage[],
     covers: number,
+    /** The print of the last message of `source`, which may be further on than what the summary stands for. */
+    read: string,
     signal: AbortSignal,
     usage?: Usage,
   ): Promise<Conversation> {
-    const messages = [...talk.instructions, ...source, { role: "user" as const, content: ASK }];
-    const answer = await this.#ask(route, talk, messages, this.#room(route), signal);
+    const answer = await this.#ask(route, talk, asking(talk, source), this.#room(route), signal);
     if (usage) addUsage(usage, answer.usage);
     const text = answer.text.trim();
     // Half a summary would lose what is at the end, and nobody would know.
     if (answer.reason !== "stop" || !SECTIONS.some((s) => text.includes(`## ${s}`))) {
+      this.memory.fail(talk.prints[covers - 1]);
       throw new OllamaError("failed", "the model did not manage to summarize the conversation");
     }
     const next = talk.with({ path: "", text, covers, times: 0 });
@@ -154,12 +177,42 @@ export class Compactor {
       from: talk.tokens(),
       to: next.tokens(),
       conversation: route.request.astral?.space,
+      read,
     });
     return talk.with(summary);
   }
 
   #room(route: Route): number {
     return SUMMARY_TOKENS + (route.think ? THINKING_TOKENS : 0);
+  }
+
+  /** What these messages take as they are sent: with who the model is, its guide and its tools. */
+  #sent(route: Route, talk: Conversation, messages: OllamaMessage[]): number {
+    return talk.tokens(introduce(route, messages)) + estimateTools(route.specs);
+  }
+
+  /**
+   * What Astral puts around a conversation when it is answered: that, and the notes beside the question. Some 2,500
+   * tokens that nobody counted: with room for 16,000, one that was not long enough to be summarized did not fit.
+   */
+  #adds(route: Route, talk: Conversation): number {
+    return talk.tokens(dress(this.memory, route, talk.current)) + estimateTools(route.specs) - talk.tokens();
+  }
+
+  /** Whether it can be answered as it is, with room to say something. */
+  #answers(route: Route, talk: Conversation, adds: number): boolean {
+    return talk.tokens() + adds + ANSWER_TOKENS < route.limit;
+  }
+
+  /** A summary of it could not be made, and what it was to stand for is still there, the same. */
+  #failed(talk: Conversation): boolean {
+    const from = talk.summary?.covers ?? 0;
+    return talk.prints.some((print, i) => i >= from && this.memory.failed(print));
+  }
+
+  /** After one that failed it is not tried again with every message: only when there is no other way to answer. */
+  #leftAlone(route: Route, talk: Conversation, adds: number): boolean {
+    return this.#failed(talk) && this.#answers(route, talk, adds);
   }
 
   async #ask(route: Route, talk: Conversation, sent: OllamaMessage[], output: number, signal: AbortSignal) {
@@ -184,11 +237,22 @@ export class Compactor {
   }
 }
 
-/** From here on it has to be shorter before answering. Later than this it would not fit. */
-const most = ({ model, limit }: Route) => Math.min(model.compact.before ?? Infinity, limit * 0.85);
+/**
+ * From here on it has to be shorter before answering. Later than this it would not fit, with what Astral `adds` to it
+ * and something left to answer.
+ */
+const most = ({ model, limit }: Route, adds: number) =>
+  Math.min(model.compact.before ?? Infinity, limit * 0.85 - adds, limit - adds - ANSWER_TOKENS);
 
 /** Keeping more than half would leave nothing to summarize, and the conversation would end up not fitting. */
-const kept = (route: Route) => Math.min(route.model.compact.keep, most(route) / 2);
+const kept = (route: Route, adds: number) => Math.min(route.model.compact.keep, most(route, adds) / 2);
+
+/** What a model is sent to summarize this. */
+const asking = (talk: Conversation, source: OllamaMessage[]): OllamaMessage[] => [
+  ...talk.instructions,
+  ...source,
+  { role: "user", content: ASK },
+];
 
 /** The previous place where the user speaks, still after what is already summarized. */
 function cuts(talk: Conversation, before: number): number | undefined {

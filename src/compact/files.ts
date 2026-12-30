@@ -20,6 +20,8 @@ export interface Written {
   to: number;
   /** Whose it is, to take it away with it. Only the page says it. */
   conversation?: string;
+  /** The print of the last message that whoever wrote it had read, when it is further on than what it stands for. */
+  read?: string;
 }
 
 export class SummaryFiles {
@@ -28,9 +30,16 @@ export class SummaryFiles {
   /** The summary that covers most of this conversation, as it is now in its file. */
   async find(talk: Conversation): Promise<Summary | undefined> {
     for (const { path, covers, times } of this.store.findSummaries(talk.prints)) {
-      const text = await Deno.readTextFile(path).then(body).catch(() => "");
-      if (text) return { path, text, covers, times };
-      this.store.forgetSummary(path); // the user took it away
+      const file = await Deno.readTextFile(path).catch(() => "");
+      const text = body(file);
+      if (!text) {
+        this.store.forgetSummary(path); // the user took it away
+        continue;
+      }
+      // Written with the last question and its answer in front, it tells them too. If that question has been changed, or
+      // the answer asked for again, they are not in this conversation, and the summary is for the other branch.
+      const read = file.match(HEADER)?.[0].match(/^read: (.+)$/m)?.[1];
+      if (!read || talk.prints.includes(read)) return { path, text, covers, times };
     }
   }
 
@@ -56,11 +65,12 @@ export class SummaryFiles {
 
   async write(
     talk: Conversation,
-    { model, text, covers, times, from, to, conversation }: Written,
+    { model, text, covers, times, from, to, conversation, read }: Written,
   ): Promise<Summary> {
     const print = talk.prints[covers - 1];
     const now = new Date().toLocaleString("sv-SE").slice(0, 16);
-    const known = talk.summary?.path;
+    // One written for another branch that begins the same would be left with nobody to find it: its file goes on.
+    const known = talk.summary?.path ?? this.store.findSummaries([print])[0]?.path;
     const before = known ? await Deno.readTextFile(known).catch(() => "") : "";
     const old = before && [
       `### ${before.match(/^(?:updated|actualizado): (.+)$/m)?.[1] ?? "Earlier"}`,
@@ -72,7 +82,7 @@ export class SummaryFiles {
     const content = [
       `---\nmodel: ${model}\nupdated: ${now}\ntokens: ${from} → ${to}\n${
         conversation ? `conversation: ${conversation}\n` : ""
-      }print: ${print}\n---`,
+      }print: ${print}\n${read && read !== print ? `read: ${read}\n` : ""}---`,
       text,
       old && `${OLD}\n\n${old}`,
     ].filter(Boolean).join("\n\n") + "\n";

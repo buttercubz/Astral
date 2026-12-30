@@ -141,7 +141,9 @@ When a conversation gets long, the same model that answers summarizes the older 
 | Draco and Cetus, and Corvus with a bigger one | 40,000 | 85% of the limit | 8,000 |
 
 - **Each conversation has its Markdown file.** You can read it and correct it: what the file says is what counts. If you delete it, Astral will make another when it needs it. Astral itself does not delete any.
-- **If you change an old message**, the summary is no longer used. The instructions can change.
+- **If you change an old message**, the summary is no longer used. The instructions can change. A summary written after an answer has that question and that answer in front, so it is not used either if you change the question or ask for the answer again.
+- **With little room**, because the machine is small or you have lowered the limit, both come earlier. Before answering, what Astral adds to every request counts too (who the model is, its tools, your instructions), and at least 2,000 tokens are left to answer. After answering, it is done at three quarters of that, so that you do not have to wait for it.
+- **If a model does not manage to summarize**, it is not asked again with every message: the conversation goes on whole while it fits, and it is tried once more when it does not.
 - **The response says so** with `"astral": {"compacted": {"from": 41200, "to": 9800}}`. To send the whole conversation, use `"astral": {"compact": false}`.
 - **The reasoning of earlier answers** is never sent to the model again.
 

@@ -162,6 +162,16 @@ export class Memory {
     return messages.flatMap((m) => this.#turns.get(m.tool_calls?.[0].id ?? "") ?? [m]);
   }
 
+  /** Up to where a summary could not be made. */
+  #failed = new Set<string>();
+
+  /** Trying it again with every message took minutes each time, to fail the same. */
+  fail(print: string) {
+    this.#failed.add(print);
+    if (this.#failed.size > 200) this.#failed.delete(this.#failed.keys().next().value!);
+  }
+  failed = (print: string): boolean => this.#failed.has(print);
+
   recall(talk: Conversation) {
     return talk.previousPrint ? this.#known.get(talk.previousPrint) : undefined;
   }

@@ -12,7 +12,7 @@ import {
   WHOLE,
 } from "../artifacts/artifacts.ts";
 import { asksForArtifact, isWritten } from "../artifacts/asks.ts";
-import { type Conversation, estimateTools } from "../compact/conversation.ts";
+import { type Conversation, estimateTools, type Memory } from "../compact/conversation.ts";
 import { kindOf, type Shelf } from "../files/shelf.ts";
 import { type OllamaChat, type OllamaMessage, sameModel, type ToolSpec } from "../ollama/client.ts";
 import {
@@ -617,10 +617,14 @@ const spokenIn = (language: Spoken) =>
 const PAINTS =
   "You can make pictures, photos and drawings: if you are asked for one, use create_image at once, without asking anything and without saying anything first. To change the last one, edit_image.";
 
+/** A conversation as the model gets it: who it is, the turns that were left half way and the notes beside the last question. */
+export const dress = (memory: Memory, route: Route, messages: OllamaMessage[]): OllamaMessage[] =>
+  introduce(route, noted(memory.complete(messages), route));
+
 /** The final request, with the conversation as it is after compacting. `tokens` is what room has to be made for. */
 export async function compose(astral: Astral, route: Route, talk: Conversation) {
   const { base, limit, request, name, own } = route;
-  const messages = introduce(route, noted(astral.memory.complete(talk.current), route));
+  const messages = dress(astral.memory, route, talk.current);
   const size = talk.tokens(messages) + estimateTools(route.specs);
   if (size >= limit) {
     const { window, limit: fits } = await astral.catalog.about(base);

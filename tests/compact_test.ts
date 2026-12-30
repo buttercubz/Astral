@@ -37,6 +37,17 @@ const test = (
 type Answer = any;
 
 const files = (folder: string) => [...Deno.readDirSync(folder)].map((f) => f.name);
+/** What the user has changed in the models, as the settings keep it. */
+const set = ({ store }: Astral, params: object) =>
+  void store.db.prepare("insert or replace into settings (name, value) values ('params', ?)")
+    .run(JSON.stringify(params));
+/** How many times somebody has been asked to summarize. */
+const summaries = ({ fake }: Astral) =>
+  fake.chats.filter((c) => c.messages.at(-1).content.startsWith("Summarize this")).length;
+/** What a request takes, as the fake counts it, with its tools and the room it leaves to answer. */
+const taken = (chat: Answer) =>
+  chat.messages.reduce((n: number, m: Said) => n + m.content.length / 4, 0) +
+  JSON.stringify(chat.tools ?? []).length / 4 + chat.options.num_predict;
 /** The summary and the reading of the short version are over. */
 const idle = ({ astral }: Astral) => until(() => !astral.scheduler.status().busy);
 
@@ -68,7 +79,7 @@ test("the summary is a file to read, and its name is safe", async (a) => {
   const text = await Deno.readTextFile(`${a.folder}/${name}`);
   assertMatch(
     text,
-    /^---\nmodel: astral-corvus\nupdated: .+\ntokens: \d+ → \d+\nprint: [0-9a-f]{64}\n---\n\n# Trip/,
+    /^---\nmodel: astral-corvus\nupdated: .+\ntokens: \d+ → \d+\nprint: [0-9a-f]{64}\nread: [0-9a-f]{64}\n---\n\n# Trip/,
   );
   assertEquals(a.store.findSummaries([text.match(/print: (.+)/)![1]]).map((s) => s.covers), [6]);
 });
@@ -171,4 +182,94 @@ test("summarizing again keeps the file and the previous version, and every fourt
   assertEquals(text.match(/^#### Trip/gm)?.length, 3);
   await a.ask(talk);
   assertEquals(a.fake.chats.at(-1).messages[2].content.match(/Hotel 217/g).length, 1);
+});
+
+test("with little room, what Astral adds to a conversation counts too, and there is room left to answer", async (a) => {
+  // Who it is, its tools and what the user always wants it to know: some 2,900 tokens that are not in the messages.
+  set(a, { "astral-lupus": { context: 16_384, effort: "low", instructions: "x".repeat(8_000) } });
+  const body = { model: "astral-lupus", astral: { tools: "all" } };
+  // Under 85 % of what fits, and with the rest it left 24 tokens to answer. A little longer, it did not fit at all.
+  const other = long(29, 500).map((m) => ({ ...m, content: `b${m.content}` }));
+  for (const talk of [long(27, 500), other]) {
+    const seen = a.fake.chats.length;
+    const answer = await a.ask(talk, body);
+    assertEquals(answer.choices?.[0].message.content, "Hello there!", JSON.stringify(answer));
+    assert(answer.astral.compacted.to < 12_000);
+    const sent = a.fake.chats.slice(seen);
+    assert(sent.at(-1).options.num_predict >= 2_000, `${sent.at(-1).options.num_predict} tokens to answer`);
+    for (const chat of sent) assert(taken(chat) <= 16_384, `${taken(chat)} do not fit`);
+    await idle(a);
+  }
+});
+
+test("with little room it is summarized after answering too, and not only when it has stopped fitting", async (a) => {
+  set(a, { "astral-lupus": { context: 16_384, effort: "low" } });
+  const talk = long(21, 500);
+  const first = await a.ask(talk, { model: "astral-lupus" });
+  assertEquals([first.choices[0].message.content, first.astral], ["Hello there!", undefined]);
+  await idle(a);
+  assertEquals([summaries(a), files(a.folder).length], [1, 1]);
+  const { compacted } = (await a.ask(next(talk), { model: "astral-lupus" })).astral;
+  assert(compacted.to < 8_000 && compacted.from > 10_000, JSON.stringify(compacted));
+  assertEquals(summaries(a), 1, "nobody had to wait for it");
+});
+
+test("a summary that fails is not tried again with every message, only when there is no other way", async (a) => {
+  a.fake.summary = () => "No puedo ayudarte con eso.";
+  // After answering.
+  let talk = long(7);
+  await a.ask(talk);
+  await idle(a);
+  assertEquals(summaries(a), 1);
+  for (let i = 0; i < 2; i++) {
+    talk = next(talk);
+    assertEquals((await a.ask(talk)).choices[0].message.content, "Hello there!");
+    await idle(a);
+  }
+  assertEquals(summaries(a), 1);
+  // Before answering: it was "compacting" for minutes with every message.
+  talk = [...talk, ...long(3).map((m) => ({ ...m, role: m.role === "user" ? "assistant" : "user" } as Said))];
+  talk.push({ role: "user", content: "and now?" });
+  assertEquals((await a.ask(talk)).choices[0].message.content, "Hello there!");
+  await idle(a);
+  assertEquals(summaries(a), 1);
+  // If what was to be summarized is another thing, it is tried.
+  talk[2] = { role: "user", content: "otra cosa ".repeat(400) };
+  await a.ask(talk);
+  await idle(a);
+  assertEquals(summaries(a), 2);
+});
+
+test("a summary that fails does not take with it an answer that still fits, and it is tried again when it does not", async (a) => {
+  set(a, { "astral-lupus": { context: 16_384, effort: "low", compact_before: 8_000 } });
+  a.fake.summary = () => "No puedo ayudarte con eso.";
+  const body = { model: "astral-lupus" };
+  // With 13,000 tokens and room for 16,384, there was no room for the summary, and that was taken for not fitting.
+  const fits = await a.ask(long(27, 500).slice(1), body);
+  assertEquals([fits.choices?.[0].message.content, summaries(a)], ["Hello there!", 1], JSON.stringify(fits));
+  await idle(a);
+  // Longer, it cannot be answered without it.
+  const talk = [...long(3, 500), ...long(27, 500).slice(1)];
+  const error = await a.ask(talk, body);
+  assertEquals([error.error?.code, summaries(a)], ["model_failed", 2], JSON.stringify(error));
+  assertEquals((await a.ask(talk, body)).error?.code, "model_failed");
+  assertEquals(summaries(a), 3, "there is no other way");
+});
+
+test("a summary made with the last question and its answer in front is not for another question, nor for another answer", async (a) => {
+  const talk = long(7);
+  await a.ask(talk);
+  await idle(a);
+  // Going on from that answer, it is the one.
+  assert((await a.ask(next(talk))).astral.compacted);
+  await idle(a);
+  // The same question again: the answer that the summary tells was thrown away.
+  assertEquals((await a.ask(talk)).astral, undefined);
+  await idle(a);
+  // Another question in its place.
+  const edited = [...talk.slice(0, -1), { role: "user", content: "m6 otra pregunta" } as Said];
+  assertEquals((await a.ask(edited)).astral, undefined);
+  await idle(a);
+  assertEquals(files(a.folder).length, 1, "the one that is made then goes on in the same file");
+  assert((await a.ask(next(edited))).astral.compacted);
 });

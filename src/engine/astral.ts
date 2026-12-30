@@ -108,6 +108,7 @@ export function assemble(
   vault.crowded = () => scheduler.held.length > 0;
   const supplies = new Supplies(family, ollama, catalog, lineup, vault, voice);
   const closing = new AbortController();
+  const memory = new Memory();
   return {
     closing,
     leaving: [],
@@ -116,8 +117,8 @@ export function assemble(
     store,
     scheduler,
     catalog,
-    compactor: new Compactor(family, ollama, scheduler, new SummaryFiles(folders.summaries, store)),
-    memory: new Memory(),
+    compactor: new Compactor(family, ollama, scheduler, new SummaryFiles(folders.summaries, store), memory),
+    memory,
     shelf,
     figures,
     toolbox: new Toolbox(family, web, shelf, studio, device, vault, figures),
