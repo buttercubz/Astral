@@ -5,7 +5,7 @@ import { desk } from "../desk.ts";
 import { Ear, join, wav } from "./ear.ts";
 import { openMicrophone, Refused } from "./microphone.ts";
 import { Mouth } from "./mouth.ts";
-import { speaker, type Strings } from "../strings.ts";
+import { learn, speaker, type Strings } from "../strings.ts";
 import { echoes, patience, Sentences } from "./words.ts";
 
 export type Phase =
@@ -118,6 +118,8 @@ export class Talk {
     const what = () => ({ model: desk.get().choice.model, language: this.language });
     const models = api.voice(true, what(), { signal });
     models.catch(() => {});
+    // They may speak Spanish to it with the page in another language, and what it says by itself is in theirs.
+    learn("es").catch(() => {});
     try {
       await this.#open(signal);
     } catch (error) {

@@ -1,7 +1,7 @@
 /** Settings, and the shortcuts, whose list is adapted from OpenSource UI. */
 
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import { api, type Failure, figureOf, type Settings as All, toneOf, type Usage } from "./api.ts";
 import { desk } from "./desk.ts";
@@ -11,7 +11,7 @@ import { sizeOf } from "./files.tsx";
 import { Markdown } from "./markdown.tsx";
 import { Command, Out, partsIn, useMissing } from "./needs.tsx";
 import { PAINTERS } from "./painters.tsx";
-import { LANGUAGES } from "./strings.ts";
+import { languageOf, LANGUAGES, learn } from "./strings.ts";
 import { inWindow } from "./window.tsx";
 import { Button, Dialog, focus, number, tongue, useDesk, useSay } from "./ui.tsx";
 
@@ -62,6 +62,19 @@ function Tongue() {
   const say = useSay();
   const { settings } = useDesk("settings");
   const id = useId();
+  /** The one that has just been chosen, while its words come. */
+  const [chosen, setChosen] = useState<string>();
+  const last = useRef<string>(undefined);
+  const choose = async (language: NonNullable<All["language"]>) => {
+    last.current = language;
+    setChosen(language);
+    // Its words first: they are a file apart, and the page would be in English until they came.
+    await learn(languageOf(language)).catch(() => {});
+    // With the arrows of the keyboard several are passed through, and the last one is the one that counts.
+    if (last.current !== language) return;
+    desk.configure({ language });
+    setChosen(undefined);
+  };
   return (
     <div className={row}>
       <label htmlFor={id} className="min-w-0 text-[15px]">
@@ -71,8 +84,8 @@ function Tongue() {
       <div className="relative shrink-0 sm:w-88">
         <select
           id={id}
-          value={settings.language ?? "system"}
-          onChange={(e) => desk.configure({ language: e.target.value as NonNullable<All["language"]> })}
+          value={chosen ?? settings.language ?? "system"}
+          onChange={(e) => choose(e.target.value as NonNullable<All["language"]>)}
           className={cn(
             "h-11 w-full cursor-pointer appearance-none rounded-xl bg-foreground/[0.05] ps-4 pe-10 text-[15px] transition-colors hover:bg-foreground/[0.08]",
             focus,

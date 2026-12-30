@@ -1,4 +1,9 @@
-/** Builds the page into dist/: one script, another one that draws PDFs and another for diagrams, one stylesheet and two fonts. Nothing is ever loaded from outside. */
+/**
+ * Builds the page into dist/: its script, three more for what is only needed now and then (drawing PDFs, diagrams and the
+ * colours of code), the words of each language, one stylesheet and three fonts. Nothing is ever loaded from outside.
+ */
+
+import { LANGUAGES } from "./astral/strings.ts";
 
 const root = `${import.meta.dirname}/../`;
 const fonts = `${root}node_modules/@fontsource-variable`;
@@ -12,6 +17,17 @@ async function run(args: string[]) {
   if (!success) throw new Error(new TextDecoder().decode(stderr) + new TextDecoder().decode(stdout));
 }
 
+/**
+ * The words of each language, in a file of its own: the page has only English inside, and asks for the one it is read in.
+ * They are read again each time, because while the page is being worked on this runs many times and they may have changed.
+ */
+async function languages(dist: string) {
+  for (const language of Object.keys(LANGUAGES).filter((l) => l !== "en")) {
+    const { [language]: words } = await import(`./astral/languages/${language}.ts?${Date.now()}`);
+    await Deno.writeTextFile(`${dist}/language-${language}.json`, JSON.stringify(words));
+  }
+}
+
 export async function build({ minify = true, dist = `${root}dist` } = {}) {
   await Deno.mkdir(dist, { recursive: true });
   const small = minify ? ["--minify"] : [];
@@ -19,6 +35,8 @@ export async function build({ minify = true, dist = `${root}dist` } = {}) {
     run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/app.js`, "main.tsx"]),
     run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/pdf.js`, "pdf.ts"]),
     run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/diagram.js`, "diagram.ts"]),
+    run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/highlighter.js`, "highlighter.ts"]),
+    languages(dist),
     run(["run", "-A", "npm:@tailwindcss/cli@^4", "-i", "app.css", "-o", `${dist}/app.css`, ...small]),
     ...["index.html", "theme.js", "voice-worklet.js", "icon.svg"].map((f) =>
       Deno.copyFile(`${root}ui/public/${f}`, `${dist}/${f}`)

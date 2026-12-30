@@ -1,24 +1,15 @@
-/** The words of the page, in the language of whoever reads it. */
+/**
+ * The words of the page, in the language of whoever reads it. Only English is in the page: each of the others is a file
+ * of its own next to it, and the page brings the one it is read in. With the eleven inside, a sixth of the page was words
+ * that nobody was going to read.
+ */
 
-import { ar } from "./languages/ar.ts";
-import { de } from "./languages/de.ts";
 import { en, type Strings } from "./languages/en.ts";
-import { es } from "./languages/es.ts";
-import { fr } from "./languages/fr.ts";
-import { he } from "./languages/he.ts";
-import { hi } from "./languages/hi.ts";
-import { ja } from "./languages/ja.ts";
-import { pt } from "./languages/pt.ts";
-import { ru } from "./languages/ru.ts";
-import { zh } from "./languages/zh.ts";
 
 export type { Strings };
 
-export const all = { en, zh, hi, es, ar, fr, pt, ru, de, ja, he } satisfies Record<string, Strings>;
-export type Language = keyof typeof all;
-
 /** Each one as its own speakers write it. In the order of how many there are. */
-export const LANGUAGES: Record<Language, string> = {
+export const LANGUAGES = {
   en: "English",
   zh: "简体中文",
   hi: "हिन्दी",
@@ -31,8 +22,29 @@ export const LANGUAGES: Record<Language, string> = {
   ja: "日本語",
   he: "עברית",
 };
+export type Language = keyof typeof LANGUAGES;
 
-const isKnown = (language: string): language is Language => Object.hasOwn(all, language);
+/** The ones that are here. English always is: it is what is said while another one is on its way. */
+const here: Partial<Record<Language, Strings>> = { en };
+const coming: Partial<Record<Language, Promise<void>>> = {};
+
+/** As the build leaves them, next to the page. */
+async function fetched(language: Language): Promise<Strings> {
+  const response = await fetch(`/language-${language}.json`);
+  if (!response.ok) throw new Error(response.statusText);
+  return await response.json();
+}
+
+export const has = (language: Language) => !!here[language];
+
+/** Brings the words of a language, once. If they do not come, they are asked for again the next time. */
+export function learn(language: Language, read = fetched): Promise<void> {
+  if (here[language]) return Promise.resolve();
+  return coming[language] ??= read(language).then((words) => void (here[language] = words))
+    .finally(() => delete coming[language]);
+}
+
+const isKnown = (language: string): language is Language => Object.hasOwn(LANGUAGES, language);
 
 /** The one that was chosen, or the first one of the browser that is here. */
 export const languageOf = (chosen?: string, own: readonly string[] = navigator.languages): Language =>
@@ -43,8 +55,9 @@ export const directionOf = (language: Language) => ["ar", "he"].includes(languag
 
 export type Say = (key: keyof Strings, values?: Record<string, string | number>) => string;
 
+/** In English what has not come yet, so that no text is ever missing. */
 export const speaker = (language: Language): Say => (key, values = {}) =>
-  all[language][key].replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
+  (here[language]?.[key] ?? en[key]).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 
 /** The same words for the pieces of beUI. */
 export const piecesIn = (say: Say) => ({
