@@ -2,13 +2,20 @@
 
 import { useSyncExternalStore } from "react";
 import { api, Failure, isAway, type Kept, type Library } from "../api.ts";
+import { sameAs } from "./adding.ts";
 import { fragments, Pdf, picture, TO_LOOK } from "./parts.ts";
 
 /** One on its way there, or that could not get there. */
 export interface Sent {
   key: string;
   name: string;
-  problem?: "unreadable" | "too_big" | "away";
+  /** To try again. Only its name was kept, and what had failed had to be found and dragged once more. */
+  file: File;
+  library?: string;
+  /** With "already", the vault has one that looks the same. */
+  problem?: "unreadable" | "too_big" | "away" | "already";
+  /** They have said that it is another one. */
+  sure?: boolean;
 }
 interface State {
   items: Kept[];
@@ -16,6 +23,8 @@ interface State {
   /** Nobody searches by meaning without this one, which is in Ollama. */
   lacks?: string;
   sent: Sent[];
+  /** Astral went away while they were being sent, and the ones that are left wait for it. */
+  stopped: boolean;
 }
 
 const LOOK_MS = 1_500;
@@ -23,12 +32,22 @@ const LOOK_MS = 1_500;
 const NOW_AND_THEN_MS = 30_000;
 
 class Keeper {
-  #state: State = { items: [], libraries: [], sent: [] };
+  #state: State = { items: [], libraries: [], sent: [], stopped: false };
   #listeners = new Set<() => void>();
   #timer?: ReturnType<typeof setTimeout>;
   #preparing = false;
+  #sending = false;
   /** What could not be brought is not tried again until the page is opened again. */
   #given = new Set<string>();
+
+  constructor() {
+    // What has not been sent yet is only in this page: closing it left the rest of a folder out, without a word.
+    addEventListener("beforeunload", (e) => {
+      if (!this.#state.sent.some((s) => !s.problem)) return;
+      e.preventDefault();
+      e.returnValue = true; // some browsers only ask with this
+    });
+  }
 
   get = () => this.#state;
   subscribe = (listener: () => void) => {
@@ -43,9 +62,12 @@ class Keeper {
   /** And it goes on looking, more often while there is something to wait for. */
   refresh = async () => {
     clearTimeout(this.#timer);
+    // An answer to something asked before it went away does not say that it is back.
+    const { stopped } = this.#state;
     try {
       const { items, libraries, meaning, model } = await api.vault.list();
       this.#set({ items, libraries, lacks: meaning ? undefined : model });
+      if (stopped) this.#send();
     } catch { /* it is said somewhere else that Astral does not answer */ }
     this.#prepare();
     clearTimeout(this.#timer);
@@ -53,26 +75,55 @@ class Keeper {
     this.#timer = setTimeout(this.refresh, waiting ? LOOK_MS : NOW_AND_THEN_MS);
   };
 
-  async add(files: File[], library?: string) {
-    const all = files.map((file) => ({ file, key: crypto.randomUUID() }));
-    this.#set({ sent: [...this.#state.sent, ...all.map(({ file, key }) => ({ key, name: file.name }))] });
-    for (const { file, key } of all) {
-      try {
-        const item = await api.vault.add(file, library);
-        this.#set({
-          items: [item, ...this.#state.items.filter((i) => i.id !== item.id)],
-          sent: this.#state.sent.filter((s) => s.key !== key),
-        });
-        this.refresh();
-      } catch (error) {
-        const code = error instanceof Failure ? error.code : "";
-        const problem = code === "request_too_large"
-          ? "too_big"
-          : code === "unreadable_file"
-          ? "unreadable"
-          : "away";
-        this.#set({ sent: this.#state.sent.map((s) => s.key === key ? { ...s, problem } : s) });
+  add(files: File[], library?: string) {
+    const all = files.map((file) => ({ key: crypto.randomUUID(), name: file.name, file, library }));
+    this.#set({ sent: [...this.#state.sent, ...all] });
+    this.#send();
+  }
+  /** What did not get there, once more. And what the vault seems to have already, if they say that it is another one. */
+  again(key: string) {
+    const once = (s: Sent) => s.key === key ? { ...s, problem: undefined, sure: s.problem === "already" } : s;
+    this.#set({ sent: this.#state.sent.map(once) });
+    this.#send();
+  }
+  /**
+   * One at a time, in the order they came. If Astral goes away it stops there: each of the ones behind would only fail
+   * in its turn, with a row of its own. They wait, and go on when it answers again.
+   */
+  async #send() {
+    if (this.#sending) return;
+    this.#sending = true;
+    try {
+      if (this.#state.stopped) this.#set({ stopped: false });
+      for (let next; (next = this.#state.sent.find((s) => !s.problem));) {
+        if (!await this.#sendOne(next)) continue;
+        this.#set({ stopped: this.#state.sent.some((s) => !s.problem) });
+        break;
       }
+    } finally {
+      this.#sending = false;
+    }
+  }
+  /** Says whether Astral has gone. */
+  async #sendOne({ key, file, library, sure }: Sent): Promise<boolean> {
+    const failed = (problem: Sent["problem"]) =>
+      this.#set({ sent: this.#state.sent.map((s) => s.key === key ? { ...s, problem } : s) });
+    if (!sure && sameAs(file, this.#state.items)) {
+      failed("already");
+      return false;
+    }
+    try {
+      const item = await api.vault.add(file, library);
+      this.#set({
+        items: [item, ...this.#state.items.filter((i) => i.id !== item.id)],
+        sent: this.#state.sent.filter((s) => s.key !== key),
+      });
+      this.refresh();
+      return false;
+    } catch (error) {
+      const code = error instanceof Failure ? error.code : "";
+      failed(code === "request_too_large" ? "too_big" : code === "unreadable_file" ? "unreadable" : "away");
+      return isAway(error);
     }
   }
   forget = (key: string) => this.#set({ sent: this.#state.sent.filter((s) => s.key !== key) });

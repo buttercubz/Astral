@@ -13,7 +13,8 @@ import { PdfReader } from "../reader.tsx";
 import type { Say } from "../strings.ts";
 import { Button, Dialog, focus, IconButton, useDesk, useSay } from "../ui.tsx";
 import { inWindow, keep } from "../window.tsx";
-import { keeper, useVault } from "./keeper.ts";
+import { type Entry, filesIn } from "./adding.ts";
+import { keeper, type Sent, useVault } from "./keeper.ts";
 import { Libraries, Place } from "./libraries.tsx";
 import { foundIn } from "./sources.ts";
 
@@ -25,6 +26,17 @@ const ACCEPT =
 /** Without accents or capitals, which nobody writes when searching. */
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/**
+ * What has been dropped, with what is inside of its folders. It is asked for before the drop is over: afterwards the
+ * browser gives nothing.
+ */
+function dropped(given: DataTransfer): Promise<File[]> {
+  const entries = [...given.items].map((item) => item.webkitGetAsEntry?.() as Entry | null | undefined);
+  // An old browser does not tell them apart: what there is, as it comes.
+  if (!entries.some(Boolean)) return Promise.resolve([...given.files]);
+  return filesIn(entries.filter((entry) => !!entry));
+}
+
 export function Vault({ onClose, onNeed }: {
   onClose: () => void;
   /** To install what is missing. */
@@ -32,7 +44,7 @@ export function Vault({ onClose, onNeed }: {
 }) {
   const say = useSay();
   const { status } = useDesk("status");
-  const { items, libraries, sent, lacks } = useVault();
+  const { items, libraries, sent, lacks, stopped } = useVault();
   const [shelf, setShelf] = useState<string | null>(null);
   const library = libraries.find((l) => l.id === shelf);
   /** Where what is dropped goes. */
@@ -78,7 +90,8 @@ export function Vault({ onClose, onNeed }: {
       if (!has(e)) return;
       inside = 0;
       setOver(false);
-      keeper.add([...e.dataTransfer!.files], place.current);
+      const library = place.current;
+      dropped(e.dataTransfer!).then((files) => keeper.add(files, library));
     }, own);
     return () => over.abort();
   }, []);
@@ -197,21 +210,17 @@ export function Vault({ onClose, onNeed }: {
                       <span
                         className={cn(
                           "block text-sm",
-                          problem ? "text-destructive" : "text-muted-foreground",
+                          problem && problem !== "already" ? "text-destructive" : "text-muted-foreground",
                         )}
                       >
-                        {say(
-                          problem === "unreadable"
-                            ? "vaultUnreadable"
-                            : problem === "too_big"
-                            ? "vaultTooBig"
-                            : problem
-                            ? "unreachable"
-                            : "vaultSending",
-                          { size: MOST },
-                        )}
+                        {sending(say, problem, stopped)}
                       </span>
                     </span>
+                    {(problem === "away" || problem === "already") && (
+                      <Button onClick={() => keeper.again(key)} className="shrink-0">
+                        {say(problem === "away" ? "retry" : "vaultAnyway")}
+                      </Button>
+                    )}
                     {problem && (
                       <IconButton
                         label={say("close")}
@@ -261,6 +270,14 @@ export function Vault({ onClose, onNeed }: {
       )}
     </>
   );
+}
+
+/** How one that is being sent is going, or why it has not got there. */
+function sending(say: Say, problem: Sent["problem"], stopped: boolean): string {
+  if (problem === "unreadable") return say("vaultUnreadable");
+  if (problem === "too_big") return say("vaultTooBig", { size: MOST });
+  if (problem === "already") return say("vaultAlready");
+  return say(problem ? "vaultAway" : stopped ? "away" : "vaultSending");
 }
 
 function Row({ item, libraries, deaf, onOpen, onRemove }: {
