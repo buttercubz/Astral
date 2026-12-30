@@ -127,3 +127,40 @@ Deno.test("of a big spreadsheet it gets every sheet, how long they are and whole
   ranges.forEach(([from, to]) => coverage.see({ name: "x.xlsx", lines, from, to }));
   assert(coverage.parts[0].part < 0.02);
 });
+
+Deno.test("after a long first sheet, the others still show how they begin, and many of them do not take it all", () => {
+  const book = (sheets: string[][]) => {
+    const lines: string[] = [], sections: { name: string; line: number }[] = [];
+    for (const [i, own] of sheets.entries()) {
+      sections.push({ name: `S${i}`, line: lines.length + 1 });
+      lines.push(...own);
+    }
+    return begin({ lines, sections, scanned: [] }, true);
+  };
+  const rows = (
+    n: number,
+    columns: string,
+    width = 40,
+  ) => [`1 | ${columns}`, ...Array.from({ length: n }, (_, i) => `${i + 2} | ${"x".repeat(width)}`)];
+  const long = rows(1_000, "Name | Phone"), other = rows(50, "Part | Price");
+  const text = book([long, other]).text.split("\n");
+  assert(text.length < 400, "the first one stops when it has taken its room");
+  assertEquals(text.slice(-4), ["[Sheet S1: 51 rows, from line=1002]", ...other.slice(0, 3)]);
+
+  const many = book([long, ...Array.from({ length: 40 }, (_, i) => rows(50, `Column ${i}`, 600))]);
+  assertEquals(many.text.match(/^\[Sheet /gm)?.length, 41, "all of them are named");
+  assert(many.text.includes("1 | Column 5\n2 | xxx") && !many.text.includes("1 | Column 30\n"));
+  assert(many.text.length < 30_000, `${many.text.length} letters`);
+});
+
+Deno.test("a line that had to be cut is not taken as seen", () => {
+  const lines = ["x".repeat(100_000), "the end"];
+  const { text, ranges, next } = begin({ lines, sections: [], scanned: [] }, false);
+  assertEquals([text.length, ranges, next], [24_000, [[0, 0]], 1]);
+  const coverage = new Coverage();
+  ranges.forEach(([from, to]) => coverage.see({ name: "one.json", lines, from, to }));
+  assertEquals(coverage.parts, [{ name: "one.json", part: 0 }]);
+  // One that fits is seen, and the cut one after it is where to go on.
+  const two = begin({ lines: ["a short one", ...lines], sections: [], scanned: [] }, false);
+  assertEquals([two.ranges, two.next], [[[0, 1]], 2]);
+});

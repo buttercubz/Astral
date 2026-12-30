@@ -20,6 +20,8 @@ export const ROOM = 100_000;
 /** From there on, only how it begins or, in a spreadsheet, what is in each sheet. */
 const BEGINNING = 24_000;
 const OUTLINE = 12_000;
+/** What the first rows of each of the other sheets may take. All of them together, as much as the first one. */
+const ROWS = 2_000;
 const MOST_SCANNED = 4;
 
 export interface Attached {
@@ -103,33 +105,37 @@ export async function attach(
 export function begin({ lines, sections }: Document, sheets: boolean) {
   const text: string[] = [];
   const ranges: [number, number][] = [];
-  let size = 0;
-  /** As many of these as fit. Returns where it has stopped. */
+  /** As many of these as fit in `most`. Returns where it has stopped, and what they have taken. */
   const add = (from: number, to: number, most: number) => {
-    let at = from;
+    let at = from, size = 0;
     for (; at < to && size < most; at++) {
       text.push(lines[at].slice(0, most));
-      size += sizeOf(lines[at]) + 1;
+      size += Math.min(sizeOf(lines[at]), most) + 1;
     }
-    if (at > from) ranges.push([from, at]);
-    return at;
+    // A line that had to be cut has not been seen: a file that is a single long line was taken as read whole.
+    const whole = at > from && lines[at - 1].length > most ? at - 1 : at;
+    if (at > from) ranges.push([from, whole]);
+    return { at: whole, size };
   };
   if (!sheets) {
-    const next = add(0, lines.length, BEGINNING) + 1;
+    const next = add(0, lines.length, BEGINNING).at + 1;
     return { text: text.join("\n"), ranges, next };
   }
   // Of each sheet, how long it is and its first rows. If the columns are the same as before, it is enough to say so.
   const columns = (line = "") => line.replace(/^\d+ \| /, "");
   let before = "";
+  // Apart from the first one: when that one was long it took all the room, and of the others there was only the title.
+  let left = OUTLINE;
   for (const [i, { name, line }] of sections.entries()) {
     const from = line - 1, to = (sections[i + 1]?.line ?? lines.length + 1) - 1;
     const same = columns(lines[from]) === before;
     text.push(
       `[Sheet ${name}: ${to - from} rows, from line=${line}${same ? ", with the same columns" : ""}]`,
     );
-    size += sizeOf(text.at(-1)!) + 1;
     before = columns(lines[from]);
-    if (!same) add(from, i ? Math.min(to, from + 3) : to, OUTLINE);
+    if (same) continue;
+    if (!i) add(from, to, OUTLINE);
+    else if (left > 0) left -= add(from, Math.min(to, from + 3), ROWS).size;
   }
   return { text: text.join("\n"), ranges, next: 1 };
 }
