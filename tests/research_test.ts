@@ -287,7 +287,7 @@ Deno.test("the numbers become links as they arrive, and are counted as they are 
   );
   assertEquals(
     text.join("") + c.end(),
-    `It is so [1], and [[2]](https://shop.com/a_%28b%29)[3][x] [1](https://a.com) [ ] v
+    `It is so [1], and [[2]](https://shop.com/a_%28b%29)[3][x] [1](https://a.com) [ ] v[0]
 
 ## Fuentes
 
@@ -297,6 +297,32 @@ Deno.test("the numbers become links as they arrive, and are counted as they are 
 `,
   );
   assertEquals(new Citations(sources, "en").end(), "", "without any there is no list");
+});
+
+Deno.test("a number between brackets in code, or in a list, is not a source", () => {
+  const sources = new Sources();
+  sources.of({ kind: "vault", id: "a", title: "Manual.pdf", place: 12 });
+  sources.of({ kind: "vault", id: "a", title: "Manual.pdf", place: 40 });
+  const told = (...pieces: string[]) => {
+    const c = new Citations(sources, "en");
+    return (pieces.map((p) => c.take(p)).join("") + c.end()).split("\n\n## Sources")[0];
+  };
+  const same = (text: string) => assertEquals(told(text), text);
+  same("Write x = [1, 2, 3] and then y =[2].");
+  same("The first is arr[0], and the year is years[2026].");
+  same("Use `list[1]` or `a = [2]`.");
+  same("```js\nconst a = [1, 2];\nreturn a[1] + b [2];\n```");
+  // However it arrives.
+  assertEquals(told("``", "`\nv [", "1]\n`", "``\nso [", "2]."), "```\nv [1]\n```\nso [1].");
+  assertEquals(told("x =", " [1", ", 2] and arr", "[7] and so [2", "]"), "x = [1, 2] and arr[7] and so [1]");
+  // A source is one wherever it is, if there is one with that number: stuck to a word, and without spaces.
+  assertEquals(
+    told("It takes 57 Nm[2], says `the manual` [1]."),
+    "It takes 57 Nm[1], says `the manual` [2].",
+  );
+  assertEquals(told("オイルは2.1リットルです[2]。それだけ[9]。"), "オイルは2.1リットルです[1]。それだけ。");
+  // A mark that nobody closes ends with its line.
+  assertEquals(told("It`s so [9].\nAnd so [2]."), "It`s so [9].\nAnd so [1].");
 });
 
 Deno.test("what a model leaves half done is used as far as it goes", () => {

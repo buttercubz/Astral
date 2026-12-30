@@ -35,19 +35,33 @@ const linkable = (url: string) => url.replace(/\(/g, "%28").replace(/\)/g, "%29"
 const clean = (title: string) => title.replace(/\s+/g, " ").replace(/[[\]]/g, "").trim();
 
 /**
+ * A number between brackets, with the space before it. Or what says where code begins and ends: its marks, and the end
+ * of a line.
+ */
+const MARK = /`+|(\s?)\[(\d+(?:\s*[,;]\s*\d+)*)\](?!\()|\n/g;
+
+/**
  * Turns the numbers that a model writes into links, as they arrive, and leaves out the ones that do not exist. In the
  * report they are counted again in the order in which they appear, because most of what is read is not used.
+ *
+ * Not every number between brackets is a source: in a report about code, `x = [1, 2, 3]` became three links, and
+ * `v[0]` lost its brackets.
  */
 export class Citations {
   #held = "";
   #used: Source[] = [];
+  /** Inside a block of code, or a piece of code in a line. */
+  #fenced = false;
+  #ticked = false;
+  /** The last letter that went out: a bracket at the start of the next piece comes after it. */
+  #last = "";
 
   constructor(readonly sources: Sources, readonly language: Language) {}
 
   take(text: string): string {
     const all = this.#held + text;
-    // A number may arrive in two pieces.
-    const open = all.search(/\s?\[[\d,;\s]{0,24}$/);
+    // A number may arrive in two pieces, and so may the three marks that open a block of code.
+    const open = all.search(/\s?\[[\d,;\s]{0,24}$|(?<!`)`{1,2}$/);
     this.#held = open < 0 ? "" : all.slice(open);
     return this.#linked(open < 0 ? all : all.slice(0, open));
   }
@@ -61,11 +75,27 @@ export class Citations {
     return `${rest}\n\n## ${WORDS[this.language].sources}\n\n${list.join("\n")}\n`;
   }
 
-  #linked = (text: string) =>
-    text.replace(/(\s?)\[(\d+(?:\s*[,;]\s*\d+)*)\](?!\()/g, (_, space: string, numbers: string) => {
-      const known = [...new Set(numbers.split(/[,;]/).map(Number))].flatMap((n) => this.sources.get(n) ?? []);
+  #linked(text: string): string {
+    const linked = text.replace(MARK, (all: string, space = "", numbers: string | undefined, at: number) => {
+      // A piece of code does not go on in the next line: a mark left open would leave the rest of the report
+      // without links.
+      if (all.includes("\n")) this.#ticked = false;
+      if (all[0] === "`") {
+        if (all.length > 2) this.#fenced = !this.#fenced;
+        else if (!this.#fenced) this.#ticked = !this.#ticked;
+      }
+      if (numbers === undefined || this.#fenced || this.#ticked) return all;
+      const before = at ? text[at - 1] : this.#last;
+      const given = [...new Set(numbers.split(/[,;]/).map(Number))];
+      const known = given.flatMap((n) => this.sources.get(n) ?? []);
+      // After an equals sign it is a list. And stuck to a word or to a figure, as in `v[0]`, it is the place in
+      // one, unless there is a source with that number: some write theirs like that.
+      if (before === "=" || !space && /\w/.test(before) && known.length < given.length) return all;
       return known.length ? space + known.map((s) => this.#mark(s)).join("") : "";
     });
+    this.#last = text.at(-1) ?? this.#last;
+    return linked;
+  }
 
   #mark(source: Source): string {
     if (!this.#used.includes(source)) this.#used.push(source);
