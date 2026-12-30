@@ -95,6 +95,8 @@ export class FakeOllama {
   chats: any[] = [];
   /** `load x`, `unload x`, `chat x`, in order. */
   events: string[] = [];
+  /** How long each one was last asked to stay. */
+  kept = new Map<string, string | number>();
   stopped = 0;
   summary = (n: number) => `# Trip to ../Rome: "plan" ${n}\n\n## Goal\nGo.\n\n## Exact data\nHotel 217.`;
   summaryMs = 0;
@@ -251,7 +253,10 @@ export class FakeOllama {
           this.loaded.delete(body.model);
           this.events.push(`unload ${body.model}`);
         }, 30);
-      } else if (INFO[body.model].capabilities.includes("completion")) this.#load(body.model);
+      } else if (INFO[body.model].capabilities.includes("completion")) {
+        this.#load(body.model);
+        this.kept.set(body.model, body.keep_alive);
+      }
       return Response.json({ done: true });
     }
     return await this.#chat(body);
@@ -293,6 +298,7 @@ export class FakeOllama {
   async #chat(body: any): Promise<Response> {
     this.chats.push(body);
     this.#load(body.model);
+    this.kept.set(body.model, body.keep_alive);
     this.events.push(`chat ${body.model}`);
     this.mostAtOnce = Math.max(this.mostAtOnce, ++this.#now);
     const order = body.messages.at(-1).content;

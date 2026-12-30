@@ -20,6 +20,8 @@ const whatIs = (error: unknown) => error instanceof Error ? error.name : typeof 
 
 /** Loading a model again costs 1 to 6 seconds, so it has to give back at least this. */
 const WORTH_GB = 0.5;
+/** How long the ones that were to stay for ever are left once Astral is closed: enough to open it again and find them. */
+const LEAVING = "5m";
 
 export class Scheduler {
   #busy = false;
@@ -88,6 +90,18 @@ export class Scheduler {
 
   /** How long nobody has asked for anything. */
   quietMs = () => Date.now() - this.#lastAt;
+
+  /**
+   * On closing Astral. Whoever was to stay for ever would stay in memory with nobody left to take it out: the small one was
+   * there for as long as Ollama was open. Now Ollama lets go of them by itself a few minutes later.
+   */
+  async leave(): Promise<void> {
+    const loaded = await this.ollama.loaded();
+    const staying = Object.values(this.family.bases).filter((b) =>
+      this.keep(b) === -1 && loaded.some((m) => sameModel(m.name, b.ollama))
+    );
+    await Promise.all(staying.map((b) => this.ollama.load(b.ollama, LEAVING)));
+  }
 
   status() {
     return { busy: this.#busy, background: !!this.#background, waiting: this.#waiting.length };

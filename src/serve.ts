@@ -125,6 +125,8 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   const { promise: finished, resolve: finish } = Promise.withResolvers<void>();
   server.finished.then(finish);
   const close = async () => {
+    // Before anything else and without waiting for it: the window gives a second to leave, and no more.
+    astral.scheduler.leave().catch(() => {});
     astral.closing.abort(new ApiError(503, "closing", "Astral is being closed."));
     // Without a page open the server ends at once, and what was being written still has to be kept.
     const all = Promise.all([server.shutdown(), ...astral.leaving]);

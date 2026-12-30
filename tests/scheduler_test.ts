@@ -109,6 +109,24 @@ test("work in the background gives way to whoever arrives", async (_fake, turns)
   assertEquals(turns.status(), { busy: false, background: false, waiting: 0 });
 });
 
+test(
+  "on closing, whoever was to stay for ever is given a few minutes, and nobody else is touched",
+  async (fake, turns) => {
+    await turns.ollama.load("lfm3", turns.keep(lfm3));
+    await turns.ollama.load("gemma4:26b", turns.keep(gemma));
+    fake.loaded.set("someone-elses", 12);
+    assertEquals([...fake.kept], [["lfm3", -1], ["gemma4:26b", "30m"]]);
+    fake.events = [];
+    await turns.leave();
+    assertEquals([...fake.kept], [["lfm3", "5m"], ["gemma4:26b", "30m"]]);
+    assertEquals(fake.events, [], "nothing is loaded for it");
+
+    fake.loaded.delete("lfm3");
+    await turns.leave();
+    assertEquals(fake.loaded.has("lfm3"), false, "one that was not there is not brought");
+  },
+);
+
 Deno.test("the longest conversation of each model fits next to the residents", () => {
   for (const base of [lfm3, gemma, muse]) {
     const others = base === lfm3 ? 0 : lfm3.memoryGB;
