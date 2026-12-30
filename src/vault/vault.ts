@@ -283,19 +283,19 @@ export class Vault {
 
   /**
    * The next one to look at or to listen to: the last file first, because it is what they are waiting for. If nobody
-   * sees, only to listen to, and if nobody hears, only to look at.
+   * sees, only to listen to, and if nobody hears, only to look at. `but` are the ones that are left for another time.
    */
-  next({ blind = false, deaf = false } = {}): Part | undefined {
+  next({ blind = false, deaf = false, but = [] as Pick<Part, "item" | "n">[] } = {}): Part | undefined {
     if (blind && deaf) return;
     const all = this.db.prepare(`
       select p.item, p.n, p.start, (
         select coalesce(sum(length(text)), 0) from vault_pieces
         where item = p.item and place = p.n and source = 'text'
       ) as written
-      from vault_parts p join vault v on v.id = p.item where p.state = 'waiting' order by v.at desc, p.n ${
-      blind || deaf ? "" : "limit 1"
-    }
-    `).all() as unknown as Part[];
+      from vault_parts p join vault v on v.id = p.item
+      where p.state = 'waiting' and p.item || ' ' || p.n not in (select value from json_each(?))
+      order by v.at desc, p.n ${blind || deaf ? "" : "limit 1"}
+    `).all(JSON.stringify(but.map((p) => `${p.item} ${p.n}`))) as unknown as Part[];
     const sound = ({ item }: Part) => kindOf(this.get(item)!.name) === "sound";
     return blind || deaf ? all.find((p) => sound(p) === blind) : all[0];
   }

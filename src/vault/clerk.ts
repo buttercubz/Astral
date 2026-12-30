@@ -11,9 +11,10 @@ import type { Base, Family } from "../../config/family.ts";
 import type { Catalog } from "../engine/catalog.ts";
 import { leastOf } from "../engine/effort.ts";
 import type { Figures } from "../figures/figures.ts";
+import { png } from "../files/png.ts";
 import { type Ollama, OllamaError, sameModel } from "../ollama/client.ts";
 import type { Scheduler } from "../scheduler/scheduler.ts";
-import { sounds } from "../voice/wav.ts";
+import { silence, sounds } from "../voice/wav.ts";
 import { type Language, LANGUAGES } from "../engine/language.ts";
 import { pieces } from "./pieces.ts";
 import { kindOf, type Part, type Vault } from "./vault.ts";
@@ -24,6 +25,10 @@ const QUIET_MS = 8_000, QUIET_WITH_ANOTHER_MS = 60_000;
 /** Below this a page is a photo of a text. In letters. */
 const WRITTEN = 80;
 const PICTURE_TOKENS = 3_500, OUTPUT_TOKENS = 1_600;
+/** How many times a page has to fail, while whoever looks at it can look at something else, to be given up. */
+const TRIES = 3;
+/** A side of the white square that anybody who sees can look at. */
+const BLANK = 256;
 
 const TABLES =
   "This is a page of a document. Write, so that a search can find it, what is on it besides running text: tables, with all their rows and figures; charts, with what they measure and their values; diagrams, photos, stamps and handwritten notes. Write it in the language of the page. Copy figures and names exactly and do not make anything up. Do not comment on the page. If there is only running text, answer just NOTHING.";
@@ -41,6 +46,11 @@ export class Clerk {
   #listening = false;
   #illustrating = false;
   #triedAt = -Infinity;
+  /** How many times each page has failed by itself. Until Astral is opened again. */
+  #failed = new Map<string, number>();
+  /** When whoever looks or listens could not do it with anything, and how long they are left alone after that. */
+  #brokenAt = -Infinity;
+  againMs = 60_000;
 
   constructor(
     readonly vault: Vault,
@@ -131,7 +141,7 @@ export class Clerk {
   }
 
   async #look() {
-    if (this.#looking) return;
+    if (this.#looking || Date.now() - this.#brokenAt < this.againMs) return;
     this.#looking = true;
     try {
       if (await this.#free()) await this.#background((signal) => this.#understandAll(signal));
@@ -156,9 +166,11 @@ export class Clerk {
 
   async #understandAll(signal: AbortSignal) {
     const cannot = await this.#cannot();
-    for (let part; !signal.aborted && (part = this.vault.next(cannot));) {
+    /** The ones that have failed this time. They are tried again another time, and the rest does not wait for them. */
+    const but: Part[] = [];
+    for (let part; !signal.aborted && (part = this.vault.next({ ...cannot, but }));) {
       this.#listening = kindOf(this.vault.get(part.item)!.name) === "sound";
-      await this.#understand(part, signal);
+      if (!await this.#understand(part, signal)) but.push(part);
     }
     this.#listening = false;
     for (let item; !signal.aborted && (item = this.#nameless());) {
@@ -172,7 +184,8 @@ export class Clerk {
     }
   }
 
-  async #understand(part: Part, signal: AbortSignal) {
+  /** Says whether it is over with it: understood, or given up. If not, it is still waiting. */
+  async #understand(part: Part, signal: AbortSignal): Promise<boolean> {
     const item = this.vault.get(part.item)!, sound = kindOf(item.name) === "sound";
     let text: string;
     try {
@@ -180,15 +193,48 @@ export class Clerk {
       text = sound ? await this.#hear(bytes, signal) : await this.#see(part, item.name, bytes, signal);
     } catch (error) {
       signal.throwIfAborted();
-      // If it is not this page, but whoever looks at it, it is left for later.
-      if (error instanceof OllamaError && error.kind !== "failed" && error.kind !== "rejected") throw error;
+      if (error instanceof OllamaError) {
+        // If it is not this page, but whoever looks at it, it is left for later. When Ollama could not load the model it
+        // said the same as for a page that it cannot read, and all the pages were given up for good, one after another.
+        if (error.kind !== "failed" && error.kind !== "rejected") throw error;
+        if (!await this.#works(sound, signal)) {
+          this.#brokenAt = Date.now();
+          console.warn(JSON.stringify({ level: "warning", vault: "nobody can look", kind: error.kind }));
+          throw error;
+        }
+        const key = `${part.item} ${part.n}`, times = (this.#failed.get(key) ?? 0) + 1;
+        this.#failed.set(key, times);
+        if (times < TRIES) return false;
+        this.#failed.delete(key);
+      }
       console.warn(
         JSON.stringify({ level: "warning", vault: "part failed", kind: (error as Error).name, n: part.n }),
       );
-      return await this.vault.done(part, "seen", null);
+      await this.vault.done(part, "seen", null);
+      return true;
     }
     const place = sound ? part.start : part.n;
     await this.vault.done(part, sound ? "heard" : "seen", text ? pieces(text, place) : []);
+    return true;
+  }
+
+  /** Whether whoever looks or listens can do it now, with what cannot fail by itself: a white square, or a silence. */
+  async #works(sound: boolean, signal: AbortSignal): Promise<boolean> {
+    try {
+      if (sound) {
+        const { ollama, memoryGB } = this.family.voice.hears;
+        await this.scheduler.makeRoomFor(ollama, memoryGB, signal);
+        await this.ollama.hear(ollama, silence(), undefined, signal);
+      } else {
+        const blank = await png(new Uint8Array(BLANK * BLANK).fill(255), BLANK, BLANK);
+        await this.#ask("Answer just OK.", [blank.toBase64()], signal);
+      }
+      return true;
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!(error instanceof OllamaError)) throw error;
+      return false;
+    }
   }
 
   async #see(

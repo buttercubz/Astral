@@ -238,6 +238,61 @@ test("every page of a PDF is looked at, and how depends on whether it has text",
   assertStringIncludes(vault.open(pdf, 1).text, "[page 1]");
 });
 
+test("while whoever looks at the pages fails with all of them, they wait", async ({ astral, clerk, fake }) => {
+  const { vault } = astral;
+  const pdf = await vault.add(
+    "invoice.pdf",
+    await Deno.readFile(new URL("samples/long.pdf", import.meta.url)),
+  );
+  const pages = pdf.parts!;
+  for (let n = 1; n <= pages; n++) await vault.bring(pdf, n, pages, 0, bytes(`page ${n}`));
+  // As when Ollama cannot load the model: it says so for whatever it is asked.
+  fake.exam = () => ({ error: "llama runner process has terminated" });
+  await clerk.work();
+  await clerk.work();
+  const { waiting, failed } = vault.progress(pdf);
+  assertEquals([waiting, failed], [pages, 0], "it is not their fault");
+  assertEquals(
+    fake.chats.length,
+    2,
+    "the first page and a white square, and then it is left alone for a while",
+  );
+  assertEquals(fake.chats[1].messages[0].images.length, 1);
+
+  clerk.againMs = 0;
+  fake.exam = undefined;
+  fake.script = [...Array(pages).fill({ content: "NOTHING." }), { content: "A test report" }];
+  await clerk.work();
+  const after = vault.progress(pdf);
+  assertEquals([after.looked, after.waiting, after.failed], [pages, 0, 0]);
+});
+
+test("a page that fails by itself is tried other times before it is given up, and the rest does not wait for it", async ({ astral, clerk, fake }) => {
+  const { vault } = astral;
+  const pdf = await vault.add(
+    "invoice.pdf",
+    await Deno.readFile(new URL("samples/long.pdf", import.meta.url)),
+  );
+  const pages = pdf.parts!, picture = `${vault.folder}/${pdf.id}/.partes/2`;
+  for (let n = 1; n <= pages; n++) await vault.bring(pdf, n, pages, 0, bytes(`page ${n}`));
+  fake.exam = (body) =>
+    body.messages[0].images?.[0] === btoa("page 2")
+      ? { error: "failed to process inputs: image: unknown format" }
+      : { content: "NOTHING." };
+  const state = () => {
+    const { looked, waiting, failed } = vault.progress(pdf);
+    return [looked, waiting, failed];
+  };
+  await clerk.work();
+  assertEquals(state(), [pages - 1, 1, 0], "the others are looked at");
+  await clerk.work();
+  assertEquals([state(), (await Deno.stat(picture)).isFile], [[pages - 1, 1, 0], true]);
+  assertEquals(vault.get(pdf.id)!.about, null, "it is not all of it yet");
+  await clerk.work();
+  assertEquals(state(), [pages, 0, 1], "three times is enough");
+  await assertRejects(() => Deno.stat(picture));
+});
+
 test("a page that two windows bring is looked at once, and one that could not be drawn can come again", async ({ astral, clerk, fake }) => {
   const { vault } = astral;
   const photo = await vault.add("photo.png", bytes("png"));
