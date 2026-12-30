@@ -40,6 +40,8 @@ export interface Heard {
 interface Waiting {
   resolve: (heard: Heard) => void;
   reject: (error: Error) => void;
+  /** How long its sound is. */
+  seconds: number;
 }
 
 /** What whoever listens needs of it. The tests hand over one that pretends, because the real one is not in the repository. */
@@ -85,7 +87,12 @@ export class Ear implements Hearing {
     return all.every(Boolean);
   }
 
-  languages = (): Promise<string[]> => this.#ready ??= this.#start();
+  /** Whoever gets it ready and then says nothing must not leave it there for good: it rests from then on too. */
+  languages = (): Promise<string[]> =>
+    this.#ready ??= this.#start().then((all) => {
+      this.#rest();
+      return all;
+    });
 
   async hear(
     wav: Uint8Array,
@@ -97,17 +104,20 @@ export class Ear implements Hearing {
     const sound = pcmOf(wav);
     await this.languages();
     signal.throwIfAborted();
-    const id = ++this.#last, worker = this.#worker!;
+    const id = ++this.#last, worker = this.#worker!, seconds = sound.length / RATE;
     clearTimeout(this.#timer);
+    // They are heard one after another. Giving up on a word because the long note before it is not over yet would
+    // take the note with it, since giving up starts it afresh.
+    const before = [...this.#waiting.values()].reduce((sum, w) => sum + w.seconds, 0);
     const late = setTimeout(
       () => this.#fail(new Deaf("It takes too long to hear")),
-      patienceFor(sound.length / RATE),
+      patienceFor(before + seconds),
     );
     const leave = () => this.#waiting.get(id)?.reject(signal.reason);
     signal.addEventListener("abort", leave, { once: true });
     try {
       return await new Promise<Heard>((resolve, reject) => {
-        this.#waiting.set(id, { resolve, reject });
+        this.#waiting.set(id, { resolve, reject, seconds });
         worker.postMessage({ id, sound, language, among: among && [...among] } satisfies Order, [
           sound.buffer,
         ]);
