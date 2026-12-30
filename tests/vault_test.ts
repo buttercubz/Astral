@@ -326,6 +326,19 @@ test("whoever asks for something goes first, and what was half way is not lost",
   assertEquals(vault.progress(photo).waiting, 0);
 });
 
+test("while somebody is being answered, what is waiting in the vault is not even counted", async ({ astral, clerk }) => {
+  const { vault, scheduler } = astral;
+  const photo = await vault.add("photo.png", bytes("png"));
+  await vault.bring(photo, 1, 1, 0, bytes("jpeg"));
+  const next = vault.next.bind(vault);
+  let asked = 0;
+  vault.next = (how) => (asked++, next(how));
+  const end = await scheduler.turn(new AbortController().signal);
+  await clerk.work();
+  end();
+  assertEquals([asked, vault.progress(photo).waiting], [0, 1]);
+});
+
 test("the models know what there is, and look before answering", async ({ astral, clerk, fake, post }) => {
   const ask = async (content: string, more = {}) => {
     const r = await post({

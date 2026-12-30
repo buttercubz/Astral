@@ -108,11 +108,13 @@ export class Clerk {
   }
 
   async #free(): Promise<boolean> {
-    const sees = await this.#whoSees(), own = this.#baseOf(sees ?? this.family.vault.looks);
-    if (!this.vault.next(await this.#cannot()) && !this.#nameless()) return false;
+    // Whether somebody is using Astral costs nothing to know. What is waiting has to be looked up in every document, and
+    // this is asked every two seconds.
     const { quietMs, held } = this.scheduler;
     if (held.length || this.scheduler.status().busy || quietMs() < this.quiet.usual) return false;
+    if (!this.vault.next(await this.#cannot()) && !this.#nameless()) return false;
     if (quietMs() >= this.quiet.another) return true;
+    const sees = await this.#whoSees(), own = this.#baseOf(sees ?? this.family.vault.looks);
     const loaded = await this.ollama.loaded().catch(() => []);
     // The small one does not have to leave.
     const others = Object.values(this.family.bases).filter((b) => b.memoryGB > own.memoryGB);
