@@ -82,3 +82,46 @@ Deno.test("what followed an answer that was never kept is not hidden", () => {
   assertEquals(messages.map((m) => m.parent), [null, one, one, two], "and its versions are still versions");
   library.db.close();
 });
+
+Deno.test("what changes is found by what it says now, also in a database from before", () => {
+  const db = new DatabaseSync(":memory:");
+  const before = new Library(db);
+  const row = { title: "Brakes", leaf: null, model: null, updated: 1, pinned: 0, place: null };
+  const said = (id: string, content: string) => ({
+    id,
+    parent: null,
+    role: "user" as const,
+    content,
+    extra: {},
+    at: 1,
+  });
+  before.saveConversation({ id: "a", ...row });
+  before.saveMessage("a", said("a1", "the red truck"));
+  // As the Astral of before left it: the search did not note where each thing was. And it was closed badly in the
+  // middle of an answer, which had been kept and was not in the search yet.
+  db.exec("drop table words_at");
+  before.saveMessage("a", said("a2", "a blue van"), true);
+  const library = new Library(db);
+  const found = (text: string) => library.search(text).map((f) => f.id);
+  const rows = () => db.prepare("select count(*) as n from words").get()!.n;
+  assertEquals([found("truck"), found("brakes"), found("van"), rows()], [["a"], ["a"], ["a"], 3]);
+
+  library.saveMessage("a", said("a1", "the green bus"));
+  library.changeConversation("a", { title: "Clutch" });
+  assertEquals([found("truck"), found("brakes"), found("bus"), found("clutch")], [[], [], ["a"], ["a"]]);
+  assertEquals(rows(), 3, "what it said before is not left there");
+
+  // An answer that is being written is kept, and it is looked for when it ends.
+  library.saveMessage("a", said("a3", "a yellow tram"), true);
+  assertEquals([found("tram"), library.get("a")!.messages.at(-1)!.content], [[], "a yellow tram"]);
+  library.saveMessage("a", said("a3", "a yellow tram and a boat"));
+  assertEquals([found("tram"), found("boat"), rows()], [["a"], ["a"], 4]);
+
+  // And with the conversation goes all of it, and nothing of another one.
+  library.saveConversation({ id: "b", ...row });
+  library.saveMessage("b", said("b1", "another truck"));
+  library.remove("a");
+  assertEquals([found("bus"), found("truck"), found("brakes"), rows()], [[], ["b"], ["b"], 2]);
+  assertEquals(new Library(db).search("truck").length, 1, "starting again adds nothing");
+  db.close();
+});

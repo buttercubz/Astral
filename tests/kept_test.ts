@@ -74,6 +74,29 @@ Deno.test("an answer that cannot be saved is still read whole, and it is said", 
   assertEquals(await hear("b"), ["Hello there", ""], "its conversation has been deleted");
 });
 
+Deno.test("an answer is kept as it is written, and only when it ends is it put in the search", async () => {
+  const kept: [content: string, growing: boolean][] = [];
+  const library = {
+    saveMessage: (_: string, row: { content: string }, growing = false) => kept.push([row.content, growing]),
+    answered() {},
+    has: () => true,
+  } as unknown as Library;
+  const answers = new Answers(library, () => Promise.reject(new Error("no")), 5);
+  const usage = { promptTokens: 1, completionTokens: 2 };
+  const write = async function* (): AsyncGenerator<Piece> {
+    yield { type: "content", text: "Hello" };
+    await new Promise((next) => setTimeout(next, 40));
+    yield { type: "content", text: " there" };
+    yield { type: "end", reason: "stop", usage } as Any;
+  };
+  answers.begin({ talk: "t", id: "a", parent: "p", at: 1, voice: false }, () => Promise.resolve(write()));
+  for await (const _ of answers.follow("a")!.pieces) { /* until it ends */ }
+  const last = kept.pop();
+  assertEquals(last, ["Hello there", false]);
+  assert(kept.length >= 3 && kept.every(([, growing]) => growing), JSON.stringify(kept));
+  assertEquals(kept.at(-1)![0], "Hello there", "whoever hears that it has ended finds it kept");
+});
+
 test("a summary knows whose it is, whatever was attached to it", async ({ astral, folder }) => {
   const { files } = astral.compactor;
   const write = (conversation: string, content: string) =>

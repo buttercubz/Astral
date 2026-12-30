@@ -182,11 +182,12 @@ export class Answers {
     const { extra } = message;
     let thinkingAt = 0;
     let saved = "";
-    const save = (end: unknown = extra.end ?? "lost") => {
+    /** With `over`, it is the last time, and from then on it can be searched for. */
+    const save = (end: unknown = extra.end ?? "lost", over = false) => {
       const row = { ...message, extra: { ...extra, end } };
       const now = JSON.stringify(row);
-      if (now === saved) return true;
-      const kept = this.#keep(() => this.library.saveMessage(live.talk, row));
+      if (now === saved && !over) return true;
+      const kept = this.#keep(() => this.library.saveMessage(live.talk, row, !over));
       if (kept) saved = now; // and if not, the next time it is tried again
       return kept;
     };
@@ -255,7 +256,7 @@ export class Answers {
     clearInterval(timer);
     thought();
     await this.#leave(live);
-    const kept = save(extra.end ?? (signal.reason === CLOSING ? "lost" : "stopped"));
+    const kept = save(extra.end ?? (signal.reason === CLOSING ? "lost" : "stopped"), true);
     if (!kept && signal.reason !== CLOSING && this.#waits(live.talk)) {
       console.error(JSON.stringify({ level: "error", error: "answer_not_kept" }));
       const why =

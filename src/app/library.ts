@@ -76,6 +76,7 @@ export class Library {
         text, conversation unindexed, message unindexed, tokenize = 'unicode61 remove_diacritics 2'
       );
     `);
+    this.#located();
     // The ones from before they could be moved.
     const columns = db.prepare("select name from pragma_table_info('conversations')").all();
     if (!columns.some((c) => c.name === "place")) db.exec("alter table conversations add column place real");
@@ -87,6 +88,38 @@ export class Library {
       }
       this.saveSettings({ version: 1 });
     }
+  }
+
+  /**
+   * Where each thing is in the search, to find it there when it changes. `words` only knows it by reading every text it
+   * has: asked which row was of a message, it went over all the conversations, and an answer asked it every 5 seconds.
+   */
+  #located() {
+    const before = this.db.prepare("select 1 from sqlite_master where name = 'words_at'").get();
+    together(this.db, () => {
+      this.db.exec(`
+        create table if not exists words_at (
+          conversation text not null,
+          message text not null,
+          row integer not null,
+          primary key (conversation, message)
+        ) strict, without rowid;
+      `);
+      // What was there from before, read once and for the last time.
+      if (!before) {
+        this.db.exec(`
+          insert or replace into words_at (conversation, message, row)
+            select conversation, message, rowid from words
+        `);
+      }
+      // An answer is not looked for until it ends, and it never did if Astral was closed badly in the middle of it.
+      const lost = this.db.prepare(`
+        select m.conversation, m.id, m.content from messages m where not exists (
+          select 1 from words_at w where w.conversation = m.conversation and w.message = m.id
+        )
+      `).all() as { conversation: string; id: string; content: string }[];
+      for (const { conversation, id, content } of lost) this.#index(conversation, id, content);
+    });
   }
 
   list(): ConversationRow[] {
@@ -151,14 +184,18 @@ export class Library {
     together(this.db, () => ids.forEach((id, i) => put.run(ids.length - i, id)));
   }
 
-  saveMessage(conversation: string, { id, parent, role, content, extra, at }: MessageRow) {
+  /**
+   * With `growing`, it is an answer that is still being written: it is kept every few seconds, and it is not looked for
+   * until it ends. Taking it out of the search and putting it in again each time was most of the work of keeping it.
+   */
+  saveMessage(conversation: string, { id, parent, role, content, extra, at }: MessageRow, growing = false) {
     together(this.db, () => {
       this.db.prepare(`
         insert into messages (id, conversation, parent, role, content, extra, at) values (?, ?, ?, ?, ?, ?, ?)
         on conflict (id) do update set content = excluded.content, extra = excluded.extra
           where conversation = excluded.conversation
       `).run(id, conversation, parent, role, content, JSON.stringify(extra), at);
-      this.#index(conversation, id, content);
+      if (!growing) this.#index(conversation, id, content);
     });
   }
 
@@ -173,7 +210,9 @@ export class Library {
 
   remove(id: string) {
     together(this.db, () => {
-      this.db.prepare("delete from words where conversation = ?").run(id);
+      const rows = this.db.prepare("delete from words_at where conversation = ? returning row").all(id);
+      const forget = this.db.prepare("delete from words where rowid = ?");
+      for (const { row } of rows) forget.run(row);
       this.db.prepare("delete from conversations where id = ?").run(id);
     });
   }
@@ -238,12 +277,15 @@ export class Library {
     together(this.db, () => Object.entries(settings).forEach(([k, v]) => save.run(k, JSON.stringify(v))));
   }
 
+  /** The row it had goes, by its number, and the new one is noted. A title is the message without a name. */
   #index(conversation: string, message: string, text: string) {
-    this.db.prepare("delete from words where conversation = ? and message = ?").run(conversation, message);
-    this.db.prepare("insert into words (text, conversation, message) values (?, ?, ?)").run(
-      text,
-      conversation,
-      message,
-    );
+    const old = this.db.prepare("select row from words_at where conversation = ? and message = ?")
+      .get(conversation, message);
+    if (old) this.db.prepare("delete from words where rowid = ?").run(old.row);
+    const { lastInsertRowid } = this.db.prepare(
+      "insert into words (text, conversation, message) values (?, ?, ?)",
+    ).run(text, conversation, message);
+    this.db.prepare("insert or replace into words_at (conversation, message, row) values (?, ?, ?)")
+      .run(conversation, message, lastInsertRowid);
   }
 }
