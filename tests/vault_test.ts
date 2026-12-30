@@ -300,6 +300,24 @@ test("if something is missing in what has been found, it thinks and looks again,
   assertEquals(fake.chats.at(-1).think, true);
 });
 
+test("the mark alone, again and again, is asked once more and then told, and never a blank that seems an answer", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("car.md", bytes(CAR));
+  await clerk.work();
+  const ask = async () => {
+    const messages = says("when does the car insurance policy expire?");
+    const response = await post({ model: "astral-lupus", messages, astral: { tools: "all" } });
+    const { choices: [{ message, finish_reason }] } = await response.json();
+    return [message.content, finish_reason];
+  };
+  const mark = { content: "NOT_HERE" };
+  fake.script = [mark, mark, mark, { content: "It is not in your documents." }];
+  assertEquals(await ask(), ["It is not in your documents.", "stop"]);
+  assertStringIncludes(fake.chats.at(-1).messages.at(-1).content, "The user is not going to see that mark");
+  fake.script = [mark, mark, mark, mark, { content: "Nobody asks for this one." }];
+  assertEquals(await ask(), ["", "length"]);
+  assertEquals(fake.script.length, 1);
+});
+
 test("a first try that was already being read is not written again after a call that cannot be read", async ({ astral, clerk, fake, post }) => {
   await astral.vault.add("car.md", bytes(CAR));
   await clerk.work();

@@ -156,6 +156,13 @@ export async function* takeTurn(
   /** It was not, and those documents are not in front any more. */
   let dropped = false;
   let answered = false;
+  /** Whoever reads has got something. If not, the pass is asked once more: `blank` says that it has been already. */
+  let told = false;
+  let blank = false;
+  const tell = (text: string): TurnPiece => {
+    told ||= !!text.trim();
+    return { type: "content", text };
+  };
   const coverage = new Coverage();
   const elsewhere: Elsewhere[] = [], heard: string[] = [], pictures: number[] = [];
   /** They are told to whoever reads it, because the model may have given them as if they were of what was asked. */
@@ -270,15 +277,15 @@ export async function* takeTurn(
             const ready = after?.feed(content);
             if (!owes.length && spoke && !shown && ready !== "") {
               shown = true;
-              yield { type: "content", text: "\n\n" };
+              yield tell("\n\n");
             }
             answer.content += content;
             if (attempt) {
               const ready = attempt.feed(content);
               if (attempt.missing) break;
-              if (ready) yield { type: "content", text: ready };
+              if (ready) yield tell(ready);
             } else if (!owes.length) {
-              if (ready !== "") yield { type: "content", text: ready ?? content };
+              if (ready !== "") yield tell(ready ?? content);
             } else if (!owes[0].unless && answer.content.length > ANSWERING) break; // it is not going to do it: there is no need to wait
           }
           for (const call of tool_calls ?? []) {
@@ -340,11 +347,11 @@ export async function* takeTurn(
         continue;
       }
       const rest = attempt.end();
-      if (rest) yield { type: "content", text: rest };
+      if (rest) yield tell(rest);
     }
     if (after) {
       const rest = after.end();
-      if (rest) yield { type: "content", text: rest };
+      if (rest) yield tell(rest);
       if (after.only && !calls.length && !answered) {
         answered = true;
         said.push({ role: "user", content: IF_IT_WAS_NOWHERE });
@@ -370,18 +377,25 @@ export async function* takeTurn(
       }
       answer.content = "";
       calls.push({ id: newId(), function: owed.call! });
-    } else if ((owed || held) && answer.content) yield { type: "content", text: answer.content };
+    } else if ((owed || held) && answer.content) yield tell(answer.content);
     spoke ||= !!answer.content;
     thought ||= !!answer.thinking;
     if (!calls.length || brake) {
+      // It ended well and there is nothing to read: only the mark for the second time, or not a word. They got a blank.
+      if (!told && reason !== "length" && !blank) {
+        blank = true;
+        spoke = false;
+        continue;
+      }
       const all = [...said.filter((m) => m.role === "assistant").map((m) => m.content), answer.content];
       if (drawings && pictures.length && !all.some((text) => /figure:\d{6}/.test(text))) {
         const shown = [...new Set(pictures)].slice(0, MOST_SHOWN).map((id) => `![](${referenceOf({ id })})`);
-        yield { type: "content", text: `\n\n${shown.join("\n\n")}` };
+        yield tell(`\n\n${shown.join("\n\n")}`);
       }
       yield {
         type: "turn",
-        reason: reason === "length" ? "length" : "stop",
+        // Twice with nothing is told like running out of room without a word: who reads knows what to do with that.
+        reason: reason === "length" || !told ? "length" : "stop",
         steps,
         limit: brake,
         read: coverage.parts,
@@ -454,7 +468,7 @@ export async function* takeTurn(
     }
 
     if (words.length === calls.length) {
-      yield { type: "content", text: (spoke ? "\n\n" : "") + words.at(-1) };
+      yield tell((spoke ? "\n\n" : "") + words.at(-1));
       yield { type: "turn", reason: "stop", steps, calls: [] };
       return;
     }

@@ -160,6 +160,24 @@ test("a call that Ollama cannot read does not end the answer, and only so many t
   assertEquals((await ask({ messages: says("hello"), ...web })).error.code, "model_failed");
 });
 
+test("an answer with nothing in it is asked for once more, and if there is still nothing it is not given as finished", async ({ ask, fake }) => {
+  const end = async (body = {}) => {
+    const { choices: [{ message, finish_reason }] } = await ask({ messages: says("hello"), ...body });
+    return [message.content, finish_reason];
+  };
+  fake.script = [{}, { content: "Here it is." }];
+  assertEquals(await end(), ["Here it is.", "stop"]);
+  fake.script = [{ thinking: "Hm." }, { content: " \n" }, { content: "Nobody asks for this one." }];
+  assertEquals(await end(), [" \n", "length"]);
+  assertEquals(fake.script.length, 1);
+  // What a tool leaves to be seen is something, and so is a call for the client.
+  fake.script = [{ calls: [["web_search", { query: "deno" }]] }, {}, { content: "Deno 3 is out." }];
+  assertEquals(await end(web), ["Deno 3 is out.", "stop"]);
+  const tools = [{ type: "function", function: { name: "theirs", parameters: { type: "object" } } }];
+  fake.script = [{ calls: [["theirs", {}]] }];
+  assertEquals((await end({ tools }))[1], "tool_calls");
+});
+
 test("a loop stops by itself, and the model answers with what it has", async ({ ask, fake }) => {
   const search = (query: string) => ({
     calls: [["web_search", { query }]] as [string, Record<string, unknown>][],
