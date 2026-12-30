@@ -469,6 +469,11 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     const { request, ...ordered } = await read(c, answer);
     const chat = parseChatRequest(request);
     if (!library.has(ordered.talk)) throw missing();
+    // The same order can come twice, as when the way here is cut and whoever carries it sends it again. If the answer
+    // had ended by then it began anew, and the first thing that did was to leave empty the one that was kept.
+    if (library.holds(ordered.id)) {
+      throw new ApiError(404, "not_found", "That answer has ended already. It is in its conversation.");
+    }
     const how = { voice: !!chat.astral?.voice, partly: !!chat.astral?.pointing };
     answers.begin({ ...ordered, ...how }, (signal) => begin(chat, signal));
     return await follow(c, ordered.id);

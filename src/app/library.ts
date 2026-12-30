@@ -199,6 +199,13 @@ export class Library {
     });
   }
 
+  /** Whether a message is there and is not an answer that was left half way: beginning it again would write over it. */
+  holds(id: string): boolean {
+    return !!this.db.prepare(
+      "select 1 from messages where id = ? and coalesce(json_extract(extra, '$.end'), '') != 'lost'",
+    ).get(id);
+  }
+
   /** The page says it too, but it may have been closed. */
   answered(id: string, model?: string) {
     this.db.prepare("update conversations set model = coalesce(?, model), updated = ? where id = ?").run(

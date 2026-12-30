@@ -58,7 +58,10 @@ export class Answers {
     readonly saveMs = SAVE_MS,
   ) {}
 
-  /** Starts it, and it goes on by itself. Doing it twice with the same one is harmless. */
+  /**
+   * Starts it, and it goes on by itself. Doing it twice with the same one is harmless while it lasts. Once it has
+   * ended it would be another answer, written over the first: whoever calls this has to look before.
+   */
   begin(
     { talk, id, parent, at, voice, partly }: Ordered,
     start: (signal: AbortSignal) => Promise<AsyncGenerator<Piece>>,

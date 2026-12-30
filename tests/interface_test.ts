@@ -426,6 +426,32 @@ test("an answer goes on and is kept although the page leaves", async ({ fake, se
   assertEquals(conversation.model, "astral-lupus");
 });
 
+test("an answer that has ended is not begun again, and what was kept of it stays", async ({ fake, send, get }) => {
+  const { talk, answer, order } = await asked(send, "hello");
+  const all = async () => (await (await get(`/app/conversations/${talk}`)).json()).messages;
+  await (await send("POST", "/app/answers", order)).text();
+  const [said, kept] = await all();
+  assertEquals([kept.id, kept.content, kept.extra.end, fake.chats.length], [
+    answer,
+    "Hello there!",
+    "stop",
+    1,
+  ]);
+  // The same order again, as when whoever carries it sends it twice. The page looks for it where it is kept.
+  const again = await send("POST", "/app/answers", order);
+  assertEquals([again.status, (await again.json()).error.code], [404, "not_found"]);
+  // And never over what the user said.
+  assertEquals((await send("POST", "/app/answers", { ...order, id: order.parent })).status, 404);
+  assertEquals([await all(), fake.chats.length], [[said, kept], 1]);
+  // One that was left half way when Astral was closed is asked for again, and this time it ends.
+  const lost = id(),
+    half = { parent: order.parent, role: "assistant", content: "Hel", extra: { end: "lost" } };
+  await send("PUT", `/app/conversations/${talk}/messages/${lost}`, { ...half, at: 3 });
+  await (await send("POST", "/app/answers", { ...order, id: lost })).text();
+  const { content, extra } = (await all()).at(-1);
+  assertEquals([content, extra.end, fake.chats.length], ["Hello there!", "stop", 2]);
+});
+
 test("coming back to an answer gives what there was and what is to come, once", async ({ send, get }) => {
   const { answer, order } = await asked(send, "slow");
   await (await send("POST", "/app/answers", order)).body!.cancel();
