@@ -21,11 +21,11 @@ async function open() {
   const folder = await Deno.makeTempDir({ prefix: "astral-" });
   await Deno.writeTextFile(`${folder}/index.html`, "<h1>Astral</h1>");
   await Deno.writeTextFile(`${folder}/pictor.py`, "print('hi')");
-  const store = new Store(":memory:");
+  const store = new Store(":memory:"), ear = new FakeEar();
   const astral = assemble(family, new Ollama(fake.url), store, {
     summaries: folder,
     files: `${folder}/files`,
-  }, { painter: painter.url, ear: new FakeEar() });
+  }, { painter: painter.url, ear });
   astral.lineup.everyMs = 0;
   const home = `${folder}/home`;
   await Deno.mkdir(home);
@@ -44,7 +44,7 @@ async function open() {
     store.close();
     await Deno.remove(folder, { recursive: true });
   };
-  return { astral, fake, call, home, close };
+  return { astral, fake, ear, call, home, close };
 }
 const test = (name: string, run: (a: Awaited<ReturnType<typeof open>>) => Promise<void>) =>
   Deno.test(name, async () => {
@@ -60,12 +60,33 @@ test("with everything there, nothing is asked for", async ({ call }) => {
   const { parts, models } = await call("GET", "/app/supplies");
   assertEquals(parts, {
     chat: {},
-    vault: { means: "embeddinggemma", hears: "lfm3-audio" },
-    voice: { hears: "lfm3-audio", en: "phonon:en", es: "phonon:es" },
+    vault: { means: "embeddinggemma" },
+    voice: { en: "phonon:en", es: "phonon:es" },
   });
   assertEquals(Object.values(models).every((m: Any) => m.installed), true);
-  const { has, port } = await call("GET", "/app/status");
-  assertEquals([has, port], [{ means: true, hears: true, en: true, es: true }, 8787]);
+  const { has, hears, port } = await call("GET", "/app/status");
+  assertEquals([has, hears, port], [{ means: true, en: true, es: true }, true, 8787]);
+});
+
+test("the ear comes with Astral or it does not: it is known without Ollama, and nobody can bring it", async ({ call, fake, ear }) => {
+  ear.missing = true;
+  const { hears, makes, has } = await call("GET", "/app/status");
+  assertEquals(
+    [hears, makes.voice, has.en],
+    [false, false, true],
+    "the voices are there, and nobody to hear",
+  );
+  const { parts, models } = await call("GET", "/app/supplies");
+  assertEquals([parts.voice, Object.keys(models).sort()], [{ en: "phonon:en", es: "phonon:es" }, [
+    "embeddinggemma",
+    "phonon:en",
+    "phonon:es",
+  ]]);
+  fake.down = true;
+  const down = await call("GET", "/app/status");
+  assertEquals([down.has, down.hears], [undefined, false]);
+  ear.missing = false;
+  assertEquals((await call("GET", "/app/status")).hears, true);
 });
 
 test("what is missing is known, comes when it is asked for, and is used at once", async ({ call, fake, astral }) => {
@@ -147,7 +168,6 @@ test("if nobody can see, one that does is asked for", async ({ call, fake, astra
   assertEquals((await call("GET", "/app/supplies")).parts.vault, {
     means: "embeddinggemma",
     sees: "gemma4:e4b",
-    hears: "lfm3-audio",
   });
 });
 

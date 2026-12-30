@@ -356,7 +356,7 @@ test("while somebody is talking out loud it waits, and what fails half way does 
   const { astral, fake, call } = a;
   fake.exam = () => fake.chats.length > 6 ? { error: "out of memory" } : { content: "NOT_HERE" };
   (astral.examiner as { pauseMs: number }).pauseMs = 5;
-  astral.scheduler.held = ["lfm3-audio"];
+  astral.scheduler.held = ["phonon:en"];
   await call("POST", "/app/measures", { models: ["new:4b"] });
   await new Promise((r) => setTimeout(r, 40));
   assertEquals(fake.chats.length, 0);

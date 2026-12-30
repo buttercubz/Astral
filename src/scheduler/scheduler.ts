@@ -189,7 +189,6 @@ export class Scheduler {
         resident: b.resident,
       })),
       ...(this.painter ? [{ name: this.painter.name, memoryGB: this.painter.peakGB, resident: false }] : []),
-      { name: voice.hears.ollama, memoryGB: voice.hears.memoryGB, resident: false },
       ...Object.values(voice.speaks.ollama).map((name) => ({
         name,
         memoryGB: voice.speaks.memoryGB,

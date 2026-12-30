@@ -9,7 +9,6 @@ const SIZES: Record<string, number> = {
   "small": 1.8,
   "gemma4:26b": 16.7,
   "muse-glimmer-1.5": 19.7,
-  "lfm3-audio": 2.2,
   "phonon:es": 0.14,
   "phonon:en": 0.14,
   "embeddinggemma": 0,
@@ -47,7 +46,6 @@ const INFO: Record<
     values: ["low", "medium", "high", "xhigh"],
     capabilities: ["completion", "vision", "tools", "thinking"],
   },
-  "lfm3-audio": { window: 128_000, values: [], capabilities: ["completion", "audio", "speech"] },
   "phonon:es": { window: 0, values: [], capabilities: ["speech"] },
   "phonon:en": { window: 0, values: [], capabilities: ["speech"] },
   "embeddinggemma": { window: 2_048, values: [], capabilities: ["embedding"] },
@@ -143,7 +141,6 @@ export class FakeOllama {
   readingMs = 0;
   /** And how long it really waits, when it is only given something to read. */
   readMs = 0;
-  heard = "Hello, Astral.";
   /** Somebody has closed the connection while it was speaking. */
   silenced = false;
   /** What the small model writes for the painter. */
@@ -213,12 +210,6 @@ export class FakeOllama {
         digest: this.prints.get(m),
       }));
       return Response.json({ models });
-    }
-    if (path === "/v1/audio/transcriptions") {
-      const form = await request.formData();
-      this.#load(form.get("model") as string);
-      this.events.push(`hear ${form.get("language")}`);
-      return Response.json({ text: ` ${this.heard} ` });
     }
     const body = await request.json();
     if (path === "/api/pull") return this.#pull(body.model);

@@ -267,16 +267,6 @@ export class Ollama {
       .embeddings;
   }
 
-  /** What is said in a sound. Whoever asks holds the only turn, so it does not wait for ever either. */
-  async hear(model: string, wav: Uint8Array<ArrayBuffer>, language: string | undefined, signal: AbortSignal) {
-    const form = new FormData();
-    form.set("model", model);
-    form.set("file", new File([wav], "sound.wav", { type: "audio/wav" }));
-    if (language) form.set("language", language);
-    const patient = AbortSignal.any([signal, AbortSignal.timeout(this.silenceMs)]);
-    return (await this.#ask<{ text: string }>("/v1/audio/transcriptions", form, patient)).text;
-  }
-
   /** Says it, and gives the sound as it is made. Closing it is what stops it. */
   async speak(
     model: string,
@@ -291,9 +281,7 @@ export class Ollama {
   async #send(path: string, body?: unknown, signal?: AbortSignal, method = "POST"): Promise<Response> {
     let response: Response;
     try {
-      const init = body === undefined
-        ? {}
-        : { method, body: body instanceof FormData ? body : JSON.stringify(body) };
+      const init = body === undefined ? {} : { method, body: JSON.stringify(body) };
       response = await fetch(this.url + path, { ...init, signal });
     } catch (error) {
       if (signal?.aborted && !isLate(signal.reason)) throw signal.reason;

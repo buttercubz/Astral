@@ -254,7 +254,6 @@ test("what cannot be is said, and nothing changes", async ({ fake, put, call, as
   assertEquals((await error("lupus", "huge")).slice(0, 2), [409, "does_not_fit"]);
   assertMatch((await error("lupus", "huge"))[2] as string, /^Lupus would have no room: huge takes 31\.7 GB/);
   assertEquals((await error("lupus", "phonon:en")).slice(0, 2), [409, "cannot_chat"]);
-  assertEquals((await error("lupus", "lfm3-audio")).slice(0, 2), [409, "cannot_chat"]);
   assertEquals((await error("lupus", "nadie")).slice(0, 2), [409, "model_not_installed"]);
   assertEquals((await put("nadie", "lfm3"))[0], 404);
   assertEquals(

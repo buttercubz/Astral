@@ -196,7 +196,7 @@ export class Lineup {
     const { measured } = this.#saved();
     const all = await Promise.all((await this.ollama.installed()).map(async ({ name, sizeGB }) => {
       const info = await this.catalog.info(name).catch(() => null);
-      if (!info || !talks(info) || sameModel(name, family.voice.hears.ollama)) return [];
+      if (!info || !talks(info)) return [];
       const known = this.#known(name);
       const base = known ?? this.#guess(name, sizeGB, info, measured[name]);
       // By itself: if the small one is in the way, it stops staying in memory all the time.
@@ -282,7 +282,7 @@ export class Lineup {
     if (!found) throw new ApiError(409, "model_not_installed", `Ollama does not have ${name}.`, "ollama");
     this.#builds.set(found.name, found.print);
     const info = await this.catalog.info(found.name);
-    if (!talks(info) || sameModel(name, this.family.voice.hears.ollama)) {
+    if (!talks(info)) {
       throw new ApiError(409, "cannot_chat", `${name} is not made to hold a conversation.`, "ollama");
     }
     const base = this.#known(name) ?? this.#guess(found.name, found.sizeGB, info, measured[found.name]);

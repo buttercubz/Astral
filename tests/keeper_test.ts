@@ -94,11 +94,7 @@ test("every model says what it is for, and the ones that nobody uses too", async
   assertEquals([version, can, settings, waiting], ["0.40.25", true, {}, false]);
   const of = (name: string) => models.find((m: Any) => m.name === name);
   assertEquals([of("lfm3").uses, of("lfm3").sizeGB], [["astral-corvus"], 1.8]);
-  assertEquals([of("lfm3-audio").part, of("phonon:es").part, of("embeddinggemma").part], [
-    "hears",
-    "speaks",
-    "means",
-  ]);
+  assertEquals([of("phonon:es").part, of("embeddinggemma").part], ["speaks", "means"]);
   assertEquals([of("new:4b").uses, of("new:4b").part], [[], undefined]);
 });
 
@@ -255,7 +251,7 @@ Deno.test("what is waiting is not set in the middle of an answer, nor while they
     fake.down = true;
   });
   const giveBack = await astral.scheduler.turn(astral.closing.signal);
-  astral.scheduler.held = ["lfm3-audio"];
+  astral.scheduler.held = ["phonon:en"];
   fake.down = false;
   await new Promise((resolve) => setTimeout(resolve, 60));
   assertEquals(stops(), 0);

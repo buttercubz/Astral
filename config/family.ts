@@ -134,9 +134,11 @@ export interface Family {
   first: { ollama: string; diskGB: number; memoryGB: number; sees: boolean }[];
   /** How many models Ollama keeps at the same time: its `OLLAMA_MAX_LOADED_MODELS`, which is 3 unless it is changed. */
   mostLoaded: number;
-  /** To talk out loud. They are in Ollama, but they are not models of the family: they only hear and speak. */
+  /**
+   * To talk out loud. Whoever speaks is in Ollama, but is not a model of the family. Whoever hears is not in Ollama: it
+   * comes with Astral, see `src/voice/ear.ts`.
+   */
   voice: {
-    hears: { ollama: string; memoryGB: number; diskGB: number };
     speaks: { ollama: { es: string; en: string }; memoryGB: number; diskGB: number };
     /** Who answers in auto: there is no time to sort. */
     answers: string;
@@ -234,7 +236,6 @@ export const family: Family = {
   mostLoaded: 3,
   // Measured in the M1 Max, once loaded and working.
   voice: {
-    hears: { ollama: "lfm3-audio", memoryGB: 2.2, diskGB: 2.1 },
     speaks: { ollama: { es: "phonon:es", en: "phonon:en" }, memoryGB: 0.14, diskGB: .12 },
     answers: "astral-lupus",
     outputTokens: 1_000,

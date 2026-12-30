@@ -76,10 +76,8 @@ export class Keeper {
       this.#cached(),
     ]);
     const loaded = await ollama.loaded().catch(() => []);
-    const { hears, speaks } = family.voice;
     const parts = {
-      hears: [hears.ollama],
-      speaks: Object.values(speaks.ollama),
+      speaks: Object.values(family.voice.speaks.ollama),
       means: [family.vault.embeds.ollama],
     };
     const models = installed && await Promise.all(installed.map(async ({ name, sizeGB, at, quant }) => {
@@ -169,10 +167,8 @@ export class Keeper {
    * working for nobody.
    */
   async #lent(): Promise<boolean> {
-    const { bases, voice: { hears, speaks }, vault: { embeds } } = this.family;
-    const own = [...Object.values(bases), hears, embeds].map((m) => m.ollama).concat(
-      Object.values(speaks.ollama),
-    );
+    const { bases, voice: { speaks }, vault: { embeds } } = this.family;
+    const own = [...Object.values(bases), embeds].map((m) => m.ollama).concat(Object.values(speaks.ollama));
     const loaded = await this.ollama.loaded().catch(() => []);
     return loaded.some((m) => !own.some((name) => sameModel(name, m.name)));
   }

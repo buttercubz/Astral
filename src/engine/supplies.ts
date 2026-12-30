@@ -1,6 +1,6 @@
 /**
- * What some things need and may not be there: understanding what the vault is asked, listening, speaking. They are models
- * of Ollama's library. Here it is known which ones are missing, and they are brought, but only when the user says so.
+ * What some things need and may not be there: understanding what the vault is asked, speaking. They are models of
+ * Ollama's library. Here it is known which ones are missing, and they are brought, but only when the user says so.
  */
 
 import type { Family } from "../../config/family.ts";
@@ -11,7 +11,7 @@ import type { Catalog } from "./catalog.ts";
 import type { Lineup } from "./lineup.ts";
 
 /** What each one does: `answers` and `sees` are only asked for when there is nobody at all to do it. */
-export type Role = "answers" | "sees" | "means" | "hears" | "en" | "es";
+export type Role = "answers" | "sees" | "means" | "en" | "es";
 export type Part = "chat" | "vault" | "voice";
 export type Problem = "no_internet" | "no_space" | "old_ollama" | "not_found" | "failed";
 
@@ -47,23 +47,19 @@ export class Supplies {
 
   /** Who does each thing, and how big it is to bring. */
   async #needs() {
-    const { family } = this, { hears, speaks } = family.voice, { embeds } = family.vault;
+    const { family } = this, { speaks } = family.voice, { embeds } = family.vault;
     const free = family.gpuGB - family.marginGB;
     const first = family.first.find((f) => f.memoryGB < free) ?? family.first.at(-1)!;
     const sees = !this.lineup.empty && !await this.catalog.whoSees(family.vault.looks);
     const eyes = family.first.find((f) => f.sees && f.memoryGB < free);
-    const sizes = [first, embeds, hears, { ollama: speaks.ollama.en, diskGB: speaks.diskGB }, {
+    const sizes = [first, embeds, { ollama: speaks.ollama.en, diskGB: speaks.diskGB }, {
       ollama: speaks.ollama.es,
       diskGB: speaks.diskGB,
     }, ...(eyes ? [eyes] : [])];
     const parts: Record<Part, Partial<Record<Role, string>>> = {
       chat: this.lineup.empty ? { answers: first.ollama } : {},
-      vault: {
-        means: embeds.ollama,
-        ...(sees && eyes && { sees: eyes.ollama }),
-        hears: hears.ollama,
-      },
-      voice: { hears: hears.ollama, en: speaks.ollama.en, es: speaks.ollama.es },
+      vault: { means: embeds.ollama, ...(sees && eyes && { sees: eyes.ollama }) },
+      voice: { en: speaks.ollama.en, es: speaks.ollama.es },
     };
     return { parts, sizes: new Map(sizes.map((s) => [s.ollama, s.diskGB * 1e9])) };
   }
@@ -87,11 +83,10 @@ export class Supplies {
 
   /** Which things can be done now, as far as models go. It asks nobody, so it may be some seconds late. */
   has() {
-    const { voice: { hears, speaks }, vault: { embeds } } = this.family;
+    const { voice: { speaks }, vault: { embeds } } = this.family;
     const { has } = this.lineup;
     return {
       means: has(embeds.ollama),
-      hears: has(hears.ollama),
       en: has(speaks.ollama.en),
       es: has(speaks.ollama.es),
     };
