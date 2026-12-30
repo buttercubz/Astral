@@ -113,7 +113,7 @@ For a question that is not answered with one search. It is Astral that leads it,
 1. **The plan.** The question is split into 1 to 6 parts, and the user can change them. In a comparison, each part is one of the things that are compared.
 2. **The searches.** From one to three for each part, because figures, faults and prices are not on the same page. 12 at most in all.
 3. **Each search**, first in the vault and then on the internet: 5 results, and one or two pages read whole, the first 24,000 characters of each. In the vault each thing is looked for apart (the oil, the spark plug, the pressures), also inside of the documents that are about this, and the ones of other models come last. From each group of texts it takes up to 24 notes of the vault and 10 of the internet, and each one keeps its source. Lupus plans and reads. If it is a light model, under 10 GB, the one that is going to write does it, as long as on this machine it reads more than 300 tokens per second.
-4. **The report.** Draco, or the model that the user has chosen, writes it only from the notes. What the documents of the user say comes before any page. With one or two parts it does not think it over first, unless the effort is chosen. Astral turns its numbers into links, takes out the ones that do not exist and adds the list of sources.
+4. **The report.** Draco, or the model that the user has chosen, writes it only from the notes. What the documents of the user say comes before any page. With one or two parts it does not think it over first, unless the effort is chosen. Astral turns its numbers into links, takes out the ones that do not exist and adds the list of sources. A number between brackets inside code, or after an equals sign, is left as it is.
 
 **What is in the vault does not go out.** The searches are written before the vault is opened, by a call that is only given what the user has written: neither the vault, nor what was answered before. After that nobody can change them, and only addresses that a search has given are opened. There is a test for it.
 
@@ -137,7 +137,7 @@ In their instructions, the models receive the date, which real model is behind t
 
 - What has been searched for and read on the internet is kept in `astral.sqlite`, so as not to pay for it twice, for 30 days and 60 MB at most. In a conversation it is only good for an hour. Of a search only its fingerprint is written down, but what it found is there to be read. It is deleted in Settings → Internet.
 - Astral only goes out to one place on the internet, `api.exa.ai`. Exa reads the pages too: the machine never connects to the website being read.
-- The model can only open addresses that you have written or that come from a search, a page or one of your files. It cannot make one up, which is how a deceptive website would try to get information out.
+- The model can only open addresses that you have written or that come from a search, a page or one of your files. It cannot make one up, which is how a deceptive website would try to get information out. The address that is opened is the one that was written, and not the model's spelling of it: its capitals could say something too.
 - What comes from outside arrives marked as information, not as orders.
 - Documents are opened in a process with no permissions at all and a time limit.
 - What a model writes is only executed as an artifact, locked in a frame that reaches neither the interface nor the internet: see [security](architecture.md#security). Any other file, not even if it is HTML.
