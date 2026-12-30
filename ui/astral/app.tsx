@@ -584,8 +584,31 @@ function Page() {
           onConfirm={() => desk.remove(removing.id)}
         />
       )}
-      <span className="sr-only" aria-live="polite">{open && live[open] ? say("thinking") : ""}</span>
+      <Aloud />
     </div>
+  );
+}
+
+/**
+ * For whoever does not see the page: that somebody has begun to answer in the conversation in front, and that the answer
+ * is there. Its words are in the conversation, which is read as they come.
+ */
+function Aloud() {
+  const say = useSay();
+  const { open, live } = useDesk("open", "live");
+  const answer = open ? live[open]?.message : undefined;
+  const [seen, setSeen] = useState({ open, answer, ready: false });
+  if (seen.open !== open || seen.answer !== answer) {
+    // Only one that ends well in front of them. One that fails says so itself, and going to another conversation is
+    // not an answer.
+    const ended = seen.open === open && !answer ? seen.answer : undefined;
+    const end = ended && desk.get().messages[open!]?.[ended]?.extra.end;
+    setSeen({ open, answer, ready: end === "stop" || end === "length" });
+  }
+  return (
+    <span className="sr-only" aria-live="polite">
+      {answer ? say("thinking") : seen.ready ? say("answerReady") : ""}
+    </span>
   );
 }
 

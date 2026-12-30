@@ -237,6 +237,7 @@ export const de: Strings = {
   thinking: "Denke nach",
   thought: "{time} nachgedacht",
   answered: "Fertig",
+  answerReady: "Die Antwort ist fertig",
   stopped: "Hier hast du gestoppt",
   unanswered: "Blieb ohne Antwort",
   unfinished: "Die Antwort brach vorzeitig ab. Du kannst sie noch einmal anfordern",

@@ -232,6 +232,7 @@ export const ja: Strings = {
   thinking: "考えています",
   thought: "思考時間 {time}",
   answered: "完了",
+  answerReady: "回答が完了しました",
   stopped: "ここで停止しました",
   unanswered: "回答がないまま終わりました",
   unfinished: "回答が途中で切れました。もう一度生成できます",

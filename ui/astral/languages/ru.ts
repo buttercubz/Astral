@@ -234,6 +234,7 @@ export const ru: Strings = {
   thinking: "Думает",
   thought: "Думал {time}",
   answered: "Готово",
+  answerReady: "Ответ готов",
   stopped: "Здесь вы остановили ответ",
   unanswered: "Осталось без ответа",
   unfinished: "Ответ оборвался. Его можно запросить ещё раз",

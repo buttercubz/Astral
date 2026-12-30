@@ -230,6 +230,7 @@ export const hi: Strings = {
   thinking: "सोच रहा है",
   thought: "{time} तक सोचा",
   answered: "तैयार",
+  answerReady: "जवाब तैयार है",
   stopped: "आपने इसे यहाँ रोक दिया",
   unanswered: "इसका जवाब नहीं मिला",
   unfinished: "जवाब बीच में ही कट गया। चाहें तो दोबारा जवाब माँगें",

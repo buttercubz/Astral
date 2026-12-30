@@ -229,6 +229,7 @@ export const he: Strings = {
   thinking: "חושב",
   thought: "חשב {time}",
   answered: "מוכן",
+  answerReady: "התשובה מוכנה",
   stopped: "עצרתם כאן",
   unanswered: "נשאר בלי תשובה",
   unfinished: "התשובה נקטעה לפני הסוף. אפשר לבקש אותה שוב",

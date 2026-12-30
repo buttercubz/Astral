@@ -237,6 +237,7 @@ export const fr: Strings = {
   thinking: "Réflexion",
   thought: "A réfléchi pendant {time}",
   answered: "Prêt",
+  answerReady: "La réponse est prête",
   stopped: "Vous avez arrêté ici",
   unanswered: "Restée sans réponse",
   unfinished: "Interrompue avant la fin. Vous pouvez redemander la réponse",

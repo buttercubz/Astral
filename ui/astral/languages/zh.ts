@@ -227,6 +227,7 @@ export const zh: Strings = {
   thinking: "正在思考",
   thought: "思考了 {time}",
   answered: "已完成",
+  answerReady: "回答已完成",
   stopped: "你在这里停止了回答",
   unanswered: "没有得到回答",
   unfinished: "回答中途断开了，你可以重新生成",

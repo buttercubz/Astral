@@ -233,6 +233,7 @@ export const en = {
   thinking: "Thinking",
   thought: "Thought for {time}",
   answered: "Ready",
+  answerReady: "The answer is ready",
   stopped: "You stopped it here",
   unanswered: "It was left without an answer",
   unfinished: "It was cut off before it finished. You can ask for the answer again",

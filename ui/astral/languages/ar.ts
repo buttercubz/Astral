@@ -229,6 +229,7 @@ export const ar: Strings = {
   thinking: "جارٍ التفكير",
   thought: "استغرق التفكير \u200e{time}",
   answered: "جاهز",
+  answerReady: "الإجابة جاهزة",
   stopped: "أوقفت الإجابة هنا",
   unanswered: "بقي السؤال دون إجابة",
   unfinished: "انقطعت الإجابة قبل أن تكتمل. يمكنك طلبها مرة أخرى",

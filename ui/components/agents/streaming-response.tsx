@@ -159,7 +159,9 @@ export function StreamingResponse({
       className={cn("w-full", className)}
     >
       <div
-        aria-live={announce ? "polite" : "off"}
+        // Left out, and not "off": inside a conversation that is already a log,
+        // "off" silenced the whole answer for a screen reader.
+        aria-live={announce ? "polite" : undefined}
         className={cn(
           contentClassName,
         )}

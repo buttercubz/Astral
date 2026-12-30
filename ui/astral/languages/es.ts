@@ -234,6 +234,7 @@ export const es: Strings = {
   thinking: "Pensando",
   thought: "Pensó {time}",
   answered: "Listo",
+  answerReady: "La respuesta está lista",
   stopped: "Lo has parado aquí",
   unanswered: "Se quedó sin respuesta",
   unfinished: "Se cortó antes de terminar. Puedes pedir la respuesta otra vez",
