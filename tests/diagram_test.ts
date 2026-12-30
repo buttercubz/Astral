@@ -43,6 +43,32 @@ Deno.test("it is known which part of the original each paragraph and each item i
   ]);
 });
 
+Deno.test("a picture that is not drawn twice does not move the parts that come after it", () => {
+  const at = (text: string) => (p?: { from: number; to: number }) => p && text.slice(p.from, p.to);
+  const places = (text: string) => placesIn(text).map((p) => [at(text)(p.own), p.items.map(at(text))]);
+  const picture = "![](figure:634409)";
+  // By itself between two paragraphs: on the screen there is one thing less than what is written.
+  assertEquals(places(`Loosen it.\n\n${picture}\n\nTurn it.\n\n${picture}\n\nTighten it.\n\n## End`), [
+    ["Loosen it.", []],
+    [picture, []],
+    ["Turn it.", []],
+    ["Tighten it.", []],
+    ["## End", []],
+  ]);
+  // Inside a step: the list is not as it was written, and each step is still the one that is pressed.
+  const steps = `1. Loosen 1.\n${picture}\n2. Loosen 2.\n${picture}\n3. Turn 3.`;
+  assertEquals(places(`${steps}\n\nDone.`), [
+    [steps, [`1. Loosen 1.\n${picture}`, "2. Loosen 2.", "3. Turn 3."]],
+    ["Done.", []],
+  ]);
+  // One that had to be mended is not in what was written: it cannot be pointed at, and the rest can.
+  assertEquals(places("One.\n\n- a ![x figure:634409]\n- b\n\nb"), [
+    ["One.", []],
+    [undefined, [undefined, "- b"]],
+    ["b", []],
+  ]);
+});
+
 Deno.test("a picture of a document is seen, however its number is written", () => {
   const right = "Loosen it.\n![the cover](figure:634409)\nAnd then";
   for (
