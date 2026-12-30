@@ -67,23 +67,53 @@ export function headersOf(file: StoredFile, download: boolean): Record<string, s
   };
 }
 
-/** Whole, or the part that is asked for: Safari does not play a video without it. */
-export function send(
+/** What is read stops being given after so many bytes, and with it the reading of the file. */
+function upTo(most: number) {
+  let left = most;
+  return new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, to) {
+      to.enqueue(chunk.subarray(0, left));
+      if ((left -= chunk.length) <= 0) to.terminate();
+    },
+  });
+}
+
+/**
+ * Whole, or the part that is asked for: Safari does not play a video without it. Only that part is read from the disk,
+ * as it is sent. With a recording of 300 MB, each jump of the player used to read all of it into memory.
+ */
+export async function send(
   file: StoredFile,
-  bytes: Uint8Array<ArrayBuffer>,
+  path: string,
   download: boolean,
   range?: string,
-): Response {
-  const headers = { ...headersOf(file, download), "accept-ranges": "bytes" };
+): Promise<Response> {
+  const about = await Deno.stat(path).catch(() => null);
+  if (!about?.isFile) throw new ApiError(404, "not_found", "It is not there any more.");
+  const headers = { ...headersOf(file, download), "accept-ranges": "bytes" }, { size } = about;
   const [, first, last] = range?.match(/^bytes=(\d*)-(\d*)$/) ?? [];
-  if (!first && !last) return new Response(bytes, { headers });
-  const size = bytes.length;
-  const from = first ? Number(first) : Math.max(0, size - Number(last));
+  const whole = !first && !last;
+  const from = whole ? 0 : first ? Number(first) : Math.max(0, size - Number(last));
   const to = first && last ? Math.min(Number(last), size - 1) : size - 1;
-  if (from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
-  return new Response(bytes.subarray(from, to + 1), {
-    status: 206,
-    headers: { ...headers, "content-range": `bytes ${from}-${to}/${size}` },
+  if (!whole && from > to) {
+    return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  }
+  const length = to - from + 1, open = await Deno.open(path);
+  if (from) {
+    await open.seek(from, Deno.SeekMode.Start).catch((error) => {
+      open.close();
+      throw error;
+    });
+  }
+  // Up to its end, the file closes by itself. Before it, when what was asked for has been given.
+  const body = to === size - 1 ? open.readable : open.readable.pipeThrough(upTo(length));
+  return new Response(body, {
+    status: whole ? 200 : 206,
+    headers: {
+      ...headers,
+      "content-length": `${length}`,
+      ...(!whole && { "content-range": `bytes ${from}-${to}/${size}` }),
+    },
   });
 }
 

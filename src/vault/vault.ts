@@ -207,6 +207,8 @@ export class Vault {
   }
 
   bytes = (item: Item) => Deno.readFile(`${this.folder}/${item.path}`);
+  /** Where it is on the disk, for whoever needs only a part of it. */
+  place = (item: Item) => `${this.folder}/${item.path}`;
 
   /** Its text can be searched when this returns, by words. By meaning, a moment later. */
   async add(given: string, bytes: Uint8Array<ArrayBuffer>, library: string | null = null): Promise<Item> {

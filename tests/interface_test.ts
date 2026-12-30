@@ -353,9 +353,10 @@ test("a video can be played from anywhere in it", async ({ get, page, astral }) 
     new Uint8Array(100).map((_, i) => i),
     "astral",
   );
-  const part = async (range?: string) => {
-    const r = await get(`/app/files/${file}`, range ? { range } : {});
+  const part = async (range?: string, path = `/app/files/${file}`) => {
+    const r = await get(path, range ? { range } : {});
     const bytes = await r.bytes();
+    if (r.ok) assertEquals(r.headers.get("content-length"), `${bytes.length}`);
     return [r.status, r.headers.get("content-range"), bytes.length, bytes[0] ?? null];
   };
   assertEquals(await part(), [200, null, 100, 0]);
@@ -365,6 +366,37 @@ test("a video can be played from anywhere in it", async ({ get, page, astral }) 
   assertEquals(await part("bytes=50-5000"), [206, "bytes 50-99/100", 50, 50]);
   assertEquals(await part("bytes=200-"), [416, "bytes */100", 0, null]);
   assertEquals(await part("lines=1-2"), [200, null, 100, 0]);
+  assertEquals(await part("bytes=0-0"), [206, "bytes 0-0/100", 1, 0]);
+  assertEquals(await part("bytes=99-99"), [206, "bytes 99-99/100", 1, 99]);
+
+  // A long one is not read whole to give a part of it: it comes as it is read, and no more of it is read than is taken.
+  const long = new Uint8Array(3_000_000).map((_, i) => i % 251);
+  const film = await astral.shelf.add(id(), "long.mp4", long, "astral");
+  for (
+    const [range, from, size] of [[undefined, 0, long.length], [
+      "bytes=1000000-2999998",
+      1_000_000,
+      1_999_999,
+    ]]
+  ) {
+    const r = await get(`/app/files/${film.id}`, range ? { range } : {}), reader = r.body!.getReader();
+    const { value } = await reader.read();
+    assertEquals([r.headers.get("content-length"), value![0]], [`${size}`, long[from as number]]);
+    assert(value!.length < 1_000_000, "only its beginning has been read");
+    await reader.cancel();
+  }
+  const middle = await (await get(`/app/files/${film.id}`, { range: "bytes=999999-2000000" })).bytes();
+  assertEquals(middle, long.subarray(999_999, 2_000_001));
+  // One that has gone from the disk is not there, and it is not Astral that has failed.
+  await Deno.remove(astral.shelf.place(film));
+  const gone = await get(`/app/files/${film.id}`, { range: "bytes=0-1" });
+  assertEquals([gone.status, (await gone.json()).error.code], [404, "not_found"]);
+
+  // The recordings of the vault, in the same way.
+  const kept = await astral.vault.add("talk.mp3", new Uint8Array(100).map((_, i) => i));
+  assertEquals(await part(undefined, `/app/vault/${kept.id}/file`), [200, null, 100, 0]);
+  assertEquals(await part("bytes=40-49", `/app/vault/${kept.id}/file`), [206, "bytes 40-49/100", 10, 40]);
+  assertEquals(await part("bytes=100-", `/app/vault/${kept.id}/file`), [416, "bytes */100", 0, null]);
 });
 
 /** A conversation with a question, and what the page sends to have it answered. */

@@ -195,6 +195,8 @@ export class Shelf {
   }
 
   bytes = (file: StoredFile) => Deno.readFile(`${this.folder}/${file.path}`);
+  /** Where it is on the disk, for whoever needs only a part of it. */
+  place = (file: StoredFile) => `${this.folder}/${file.path}`;
 
   /** Its text, by lines. */
   document(file: StoredFile): Promise<Document> {

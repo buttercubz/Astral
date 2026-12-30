@@ -533,11 +533,10 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     }
     return c.json(publicFile(file));
   });
-  app.get("/app/files/:id", async (c) => {
+  app.get("/app/files/:id", (c) => {
     const file = shelf.get(c.req.param("id"));
-    const bytes = file && await shelf.bytes(file).catch(() => null);
-    if (!file || !bytes) throw missing();
-    return send(file, bytes, c.req.query("download") !== undefined, c.req.header("range"));
+    if (!file) throw missing();
+    return send(file, shelf.place(file), c.req.query("download") !== undefined, c.req.header("range"));
   });
 
   app.get("/app/summaries/:file", async (c) => {

@@ -108,12 +108,11 @@ export function vaultApi({ vault, clerk }: Astral) {
     vault.fail(item, (await c.req.text()).slice(0, 200));
     return c.body(null, 204);
   });
-  app.get("/:id/file", async (c) => {
+  app.get("/:id/file", (c) => {
     const item = find(c.req.param("id"));
-    const bytes = await vault.bytes(item);
     return send(
       { ...item, space: "", origin: "user" },
-      bytes,
+      vault.place(item),
       c.req.query("download") !== undefined,
       c.req.header("range"),
     );
