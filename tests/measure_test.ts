@@ -395,3 +395,17 @@ test("with several, there is one for each place, and one that fails does not sto
   assertEquals(Object.keys(suggests), ["astral-corvus", "astral-lupus"]);
   assertEquals([suggests["astral-lupus"].stays, suggests["astral-lupus"].poor], [true, true]);
 });
+
+test("what Ollama does not say that it takes is not written down as measured", async ({ astral, fake, store, call }) => {
+  fake.exam = () => ({ content: "NOT_HERE" });
+  fake.unlisted.add("new:4b");
+  await call("POST", "/app/measures", { models: ["new:4b"] });
+  await astral.examiner.working;
+  const found = (await call("GET", "/app/measures")).models.find((m: Any) => m.ollama === "new:4b");
+  assert(found.result, "it is measured all the same");
+  assertEquals(
+    "new:4b" in ((store.setting("lineup") as Any)?.measured ?? {}),
+    false,
+    "and what it takes is still a guess",
+  );
+});

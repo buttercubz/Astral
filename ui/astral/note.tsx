@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils.ts";
 import { api, type Failure, type Note, urlOf } from "./api.ts";
 import { told } from "./failures.ts";
 import { focus, IconButton, useSay } from "./ui.tsx";
+import { Refused } from "./voice/microphone.ts";
 import { LONGEST_MS, type Recorded, Recorder } from "./voice/recorder.ts";
 
 const clock = (seconds: number) =>
@@ -57,7 +58,10 @@ export function Recording(props: {
     let gone = false;
     recorder.start(() => latest.current(false)).then(
       () => gone || setState("recording"),
-      () => gone || on.current.onClose(say("noMicrophoneText")),
+      // Being told no is one thing, and a microphone that could not be made ready is another: it said "no microphone" for both.
+      (error) =>
+        gone ||
+        on.current.onClose(say(error instanceof Refused ? "noMicrophoneText" : "brokenMicrophoneText")),
     );
     return () => {
       gone = true;

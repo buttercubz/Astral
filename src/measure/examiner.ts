@@ -161,10 +161,11 @@ export class Examiner {
       try {
         // Which one it is, before asking it anything: brought again meanwhile, the new one kept the marks of the old one.
         const print = (await this.ollama.installed()).find((m) => sameModel(m.name, name))?.print;
-        const found = await this.#examine(name, signal);
+        const { seen, ...found } = await this.#examine(name, signal);
         const at = new Date().toISOString();
         this.store.saveSetting("measures", { ...this.#kept(), [name]: { ...found, exam: EXAM, print, at } });
-        this.lineup.learn(name, found.memoryGB);
+        // What Ollama did not say that it took is still the guess: written down, it passed for measured from then on.
+        if (seen) this.lineup.learn(name, found.memoryGB);
       } catch (error) {
         if (signal.aborted) return;
         const { kind, code } = error as { kind?: string; code?: string };
@@ -174,7 +175,7 @@ export class Examiner {
     }
   }
 
-  async #examine(name: string, signal: AbortSignal): Promise<Result> {
+  async #examine(name: string, signal: AbortSignal): Promise<Result & { seen: boolean }> {
     const { base, values } = await this.lineup.describe(name);
     const { capabilities } = await this.ollama.info(name);
     const sittings = this.#sittings(effortsOf(values), capabilities.includes("tools"));
