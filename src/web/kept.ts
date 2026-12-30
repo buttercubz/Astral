@@ -21,6 +21,11 @@ const sameWords = (query: string) =>
     ?.map((word) => word.length > 3 ? word.replace(/s$/, "") : word).join(" ") ?? query;
 
 export class Kept {
+  /**
+   * How much there is, and which ones are the oldest, is asked with each thing that is kept, and by the settings every
+   * few seconds. In the table the size and the age come after the text, so all that was kept was read to know them:
+   * with the index, only the index is.
+   */
   constructor(readonly db: DatabaseSync, readonly most = MOST) {
     db.exec(`
       create table if not exists web_kept (
@@ -29,6 +34,7 @@ export class Kept {
         size integer not null,
         at integer not null
       ) strict;
+      create index if not exists web_kept_age on web_kept (at desc, print, size);
     `);
   }
 

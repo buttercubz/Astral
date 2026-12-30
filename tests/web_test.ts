@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertMatch, assertRejects } from "@std/assert";
 import { family } from "../config/family.ts";
 import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
@@ -309,5 +309,38 @@ Deno.test("what is kept does not grow for ever: the oldest goes first", async ()
   }
   assert(kept.size() <= 1_000);
   assertEquals([(await page(1)).kept, (await page(5)).kept], [false, true]);
+  // And how much there is, or which ones are old, is known without reading what was kept: only by the index.
+  const plan = (asked: string) =>
+    store.db.prepare(`explain query plan ${asked}`).all().map((step) => step.detail).join(". ");
+  assertMatch(plan("select sum(size) from web_kept"), /^SCAN web_kept USING COVERING INDEX web_kept_age$/);
+  const tidy = plan(`delete from web_kept where at <= 1 or at > 2 or print in (
+    select print from (select print, sum(size) over (order by at desc, print) as total from web_kept)
+    where total > 3)`);
+  assert(
+    /web_kept_age \(at<\?\)/.test(tidy) && !/SCAN web_kept(?! USING COVERING)|TEMP B-TREE/.test(tidy),
+    tidy,
+  );
+  store.close();
+});
+
+Deno.test("what was kept by the Astral of before is still there, and counted", async () => {
+  const store = new Store(":memory:"), now = Date.now();
+  store.db.exec(`
+    create table web_kept (print text primary key, value text not null, size integer not null, at integer not null) strict;
+    insert into web_kept values ('old', '{"text":"x"}', 12, ${
+    now - 2 * MONTH
+  }), ('new', '{"text":"y"}', 30, ${now - HOUR});
+  `);
+  const kept = new Kept(store.db);
+  assertEquals(kept.size(), 42);
+  await kept.page("https://a.com/", DAY, () => Promise.resolve({ text: "z" }));
+  assertEquals(
+    store.db.prepare("select print from web_kept order by at").all().length,
+    2,
+    "the old one goes",
+  );
+  assertEquals(kept.size(), 30 + '{"text":"z"}'.length);
+  kept.clear();
+  assertEquals(kept.size(), 0);
   store.close();
 });
