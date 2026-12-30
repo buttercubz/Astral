@@ -41,9 +41,9 @@ import { Boundary } from "./boundary.tsx";
 import { told } from "./failures.ts";
 import { ArtifactCard } from "./artifact.tsx";
 import { Choices } from "./choices.tsx";
-import { FileCard } from "./files.tsx";
+import { FileCard, FileIcon } from "./files.tsx";
 import { Gallery, Thumbnail } from "./gallery.tsx";
-import { AUTO, type Choice, desk, type Live, path, WRITES } from "./desk.ts";
+import { AUTO, type Choice, desk, type Live, path, type Sending, WRITES } from "./desk.ts";
 import { Constellation } from "./figure.tsx";
 import { Inscription } from "./inscription.tsx";
 import { lookOf } from "./make.ts";
@@ -75,8 +75,14 @@ export function Conversation({ talk, onSummary, onPainter, onNeed }: {
   onPainter: () => void;
   onNeed: (part: Part) => void;
 }) {
-  const { messages, talks, live, handing } = useDesk("messages", "talks", "live", "handing");
-  const all = messages[talk];
+  const { messages, talks, live, handing, sending } = useDesk(
+    "messages",
+    "talks",
+    "live",
+    "handing",
+    "sending",
+  );
+  const all = messages[talk], coming = sending[talk];
   const leaf = talks.find((t) => t.id === talk)?.leaf ?? null;
   const branch = useMemo(() => all ? path(all, leaf) : [], [all, leaf]);
   const running = live[talk], busy = !!running || !!handing[talk];
@@ -100,8 +106,8 @@ export function Conversation({ talk, onSummary, onPainter, onNeed }: {
     <Gallery files={pictures}>
       <MessageScroller
         key={talk}
-        // Whoever asks wants to see the answer, wherever they were reading.
-        followKey={running?.message}
+        // Whoever asks wants to see the answer, wherever they were reading. And before it, the question as it goes.
+        followKey={running?.message ?? (coming && "coming")}
         busy={!!running}
         smooth={false}
         className="min-h-0 flex-1"
@@ -145,6 +151,7 @@ export function Conversation({ talk, onSummary, onPainter, onNeed }: {
               </Boundary>
             );
         })}
+        {coming && <Coming of={coming} first={!branch.length} />}
       </MessageScroller>
     </Gallery>
   );
@@ -323,6 +330,43 @@ const Asked = memo(function Asked({ talk, message, first, last, skipped, busy, .
     </Row>
   );
 }, (a, b) => a.last === b.last && a.skipped === b.skipped && sameTurn(a, b));
+
+/**
+ * A question on its way. Astral does not have it yet, because its files are still going up, so it is not one of the
+ * conversation: it can only be waited for, or stopped.
+ */
+function Coming({ of: { text, files }, first }: { of: Sending; first: boolean }) {
+  const say = useSay();
+  return (
+    <Row from="user" className={first ? "" : "mt-10"}>
+      <div className="flex w-full flex-col items-end">
+        {files.length > 0 && (
+          <ul className="mb-2 flex max-w-full flex-wrap justify-end gap-2">
+            {files.map((f, i) => (
+              <li
+                key={i}
+                className="flex min-h-13 max-w-full items-center gap-3 rounded-xl border border-border py-2 pe-4 ps-3.5 text-[15px] text-muted-foreground"
+              >
+                <FileIcon name={f.name} />
+                <span dir="auto" className="truncate">{f.name}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {text && (
+          <MessageBubble variant="soft" className="max-w-[88%] sm:max-w-[78%]">
+            <MessageBubbleContent className="px-4 py-2.5 text-base leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+              <p dir="auto">{text}</p>
+            </MessageBubbleContent>
+          </MessageBubble>
+        )}
+        <p className="mt-1 flex h-9 items-center text-sm">
+          <ThinkingShimmer>{say("sending")}</ThinkingShimmer>
+        </p>
+      </div>
+    </Row>
+  );
+}
 
 /** A message that cannot be drawn can be read all the same. */
 const Unseen = ({ text }: { text: string }) => (

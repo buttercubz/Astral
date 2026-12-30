@@ -108,6 +108,7 @@ export const hi: Strings = {
   blind: "Corvus इमेज नहीं देख सकता। कोई और मॉडल या ऑटो चुनें।",
   send: "भेजें",
   sendLater: "जवाब पूरा होने पर भेजें",
+  sending: "भेजा जा रहा है",
   queued: "इंतज़ार में",
   changeQueued: "बदलें",
   stop: "रोकें",

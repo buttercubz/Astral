@@ -110,6 +110,7 @@ export const ja: Strings = {
   blind: "Corvusは画像を見られません。別のモデルか「自動」を選んでください。",
   send: "送信",
   sendLater: "回答が終わったら送信",
+  sending: "送信中",
   queued: "送信待ち",
   changeQueued: "変更",
   stop: "停止",

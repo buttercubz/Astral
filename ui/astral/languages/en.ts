@@ -111,6 +111,7 @@ export const en = {
   blind: "Corvus cannot see images. Choose another model or Auto.",
   send: "Send",
   sendLater: "Send when it finishes",
+  sending: "Sending",
   queued: "Waiting",
   changeQueued: "Change",
   stop: "Stop",

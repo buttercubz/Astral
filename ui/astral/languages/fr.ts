@@ -113,6 +113,7 @@ export const fr: Strings = {
   blind: "Corvus ne voit pas les images. Choisissez un autre modèle ou Auto.",
   send: "Envoyer",
   sendLater: "Envoyer dès la fin de la réponse",
+  sending: "Envoi en cours",
   queued: "En attente",
   changeQueued: "Modifier",
   stop: "Arrêter",

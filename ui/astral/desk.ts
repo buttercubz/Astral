@@ -25,6 +25,8 @@ import { languageOf } from "./strings.ts";
 import { naming, TITLE, titleIn, withItsNames } from "./title.ts";
 
 export const AUTO = "astral-auto";
+/** Why a question was not sent: they stopped it before it got there. */
+export const STOPPED = "stopped";
 /** The step that writes an artifact. */
 export const WRITES = "write_artifact";
 
@@ -74,6 +76,14 @@ export interface Queued extends Sent {
   problem?: Failure;
 }
 
+/** A question on its way. Astral does not have it yet: its files may take a while to go up. */
+export interface Sending {
+  text: string;
+  files: File[];
+  /** Stopping it gives what was written back to whoever sent it. */
+  stop: AbortController;
+}
+
 /** A question that is said and an answer that is heard. */
 export interface Spoken {
   question: string;
@@ -100,6 +110,8 @@ export interface State {
   trouble: { why: "notSaved" | "notDeleted" } | null;
   /** Conversations where a question is being sent: its files may take a while. */
   handing: Record<string, true>;
+  /** That question, to show it meanwhile. It is not one of the messages until Astral has kept it. */
+  sending: Record<string, Sending>;
   models: ModelInfo[];
   settings: Settings;
   talks: Talk[];
@@ -174,6 +186,7 @@ class Desk {
     lost: false,
     trouble: null,
     handing: {},
+    sending: {},
     models: [],
     settings: kept,
     talks: [],
@@ -548,7 +561,7 @@ class Desk {
 
   // Talking
 
-  /** It ends when the question is there, not when it is answered. */
+  /** It ends when the question is there, not when it is answered. If they stop it before, it fails with `stopped`. */
   async send(text: string, files: File[], sent: Sent = {}) {
     const { open, choice, ready } = this.#state;
     // Until it is known which conversations there are, it would be taken for one that has been deleted.
@@ -592,7 +605,9 @@ class Desk {
       await this.#alone(talk, () => this.#hand(talk, first.text, first.files, first, first.choice));
     } catch (error) {
       if (!this.talk(talk)) return;
-      const problem = error instanceof Failure ? error : new Failure(String(error), "", 0);
+      const failure = error instanceof Failure ? error : new Failure(String(error), "", 0);
+      // Stopped by them, there is nothing wrong to tell.
+      const problem = failure.code === STOPPED ? undefined : failure;
       this.#line(talk, (all) => [{ ...first, problem }, ...all]); // it waits there for them to try again
     }
   }
@@ -605,32 +620,54 @@ class Desk {
     choice: Choice,
     fresh = false,
   ) {
-    const now = Date.now();
-    // First, because if one cannot be read there is still time to change it.
-    const stored = await Promise.all(files.map((f) =>
-      api.attach(id, f, f.name).catch((e) => {
-        throw e instanceof Failure && e.code === "unreadable_file"
-          ? new Failure(f.name, e.code, e.status)
-          : e;
-      })
-    ));
-    let note: Note | undefined;
-    if (recorded) {
-      const { sound, ...rest } = recorded;
-      note = { ...rest, file: await api.attach(id, sound, "voice-note.wav") };
+    const now = Date.now(), stop = new AbortController(), { signal } = stop;
+    // In sight from now on. Astral answers about a file when it has read it, and through a tunnel that takes long:
+    // meanwhile the box was empty, the question was nowhere and the button to stop did nothing.
+    this.#set({ sending: { ...this.#state.sending, [id]: { text, files, stop } } });
+    let message: Message;
+    try {
+      // Before its files, so that the question is seen in its conversation while they go up.
+      if (fresh) await this.#begin(id, text, files[0]?.name);
+      // And the files before the question, because if one cannot be read there is still time to change it.
+      const stored = await Promise.all(files.map((f) =>
+        api.attach(id, f, f.name, signal).catch((e) => {
+          throw e instanceof Failure && e.code === "unreadable_file"
+            ? new Failure(f.name, e.code, e.status)
+            : e;
+        })
+      ));
+      let note: Note | undefined;
+      if (recorded) {
+        const { sound, ...rest } = recorded;
+        note = { ...rest, file: await api.attach(id, sound, "voice-note.wav", signal) };
+      }
+      if (!this.talk(id)) return; // deleted while its files arrived
+      message = {
+        id: uuid(),
+        parent: this.talk(id)!.leaf,
+        role: "user",
+        content: text,
+        extra: {
+          files: stored,
+          make,
+          search,
+          vault,
+          research: research ? "plan" : undefined,
+          pointing,
+          note,
+        },
+        at: now,
+      };
+      // Kept before it is one of the conversation. If it stayed here without being there, sending it again made
+      // a second one in the same place.
+      await api.saveMessage(id, message, false, signal);
+    } catch (error) {
+      throw signal.aborted ? new Failure("It was stopped before it was sent", STOPPED, 0) : error;
+    } finally {
+      const { [id]: _, ...sending } = this.#state.sending;
+      this.#set({ sending });
     }
-    if (fresh) await this.#begin(id, text, files[0]?.name);
-    else if (!this.talk(id)) return; // deleted while its files arrived
-    const message: Message = {
-      id: uuid(),
-      parent: this.talk(id)!.leaf,
-      role: "user",
-      content: text,
-      extra: { files: stored, make, search, vault, research: research ? "plan" : undefined, pointing, note },
-      at: now,
-    };
     this.#put(id, message);
-    await api.saveMessage(id, message);
     this.answer(id, message.id, choice).catch((error) => console.error(error));
   }
 
@@ -644,7 +681,7 @@ class Desk {
     await api.saveTalk(talk);
     this.#set({ talks: this.#sorted([talk, ...this.#state.talks]) });
     this.began = id;
-    // They may have gone to another one while its files went up, and there they are.
+    // They may have gone to another one while it was kept, and there they are.
     if (!this.#state.open) this.show(id);
   }
   /** The last conversation that has begun here. */
@@ -666,8 +703,9 @@ class Desk {
       extra: { voice: true },
       at: before?.at ?? Date.now(),
     };
-    this.#put(talk, message);
+    // Kept first, as what is written: nothing stays here that Astral does not have.
     await api.saveMessage(talk, message);
+    this.#put(talk, message);
     return await this.answer(talk, message.id, this.#state.choice, spoken);
   }
   /** They talked over it: only what was heard stays. */
@@ -941,7 +979,11 @@ class Desk {
     this.#set({ live: { ...this.#state.live, [talk]: { ...this.#state.live[talk], ...change } as Live } });
   }
   #phase = (talk: string) => this.#state.live[talk]?.phase;
-  stop = (talk: string) => this.#state.live[talk]?.stop.abort();
+  /** The answer, or the question that has not got there yet: that one goes back to whoever sent it. */
+  stop = (talk: string) => {
+    this.#state.sending[talk]?.stop.abort();
+    this.#state.live[talk]?.stop.abort();
+  };
 
   /** The branch that ends in a message, as the API wants it. */
   #history(talk: string, leaf: string): ChatRequest["messages"] {

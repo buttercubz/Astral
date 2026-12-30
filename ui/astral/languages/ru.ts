@@ -111,6 +111,7 @@ export const ru: Strings = {
   blind: "Corvus не видит изображений. Выберите другую модель или «Авто».",
   send: "Отправить",
   sendLater: "Отправить после ответа",
+  sending: "Отправка",
   queued: "В очереди",
   changeQueued: "Изменить",
   stop: "Остановить",

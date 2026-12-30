@@ -112,6 +112,7 @@ export const es: Strings = {
   blind: "Corvus no ve imágenes. Elige otro modelo o Auto.",
   send: "Enviar",
   sendLater: "Enviar cuando termine",
+  sending: "Enviando",
   queued: "En espera",
   changeQueued: "Cambiar",
   stop: "Parar",

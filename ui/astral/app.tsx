@@ -256,7 +256,7 @@ function Page() {
         writing && !("composer" in (writing as HTMLElement).dataset);
       if (other) return;
       if (menu) setMenu(false);
-      else if (open && desk.get().live[open]) desk.stop(open);
+      else if (open && (desk.get().live[open] || desk.get().sending[open])) desk.stop(open);
       else desk.look(null);
     };
     addEventListener("keydown", onKey);

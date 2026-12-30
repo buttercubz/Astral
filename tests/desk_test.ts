@@ -1,10 +1,21 @@
 /** What the page knows and does, with a server that takes its time. The rest of a browser is not needed. */
 
-import { assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
+import { until } from "./helpers.ts";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const talks = new Map<string, Record<string, unknown>>(), saved: string[] = [];
+type Row = Record<string, unknown>;
+const talks = new Map<string, Row>(), saved: string[] = [];
+/** The messages that Astral has kept, by conversation. */
+const kept = new Map<string, Row[]>();
+/** The answers that can be listened to again, and what each one says then. */
+const followed = new Map<string, () => Response>();
 let running = false, slowMs = 0;
+/** How long a file takes to be read. */
+let attachMs = 0;
+/** What is going to go wrong: so many times, with that status, or with the connection if there is none. */
+const trouble: { method: string; path: RegExp; times: number; status?: number }[] = [];
+const asked: string[] = [];
 
 /** The part of a browser that it needs. */
 function browser() {
@@ -41,7 +52,33 @@ function browser() {
   }
 }
 
-async function server(path: string, { method = "GET", body }: { method?: string; body?: string } = {}) {
+const line = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
+const said = (content: string) => line({ choices: [{ delta: { content } }] });
+const END = line({ choices: [{ delta: {}, finish_reason: "stop" }] }) + "data: [DONE]\n\n";
+const cut = () => new DOMException("The request was given up", "AbortError");
+/** As long as it is not given up. */
+const lasts = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => (clearTimeout(timer), reject(cut())));
+  });
+/** An answer that says something and goes on until nobody listens. */
+function endless(signal?: AbortSignal): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(said("Once upon a time")));
+      signal?.addEventListener("abort", () => controller.error(cut()));
+    },
+  });
+  return new Response(body);
+}
+
+interface Asked {
+  method?: string;
+  body?: string | Blob;
+  signal?: AbortSignal;
+}
+async function server(path: string, { method = "GET", body, signal }: Asked = {}) {
   const json = (value: unknown) => Response.json(value);
   const status = () => ({
     running,
@@ -51,6 +88,15 @@ async function server(path: string, { method = "GET", body }: { method?: string;
     bases: running ? [{ base: "b", models: ["astral-lupus"] }] : [],
     loaded: [],
   });
+  asked.push(`${method} ${path}`);
+  const wrong = trouble.find((t) => t.times > 0 && t.method === method && t.path.test(path));
+  if (wrong) {
+    wrong.times--;
+    if (!wrong.status) throw new TypeError("The connection was lost");
+    return Response.json({ error: { message: "It went wrong", code: "internal_error" } }, {
+      status: wrong.status,
+    });
+  }
   if (path === "/app/state") {
     // What there is is looked at first, and it arrives later.
     const now = { models: [], settings: {}, conversations: [...talks.values()], status: status() };
@@ -59,27 +105,57 @@ async function server(path: string, { method = "GET", body }: { method?: string;
   }
   if (path === "/app/status") return json(status());
   if (path === "/app/conversations") return json([...talks.values()]);
-  const [, id, message] = path.match(/^\/app\/conversations\/([^/]+)(?:\/messages\/(.+))?$/) ?? [];
-  if (message) saved.push(JSON.parse(body!).content);
-  else if (id && method === "GET") return json({ conversation: talks.get(id), messages: [] });
-  else if (id) talks.set(id, { ...talks.get(id), id, ...JSON.parse(body!) });
+  const [, answer] = path.match(/^\/app\/answers\/(.+)$/) ?? [];
+  if (answer && method === "GET") {
+    return followed.get(answer)?.() ??
+      Response.json({ error: { message: "Not found", code: "not_found" } }, { status: 404 });
+  }
+  const [, id, part, message] =
+    path.match(/^\/app\/conversations\/([^/?]+)(?:\/(messages|files)\b\/?([^?]*))?/) ??
+      [];
+  if (part === "files") {
+    await lasts(attachMs, signal);
+    const name = new URL(path, "http://astral").searchParams.get("name");
+    return json({ id: crypto.randomUUID(), name, size: (body as Blob).size });
+  }
+  if (message) {
+    const row = { id: message, ...JSON.parse(body as string) };
+    saved.push(row.content);
+    kept.set(id, [...(kept.get(id) ?? []).filter((m) => m.id !== message), row]);
+  } else if (id && method === "GET") {
+    return json({ conversation: talks.get(id), messages: kept.get(id) ?? [] });
+  } else if (id) talks.set(id, { ...talks.get(id), id, ...JSON.parse(body as string) });
   if (path !== "/app/answers") return new Response(null, { status: 204 });
+  if (/forever/.test(JSON.parse(body as string).request.messages.at(-1).content)) return endless(signal);
   await wait(60);
-  const line = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
-  return new Response(
-    line({ choices: [{ delta: { content: "Hello." } }] }) +
-      line({ choices: [{ delta: {}, finish_reason: "stop" }] }) + "data: [DONE]\n\n",
-  );
+  return new Response(said("Hello.") + END);
 }
+
+/** The conversation in front, and what there is in it. */
+const open = () => desk.get().open as string;
+const messages = () => Object.values(desk.get().messages[open()] ?? {}) as Message[];
+const quiet = () => until(() => !desk.get().live[open()] && !desk.get().handing[open()]);
+
+interface Message {
+  id: string;
+  parent: string | null;
+  role: string;
+  content: string;
+  extra: Record<string, unknown>;
+}
+// It is of the browser, and here there are no types for it.
+// deno-lint-ignore no-explicit-any
+let desk: any;
+/** It asks how things are every five seconds, for ever. */
+const page = { sanitizeOps: false, sanitizeResources: false };
 
 Deno.test({
   name: "what is sent while the page is loading or finding Ollama is not lost",
-  sanitizeOps: false, // it asks how things are every five seconds, for ever
-  sanitizeResources: false,
+  ...page,
   async fn() {
     browser();
-    const page = "../ui/astral/desk.ts"; // it is of the browser, and here there are no types for it
-    const { desk } = await import(page);
+    const where = "../ui/astral/desk.ts";
+    ({ desk } = await import(where));
     slowMs = 40;
     desk.start();
     await assertRejects(() => desk.send("too soon", []), Error, "has not loaded");
@@ -94,5 +170,57 @@ Deno.test({
     await wait(60);
     const { open } = desk.get();
     assertEquals([desk.talk(open!)?.title, saved], ["hello", ["hello"]], "it is still in the list");
+  },
+});
+
+Deno.test({
+  name: "a question whose files are going up is in sight, and stopping it gives it back",
+  ...page,
+  async fn() {
+    await quiet();
+    const before = messages().length;
+    attachMs = 5_000;
+    const going = desk.send("read this", [new File(["some notes"], "notes.txt")]);
+    await wait(20);
+    const { text, files } = desk.get().sending[open()];
+    assertEquals([text, files[0].name, messages().length], ["read this", "notes.txt", before]);
+
+    desk.stop(open());
+    assertEquals((await going.catch((error: unknown) => error)).code, "stopped");
+    const { sending, handing } = desk.get();
+    assertEquals([sending[open()], handing[open()], messages().length], [undefined, undefined, before]);
+    assert(!saved.includes("read this"), "Astral was never given it");
+    attachMs = 0;
+  },
+});
+
+Deno.test({
+  name: "the first question opens its conversation while its files go up",
+  ...page,
+  async fn() {
+    desk.show(null);
+    attachMs = 80;
+    const going = desk.send("a new one", [new File(["some notes"], "notes.txt")]);
+    await until(() => !!desk.get().open);
+    assertEquals([desk.get().sending[open()].text, messages().length], ["a new one", 0]);
+    await going;
+    assertEquals(messages().map((m) => m.content), ["a new one", ""]);
+    assertEquals((messages()[0].extra.files as { name: string }[])[0].name, "notes.txt");
+    assertEquals(desk.get().sending[open()], undefined);
+    attachMs = 0;
+  },
+});
+
+Deno.test({
+  name: "a question that could not be kept is not one of the conversation",
+  ...page,
+  async fn() {
+    await quiet();
+    const before = messages().length;
+    trouble.push({ method: "PUT", path: /\/messages\//, times: 1 });
+    await assertRejects(() => desk.send("twice?", []), Error, "does not answer");
+    assertEquals(messages().length, before, "it is only in the box, to be sent again");
+    await desk.send("twice?", []);
+    assertEquals(messages().filter((m) => m.content === "twice?").length, 1);
   },
 });

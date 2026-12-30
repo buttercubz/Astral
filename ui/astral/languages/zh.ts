@@ -106,6 +106,7 @@ export const zh: Strings = {
   blind: "Corvus 看不了图片。请选择其他模型或“自动”。",
   send: "发送",
   sendLater: "回答结束后发送",
+  sending: "正在发送",
   queued: "等待发送",
   changeQueued: "修改",
   stop: "停止",

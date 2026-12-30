@@ -107,6 +107,7 @@ export const ar: Strings = {
   blind: "Corvus لا يرى الصور. يمكنك اختيار نموذج آخر أو «تلقائي».",
   send: "إرسال",
   sendLater: "إرسال عند الانتهاء",
+  sending: "جارٍ الإرسال",
   queued: "في الانتظار",
   changeQueued: "تغيير",
   stop: "إيقاف",

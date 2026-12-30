@@ -1,8 +1,8 @@
 /** What Astral gives to choose from when it asks which one they mean. Choosing is the same as writing it. */
 
 import { useState } from "react";
-import type { Extra } from "./api.ts";
-import { desk } from "./desk.ts";
+import type { Extra, Failure } from "./api.ts";
+import { desk, STOPPED } from "./desk.ts";
 import { Button } from "./ui.tsx";
 
 export function Choices({ of: { things, any }, about, busy }: {
@@ -17,8 +17,9 @@ export function Choices({ of: { things, any }, about, busy }: {
     setChosen(true);
     try {
       await desk.send(text, []);
-    } catch {
-      desk.complain();
+    } catch (error) {
+      // Stopped by them, there is nothing wrong to tell.
+      if ((error as Failure).code !== STOPPED) desk.complain();
       setChosen(false);
     }
   };

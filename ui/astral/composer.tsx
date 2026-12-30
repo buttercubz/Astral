@@ -33,7 +33,7 @@ import {
 import { SPRING_SWAP } from "@/lib/ease.ts";
 import { cn } from "@/lib/utils.ts";
 import { type Failure, figureOf, type Make, urlOf } from "./api.ts";
-import { AUTO, desk, type Queued } from "./desk.ts";
+import { AUTO, desk, type Queued, STOPPED } from "./desk.ts";
 import { told } from "./failures.ts";
 import { FileIcon } from "./files.tsx";
 import { asksToSearch, guess } from "./guess.ts";
@@ -304,7 +304,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
     const asked = !said && !research && reachable && (search ?? asksToSearch(words));
     put(EMPTY);
     drafts.current.delete(open);
-    const from = open;
+    const from = open, began = desk.began;
     beginning.current = !from;
     try {
       const kind = said === "image" && pictures ? "edit" : said ?? undefined;
@@ -323,9 +323,14 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
         text: [sent.text, now.text].filter((t) => t.trim()).join("\n\n"),
         added: [...sent.added, ...now.added],
       });
-      if (last.current === from) put(back(latest.current));
-      else drafts.current.set(from, back(drafts.current.get(from) ?? EMPTY));
-      setProblem(told(say, error as Failure));
+      // If a conversation began with it, that is where they have been left, and its box is the one in front. It used to
+      // go to the box of the start screen, and they saw an empty conversation with nothing to send again.
+      const begun = desk.began !== began ? desk.began! : null;
+      const where = from ?? begun;
+      if (last.current === where) put(back(latest.current));
+      else drafts.current.set(where, back(drafts.current.get(where) ?? EMPTY));
+      // Stopped by them, there is nothing wrong to tell.
+      setProblem((error as Failure).code === STOPPED ? "" : told(say, error as Failure));
     } finally {
       beginning.current = false;
       setSending(false);

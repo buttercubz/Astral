@@ -107,6 +107,7 @@ export const he: Strings = {
   blind: "Corvus לא רואה תמונות. בחרו מודל אחר או אוטומטי.",
   send: "שליחה",
   sendLater: "שליחה כשתסתיים התשובה",
+  sending: "שולח",
   queued: "ממתין",
   changeQueued: "שינוי",
   stop: "עצירה",

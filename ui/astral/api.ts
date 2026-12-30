@@ -555,14 +555,16 @@ export const api = {
     ask("PUT", `/app/conversations/${id}`, rest, { keepalive }),
   /** Only what is said here: the rest may have been changed from another window. */
   changeTalk: (id: string, change: Partial<Talk>) => ask("PATCH", `/app/conversations/${id}`, change),
-  saveMessage: (talk: string, { id, ...rest }: Message, keepalive = false) =>
-    ask("PUT", `/app/conversations/${talk}/messages/${id}`, rest, { keepalive }),
+  saveMessage: (talk: string, { id, ...rest }: Message, keepalive = false, signal?: AbortSignal) =>
+    ask("PUT", `/app/conversations/${talk}/messages/${id}`, rest, { keepalive, signal }),
   remove: (id: string) => ask("DELETE", `/app/conversations/${id}`),
   /** When it comes back, what there was is kept and the model has stopped. */
   stop: (answer: string) => ask("DELETE", `/app/answers/${answer}`),
-  attach: async (talk: string, file: Blob, name: string): Promise<StoredFile> =>
-    await (await ask("POST", `/app/conversations/${talk}/files?name=${encodeURIComponent(name)}`, file))
-      .json(),
+  /** Astral answers when it has read it, and a long document takes a while: the signal is to give up before that. */
+  attach: async (talk: string, file: Blob, name: string, signal?: AbortSignal): Promise<StoredFile> =>
+    await (await ask("POST", `/app/conversations/${talk}/files?name=${encodeURIComponent(name)}`, file, {
+      signal,
+    })).json(),
   files: (talk: string) => read<StoredFile[]>(`/app/conversations/${talk}/files`),
   /** Without one, it takes away the one there is. */
   forgetWeb: async (): Promise<Status["web"]> => await (await ask("DELETE", "/app/web/kept")).json(),
