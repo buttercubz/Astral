@@ -1,6 +1,8 @@
 import { assert, assertEquals, assertMatch, assertRejects } from "@std/assert";
 import OpenAI from "openai";
 import { eventStream } from "../src/api/answer.ts";
+import { keys } from "../src/keys.ts";
+import { Store } from "../src/store/store.ts";
 import { says, start, until } from "./helpers.ts";
 
 const test = (name: string, run: (a: Awaited<ReturnType<typeof start>>) => Promise<void>) =>
@@ -242,6 +244,25 @@ test("keys: without one there is nothing, and they can be revoked", async ({ url
   assertEquals([full.status, full.ollama.version, full.problems], ["ok", "0.40.25", []]);
   store.revokeKey("tests");
   await assertRejects(() => client.models.list(), OpenAI.AuthenticationError);
+});
+
+Deno.test("no key takes the name of the page's own, not even before the page has ever been opened", async () => {
+  const store = new Store(":memory:");
+  const [log, error] = [console.log, console.error];
+  console.log = console.error = () => {};
+  try {
+    assertEquals(await keys(store, ["create", "interface"]), 1);
+    assertEquals(store.interfaceKey().name, "interface");
+    assertEquals(await keys(store, ["create", "phone"]), 0);
+    assertEquals([await keys(store, ["create", "phone"]), await keys(store, ["revoke", "interface"])], [
+      1,
+      1,
+    ]);
+    assertEquals(store.listKeys().map((k) => k.name), ["interface", "phone"]);
+  } finally {
+    [console.log, console.error] = [log, error];
+    store.close();
+  }
 });
 
 test("each model announces its real window and what fits here", async ({ client, fake }) => {

@@ -6,6 +6,11 @@ import type { Store } from "./store/store.ts";
 export async function keys(store: Store, [action, name]: string[]): Promise<number> {
   const all = store.listKeys();
   if (action === "create" && name) {
+    // It is the name of the page's own. Taken on a new database, the page could never have it, and it failed for ever.
+    if (name === "interface") {
+      console.error("'interface' is the name that Astral's own page uses. Choose another one.");
+      return 1;
+    }
     if (all.some((k) => k.name === name)) {
       console.error(
         `There is already a key called '${name}'. Names are not reused, not even after revoking.`,
