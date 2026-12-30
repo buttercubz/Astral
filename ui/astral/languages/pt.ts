@@ -146,6 +146,7 @@ export const pt: Strings = {
   choosing: "Consultando os astros",
   waiting: "Esperando a resposta anterior terminar",
   away: "Sem conexão com o Astral. Tentando de novo",
+  stopping: "Parando",
   unreachable: "A pergunta não chegou ao Astral porque a conexão caiu.",
   waking: "Acordando o {name}, cerca de {seconds} s",
   awake: "{name} acordou",

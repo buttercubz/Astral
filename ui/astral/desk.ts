@@ -53,7 +53,9 @@ export interface Live {
     | "painting"
     | "answering"
     /** The connection has been lost. Astral goes on writing. */
-    | "away";
+    | "away"
+    /** They have said to stop, and Astral has not heard it yet. */
+    | "stopping";
   start: number;
 }
 
@@ -133,7 +135,7 @@ export interface State {
 const uuid = () => crypto.randomUUID();
 /** How long it waits before looking for Astral again. Coming back to the page, or to the network, does not wait. */
 const PATIENCE_MS = [500, 1_000, 2_000, 5_000];
-const pause = (ms: number, signal: AbortSignal) =>
+const pause = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
     const waited = new AbortController();
     const go = () => {
@@ -143,7 +145,7 @@ const pause = (ms: number, signal: AbortSignal) =>
     };
     const timer = setTimeout(go, ms);
     const seen = () => document.visibilityState === "visible" && go();
-    signal.addEventListener("abort", go, { signal: waited.signal });
+    signal?.addEventListener("abort", go, { signal: waited.signal });
     globalThis.addEventListener("online", go, { signal: waited.signal });
     document.addEventListener("visibilitychange", seen, { signal: waited.signal });
   });
@@ -935,10 +937,11 @@ class Desk {
         break;
       } catch (error) {
         if (stop.signal.aborted) {
-          await api.stop(message.id).catch(() => {});
+          const late = await this.#halt(talk, message.id);
           update({ end: "stopped" });
-          // What there was of an artifact is kept by Astral, so it is it who knows where.
-          if (message.extra.writing) {
+          // What there was of an artifact is kept by Astral, so it is it who knows where. And if it took a while to
+          // hear, it went on writing meanwhile, or even finished: what it has kept is what there is.
+          if (message.extra.writing || late) {
             const found = await api.open(talk).catch(() => undefined);
             const kept = found?.messages.find((m) => m.id === message.id);
             if (kept) message = kept;
@@ -979,6 +982,23 @@ class Desk {
     this.#set({ live: { ...this.#state.live, [talk]: { ...this.#state.live[talk], ...change } as Live } });
   }
   #phase = (talk: string) => this.#state.live[talk]?.phase;
+  /**
+   * Tells Astral to stop writing, and says whether it had to insist. Out of reach, it was told once and the page said
+   * "stopped": the model went on writing with the only turn, and the next question waited behind it.
+   */
+  async #halt(talk: string, answer: string): Promise<boolean> {
+    for (let failures = 0;; failures++) {
+      try {
+        await api.stop(answer);
+        return failures > 0;
+      } catch (error) {
+        // Astral has answered that it cannot, or the conversation has been deleted: there is nothing to wait for.
+        if (!isAway(error) || !this.talk(talk)) return failures > 0;
+        this.#live(talk, { phase: "stopping" });
+        await pause(PATIENCE_MS[Math.min(failures, PATIENCE_MS.length - 1)]);
+      }
+    }
+  }
   /** The answer, or the question that has not got there yet: that one goes back to whoever sent it. */
   stop = (talk: string) => {
     this.#state.sending[talk]?.stop.abort();

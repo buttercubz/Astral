@@ -141,6 +141,7 @@ export const ar: Strings = {
   choosing: "نسأل النجوم",
   waiting: "بانتظار انتهاء الإجابة السابقة",
   away: "تعذّر الوصول إلى Astral. جارٍ إعادة المحاولة",
+  stopping: "جارٍ الإيقاف",
   unreachable: "لم يصل السؤال إلى Astral بسبب انقطاع الاتصال.",
   waking: "{name} يستيقظ، نحو {seconds} ث",
   awake: "استيقظ {name}",

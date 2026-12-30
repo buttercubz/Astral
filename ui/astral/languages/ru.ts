@@ -145,6 +145,7 @@ export const ru: Strings = {
   choosing: "Советуемся со звёздами",
   waiting: "Ждёт, пока закончится предыдущий ответ",
   away: "Нет связи с Astral. Пробуем снова",
+  stopping: "Останавливаем",
   unreachable: "Вопрос не дошёл до Astral: соединение прервалось.",
   waking: "Будим {name}, около {seconds} с",
   awake: "{name} уже не спит",

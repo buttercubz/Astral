@@ -141,6 +141,7 @@ export const he: Strings = {
   choosing: "שואל את הכוכבים",
   waiting: "ממתין לסיום התשובה הקודמת",
   away: "אין קשר עם Astral. מנסה שוב",
+  stopping: "עוצר",
   unreachable: "השאלה לא הגיעה ל־Astral כי החיבור נותק.",
   waking: "מעיר את {name}, כ־{seconds} שנ׳",
   awake: "{name} ער",

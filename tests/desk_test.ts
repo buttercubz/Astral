@@ -135,6 +135,8 @@ async function server(path: string, { method = "GET", body, signal }: Asked = {}
 const open = () => desk.get().open as string;
 const messages = () => Object.values(desk.get().messages[open()] ?? {}) as Message[];
 const quiet = () => until(() => !desk.get().live[open()] && !desk.get().handing[open()]);
+/** The network says that it is back, and the page stops waiting to try again: as many times as it takes. */
+const back = (condition: () => boolean) => until(() => (dispatchEvent(new Event("online")), condition()));
 
 interface Message {
   id: string;
@@ -222,5 +224,30 @@ Deno.test({
     assertEquals(messages().length, before, "it is only in the box, to be sent again");
     await desk.send("twice?", []);
     assertEquals(messages().filter((m) => m.content === "twice?").length, 1);
+  },
+});
+
+Deno.test({
+  name: "stopping while Astral is out of reach goes on until Astral has heard it",
+  ...page,
+  async fn() {
+    await quiet();
+    await desk.send("forever more", []);
+    await until(() => messages().at(-1)!.content === "Once upon a time");
+    const answer = messages().at(-1)!;
+    trouble.push({ method: "DELETE", path: /\/app\/answers\//, times: 2 });
+    desk.stop(open());
+    await until(() => desk.get().live[open()].phase === "stopping");
+    assertEquals(messages().at(-1)!.extra.end, undefined, "nobody has stopped yet");
+    // Meanwhile it went on writing, and what Astral kept is what there is.
+    kept.set(open(), [...kept.get(open())!, {
+      ...answer,
+      content: "Once upon a time there was",
+      extra: { end: "stopped" },
+    }]);
+    await back(() => !desk.get().live[open()]);
+    const { content, extra } = messages().find((m) => m.id === answer.id)!;
+    assertEquals([content, extra.end], ["Once upon a time there was", "stopped"]);
+    assertEquals(asked.filter((a) => a === `DELETE /app/answers/${answer.id}`).length, 3);
   },
 });

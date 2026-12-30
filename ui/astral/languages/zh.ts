@@ -140,6 +140,7 @@ export const zh: Strings = {
   choosing: "正在询问群星",
   waiting: "正在等待上一个回答结束",
   away: "无法连接 Astral，正在重试",
+  stopping: "正在停止",
   unreachable: "连接中断，问题没有送达 Astral。",
   waking: "正在唤醒 {name}，约 {seconds} 秒",
   awake: "{name} 醒来了",

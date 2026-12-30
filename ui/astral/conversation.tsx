@@ -828,6 +828,7 @@ function Activity({ message, live }: { message: Message; live?: Live }) {
     choosing: say("choosing"),
     waiting: say("waiting"),
     away: say("away"),
+    stopping: say("stopping"),
     compacting: say("compacting"),
     loading: say("waking", { name, seconds: Math.ceil(wait?.seconds ?? 0) }),
     reading: say("reading"),

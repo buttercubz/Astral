@@ -147,6 +147,7 @@ export const fr: Strings = {
   choosing: "Consultation des astres",
   waiting: "En attente de la fin de la réponse précédente",
   away: "Astral est injoignable. Nouvelle tentative",
+  stopping: "Arrêt en cours",
   unreachable: "La question n’est pas parvenue à Astral, car la connexion a été perdue.",
   waking: "Réveil de {name}, environ {seconds}\u00a0s",
   awake: "{name} est réveillé",

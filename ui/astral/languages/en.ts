@@ -145,6 +145,7 @@ export const en = {
   choosing: "Asking the stars",
   waiting: "Waiting for the previous answer to end",
   away: "Astral is out of reach. Trying again",
+  stopping: "Stopping",
   unreachable: "The question did not get to Astral because the connection was lost.",
   waking: "Waking {name}, about {seconds} s",
   awake: "{name} is awake",

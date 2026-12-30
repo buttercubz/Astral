@@ -142,6 +142,7 @@ export const hi: Strings = {
   choosing: "सितारों से पूछ रहा है",
   waiting: "पिछला जवाब पूरा होने का इंतज़ार है",
   away: "Astral से संपर्क नहीं हो रहा। फिर से कोशिश जारी है",
+  stopping: "रोका जा रहा है",
   unreachable: "कनेक्शन टूट जाने से सवाल Astral तक नहीं पहुँचा।",
   waking: "{name} जाग रहा है, करीब {seconds} सेकंड",
   awake: "{name} जाग गया",

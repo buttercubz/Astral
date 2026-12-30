@@ -144,6 +144,7 @@ export const ja: Strings = {
   choosing: "星に尋ねています",
   waiting: "前の回答が終わるのを待っています",
   away: "Astralに接続できません。再試行しています",
+  stopping: "停止しています",
   unreachable: "接続が切れたため、質問はAstralに届きませんでした。",
   waking: "{name}を起こしています（約{seconds}秒）",
   awake: "{name}が目を覚ましました",

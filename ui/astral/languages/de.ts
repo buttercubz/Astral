@@ -148,6 +148,7 @@ export const de: Strings = {
   choosing: "Befrage die Sterne",
   waiting: "Warte auf das Ende der vorigen Antwort",
   away: "Astral ist nicht erreichbar. Neuer Versuch läuft",
+  stopping: "Wird gestoppt",
   unreachable: "Die Frage kam nicht bei Astral an, weil die Verbindung abgebrochen ist.",
   waking: "Wecke {name}, etwa {seconds} s",
   awake: "{name} ist wach",
