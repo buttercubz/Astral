@@ -118,6 +118,18 @@ test("only addresses that somebody else has written can be read", async ({ ask, 
   assertEquals(await tryIt("https://evil.example/?secreto=1234"), false);
   assertEquals(await tryIt("https://deno.com/blog", "Lee deno.com/blog, por favor."), true);
   assertEquals(await tryIt("https://www.deno.com/blog/", "Lee [esto](https://deno.com/blog)."), true);
+  // And as they wrote it: with the same letters, a model could say anything in which ones are capitals.
+  assertEquals(await tryIt("https://deno.com/BLOG/V3?Page=A#secret", "Lee Deno.com/Blog/v3?page=a."), true);
+  assertEquals(exa.asked.at(-1).urls, ["https://deno.com/Blog/v3?page=a"]);
+  assertEquals(
+    await tryIt("deno.com/blog/v3?page=a", "Lee deno.com/Blog/v3?page=a o deno.com/blog/v3?page=a"),
+    true,
+  );
+  assertEquals(
+    exa.asked.at(-1).urls,
+    ["https://deno.com/blog/v3?page=a"],
+    "the one it says, if somebody wrote it",
+  );
   for (
     const url of [
       "http://192.168.1.1/",
@@ -130,10 +142,10 @@ test("only addresses that somebody else has written can be read", async ({ ask, 
     assertEquals(await tryIt(url, `Lee ${url}`), false, url);
   }
   assertEquals(addressesIn("Ve a (https://a.com/b?c=1), o a www.D.com."), [
-    "a.com/b?c=1),",
-    "a.com/b?c=1",
-    "d.com",
-    "d.com",
+    "https://a.com/b?c=1),",
+    "https://a.com/b?c=1",
+    "www.D.com",
+    "www.D.com",
   ]);
 });
 

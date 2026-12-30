@@ -17,7 +17,7 @@ export interface Desk {
   files: () => StoredFile[];
   /** How full the conversation is. */
   talk: () => { tokens: number; limit: number };
-  /** The web addresses that somebody other than the model has written. */
+  /** The web addresses that somebody other than the model has written, as they wrote them. */
   known: ReadonlySet<string>;
   /** The libraries of the vault that they are talking about. None is all of it. */
   libraries: Library[];

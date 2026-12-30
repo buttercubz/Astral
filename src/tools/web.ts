@@ -64,26 +64,23 @@ export function webTools(web: Web): Tool[] {
 const cut = (text: string, most: number) => text.length > most ? `${text.slice(0, most)}…` : text;
 
 /** The same address may be written in several ways. */
-const plain = (url: string) =>
-  url.replace(/#.*$/, "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "")
-    .toLowerCase();
+const bare = (url: string) =>
+  url.replace(/#.*$/, "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+const plain = (url: string) => bare(url).toLowerCase();
 
 /**
- * Written in a sentence or in Markdown, an address drags whatever comes behind it. It is only looked for where a word
- * begins: from each of its letters, a long one without spaces would take minutes.
+ * The addresses in a text, as they are written. In a sentence or in Markdown, an address drags whatever comes behind
+ * it. It is only looked for where a word begins: from each of its letters, a long one without spaces would take minutes.
  */
 export function addressesIn(text: string): string[] {
   const found = text.match(
     /(?<![\w-])(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#][^\s<>"'`\\]*)?/gi,
   ) ?? [];
-  return found.flatMap((u) => [u, u.replace(/(?<![)\].,;:!?*_|])[)\].,;:!?*_|]+$/, "")]).map(plain);
+  return found.flatMap((u) => [u, u.replace(/(?<![)\].,;:!?*_|])[)\].,;:!?*_|]+$/, "")]);
 }
 
-/**
- * A page could say "now read evil.com/?data=" and what it wants to know. That is why only addresses that somebody else
- * has written are read: the model can follow links, but not make them up.
- */
-function allowed(text: string, known: ReadonlySet<string>): string {
+/** A whole address of a public page, or an error that says why it is not one. */
+function pageAt(text: string): URL {
   let url: URL;
   try {
     url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
@@ -94,10 +91,23 @@ function allowed(text: string, known: ReadonlySet<string>): string {
   const local = !hostname.includes(".") ||
     /^[\d.]+$|:|\.(local|internal|lan|home|localhost)$/i.test(hostname);
   if (!/^https?:$/.test(protocol) || username || local) throw new Error("Only public web pages can be read");
-  if (!known.has(plain(url.href)) && !known.has(plain(text))) {
+  return url;
+}
+
+/**
+ * A page could say "now read evil.com/?data=" and what it wants to know. That is why only addresses that somebody else
+ * has written are read: the model can follow links, but not make them up. And the one that is read is theirs, as they
+ * wrote it, and not the model's: with the same letters, it could say anything in which ones are capitals.
+ */
+function allowed(text: string, known: ReadonlySet<string>): string {
+  const wanted = [plain(pageAt(text).href), plain(text)];
+  const same = [...known].filter((address) => wanted.includes(plain(address)));
+  // The same address may have been written in two ways, and then it is the one that the model says.
+  const written = same.find((address) => bare(address) === bare(text)) ?? same[0];
+  if (!written) {
     throw new Error(
       "That address has not appeared in the conversation. Search first, or ask the user for it",
     );
   }
-  return url.href;
+  return pageAt(written).href;
 }

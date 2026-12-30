@@ -74,10 +74,10 @@ Deno.test("something very long without spaces, or only with them, does not stop 
   const ms = performance.now() - before;
   assert(ms < 4_000, `${ms} ms`); // less than one each, with room for a busy machine
   assertEquals(addressesIn("see https://a.com/b, or (www.c.org)."), [
-    "a.com/b,",
-    "a.com/b",
-    "c.org",
-    "c.org",
+    "https://a.com/b,",
+    "https://a.com/b",
+    "www.c.org",
+    "www.c.org",
   ]);
 });
 
