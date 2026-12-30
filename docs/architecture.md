@@ -76,7 +76,7 @@ The arithmetic is in [memory.ts](../src/scheduler/memory.ts), always in GB and n
 
 ## Preparing the vault
 
-**The page draws and the server understands.** Deno cannot draw a PDF or open an audio file without extra programs, and the browser can. Where the pictures of a PDF are is the exception, because nothing has to be drawn to know it: the server does it as soon as the document arrives. The page draws each page of a document ([pdf.ts](../ui/pdf.ts), in a separate worker so that it does not freeze) and cuts recordings into pieces of less than half a minute, at the quietest moment ([parts.ts](../ui/astral/vault/parts.ts)). Whatever is still to be sent is sent the next time the page is open; whatever has already arrived is prepared by the server without it.
+**The page draws and the server understands.** Deno cannot draw a PDF or open an audio file without extra programs, and the browser can. Where the pictures of a PDF are is the exception, because nothing has to be drawn to know it: the server does it as soon as the document arrives. The page draws each page of a document ([pdf.ts](../ui/pdf.ts), in a separate worker so that it does not freeze) and cuts recordings into pieces of less than half a minute, at the quietest moment ([parts.ts](../ui/astral/vault/parts.ts)). Whatever is still to be sent is sent the next time the page is open; whatever has already arrived is prepared by the server without it. A device leaves for another what it cannot hold ([limits.ts](../ui/astral/vault/limits.ts)): a recording of more than 15 minutes on a phone, an hour on a tablet or four on a computer. Each asks what is still missing before every page, and a phone on a paid or slow connection brings nothing.
 
 **Meanings are computed without the GPU**, so nobody has to leave memory. They are stored in SQLite and all of them are compared: with 20,000 chunks, about 8,000 pages, it takes 7 milliseconds.
 
@@ -86,8 +86,9 @@ Everything is in `~/Astral/`, or wherever `ASTRAL_HOME` says:
 
 | | |
 |---|---|
-| `astral.sqlite` | conversations and their search, settings, keys (only their hash), usage, what searching costs per day, and the index of files and summaries |
+| `astral.sqlite` | conversations and their search, settings, keys (only their hash), usage of the last year, what searching costs per day, and the index of files and summaries |
 | `conversations/<id>/` | the files of each one |
+| `astral.log` | what the terminal would show, when there is none: one line per response, never what was said. 1 MB at most |
 | `vault/<id>/` | the files of the vault. Their chunks, their meanings and their libraries are in `astral.sqlite` |
 | `summaries/*.md` | the summaries, to read and correct |
 

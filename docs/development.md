@@ -49,6 +49,14 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `desk_test.ts` | what the page keeps of the conversations: asking while they load, and a change that arrives while something is being edited |
 | `eval_test.ts` | how [the answers are graded](#whether-the-answers-are-right) |
 | `usage_test.ts` | the tokens and the speed |
+| `which_test.ts` | asking which one is meant, when the vault has several that fit |
+| `tables_test.ts`, `robust_test.ts` | sums, dates and tables whoever has written them, and files that are too long, too big or badly made |
+| `research_test.ts` | research: the sources and their numbers, what a model leaves half done, and notes that do not fit |
+| `measure_test.ts` | measuring a model: what is right and what is not, and what is kept |
+| `keeper_test.ts` | the settings of Ollama that Astral keeps: setting them, waiting and trying again |
+| `kept_test.ts` | the answers that the server keeps while they are written |
+| `adding_test.ts`, `told_test.ts` | in the page: what is dropped into the vault and what each device leaves for another, and what a page of an artifact says, told as its own words |
+| `watch_test.ts`, `sound_test.ts` | in the page: asking how something goes without piling up requests, and the microphone, the mouth and the sounds letting go of what they hold |
 
 **What they cannot tell is whether a model does something well.** The instructions for the models (sorting, asking for an image, speaking) were tested with the real ones, and [the measurements](measurements.md) say with how many cases. If you change them, that has to be repeated.
 

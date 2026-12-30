@@ -53,6 +53,8 @@ On Windows and Linux, Ctrl instead of ⌘.
 | `artifact.tsx`, `table.ts`, `standalone.ts` | the artifacts, a CSV as a table, and a document as a page to take away |
 | `divider.tsx` | the edge between the conversation and what is open next to it |
 | `point.ts` | which part of what is written each thing of a document comes from, to point at it |
+| `told.ts` | where a link of a page really goes, and what a page says is wrong with it, quoted as its own words |
+| `watch.ts` | asking how a download or a measure goes, one request after the other, and dropping an answer that is older than what is shown |
 | `diagram.tsx`, `mend.ts` | the diagrams, and the mistakes that models make in them |
 | `figures.tsx` | the pictures of the documents: drawing them and showing them |
 | `reader.tsx`, `find.ts` | reading a PDF, and looking for something in it |
@@ -64,7 +66,7 @@ On Windows and Linux, Ctrl instead of ⌘.
 | `window.tsx` | what only happens in the window of the app: saving, moving it and the right click |
 | `inscription.tsx`, `sounds.tsx` | the script and the sounds |
 
-- **React 19, Tailwind 4 and `deno bundle`.** No Node and no Vite. The compiled page is one script, one style sheet and three fonts. What reads PDFs and what draws diagrams are apart, and are only loaded when there is one. Nothing is loaded from outside.
+- **React 19, Tailwind 4 and `deno bundle`.** No Node and no Vite. The compiled page is one script, one style sheet and three fonts. What reads PDFs, what draws diagrams and what colours code are apart, and are only loaded when there is one. English is in the page; each other language is a file of its own, loaded when it is the one in use, and a text that has not arrived yet is said in English. Nothing is loaded from outside.
 - **The beUI, Panelo UI and OpenSource UI components are copied** into `ui/components` and `ui/lib`, not installed, and have been adapted. Their licenses are in [THIRD_PARTY.md](../THIRD_PARTY.md).
 - **Answers are shown with [markdown.tsx](../ui/astral/markdown.tsx)**, as elements and never as HTML. Temml turns LaTeX formulas (`$…$`, `\(…\)`, `$$…$$` and `\[…\]`) into MathML and the browser draws them, without fonts of their own. An amount such as "$5 and $10" is not a formula, and whatever is not understood stays as it was written.
 - **You can write while it answers.** The message waits above the box, where you can change it or remove it, and it goes out when the answer ends or is stopped, with the model that was chosen when you wrote it. If something fails, the others wait until you press send. The page keeps this queue: if you reload it, the queue is lost.

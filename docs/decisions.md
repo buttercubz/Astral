@@ -101,6 +101,86 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 - **A deleted conversation that came back empty**, if it was deleted while it was being answered.
 - **Long code made the page heavy.** The whole block was highlighted again for each frame. Now it takes a tenth of the time at most.
 
+- **A block of code could not be read until it was whole.** Each new line took it down to its end, for minutes with a slow model. Now it follows only while the reader is at its end.
+- **A question with a file disappeared while it went up.** The box was empty, the question was nowhere and "Stop" did nothing, for as long as Astral took to read the document. Now it is shown as on its way, and stopping it gives it back.
+- **"Stopped", and the model went on.** If Stop was pressed while the connection was lost, Astral never heard it, kept the only turn, and the next question waited behind it. Now the page insists until it is heard.
+- **A question and its answer that left the screen.** Where a conversation ends is kept by a request of its own, and when that one failed they were hidden, also after loading the page again. Now it is asked again and they stay.
+- **Half an answer shown as cut off while it was still being written.** After loading the page again with one hiccup, "Try again" began a second answer on top of the first. Now the page goes on looking for it.
+- **The same question twice.** If a question could not be kept it stayed on the page, and sending it again made "2/2". Now it is one of the conversation only when Astral has it.
+- **A link that was only text.** "[the guide][1]" with its address at the end of the answer was not a link until the conversation was opened again, and the line with the address was shown.
+- **Answers that a screen reader never said.** The answer was marked as not to be read. Now it is read, and the page says when it is ready.
+- **Code from right to left.** In Arabic and Hebrew, blocks of code had their lines on the right and each ";" at the wrong end; the arrows between versions and the arrow keys in a row went the wrong way.
+- **The whole page drawn again every five seconds**, with every row of the sidebar, also while an answer was written.
+- **The first message, lost from sight.** If it failed once its conversation was there, its words went to the box of the start screen and the user was left in an empty conversation.
+
+- **A guide taken away as a page lost its steps.** A piece of code inside a step replaced the whole list, every piece of code came out in one line, and the boxes of a task list were empty fields to write in. Now only the frame of the code goes away, and a box is ☑ or ☐.
+- **Pointing at a paragraph changed the one before.** A picture that repeats the one above is not drawn, but it was counted, so everything after it pointed one place back. Now what is counted is what is drawn.
+- **The editor opened by itself.** After keeping a version by hand, what had been written stayed with the version before: going back to it opened the editor with it, and no new artifact opened while it was there.
+- **A long recording closed the page of a phone, each time it was opened.** It was decoded whole, 230 MB for each hour and channel, on whatever device had the page open. Now a device first asks how long it is, and leaves it for another one if it is too much: 15 minutes on a phone, an hour on a tablet, four on a computer. These limits are reasoned from that figure, not measured on a phone.
+- **A folder dragged into the vault failed**, the same manual dragged twice was kept twice, what did not get there had to be dragged again, and if Astral went away every file left failed with its own row. Now the folder is gone through, what is already there is said, what failed has "Try again", and the rest wait.
+- **A phone and the computer both prepared the same document**, each bringing every page. Now each asks what is missing before every page, the phone starts from the end, and over a paid or slow connection it brings nothing.
+- **Looking for something in a long PDF froze at each letter.** With the pages already read nothing waited for anything, so nothing was drawn nor any key taken until the last page, and every page was put in a row again each time. Now that is done once, and it stops for a moment every 8 ms.
+- **In Arabic and Hebrew the zoom of a PDF threw the page to one side**, because the reader counted from the left and the page from the right.
+- **Blank pages after going fast through a long manual on a phone.** The pages left behind kept their drawings, and a phone only lets a page hold so many.
+- **A page could hide where its link went, and write the user's message.** The address was cut to one line, and the error that a page reported was sent as the user's own words. Now the site is said first and the whole address is seen, and the error goes quoted as what the page says.
+- **Opening a text file of 100 MB downloaded all of it** to show the first 200,000 letters; **a transparent WebP came out on black** when it was shrunk; and **Shift with the arrows changed page** instead of marking.
+
+- **The sky went on drawing under the settings.** Thirty times a second behind any dialog and behind another window, also while a model was being measured. Now it holds still, and asks for no frames when it has nothing to draw.
+- **The sky stayed in memory for the whole conversation.** Its picture of the full window was never given back; now it is. A window moved to a plain screen kept drawing four times the pixels.
+- **Every frame made the browser work out the page again.** The width of each name was asked for thirty times a second; now once.
+- **A microphone left open under "No microphone".** If what comes after the permission did not load, it stayed on with its light. Taking the headphones off left the conversation asking for a voice nobody heard. After changing apps on a phone the screen went off.
+- **A laptop that would not sleep after a sound.** The sounds kept the audio of the machine awake for as long as the page was open.
+- **A double click on Install stopped the download.** Install and Cancel are the same button, and the answer came before the second click. Measuring had the same with Start and Stop. A slow Ollama also piled up requests, and a late answer took the progress bar back.
+- **The top of the panel's edge moved the window** instead of making the panel wider, and so did the strip above a settings dialog.
+- **"1-" for −1 in Arabic and Hebrew**, in the number boxes.
+- **Leaving an empty box saved the settings**, every time.
+- **The page carried eleven languages and the colours of code every time it opened.** 4.0 MB to read for each window; now 2.5, and the rest comes when it is needed.
+- **What an older build left went into every installer**, and one target failing killed the other half way and left its folder.
+
+- **The second change took away the first.** Asked for two changes in a row to a guide where the same step was written twice, the second was made over the old version and the new title was gone. Now it goes in the latest version, in the same one of the two, and if what was pointed at is no longer there nothing changes.
+- **A page taken away had no lock.** Its policy was only in the headers, which do not go with a file, so opened from the disk whatever a model had written in it had the whole internet. Now the policy is inside the page. A page opened from the disk can still take the reader somewhere else, and an `.svg` taken away is as the model wrote it.
+- **A page could run before what locks it in.** A script written before `<head>` kept `RTCPeerConnection`, `<header>` was taken for the head, a page that changed `Element.prototype.remove` kept its frame, and a frame in a closed part of the page was never seen.
+- **`astral key create interface` on a new database left the page without its key for ever.** That name is now refused.
+- **"Its log says where", and there was no log.** Opened from the Finder nothing was kept. Now the same lines go to `astral.log` in Astral's folder, 1 MB at most, and the error names the file.
+- **Each jump in a recording read all of it.** With 300 MB in the vault, every range request of the player loaded the whole file into memory to send a slice. Now only that slice is read from the disk.
+- **Keeping an answer went over the whole search.** Every 5 seconds, taking the answer out of the index read every conversation there was: 2.6 ms per save with 5,000 messages, 0.01 ms now. It is indexed when it ends.
+- **The settings read all that was kept of the internet every 5 seconds.** The size came after the text of each page; an index answers now.
+- **The usage grew for ever, and the database never got smaller.** Rows older than a year go at start, and a new database gives back what is deleted. One from before cannot yet: Deno only lets SQLite rewrite a file with every permission, which Astral never has.
+- **The same order twice left the answer empty.** If it arrived again after the answer had ended, a new one began and its first save wrote nothing over the one that was kept.
+
+- **The settings of Ollama were lost when the Mac was started.** Astral opened before Ollama, gave up, and Settings went on showing `chats: soon` and 40 GB of disk that Ollama did not have; the small model that Astral loads itself was enough to keep them waiting for ever. Now it tries again by itself, when nobody is being answered.
+- **Every message read the whole conversation again.** Astral puts notes beside the question and what the tools give, and the next message brings neither: 3,191 tokens were read whole when the model came back to memory, against 16 when it had been left read. Now each conversation is left read after its answer, as the next message will bring it. This is measured with a pretend Ollama; with the real one it is still to be measured.
+- **The small model stayed in memory after quitting**, for as long as Ollama was open. Now Ollama lets go of it five minutes later.
+- **A model that lost its place stayed in memory** and Astral could not take it out, because it was no longer of the family.
+- **A model that turned out not to fit was loaded again at every try**, and stayed five minutes in memory as a stranger; and what Ollama did not say that it took was written down as measured.
+- **A blank that looked like an answer.** When the model wrote only the mark that something was missing for the second time, or nothing at all, the answer ended well and empty. Now it is asked once more, and if there is still nothing it is said.
+- **An answer written twice.** If the first quick try was long enough to be seen and then called something that was not a tool, the whole answer came again right after it.
+- **One message for a model chosen by name let the conversation go down.** Its level was forgotten, and the next message in Auto could go to a smaller model.
+- **With room for 16,000 tokens, a conversation that was not long enough to be summarized did not fit.** What Astral adds to every request (who the model is, its tools, the notes) was not counted: it failed, or left 24 tokens to answer.
+- **A summary that failed was tried again with every message**, minutes each time under "compacting", and one that failed could take with it an answer that still fitted.
+- **The summary told an answer that was not there any more.** It was written with the last question and its answer in front, and after changing the question or asking for the answer again it still carried them.
+- **With little room every summary was made with the user waiting**, because after answering only the usual 40,000 to 60,000 tokens were looked at.
+- **Of a long workbook only the first sheet was shown**, and of the others only the title, although the note said how they began; and a file that was a single very long line was taken as read whole.
+
+- **A night of Ollama failing left the vault failed for good.** When it could not load the model it answered every page with an error, and each one was given up and its picture deleted, one after another: the document had to be deleted and added again. Now it is asked to look at a white square first, and a page is only given up after failing three times while that works.
+- **The phone made the desk look at a manual again.** With the same document open in two windows, both sent its pages, and the ones already looked at went back to waiting.
+- **Asked to open "manual", it opened the last document that had come.** With no name it did the same, and the model read it as the one that was wanted. Now it is told which ones it could be.
+- **The second piece of a spreadsheet was only figures.** The head was repeated in every piece only for Markdown tables, and Excel, Word and CSV rows have no line under it, so after the first piece nobody could tell which column was which. Documents already in the vault keep their old pieces.
+- **A transcription that never came kept the only turn.** If Ollama hung while hearing, nobody else was answered until the page was closed. It now has the same half hour as an answer.
+- **A download that stayed at 37 % for ever.** If Ollama stopped telling how far it had got without closing, nothing ended it. After five minutes of silence it is told as stopped, and going on loses nothing.
+- **The last line that Ollama said was thrown away** if it came without its end, and that is the line that says all went well.
+- **A right answer marked late because somebody chatted meanwhile.** The model being measured left memory for the question of the user, and loading it again counted in the 90 seconds of the next question. And the marks were kept under the build that was on disk at the end, not the one that was measured.
+- **`x = [1, 2, 3]` became three sources.** In a report about code any number between brackets was a citation, and `arr[0]` lost its brackets.
+- **A research that failed before it began**, because one of the earlier messages was a long paste and all of it went into the plan.
+- **The same facts twice, and then none.** A page read whole kept the notes of its extract too, and with more notes than the writer could read the report was not written at all.
+- **A result without a real address lost the whole research**, minutes of it, when the report was put together.
+- **Every message drew the scanned pages again.** Four pages of an attached PDF were four workers that each read the whole file, in every request of the conversation.
+- **An .m4b or a .mov came back as plain text** when the page asked the vault for the file to play it.
+- **Eight calls to Ollama to look for four things**, almost a second, each one to ask what a question meant, and one more for each library asked at the same time.
+- **A known link with other capitals.** The check compared the address in lower case and then opened the model's own spelling, so a page that gave it orders could have had it say something in which letters were capitals.
+- **What was found in a recording came alone.** Its pieces are under half a minute, and the ones before and after were only looked for among the text of a document.
+- **An answer that ended with an error after `edit_file`.** A file read in part and then made longer was counted with the lines of the old one.
+
 ## What is missing
 
 **To do more:** creating audio from the chat; animating a photo; browsing pages that need clicks; creating Word, Excel and PDF files; connecting tools through MCP; exporting conversations; consulting the original text after summarizing.
