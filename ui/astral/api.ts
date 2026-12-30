@@ -374,7 +374,9 @@ export interface Status {
   /** Where the page is for a browser of that machine. */
   port?: number;
   /** Which models that some things need are installed. Nobody knows while Ollama does not answer. */
-  has?: Record<"means" | "hears" | "en" | "es", boolean>;
+  has?: Record<"means" | "en" | "es", boolean>;
+  /** Whether what it listens with came with this Astral. It is not a model of Ollama, and nobody can install it. */
+  hears: boolean;
   /** Images can be made in this machine. */
   paints?: boolean;
   /** What can be made right now. */
@@ -407,7 +409,7 @@ export interface Supply {
   got: number;
   problem: "no_internet" | "no_space" | "old_ollama" | "not_found" | "failed" | null;
 }
-export type Role = "answers" | "sees" | "means" | "hears" | "en" | "es";
+export type Role = "answers" | "sees" | "means" | "en" | "es";
 export interface Supplies {
   /** Which model does each thing. Nothing if Ollama does not answer. */
   parts?: Record<"chat" | "vault" | "voice", Partial<Record<Role, string>>>;
@@ -438,7 +440,7 @@ export interface Own {
   loadedGB?: number;
   /** Which of Astral's models it is behind. */
   uses: string[];
-  part?: "hears" | "speaks" | "means";
+  part?: "speaks" | "means";
 }
 export interface OllamaIs {
   /** Nothing if it does not answer. */
@@ -612,10 +614,10 @@ export const api = {
   memory: async (base: string, loaded: boolean): Promise<Status> =>
     await (await ask("PUT", `/app/memory/${encodeURIComponent(base)}`, { loaded })).json(),
   order: (ids: string[]) => ask("PUT", "/app/order", { ids }),
-  /** Gets ready to talk, and answers when whoever hears, thinks and speaks are all in memory. Or lets them go. */
+  /** Gets ready to talk, and answers when whoever hears, thinks and speaks are all ready. Or lets them go. */
   voice: (on: boolean, what: { model?: string; language?: string } = {}, init?: RequestInit) =>
     ask("POST", "/app/voice", { on, ...what }, init),
-  /** And in which language, if it is clear. It is not told which one to expect: with the wrong one it hears nonsense. */
+  /** And in which language, of the two it speaks. It is not told which one to expect: with the wrong one it hears nonsense. */
   hear: async (sound: Blob, signal: AbortSignal): Promise<{ text: string; language?: Spoken }> => {
     const form = new FormData();
     form.set("file", sound, "sound.wav");

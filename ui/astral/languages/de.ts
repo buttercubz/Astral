@@ -351,7 +351,7 @@ export const de: Strings = {
   noteBroken: "Lässt sich nicht abspielen",
   voiceTongues: "Laut spricht Astral nur Englisch und Spanisch.",
   voiceMissing: "Astral kann noch nicht sprechen",
-  voiceMissingText: "Es fehlt das Modell zum Zuhören oder das zum Sprechen.",
+  voiceMissingText: "Es fehlt das Modell zum Sprechen.",
   noMicrophone: "Kein Mikrofon",
   noMicrophoneText: "Der Browser hat es nicht erlaubt.",
   brokenMicrophoneText: "Es funktioniert nicht. Schließe das hier und versuche es noch einmal.",
@@ -555,7 +555,6 @@ export const de: Strings = {
   needAnswers: "Ein Modell zum Unterhalten",
   needSees: "Sieht Bilder und gescannte Seiten an",
   needMeans: "Versteht, was du den Tresor fragst",
-  needHears: "Hört zu: Diktat, Sprachnotizen und Aufnahmen",
   needEnglish: "Spricht Englisch",
   needSpanish: "Spricht Spanisch",
   needChat: "Unterhaltung",
@@ -589,7 +588,7 @@ export const de: Strings = {
     "Astral kann dann nicht mehr im Internet suchen, und der Schlüssel wird nicht wieder angezeigt: Du müsstest ihn erneut bei Exa kopieren.",
   p_factoryAsk:
     "Alles, was du bei {name} geändert hast, geht verloren, auch deine eigenen Anweisungen. Das lässt sich nicht rückgängig machen.",
-  vaultDeaf: "Das Modell, das Aufnahmen anhört, fehlt",
+  noEar: "Diese Kopie von Astral kam ohne den Teil, der zuhört",
   artifact: "Artefakt",
   artifacts: "Artefakte",
   artifactsText:
@@ -643,7 +642,6 @@ export const de: Strings = {
   o_models: "Modelle",
   o_use: "Genutzt von {names}",
   o_unused: "Niemand in Astral nutzt es",
-  o_hears: "Hört zu",
   o_speaks: "Spricht",
   o_means: "Sucht im Tresor",
   o_loaded: "{size} im Speicher",

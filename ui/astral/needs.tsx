@@ -22,7 +22,6 @@ const ROLES: Record<Role, keyof Strings> = {
   answers: "needAnswers",
   sees: "needSees",
   means: "needMeans",
-  hears: "needHears",
   en: "needEnglish",
   es: "needSpanish",
 };
@@ -407,15 +406,18 @@ export function Out({ href, className, children }: { href: string; className?: s
   );
 }
 
-/** What cannot be done yet, in a few words, for whoever has to say it: what is missing in each part. */
+/**
+ * What cannot be done yet, in a few words, for whoever has to say it: what is missing in each part. Only what can be
+ * installed from here: what Astral listens with comes with it, or it does not.
+ */
 export function useMissing(): Part[] {
   const { status } = useDesk("status");
   if (!status?.has || !status.makes) return [];
   const { has, makes, empty, paints, painter } = status;
   return [
     empty && "chat",
-    (!has.means || !has.hears) && "vault",
-    !makes.voice && "voice",
+    !has.means && "vault",
+    !has.en && !has.es && "voice",
     !makes.image && (paints || painter) && "images",
   ].filter((p): p is Part => !!p);
 }

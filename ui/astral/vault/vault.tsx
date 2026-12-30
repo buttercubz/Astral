@@ -97,12 +97,12 @@ export function Vault({ onClose, onNeed }: {
     return () => over.abort();
   }, []);
 
-  const deaf = status?.has?.hears === false;
+  const deaf = status?.hears === false;
   const waits = items.some((i) => !i.ready && i.kind !== "text" && !(deaf && i.kind === "sound"));
   // Without anything in it too: it is better known before.
-  const lacking: ("vaultWords" | "vaultDeaf")[] = [
+  const lacking: ("vaultWords" | "noEar")[] = [
     ...(lacks || status?.has?.means === false ? ["vaultWords" as const] : []),
-    ...(deaf && items.some((i) => i.kind === "sound") ? ["vaultDeaf" as const] : []),
+    ...(deaf && items.some((i) => i.kind === "sound") ? ["noEar" as const] : []),
   ];
   return (
     <>
@@ -193,7 +193,10 @@ export function Vault({ onClose, onNeed }: {
                 <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
                   {lacking.map((why) => <p key={why}>{say(why)}</p>)}
                 </div>
-                <Button kind="main" onClick={onNeed} className="shrink-0">{say("needInstallIt")}</Button>
+                {/* What it listens with cannot be installed: the button is for the model that understands. */}
+                {lacking.includes("vaultWords") && (
+                  <Button kind="main" onClick={onNeed} className="shrink-0">{say("needInstallIt")}</Button>
+                )}
               </div>
             )}
             {words.length > 0 && !shown.length && (
@@ -315,7 +318,7 @@ function Row({ item, libraries, deaf, left, onOpen, onRemove }: {
               : ready
               ? item.about ?? say("vaultReady")
               : deaf && item.kind === "sound"
-              ? say("vaultDeaf")
+              ? say("noEar")
               : left && (item.uncut || item.missing.length > 0)
               ? say(left === "much" ? "vaultTooMuch" : "vaultCostly")
               : doing(say, item)}

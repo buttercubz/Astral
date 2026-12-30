@@ -371,10 +371,12 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
 
   /** Without who paints there may be a model to download, or everything to install. */
   const needsPainter = () => status?.painter ? onPainter() : onNeed("images");
+  // What it listens with came with this Astral or it did not, and there is nothing to install: it is only said.
+  const deaf = status?.hears === false;
+  const cannotHear = () => setProblem(say("noEar"));
   // Nobody knows what is installed while Ollama does not answer: then it is tried, and it says what is wrong.
-  const deaf = status?.has?.hears === false;
-  const mute = !!status?.has && (deaf || !status.has[languageOf(settings.language) === "es" ? "es" : "en"]);
-  const talk = () => mute ? onNeed("voice") : onVoice();
+  const mute = !!status?.has && !status.has[languageOf(settings.language) === "es" ? "es" : "en"];
+  const talk = () => deaf ? cannotHear() : mute ? onNeed("voice") : onVoice();
   /** What can be done besides writing, also if something has to be installed before. Never what this machine cannot do. */
   const abilities = !status?.makes ? [] : [
     ...(status.makes.image || status.painter || status.paints
@@ -390,7 +392,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
         },
       }]
       : []),
-    { name: say("voiceChip"), icon: AudioLines, on: undefined, there: !mute, run: talk },
+    { name: say("voiceChip"), icon: AudioLines, on: undefined, there: !deaf && !mute, run: talk },
   ];
 
   const notice = blind ? say("blind") : problem;
@@ -711,7 +713,7 @@ export function Composer({ onInternet, onPainter, onVoice, onVault, onNeed, read
           <IconButton
             label={say("record")}
             onClick={() => {
-              if (deaf) return onNeed("voice");
+              if (deaf) return cannotHear();
               setProblem("");
               setRecording(true);
             }}
