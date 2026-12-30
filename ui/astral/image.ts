@@ -10,9 +10,14 @@ export async function shrink(file: File): Promise<File> {
     return file;
   }
   const canvas = new OffscreenCanvas(Math.round(image.width * scale), Math.round(image.height * scale));
-  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext("2d")!, png = file.type === "image/png";
+  // A JPEG has nothing transparent: what was in a WebP came out black.
+  if (!png) {
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close(); // several photos of a phone, without shrinking, are hundreds of megabytes
-  const png = file.type === "image/png";
   const small = await canvas.convertToBlob(png ? { type: "image/png" } : { type: "image/jpeg", quality: .9 });
   return new File([small], file.name.replace(/(\.[^.]*)?$/, png ? ".png" : ".jpg"), { type: small.type });
 }

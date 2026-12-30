@@ -97,6 +97,9 @@ export function FileCard({ file, note }: { file: StoredFile; note?: string }) {
   );
 }
 
+/** How much of a text is shown, in letters. */
+const SHOWN = 200_000;
+
 function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
   const say = useSay();
   const kind = extension(file.name);
@@ -106,7 +109,11 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => {
     if (!readable) return;
-    fetch(urlOf(file)).then((r) => {
+    // Only what is going to be shown, and a file may have 100 MB. No letter takes more than three bytes for each place
+    // it has in a text. A Markdown one is shown whole.
+    const part = kind === "md" ? undefined : { range: `bytes=0-${SHOWN * 3 + 8}` };
+    fetch(urlOf(file), { headers: part }).then((r) => {
+      if (r.status === 416) return ""; // an empty one has no part to give
       if (!r.ok) throw new Error(r.statusText);
       return r.text();
     }).then(setText, () => setBroken(true));
@@ -130,7 +137,7 @@ function Preview({ file, onClose }: { file: StoredFile; onClose: () => void }) {
       {broken && <p role="alert" className="text-destructive">{say("unreadable", { name: file.name })}</p>}
       {text !== undefined && (kind === "md"
         ? <Markdown text={text} />
-        : <CodeBlock code={text.slice(0, 200_000)} language={kind} maxHeight={560} wrap={kind === "txt"} />)}
+        : <CodeBlock code={text.slice(0, SHOWN)} language={kind} maxHeight={560} wrap={kind === "txt"} />)}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <Button kind="main" onClick={() => save(file)}>
           <Download strokeWidth={1.75} className="me-2 inline size-4" />
