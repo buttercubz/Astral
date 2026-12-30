@@ -19,7 +19,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { motion, Reorder, useDragControls } from "motion/react";
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { memo, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -65,7 +65,7 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onArtifacts, onR
   onRemove: (talk: Talk) => void;
 }) {
   const say = useSay();
-  const { talks, open, ready, settings } = useDesk("talks", "open", "ready", "settings");
+  const { talks, open, ready, settings, live } = useDesk("talks", "open", "ready", "settings", "live");
   const loud = settings.sound !== false, manual = settings.order === "manual";
   const pinned = talks.filter((t) => t.pinned), others = talks.filter((t) => !t.pinned);
   const [query, setQuery] = useState("");
@@ -123,6 +123,7 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onArtifacts, onR
           key={talk.id}
           talk={talk}
           current={talk.id === open}
+          busy={!!live[talk.id]}
           onOpen={() => go(talk.id)}
           onRename={() => setNaming(talk.id)}
           onRemove={() => onRemove(talk)}
@@ -241,15 +242,21 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onArtifacts, onR
   );
 }
 
-function Item({ talk, current, onOpen, onRename, onRemove }: {
+interface Row {
   talk: Found;
   current: boolean;
+  /** Somebody is answering in it. */
+  busy: boolean;
   onOpen: () => void;
   onRename: () => void;
   onRemove: () => void;
-}) {
+}
+/**
+ * Only when what it shows changes. Each row listened to every answer, and all of them were drawn again with each step of
+ * any of them, and every five seconds with the whole page. What its buttons do depends only on which conversation it is.
+ */
+const Item = memo(function Item({ talk, current, busy, onOpen, onRename, onRemove }: Row) {
   const say = useSay();
-  const { live } = useDesk("live");
   // A long press moves it there, and the same menu is behind the dots.
   const touch = useMedia("(pointer: coarse)");
   const actions = [
@@ -280,7 +287,7 @@ function Item({ talk, current, onOpen, onRename, onRemove }: {
             <Constellation
               name={figureOf(talk.model)}
               size={18}
-              className={cn("shrink-0", live[talk.id] && "animate-pulse")}
+              className={cn("shrink-0", busy && "animate-pulse")}
             />
             <span className="min-w-0 flex-1">
               <span dir="auto" className="block truncate">{talk.title}</span>
@@ -323,7 +330,9 @@ function Item({ talk, current, onOpen, onRename, onRemove }: {
       </DropdownMenu>
     </div>
   );
-}
+}, (a, b) =>
+  a.current === b.current && a.busy === b.busy &&
+  (["id", "title", "model", "pinned", "snippet"] as const).every((k) => a.talk[k] === b.talk[k]));
 
 /** The last ones first, or as the user has put them. Dragging one is also choosing the second. */
 function Order({ manual }: { manual: boolean }) {

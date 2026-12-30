@@ -324,3 +324,18 @@ Deno.test({
     assertEquals([messages().at(-1)!.extra.end, desk.get().live[id]], ["stop", undefined]);
   },
 });
+
+Deno.test({
+  name: "what Astral says about itself is the same object while it says the same",
+  ...page,
+  async fn() {
+    await desk.refresh();
+    const before = desk.get().status;
+    await desk.refresh();
+    assert(desk.get().status === before, "or the whole page would be drawn again every five seconds");
+    running = false;
+    await desk.refresh();
+    assertEquals([desk.get().status === before, desk.get().status.running], [false, false]);
+    running = true;
+  },
+});

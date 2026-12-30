@@ -283,7 +283,9 @@ class Desk {
   async refresh() {
     try {
       if (!this.#state.ready) return await this.#load();
-      const status = await api.status(), before = this.#state.status;
+      const said = await api.status(), before = this.#state.status;
+      // It says the same almost every time, and another object would draw the whole page again every five seconds.
+      const status = JSON.stringify(said) === JSON.stringify(before) ? before! : said;
       // Ollama has come, or there is another model behind some name.
       const team = (s: Status | null) => s?.running && s.bases.map((b) => `${b.base} ${b.models}`).join();
       const other = !!team(status) && team(status) !== team(before);
