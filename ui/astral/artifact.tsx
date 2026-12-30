@@ -133,7 +133,10 @@ export function ArtifactPanel({ view }: { view: View }) {
   const body = useRef<HTMLDivElement>(null);
   const id = view.file?.id;
   useEffect(() => {
-    setEditing(id && halfWritten.get(id) || null);
+    const draft = id && halfWritten.get(id) || null;
+    setEditing(draft);
+    // It comes back where it was being written: "as a page" takes the document from the screen, and it is not there.
+    if (draft !== null) setCode(true);
     setPoints(false);
     setPicked(null);
     if (!id) return;
@@ -202,6 +205,8 @@ export function ArtifactPanel({ view }: { view: View }) {
   const save = async () => {
     const kept = await api.writeArtifact(id!, editing!).catch(() => null);
     if (!kept) return desk.complain();
+    // It is a version now. Left with the one it was written over, going back to that one opened it again by itself.
+    halfWritten.delete(id!);
     setAll(kept);
     setEditing(null);
     desk.look({ talk: view.talk, file: kept.file });
