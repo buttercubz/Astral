@@ -2,6 +2,7 @@
 
 import { OllamaError } from "../ollama/client.ts";
 import { PainterError } from "../painter/client.ts";
+import { logPlace } from "./log.ts";
 
 export class ApiError extends Error {
   override name = "ApiError";
@@ -53,5 +54,6 @@ export function toApiError(error: unknown): ApiError {
   console.error(
     JSON.stringify({ level: "error", error: error instanceof Error ? error.name : typeof error, place }),
   );
-  return new ApiError(500, "internal_error", "Astral failed. Its log says where.");
+  // Which log: opened from the Finder it is a file, and nobody knew where to look.
+  return new ApiError(500, "internal_error", `Astral failed. ${logPlace() ?? "Its log"} says where.`);
 }

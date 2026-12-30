@@ -1,6 +1,8 @@
 import { assert, assertEquals, assertMatch, assertRejects } from "@std/assert";
 import OpenAI from "openai";
 import { eventStream } from "../src/api/answer.ts";
+import { toApiError } from "../src/api/errors.ts";
+import { keepLog } from "../src/api/log.ts";
 import { keys } from "../src/keys.ts";
 import { Store } from "../src/store/store.ts";
 import { says, start, until } from "./helpers.ts";
@@ -380,4 +382,44 @@ test("neither the log nor the database keep what was said", async ({ post, store
   }
   assertEquals(written.length, 3);
   assert(!(written.join() + JSON.stringify(store.usage())).match(/secreto|Hola/));
+});
+
+Deno.test("what is said is also kept in a file that does not grow for ever, and an error says which one", async () => {
+  const home = await Deno.makeTempDir({ prefix: "astral-" }), path = `${home}/astral.log`;
+  const screen: string[] = [], [log, error] = [console.log, console.error];
+  console.log = console.error = (...all) => screen.push(all.join(" "));
+  const kept = keepLog(home, 2_000, 5)!;
+  try {
+    console.log(JSON.stringify({ level: "info", listening: 1 }));
+    assertEquals(toApiError(new Error("secret")).message, `Astral failed. ${path} says where.`);
+    await kept.written();
+    const [first, failed, ...more] = (await Deno.readTextFile(path)).split("\n");
+    assertMatch(first, /^\d{4}-\d\d-\d\dT[\d:.]+Z \{"level":"info","listening":1\}$/);
+    assertMatch(failed, /Z \{"level":"error","error":"Error","place":\[/);
+    assertEquals([more, screen.length, failed.includes("secret")], [[""], 2, false]);
+    // By itself, a moment later. And of what does not fit, the last lines stay, whole.
+    for (let i = 0; i < 100; i++) console.error(JSON.stringify({ level: "error", i }));
+    await new Promise((next) => setTimeout(next, 50));
+    await kept.written();
+    const later = await Deno.readTextFile(path);
+    assert(later.length > 500 && later.length <= 2_000, `${later.length}`);
+    assertMatch(later, /^\d{4}-[^\n]*\}\n[^]*"i":99\}\n$/);
+    // If the folder goes, nothing stops.
+    await Deno.remove(home, { recursive: true });
+    console.log("still here");
+    await kept.written();
+    assertEquals(screen.at(-1), "still here");
+  } finally {
+    kept.close();
+    [console.log, console.error] = [log, error];
+    await Deno.remove(home, { recursive: true }).catch(() => {});
+  }
+  // On the screen only, the error says no more than before. Where nothing can be written there is no file to name.
+  assertEquals(keepLog(`${home}/gone`), undefined);
+  console.error = () => {};
+  try {
+    assertEquals(toApiError(new Error("secret")).message, "Astral failed. Its log says where.");
+  } finally {
+    console.error = error;
+  }
 });

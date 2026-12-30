@@ -204,4 +204,4 @@ The interface does not ask for a password: it trusts that whoever opens it is on
 | Everything is suddenly slow | another program is using the GPU at the same time, or the memory is full |
 | The voice is not heard or does not listen | the microphone permission, and opening the page through `127.0.0.1` or `localhost` |
 
-The log comes out in the terminal, one JSON line per response: model, level, duration, tokens and how it ended. Never what was said.
+The log comes out in the terminal, one JSON line per response: model, level, duration, tokens and how it ended. Never what was said. Opened without a terminal, as from the Finder, the same lines are kept in `astral.log`, in the folder of Astral: when it passes 1 MB, only its last half stays.

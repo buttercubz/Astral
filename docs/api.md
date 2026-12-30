@@ -94,7 +94,7 @@ In the same shape as OpenAI's: `{"error": {"message", "type", "param", "code"}}`
 | 409 | when changing the model of a constellation: `does_not_fit`, `model_not_installed`, `cannot_chat`, `does_not_load` |
 | 413 | `request_too_large`: 40 MB per message, 100 per file, 50 for images and 25 for sound |
 | 499 | `client_closed`: whoever was asking has left. It is only seen in the log |
-| 500 | `internal_error`: the log says where. When changing the Exa key, `not_kept` and `not_removed`, if the system does not allow it |
+| 500 | `internal_error`: the log says where, and the message says which file it is when Astral was not opened from a terminal. When changing the Exa key, `not_kept` and `not_removed`, if the system does not allow it |
 | 502 | `model_failed`, `painter_failed` |
 | 503 | `closing`, `ollama_unreachable`, `model_not_installed`, `model_does_not_fit`, `web_no_key`, `web_bad_key`, `web_no_credit`, `painter_unavailable`, if Pictor is not running or has no model |
 

@@ -5,6 +5,7 @@
  * same time. With `--browser` there is only the browser, and with `--no-open` nothing is opened: it is for other apps.
  */
 
+import { keepLog } from "./api/log.ts";
 import { keys } from "./keys.ts";
 import { Ollama } from "./ollama/client.ts";
 import { PAGE, PORT, running, serve } from "./serve.ts";
@@ -32,6 +33,9 @@ await Deno.mkdir(home, { recursive: true }).catch(cannotStart);
 if (Deno.args[0] === "key") {
   Deno.exit(await keys(openStore(), Deno.args.slice(1)).catch(cannotStart));
 }
+// Opened from the Finder there is no terminal where to read what goes wrong. After the keys, because a new one is said
+// only once and on the screen: it must not be left in a file.
+if (!Deno.stdout.isTerminal()) keepLog(home);
 if (canBeWindow()) holdFirst(windowed);
 
 if (await running()) {
