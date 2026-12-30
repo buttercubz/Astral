@@ -1,7 +1,7 @@
 /** Hearing: what a sound has to be like, and what happens when the recognizer did not come with Astral. */
 
 import { assert, assertAlmostEquals, assertEquals, assertRejects, assertThrows } from "@std/assert";
-import { Deaf, Ear, PARTS, pcmOf } from "../src/voice/ear.ts";
+import { Deaf, Ear, noEar, PARTS, pcmOf, UNDERSTOOD } from "../src/voice/ear.ts";
 import { header } from "../src/voice/wav.ts";
 
 /** A WAV with these samples. */
@@ -55,6 +55,9 @@ Deno.test("without what it hears with it says so each time, and does not stay wa
     for (const name of Object.values(PARTS)) await Deno.writeFile(`${empty}/${name}`, new Uint8Array(16));
     assertEquals(await ear.there(), true);
     await assertRejects(() => ear.hear(wav([0, 0]), "en", never), Deaf);
+    // And the one of whoever has not said where it is.
+    assertEquals(await noEar.there(), false);
+    await assertRejects(() => noEar.hear(wav([0, 0]), "en", never), Deaf, "did not come with it");
   } finally {
     await Deno.remove(empty, { recursive: true });
   }
@@ -70,7 +73,11 @@ Deno.test({
   async fn() {
     const ear = new Ear(REAL);
     try {
-      assertEquals(await ear.languages(), ["en", "es", "it", "pt"]);
+      assertEquals(
+        await ear.languages(),
+        [...UNDERSTOOD],
+        "the ones that are said to whoever asks before it starts",
+      );
       const quiet = wav(new Array(16_000).fill(0));
       assertEquals(await ear.hear(quiet, undefined, never, ["en", "es"]), { text: "", language: "" });
       // Several at once, each one with its own answer.

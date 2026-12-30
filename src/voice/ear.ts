@@ -1,7 +1,8 @@
 /**
  * Hearing. It used to be a model of Ollama of 2 GB, which took the place of another in memory and waited for its turn
- * like any answer. Now it is TinyASR, the recognizer of Telegram: 37 MB that come with Astral and need neither. On 220
- * recordings it got 5.5 words in a hundred wrong in clear Spanish, against 4.4 of that model, and as many in a bad line.
+ * like any answer. Now it is TinyASR, the recognizer of Telegram: 37 MB that come with Astral and need neither. Reading
+ * aloud it got 5.4 words in a hundred wrong in Spanish and 6.1 in English, against 4.4 and 3.2 of that model, and in
+ * calls to a bank 22.4 and 27.5 against 21.6 and 26.5.
  */
 
 import type { Answer, Order, Parts } from "./listener.ts";
@@ -13,14 +14,22 @@ export const PARTS: Record<keyof Parts, string> = {
   pauses: "silero_vad.onnx.gz",
   tongues: "tinylid.bin.gz",
 };
+/** The languages it understands: the ones of that speech pack, which says them itself once it has started. */
+export const UNDERSTOOD = ["en", "es", "it", "pt"] as const;
+/**
+ * The ones it chooses among when nobody says which. With Italian and Portuguese to choose from too, one recording of a
+ * hundred, a Spanish one, was taken for another language; among these two, none of 220.
+ */
+export const GUESSED = ["es", "en"] as const;
 /** The only rate it hears at. */
 const RATE = 16_000;
 /** With nothing to hear for this long it leaves, and gives back its 150 MB. */
 const IDLE_MS = 3 * 60_000;
 /** It hears twenty times faster than anybody talks. Slower than talking, something is wrong with it. */
 const patienceFor = (seconds: number) => 20_000 + seconds * 1_000;
+const MISSING = "What Astral hears with did not come with it";
 
-/** It did not come with this Astral, or it does not start. */
+/** It did not come with this Astral, it does not start, or it could not make out a sound that is one. */
 export class Deaf extends Error {}
 
 export interface Heard {
@@ -33,7 +42,32 @@ interface Waiting {
   reject: (error: Error) => void;
 }
 
-export class Ear {
+/** What whoever listens needs of it. The tests hand over one that pretends, because the real one is not in the repository. */
+export interface Hearing {
+  /** Whether it came with this Astral: a build without the internet leaves it out. */
+  there(): Promise<boolean>;
+  /** The languages it hears. Starts it, so it is also how to have it ready before the first word. */
+  languages(): Promise<string[]>;
+  /**
+   * What is said in a WAV of 16 bits and one channel. Without saying the language it tells which it is, among the ones
+   * it may be.
+   */
+  hear(
+    wav: Uint8Array,
+    language: string | undefined,
+    signal: AbortSignal,
+    among?: readonly string[],
+  ): Promise<Heard>;
+}
+
+/** Without saying where it is, there is none. */
+export const noEar: Hearing = {
+  there: () => Promise.resolve(false),
+  languages: () => Promise.reject(new Deaf(MISSING)),
+  hear: () => Promise.reject(new Deaf(MISSING)),
+};
+
+export class Ear implements Hearing {
   #worker: Worker | undefined;
   #ready: Promise<string[]> | undefined;
   #waiting = new Map<number, Waiting>();
@@ -42,7 +76,6 @@ export class Ear {
 
   constructor(readonly folder: string, readonly idleMs = IDLE_MS) {}
 
-  /** Whether it came with this Astral: a build without the internet leaves it out. */
   async there(): Promise<boolean> {
     const all = await Promise.all(
       Object.values(PARTS).map((name) =>
@@ -52,13 +85,8 @@ export class Ear {
     return all.every(Boolean);
   }
 
-  /** The languages it hears. Starts it, so it is also how to have it ready before the first word. */
   languages = (): Promise<string[]> => this.#ready ??= this.#start();
 
-  /**
-   * What is said in a WAV of 16 bits and one channel. Without saying the language it tells which it is, among the ones
-   * it may be: with Italian and Portuguese to choose from too, one Spanish recording in fifty was taken for another.
-   */
   async hear(
     wav: Uint8Array,
     language: string | undefined,
@@ -107,7 +135,7 @@ export class Ear {
       parts = Object.fromEntries(names.map(([key], i) => [key, read[i]])) as unknown as Parts;
     } catch {
       this.#ready = undefined;
-      throw new Deaf("What Astral hears with did not come with it");
+      throw new Deaf(MISSING);
     }
     // Once compiled, both are bundled and side by side.
     const url = new URL(
@@ -124,7 +152,7 @@ export class Ear {
         const waiting = data.id === undefined ? undefined : this.#waiting.get(data.id);
         if ("error" in data) {
           // Before it is ready, what fails is all of it.
-          if (waiting) waiting.reject(new Error(data.error));
+          if (waiting) waiting.reject(new Deaf(data.error));
           else reject(new Deaf(data.error));
         } else waiting?.resolve({ text: data.text, language: data.language });
       };
