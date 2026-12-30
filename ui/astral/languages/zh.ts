@@ -75,6 +75,8 @@ export const zh: Strings = {
   vaultAway: "没有送达 Astral",
   vaultAlready: "知识库里已经有了",
   vaultAnyway: "仍然添加",
+  vaultTooMuch: "对这台设备来说太大，内存更大的设备可以处理",
+  vaultCostly: "等待更好的网络连接，或由其他设备处理",
   vaultNothing: "还没有读出任何内容",
   vaultSeen: "Astral 在这一页看到的内容",
   vaultGone: "已不在知识库中",

@@ -76,6 +76,8 @@ export const he: Strings = {
   vaultAway: "זה לא הגיע ל־Astral",
   vaultAlready: "זה כבר נמצא בכספת",
   vaultAnyway: "להוסיף בכל זאת",
+  vaultTooMuch: "גדול מדי למכשיר הזה. מכשיר עם יותר זיכרון יכול להכין אותו",
+  vaultCostly: "ממתין לחיבור טוב יותר, או למכשיר אחר",
   vaultNothing: "עדיין לא נקרא ממנו דבר",
   vaultSeen: "מה Astral רואה בדף הזה",
   vaultGone: "כבר לא בכספת",

@@ -3,7 +3,8 @@
 import { useSyncExternalStore } from "react";
 import { api, Failure, isAway, type Kept, type Library } from "../api.ts";
 import { sameAs } from "./adding.ts";
-import { fragments, Pdf, picture, TO_LOOK } from "./parts.ts";
+import { type Connection, type Device, isCostly, leaves } from "./limits.ts";
+import { fragments, lengthOf, Pdf, picture, TO_LOOK } from "./parts.ts";
 
 /** One on its way there, or that could not get there. */
 export interface Sent {
@@ -25,6 +26,10 @@ interface State {
   sent: Sent[];
   /** Astral went away while they were being sent, and the ones that are left wait for it. */
   stopped: boolean;
+  /** The ones that are too much for this device to prepare. */
+  much: string[];
+  /** Over this connection nothing is brought to prepare it. */
+  costly: boolean;
 }
 
 const LOOK_MS = 1_500;
@@ -32,7 +37,7 @@ const LOOK_MS = 1_500;
 const NOW_AND_THEN_MS = 30_000;
 
 class Keeper {
-  #state: State = { items: [], libraries: [], sent: [], stopped: false };
+  #state: State = { items: [], libraries: [], sent: [], stopped: false, much: [], costly: false };
   #listeners = new Set<() => void>();
   #timer?: ReturnType<typeof setTimeout>;
   #preparing = false;
@@ -157,56 +162,107 @@ class Keeper {
   async #prepare() {
     const wanting = (i: Kept) => (i.uncut || i.missing.length > 0) && !this.#given.has(i.id);
     if (this.#preparing || !this.#state.items.some(wanting)) return;
+    const device = thisDevice();
+    if (device.costly !== this.#state.costly) this.#set({ costly: device.costly });
+    if (device.costly) return;
     this.#preparing = true;
-    // With Astral open twice, only one of them does it.
+    // With Astral open twice in a browser, only one of them does it.
     await navigator.locks.request("astral-vault", { ifAvailable: true }, async (mine) => {
       for (let item; mine && (item = this.#state.items.find(wanting));) {
         this.#given.add(item.id);
         try {
-          await bring(item, () => this.#state.items.some((i) => i.id === item!.id));
+          if (await bring(item, device)) this.#leave(item.id);
         } catch (error) {
           // If it has been Astral who has gone, it goes on when it comes back.
           if (error instanceof Failure && isAway(error)) {
             this.#given.delete(item.id);
             break;
           }
-          // If it is this one that cannot be, the ones that come after do not have to wait for it.
+          // If it is this one that cannot be, the ones that come after do not have to wait for it. Only a computer says
+          // so for everybody: what a phone cannot open, for lack of room or of a way to read it, another one may.
           const gone = error instanceof Failure && error.code === "not_found";
-          if (!gone) await api.vault.fail(item.id, "unreadable").catch(() => {});
+          if (!gone && device.touch) this.#leave(item.id);
+          else if (!gone) await api.vault.fail(item.id, "unreadable").catch(() => {});
         }
         await this.#look();
       }
     }).catch(() => {});
     this.#preparing = false;
   }
+  #leave = (id: string) => this.#set({ much: [...this.#state.much, id] });
   async #look() {
     const { items } = await api.vault.list().catch(() => this.#state);
     this.#set({ items });
   }
 }
 
-async function bring({ id, name, kind, missing, uncut, parts }: Kept, there: () => boolean) {
+function thisDevice(): Device {
+  const { deviceMemory: memory, connection } = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: Connection;
+  };
+  const touch = matchMedia("(pointer: coarse)").matches;
+  return {
+    memory,
+    touch,
+    small: touch && Math.min(screen.width, screen.height) < 600,
+    costly: isCostly(connection),
+  };
+}
+
+/** One, as the server has it now. Nothing, if it is not there any more. */
+const fresh = async (id: string) => (await api.vault.list()).items.find((i) => i.id === id);
+
+/**
+ * The parts of one that are still to be brought, in that order. The lock above is only of one browser: the window of the
+ * computer and a phone both brought every part, each from what it knew was missing when it began. So before each one it
+ * is asked again which are missing, and it ends if there is nothing to say: it is gone, or it is somebody else's now.
+ */
+export async function eachMissing(
+  order: number[],
+  missing: () => Promise<number[] | undefined>,
+  bring: (n: number) => Promise<unknown>,
+) {
+  for (const n of order) {
+    const still = await missing();
+    if (!still) return;
+    if (still.includes(n)) await bring(n);
+  }
+}
+
+/** Says so if it is left for another device, before bringing anything of it. */
+async function bring(item: Kept, device: Device): Promise<boolean> {
+  const { id, name, kind, missing, parts } = item;
+  const seconds = kind === "sound" ? await lengthOf(api.vault.url(id)) : undefined;
+  if (leaves(item, device, seconds)) return true;
   const file = await api.vault.file(id);
-  if (kind === "image") return await api.vault.bring(id, 1, 1, 0, await picture(file, name));
+  if (kind === "image") {
+    await api.vault.bring(id, 1, 1, 0, await picture(file, name));
+    return false;
+  }
   if (kind === "sound") {
-    const all = await fragments(await file.arrayBuffer());
-    for (const [i, { start, sound }] of all.entries()) {
-      if (!there()) return;
-      if (uncut || missing.includes(i + 1)) await api.vault.bring(id, i + 1, all.length, start, sound());
-    }
-    return;
+    const all = await fragments(await file.arrayBuffer()), order = all.map((_, i) => i + 1);
+    await eachMissing(order, async () => {
+      const now = await fresh(id);
+      // If somebody has cut it somewhere else, its pieces are not these.
+      if (!now || !now.uncut && now.parts !== all.length) return;
+      return now.uncut ? order : now.missing;
+    }, (n) => api.vault.bring(id, n, all.length, all[n - 1].start, all[n - 1].sound()));
+    return false;
   }
   const pdf = await Pdf.open(await file.arrayBuffer());
   try {
-    for (const n of missing) {
-      if (!there()) return;
+    // A phone goes from the end, where the computer will not be for a while.
+    const order = device.small ? [...missing].reverse() : missing;
+    await eachMissing(order, async () => (await fresh(id))?.missing, async (n) => {
       // One that cannot be drawn is not a reason to leave the others.
       const page = await pdf.page(n, TO_LOOK).catch(() => new Blob());
       await api.vault.bring(id, n, parts, 0, page);
-    }
+    });
   } finally {
     pdf.close();
   }
+  return false;
 }
 
 export const keeper = new Keeper();

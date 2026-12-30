@@ -79,6 +79,8 @@ export const ja: Strings = {
   vaultAway: "Astralに届きませんでした",
   vaultAlready: "すでに保管庫にあります",
   vaultAnyway: "それでも追加",
+  vaultTooMuch: "この端末には大きすぎます。メモリの多い端末なら準備できます",
+  vaultCostly: "より良い接続か、ほかの端末を待っています",
   vaultNothing: "まだ何も読み取れていません",
   vaultSeen: "Astralがこのページから読み取った内容",
   vaultGone: "もう保管庫にはありません",

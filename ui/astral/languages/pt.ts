@@ -80,6 +80,8 @@ export const pt: Strings = {
   vaultAway: "Não chegou ao Astral",
   vaultAlready: "Já está no cofre",
   vaultAnyway: "Adicionar mesmo assim",
+  vaultTooMuch: "Grande demais para este dispositivo. Outro com mais memória pode prepará-lo",
+  vaultCostly: "Aguardando uma conexão melhor, ou outro dispositivo",
   vaultNothing: "Ainda não foi lido nada deste arquivo",
   vaultSeen: "O que o Astral vê nesta página",
   vaultGone: "Não está mais no cofre",

@@ -16,6 +16,7 @@ import { inWindow, keep } from "../window.tsx";
 import { type Entry, filesIn } from "./adding.ts";
 import { keeper, type Sent, useVault } from "./keeper.ts";
 import { Libraries, Place } from "./libraries.tsx";
+import type { Left } from "./limits.ts";
 import { foundIn } from "./sources.ts";
 
 /** What the server takes at once, in megabytes. The same as in `src/app/vault.ts`. */
@@ -44,7 +45,7 @@ export function Vault({ onClose, onNeed }: {
 }) {
   const say = useSay();
   const { status } = useDesk("status");
-  const { items, libraries, sent, lacks, stopped } = useVault();
+  const { items, libraries, sent, lacks, stopped, much, costly } = useVault();
   const [shelf, setShelf] = useState<string | null>(null);
   const library = libraries.find((l) => l.id === shelf);
   /** Where what is dropped goes. */
@@ -237,6 +238,7 @@ export function Vault({ onClose, onNeed }: {
                     item={item}
                     libraries={libraries}
                     deaf={deaf}
+                    left={much.includes(item.id) ? "much" : costly ? "costly" : undefined}
                     onOpen={() => setOpen(item)}
                     onRemove={() => setRemoving(item)}
                   />
@@ -280,10 +282,12 @@ function sending(say: Say, problem: Sent["problem"], stopped: boolean): string {
   return say(problem ? "vaultAway" : stopped ? "away" : "vaultSending");
 }
 
-function Row({ item, libraries, deaf, onOpen, onRemove }: {
+function Row({ item, libraries, deaf, left, onOpen, onRemove }: {
   item: Kept;
   /** Nobody can listen to it yet. */
   deaf: boolean;
+  /** This device does not prepare it, and why. */
+  left?: Left;
   libraries: Library[];
   onOpen: () => void;
   onRemove: () => void;
@@ -312,6 +316,8 @@ function Row({ item, libraries, deaf, onOpen, onRemove }: {
               ? item.about ?? say("vaultReady")
               : deaf && item.kind === "sound"
               ? say("vaultDeaf")
+              : left && (item.uncut || item.missing.length > 0)
+              ? say(left === "much" ? "vaultTooMuch" : "vaultCostly")
               : doing(say, item)}
           </span>
           {!ready && parts > 1 && (

@@ -68,6 +68,31 @@ export class Pdf {
 export const picture = (file: Blob, name: string): Promise<Blob> =>
   shrink(new File([file], name, { type: file.type }));
 
+/** For a browser to say how long a recording is. It only has to read the beginning of it. */
+const LENGTH_MS = 15_000;
+/** How long a recording is, in seconds, without bringing it. Nothing, if this browser cannot tell. */
+export function lengthOf(url: string): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    const audio = new Audio();
+    const done = (seconds?: number) => {
+      clearTimeout(timer);
+      audio.onloadedmetadata = audio.onerror = null;
+      audio.removeAttribute("src");
+      audio.load(); // or it would go on downloading it
+      resolve(seconds);
+    };
+    const timer = setTimeout(done, LENGTH_MS);
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => done(audio.duration);
+    audio.onerror = () => done();
+    audio.src = url;
+  });
+}
+
+/**
+ * All of it is decoded at once, and that is 230 MB for each hour and each channel: whoever calls this has to know first
+ * that the device can hold it. See `limits.ts`.
+ */
 export async function fragments(bytes: ArrayBuffer): Promise<{ start: number; sound: () => Blob }[]> {
   const heard = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
   const sound = heard.getChannelData(0), channels = heard.numberOfChannels;

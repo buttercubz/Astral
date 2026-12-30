@@ -82,6 +82,8 @@ export const de: Strings = {
   vaultAway: "Ist nicht bei Astral angekommen",
   vaultAlready: "Liegt schon im Tresor",
   vaultAnyway: "Trotzdem hinzufügen",
+  vaultTooMuch: "Zu groß für dieses Gerät. Eines mit mehr Arbeitsspeicher kann es vorbereiten",
+  vaultCostly: "Wartet auf eine bessere Verbindung oder ein anderes Gerät",
   vaultNothing: "Daraus wurde noch nichts gelesen",
   vaultSeen: "Was Astral auf dieser Seite sieht",
   vaultGone: "Liegt nicht mehr im Tresor",

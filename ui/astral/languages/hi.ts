@@ -77,6 +77,8 @@ export const hi: Strings = {
   vaultAway: "यह Astral तक नहीं पहुँची",
   vaultAlready: "यह तिजोरी में पहले से है",
   vaultAnyway: "फिर भी जोड़ें",
+  vaultTooMuch: "इस डिवाइस के लिए बहुत बड़ी है। ज़्यादा मेमोरी वाला डिवाइस इसे तैयार कर सकता है",
+  vaultCostly: "बेहतर कनेक्शन या किसी दूसरे डिवाइस का इंतज़ार है",
   vaultNothing: "इसमें से अभी कुछ पढ़ा नहीं गया है",
   vaultSeen: "Astral को इस पेज पर क्या दिखता है",
   vaultGone: "यह अब तिजोरी में नहीं है",

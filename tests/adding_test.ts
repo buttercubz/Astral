@@ -1,8 +1,9 @@
-/** The page's part of the vault: what is added to it, and what waits when Astral goes away. */
+/** The page's part of the vault: what is added to it, what waits when Astral goes away, and which device prepares what. */
 
 import { assertEquals } from "@std/assert";
 import type { Kept } from "../ui/astral/api.ts";
 import { type Entry, filesIn, sameAs } from "../ui/astral/vault/adding.ts";
+import { type Device, isCostly, leaves, mostSound } from "../ui/astral/vault/limits.ts";
 import { until } from "./helpers.ts";
 
 const file = (name: string, size = 1) => new File([new Uint8Array(size)], name);
@@ -73,6 +74,50 @@ Deno.test("what the vault has already is known by its name and its size", () => 
   assertEquals(same("An\u0303o 2020 # más.txt", 7), "Año 2020 & más.txt", "as the server writes its name");
 });
 
+Deno.test("a phone leaves a long recording or a big PDF for a device that can hold it", () => {
+  const desktop: Device = { touch: false, small: false, costly: false };
+  const tablet: Device = { ...desktop, touch: true }, phone: Device = { ...tablet, small: true };
+  const sound = { kind: "sound" as const, size: 60e6 }, hour = 3600;
+  assertEquals([desktop, tablet, phone].map((d) => mostSound(d) / 60), [240, 60, 15]);
+  assertEquals(mostSound({ ...phone, memory: 2 }) < mostSound({ ...phone, memory: 8 }), true);
+  assertEquals([desktop, tablet, phone].map((d) => leaves(sound, d, hour / 2)), [
+    undefined,
+    undefined,
+    "much",
+  ]);
+  assertEquals([desktop, tablet, phone].map((d) => leaves(sound, d, 3 * hour)), [undefined, "much", "much"]);
+  assertEquals(leaves(sound, phone, 10 * 60), undefined);
+  // If the browser cannot say how long it is, the longest that it can be for its size.
+  assertEquals([leaves(sound, desktop), leaves(sound, desktop, Infinity)], ["much", "much"]);
+  assertEquals([leaves({ ...sound, size: 1e6 }, phone), leaves({ ...sound, size: 4e6 }, phone, NaN)], [
+    undefined,
+    "much",
+  ]);
+  const pdf = { kind: "pdf" as const, size: 150e6 };
+  assertEquals([leaves(pdf, desktop), leaves(pdf, tablet), leaves(pdf, phone)], [
+    undefined,
+    undefined,
+    "much",
+  ]);
+  assertEquals([
+    leaves({ ...pdf, size: 40e6 }, phone),
+    leaves({ ...pdf, size: 40e6 }, { ...phone, memory: 2 }),
+  ], [
+    undefined,
+    "much",
+  ]);
+  // A film of ten minutes is short, and its file is held whole all the same.
+  assertEquals(leaves({ kind: "sound", size: 250e6 }, phone, 10 * 60), "much");
+  assertEquals(leaves({ kind: "image", size: 9e6 }, phone), undefined);
+  // Paying for each megabyte, nothing is brought: preparing one downloads it whole.
+  assertEquals(leaves({ kind: "image", size: 1 }, { ...desktop, costly: true }), "costly");
+  assertEquals(
+    [{ saveData: true }, { type: "cellular" }, { effectiveType: "3g" }, { effectiveType: "4g" }, undefined]
+      .map(isCostly),
+    [true, true, true, false, false],
+  );
+});
+
 Deno.test({
   name: "files are sent one by one, and if Astral goes away the rest wait for it",
   sanitizeOps: false, // it goes on looking at what there is in the vault, for ever
@@ -135,4 +180,19 @@ Deno.test({
     assertEquals(keeper.get().sent, []);
     assertEquals(posted, ["broken.pdf", "a.txt", "c.txt", "b.txt", "manual.pdf"]);
   },
+});
+
+Deno.test("while another device brings the pages of a document too, none is brought twice", async () => {
+  const page = "../ui/astral/vault/keeper.ts";
+  const { eachMissing } = await import(page);
+  let missing: number[] | undefined = [1, 2, 3, 4, 5, 6];
+  const brought: number[] = [];
+  // The other one takes the next page each time, and at the fifth the document is deleted.
+  const bring = (n: number) => {
+    brought.push(n);
+    missing = n === 5 ? undefined : missing!.filter((m) => m !== n && m !== n + 1);
+    return Promise.resolve();
+  };
+  await eachMissing([1, 2, 3, 4, 5, 6], () => Promise.resolve(missing), bring);
+  assertEquals(brought, [1, 3, 5]);
 });

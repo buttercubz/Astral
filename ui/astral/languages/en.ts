@@ -79,6 +79,8 @@ export const en = {
   vaultAway: "It did not get to Astral",
   vaultAlready: "It is already in the vault",
   vaultAnyway: "Add it anyway",
+  vaultTooMuch: "Too big for this device. One with more memory can prepare it",
+  vaultCostly: "Waiting for a better connection, or for another device",
   vaultNothing: "Nothing in it has been read yet",
   vaultSeen: "What Astral sees on this page",
   vaultGone: "It is no longer in the vault",

@@ -81,6 +81,8 @@ export const es: Strings = {
   vaultAway: "No llegó a Astral",
   vaultAlready: "Ya está en la bóveda",
   vaultAnyway: "Añadirlo igualmente",
+  vaultTooMuch: "Es demasiado para este dispositivo. Otro con más memoria puede prepararlo",
+  vaultCostly: "Espera una conexión mejor, o a otro dispositivo",
   vaultNothing: "Todavía no se ha entendido nada de él",
   vaultSeen: "Lo que ve Astral en esta página",
   vaultGone: "Ya no está en la bóveda",

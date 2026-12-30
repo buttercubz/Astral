@@ -76,6 +76,8 @@ export const ar: Strings = {
   vaultAway: "لم يصل إلى Astral",
   vaultAlready: "موجود في الخزنة من قبل",
   vaultAnyway: "إضافته على أي حال",
+  vaultTooMuch: "أكبر مما يحتمله هذا الجهاز. يمكن لجهاز بذاكرة أكبر تجهيزه",
+  vaultCostly: "بانتظار اتصال أفضل أو جهاز آخر",
   vaultNothing: "لم يُقرأ منه شيء بعد",
   vaultSeen: "ما يراه Astral في هذه الصفحة",
   vaultGone: "لم يعد في الخزنة",
