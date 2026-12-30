@@ -42,6 +42,7 @@ import { type Place, placesIn } from "./point.ts";
 import { Remove } from "./settings.tsx";
 import { standalone } from "./standalone.ts";
 import type { Strings } from "./strings.ts";
+import { type Link, linkIn, quoted } from "./told.ts";
 import { rowsIn } from "../../src/files/csv.ts";
 import { Button, composing, Dialog, focus, IconButton, number, tongue, useDesk, useSay } from "./ui.tsx";
 import { inWindow, keep, keepBytes, onMac } from "./window.tsx";
@@ -690,7 +691,7 @@ function Rows({ text, separator }: { text: string; separator: string }) {
 /** What it may say from inside. It is written by a model, so it is only taken as text. */
 interface Told {
   problem?: string;
-  link?: string;
+  link?: Link;
 }
 /** What a page keeps goes to the server a moment later: a game may do it many times a second. */
 const KEEP_MS = 400;
@@ -744,9 +745,8 @@ function Running({ artifact: { file, title, talk, wants }, points, onPick, onKee
       if (typeof problem === "string") {
         setTold((t) => ({ ...t, problem: t.problem ?? problem.slice(0, 300) }));
       }
-      if (typeof link === "string" && /^(https?|mailto):/i.test(link)) {
-        setTold((t) => ({ ...t, link: link.slice(0, 2_000) }));
-      }
+      const to = linkIn(link);
+      if (to) setTold((t) => ({ ...t, link: to }));
     };
     addEventListener("message", listen);
     return () => removeEventListener("message", listen);
@@ -774,18 +774,35 @@ function Running({ artifact: { file, title, talk, wants }, points, onPick, onKee
         />
       )}
       {told.link && (
-        // It is the user who goes there, once they have seen where: the page could have put anything in it.
+        // It is the user who goes there, once they have seen where: the page could have put anything in it. The site
+        // first, and then all of the address: cut to one line, what a page had put at the end of it was not seen.
         <div className={BAR}>
           <a
-            href={told.link}
+            href={told.link.href}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setTold(({ problem }) => ({ problem }))}
-            className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-md", focus)}
+            className={cn("flex min-w-0 flex-1 items-start gap-2 rounded-md", focus)}
           >
-            <ExternalLink strokeWidth={1.75} aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <span className="shrink-0">{say("artifactLink")}</span>
-            <span dir="ltr" className="min-w-0 truncate underline underline-offset-3">{told.link}</span>
+            <ExternalLink
+              strokeWidth={1.75}
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block">
+                {say("artifactLink")}{" "}
+                <bdi dir="ltr" className="font-medium break-all underline underline-offset-3">
+                  {told.link.to}
+                </bdi>
+              </span>
+              <span
+                dir="ltr"
+                className="block max-h-24 overflow-y-auto text-xs break-all text-muted-foreground [scrollbar-width:thin]"
+              >
+                {told.link.href}
+              </span>
+            </span>
           </a>
           <IconButton label={say("close")} onClick={() => setTold(({ problem }) => ({ problem }))}>
             <X strokeWidth={1.75} />
@@ -813,7 +830,9 @@ function Failing({ of: { talk, file }, problem, onClose }: {
         onClick={() => {
           setAsked(true);
           desk.look({ talk, file });
-          desk.send(say("artifactFixAsk", { name: file.name, problem }), []).catch(() => desk.complain());
+          // What the page says goes as its own words: sent as the user's, a page could ask for anything with it.
+          desk.send(say("artifactFixAsk", { name: file.name, problem: quoted(problem) }), [])
+            .catch(() => desk.complain());
         }}
         className="flex shrink-0 items-center gap-2"
       >
