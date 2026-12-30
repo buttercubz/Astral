@@ -388,7 +388,9 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
       })
       : undefined,
     why: make ? "paints" : spoken && asked === AUTO ? "voice" : auto?.why,
-    level: chosen || spoken ? known?.level : auto?.level,
+    // With a model said by name nobody has sorted it, and the level the conversation had is still the one it has: forgotten,
+    // the next message in Auto could go down to a smaller model.
+    level: chosen || spoken ? known?.level : auto?.level ?? known?.level,
     make,
     spoken: !!spoken,
     search,

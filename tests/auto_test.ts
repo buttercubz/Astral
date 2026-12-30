@@ -119,6 +119,20 @@ Deno.test("Lupus sorts, a conversation does not go down, and a bad answer does n
   await astral.close();
 });
 
+Deno.test("a message for a model said by name does not let the conversation go down afterwards", async () => {
+  const astral = await start();
+  const who = async (body = {}) => (await routes(astral, body))?.split(";")[0];
+  astral.fake.sorted = sorted("chat", 2);
+  assertEquals(await who(), "astral-lupus");
+  const more = (said: string) => [{ role: "assistant", content: "Hello there!" }, ...says(said)];
+  const second = [...says("hello"), ...more("and this?")];
+  assertEquals(await who({ model: "astral-corvus", messages: second }), "astral-corvus");
+  astral.fake.sorted = sorted("chat", 0);
+  const third = await routes(astral, { messages: [...second, ...more("sí, hazlo")] });
+  assertEquals([third?.split(";")[0], third?.split("why=")[1]], ["astral-lupus", "same conversation"]);
+  await astral.close();
+});
+
 Deno.test("if Draco is in memory it answers without anybody sorting", async () => {
   const astral = await start();
   astral.fake.sorted = sorted("code", 3);
