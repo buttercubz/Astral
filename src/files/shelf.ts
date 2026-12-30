@@ -64,9 +64,13 @@ export const typeOf = (name: string) => TYPES[extensionOf(name)] ?? "text/plain;
 const OPEN_MS = 60_000;
 /** Long PDFs take a second to open, and they are read in parts. */
 const KEPT = 12;
+/** And their scanned pages, drawn: up to four of each go with every message of the conversation. */
+const DRAWN = 16;
 
 export class Shelf {
   #open = new Map<string, Promise<Document>>();
+  /** By file and page. Each one took a worker of its own, which read the whole PDF again. */
+  #drawn = new Map<string, Promise<string>>();
   /** Whoever keeps something about it. */
   onRemove: (id: string) => void = () => {};
 
@@ -223,18 +227,32 @@ export class Shelf {
 
   /** An image, or a scanned page of a PDF, in base64. */
   async picture(file: StoredFile, page = 1): Promise<string> {
-    const bytes = await this.bytes(file);
     const kind = kindOf(file.name);
-    if (kind === "image") return bytes.toBase64();
+    if (kind === "image") return (await this.bytes(file)).toBase64();
     if (kind !== "pdf") throw new Error(`${file.name} is not an image`);
-    return (await read<Uint8Array>({ kind, bytes, page })).toBase64();
+    const key = `${file.id} ${page}`;
+    let drawn = this.#drawn.get(key);
+    if (!drawn) {
+      drawn = this.bytes(file).then((bytes) => read<Uint8Array>({ kind, bytes, page }))
+        .then((picture) => picture.toBase64());
+      drawn.catch(() => this.#drawn.delete(key));
+    }
+    this.#drawn.delete(key);
+    this.#drawn.set(key, drawn);
+    if (this.#drawn.size > DRAWN) this.#drawn.delete(this.#drawn.keys().next().value!);
+    return await drawn;
+  }
+  /** It is gone: its pages are not kept any more, nor what others keep about it. */
+  #forget(id: string) {
+    for (const key of this.#drawn.keys()) if (key.startsWith(`${id} `)) this.#drawn.delete(key);
+    this.onRemove(id);
   }
 
   async remove(file: StoredFile) {
     await Deno.remove(`${this.folder}/${file.path}`).catch(() => {});
     await Deno.remove(`${this.folder}/${file.space}`).catch(() => {}); // only if it is left empty
     this.db.prepare("delete from files where id = ?").run(file.id);
-    this.onRemove(file.id);
+    this.#forget(file.id);
   }
   /** The files that other apps have sent with a question: they send them again each time, and nobody deletes them. */
   async tidy(before: number) {
@@ -246,7 +264,7 @@ export class Shelf {
   async removeAll(space: string) {
     await Deno.remove(`${this.folder}/${space}`, { recursive: true }).catch(() => {});
     const all = this.db.prepare("delete from files where space = ? returning id").all(space);
-    all.forEach(({ id }) => this.onRemove(id as string));
+    all.forEach(({ id }) => this.#forget(id as string));
   }
 }
 

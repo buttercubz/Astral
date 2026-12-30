@@ -427,6 +427,31 @@ test("a file that cannot be written leaves the one there was, and can be written
   assertEquals((await shelf.put(space, "a.md", bytes("five"))).replaced, true);
 });
 
+test("a scanned page is drawn once, however many messages it goes with", async ({ astral: { shelf } }) => {
+  const scanned = await Deno.readFile(new URL("samples/scanned.pdf", import.meta.url));
+  const file = await shelf.add(crypto.randomUUID(), "scanned.pdf", scanned, "user");
+  const Real = Worker;
+  let workers = 0;
+  globalThis.Worker = class extends Real {
+    constructor(...how: ConstructorParameters<typeof Worker>) {
+      super(...how);
+      workers++;
+    }
+  };
+  try {
+    const [first, second] = await Promise.all([shelf.picture(file), shelf.picture(file)]);
+    assertEquals([first === second, await shelf.picture(file) === first, workers], [true, true, 1]);
+    assertEquals([...Uint8Array.fromBase64(first).slice(1, 4)], [80, 78, 71]);
+    await assertRejects(() => shelf.picture(file, 7), Error, "page");
+    await assertRejects(() => shelf.picture(file, 7), Error, "page");
+    assertEquals(workers, 3, "what could not be drawn is tried again");
+    await shelf.remove(file);
+    await assertRejects(() => shelf.picture(file), Deno.errors.NotFound);
+  } finally {
+    globalThis.Worker = Real;
+  }
+});
+
 test("what other apps send with a question does not stay for ever", async ({ astral: { shelf } }) => {
   await shelf.add("data-1", "a.txt", bytes("a"), "user");
   await shelf.add(crypto.randomUUID(), "b.txt", bytes("b"), "user");
