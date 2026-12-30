@@ -9,8 +9,13 @@
 
 import { PARTS } from "../src/voice/ear.ts";
 
+/**
+ * The program is from the first version of its code that is Apache 2.0. It was compiled six days before, when the
+ * code was under the GPL, which asks whoever gives it out inside a program for more than Astral's own license does.
+ * It is the same file, byte for byte, in both.
+ */
 const CODE =
-  "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/web";
+  "https://raw.githubusercontent.com/dkaraush/tinyasr/ded454fb883c967cbb970a866170ada4b7f85fc9/web";
 const MODELS =
   "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models";
 /** Where each one comes from, and what it has to be: its SHA-256. */
