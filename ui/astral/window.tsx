@@ -48,7 +48,13 @@ export async function keepBytes(name: string, bytes: Uint8Array) {
 
 /** What is under the bar that is not seen, in pixels. */
 const STRIP = 64;
-const USED = "button, a, input, textarea, select, [role=dialog], [role=slider], [contenteditable]";
+/**
+ * What is pressed for something else. The edge of what is open next to the conversation reaches the top, and there it
+ * moved the window instead of making the panel wider. And a `<dialog>` has no `role` written: the top of the settings
+ * moved it too.
+ */
+const USED =
+  "button, a, input, textarea, select, dialog, [role=dialog], [role=slider], [role=separator], [contenteditable]";
 const handle = (e: MouseEvent) =>
   e.button === 0 && e.target instanceof Element && !e.target.closest(USED) &&
   (e.clientY < STRIP || !!e.target.closest(
