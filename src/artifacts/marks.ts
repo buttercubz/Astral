@@ -56,6 +56,31 @@ export function marked(source: string): string {
   return page + source.slice(last);
 }
 
+/**
+ * Where a part of a version is in a later one, or nothing if it is not there as it was. What is before the first letter
+ * that is different has not moved, and what is after the last one has moved as much as the text has grown. In between,
+ * it is the same one of those that say the same, counting them: with more or fewer of them nobody knows which it is, and
+ * it is better to say so than to change another one.
+ */
+export function movedTo(old: string, now: string, { from, to }: Part): number | undefined {
+  const least = Math.min(old.length, now.length);
+  let head = 0, tail = 0;
+  while (head < least && old[head] === now[head]) head++;
+  while (tail < least - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) tail++;
+  if (to <= head) return from;
+  if (from >= old.length - tail) return from + now.length - old.length;
+  const wanted = old.slice(from, to);
+  /** Only the ones that touch what has changed: the others are the same ones as before, and not this one. */
+  const places = (text: string) => {
+    const all: number[] = [], end = text.length - tail;
+    let at = text.indexOf(wanted, Math.max(0, head - wanted.length + 1));
+    for (; at >= 0 && at < end; at = text.indexOf(wanted, at + 1)) all.push(at);
+    return all;
+  };
+  const before = places(old), after = places(now);
+  return before.length === after.length ? after[before.indexOf(from)] : undefined;
+}
+
 const linesOf = (text: string) => text.split("\n").map((l) => l.trim()).filter((l) => l.length > 3);
 /** How many lines in a row have to be the same as in the document, when they could be anywhere in it. */
 const ENOUGH = 3;

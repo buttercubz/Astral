@@ -7,7 +7,7 @@ import type { Step, TurnPiece } from "../agent/loop.ts";
 import type { Shelf, StoredFile } from "../files/shelf.ts";
 import { kindOf } from "../files/shelf.ts";
 import { WRITABLE } from "../tools/files.ts";
-import { changed, type Part, replaced } from "./marks.ts";
+import { changed, movedTo, type Part, replaced } from "./marks.ts";
 import { runs, titleOf } from "./page.ts";
 import { Writing } from "./writing.ts";
 
@@ -99,13 +99,14 @@ export const placerOf = (shelf: Shelf, space: string, part: Pointed): Keep => {
   return async (name, text, cut) => {
     if (done) return await keep(name, text);
     done = true;
-    const same = { ...part.file, same: true };
-    if (cut) return same; // half of a part would only break it
-    const [whole, own] = await whereIs(shelf, part);
+    if (cut) return { ...part.file, same: true }; // half of a part would only break it
+    const { file, whole, own } = await whereIs(shelf, part);
+    const same = { ...file, same: true };
+    if (!own) return same;
     const now = part.about
       ? changed(whole, text)
       : replaced(whole, wordsIn(whole, own, text, part.words), text);
-    return now === undefined || now === whole ? same : await keep(part.file.name, now);
+    return now === undefined || now === whole ? same : await keep(file.name, now);
   };
 };
 /** With some words marked, at times only what goes instead of them is written, and not the part they are in. */
@@ -118,17 +119,27 @@ function wordsIn(whole: string, part: Part, written: string, words?: string): Pa
   if (around.size < 3 || [...around].some((word) => now.has(word))) return part;
   return { from: part.from + at, to: part.from + at + words.length };
 }
-/** They may have asked for two things in a row, and the second one cannot take away the first. */
-async function whereIs(shelf: Shelf, part: Pointed): Promise<[text: string, part: Part]> {
-  const text = await textOf(shelf, part.file), latest = shelf.versions(part.file).at(-1);
-  if (!part.last || !latest || latest.id === part.file.id) return [text, part];
+/**
+ * They may have asked for two things in a row, and the second one cannot take away the first: it goes in the version
+ * there is now, where what they pointed at is. Without `own` it is not there any more as it was, and nothing changes.
+ *
+ * What it never gives is the text of the version before as the one to change: with a step that was written twice in a
+ * guide, the second change was made over the old text, and the first one was gone.
+ */
+async function whereIs(
+  shelf: Shelf,
+  part: Pointed,
+): Promise<{ file: StoredFile; whole: string; own?: Part }> {
+  const text = await textOf(shelf, part.file), latest = part.last && shelf.versions(part.file).at(-1);
+  if (!latest || latest.id === part.file.id) return { file: part.file, whole: text, own: part };
   const now = await textOf(shelf, latest);
-  if (part.about) return [now, part];
-  const wanted = text.slice(part.from, part.to),
-    from = now.indexOf(wanted);
-  return from >= 0 && from === now.lastIndexOf(wanted)
-    ? [now, { from, to: from + wanted.length }]
-    : [text, part];
+  if (part.about) return { file: latest, whole: now, own: part };
+  const from = movedTo(text, now, part);
+  return {
+    file: latest,
+    whole: now,
+    own: from === undefined ? undefined : { from, to: from + part.to - part.from },
+  };
 }
 const textOf = async (shelf: Shelf, file: StoredFile) => new TextDecoder().decode(await shelf.bytes(file));
 

@@ -3,7 +3,7 @@
 import { assert, assertEquals, assertMatch, assertNotMatch, assertStringIncludes } from "@std/assert";
 import { Writing, type Written } from "../src/artifacts/writing.ts";
 import { asksForArtifact, asksForProgram } from "../src/artifacts/asks.ts";
-import { changed, MARK, marked, replaced } from "../src/artifacts/marks.ts";
+import { changed, MARK, marked, movedTo, replaced } from "../src/artifacts/marks.ts";
 import { DAYS, pageOf, titleOf } from "../src/artifacts/page.ts";
 import { createApp } from "../src/api/app.ts";
 import { says, start } from "./helpers.ts";
@@ -305,6 +305,38 @@ test("of a part that they point at, only that is asked for, and the rest stays",
   assert(offered(looking).includes("edit_file"));
 });
 
+test("the second of two changes in a row goes in what the first one left", async ({ ask, go, fake, astral, talk }) => {
+  const put = async (text: string) =>
+    (await astral.shelf.put(talk, "guide.md", new TextEncoder().encode(text))).file;
+  const text = "# Oil\n\n- Check the level.\n- Drain it hot.\n- Check the level.\n";
+  const old = await put(text);
+  // They pointed at it in the version before, and the first change was made while this one waited.
+  const first = text.replace("# Oil", "# Oil of the engine");
+  await put(first);
+  const change = async (content: string, from: number, size: number) => {
+    fake.script = [{ content }];
+    const pointing = { from, to: from + size, last: true };
+    const { message } = await ask("say it better", { viewing: old.id, pointing, artifacts: [old.id] });
+    const [step] = message.extra.steps;
+    const { text, versions } = await (await go(`/app/artifacts/${step.file.id}`)).json();
+    return [text, step.same, versions.at(-1).id === step.file.id];
+  };
+  // The step is there twice: the one they pointed at changes, and the title of the first change stays.
+  const second = first.replace(/- Check the level\.\n$/, "- Check it again.\n");
+  assertEquals(await change("<part>\n- Check it again.\n</part>", text.lastIndexOf("- Check"), 18), [
+    second,
+    undefined,
+    true,
+  ]);
+  // What is not there any more as they saw it is not changed, and the card is of what there is now.
+  assertEquals(await change("<part>\n- Look at the level.\n</part>", text.lastIndexOf("- Check"), 18), [
+    second,
+    true,
+    true,
+  ]);
+  assertEquals((await (await go(`/app/artifacts/${old.id}`)).json()).versions.length, 3);
+});
+
 test("what a page keeps is there the next time, for all its versions, and goes with the conversation", async ({ astral, go, talk }) => {
   const put = async (text: string) =>
     (await astral.shelf.put(talk, "Log.html", new TextEncoder().encode(text))).file;
@@ -476,6 +508,30 @@ Deno.test("a part goes in its place, and only that part", () => {
   // A long part in a short text is not all of it.
   const long = "Drain it when it is hot, and wait until there is not one drop left. ".repeat(4).trim();
   assertEquals(replaced(text, part, long), text.replace("Drain it.", long));
+});
+
+Deno.test("a part is found again in a later version, and only if it is clear which one it is", () => {
+  const text = "# Oil\n\n- Check the level.\n- Drain it hot.\n- Check the level.\n";
+  const first = text.indexOf("- Check"),
+    last = text.lastIndexOf("- Check"),
+    size = "- Check the level.".length;
+  const drain = text.indexOf("- Drain"), part = { from: last, to: last + size };
+  // What has changed before it moves it, and what has changed after it does not.
+  const longer = text.replace("# Oil", "# Oil of the engine");
+  assertEquals(movedTo(text, longer, part), last + " of the engine".length);
+  assertEquals(movedTo(text, longer, { from: first, to: first + size }), first + " of the engine".length);
+  assertEquals(movedTo(text, text + "- Ride.\n", part), last);
+  assertEquals(movedTo(text, text, part), last);
+  // It is not there any more as it was. The other one that says the same is another one.
+  const checked = text.slice(0, last) + "- Look at it again.\n";
+  assertEquals(movedTo(text, checked, part), undefined);
+  assertEquals(movedTo(text, text.replace("hot", "warm"), { from: drain, to: drain + 15 }), undefined);
+  // With changes on both sides of it, it is the same one of the two.
+  const both = longer.replace("hot", "warm") + "- Ride.\n";
+  assertEquals(movedTo(text, both, part), both.lastIndexOf("- Check"));
+  assertEquals(movedTo(text, both, { from: first, to: first + size }), both.indexOf("- Check"));
+  // And with one more of them nobody knows which.
+  assertEquals(movedTo(text, both.replace("- Drain it warm.", "- Check the level."), part), undefined);
 });
 
 Deno.test("what is added to a part may say a line that is somewhere else, and nothing of it is lost", () => {
