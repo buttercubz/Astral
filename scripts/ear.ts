@@ -1,7 +1,8 @@
 /**
  * Brings what Astral hears with: TinyASR, the recognizer of Telegram (Apache 2.0), compiled for the browser, and three of
- * its models. They take 39 MB, so they are not in the repository: they are kept in `.ear` the first time, and put next
- * to the page in every build. Each one is the one that was tried, or it is not taken.
+ * its models. They take 37 MB, so they are not in the repository: they are kept in `.ear` the first time, and put next
+ * to the page in every build. Each one is the one that was tried, or it is not taken. Astral itself never brings them:
+ * it only goes out to the internet for what the user asks.
  *
  *     deno run -A scripts/ear.ts [folder]
  */
@@ -47,7 +48,7 @@ async function one(part: keyof typeof PARTS, kept: string): Promise<Uint8Array<A
 
 /**
  * Leaves them in a folder. Without them Astral works and only says that it cannot hear, so not having the internet does
- * not stop a build: it says so and goes on.
+ * not stop a build: it says so and goes on. Whoever packs it for others looks whether they are there, and stops.
  */
 export async function bringEar(to: string, kept = KEPT): Promise<boolean> {
   try {

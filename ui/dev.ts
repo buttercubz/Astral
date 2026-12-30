@@ -9,6 +9,7 @@ import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
+import { Ear } from "../src/voice/ear.ts";
 import { Exa } from "../src/web/exa.ts";
 import { Web } from "../src/web/web.ts";
 import { FakeExa, FakeVault } from "../tests/fake_exa.ts";
@@ -30,6 +31,8 @@ const astral = assemble(family, ollama, store, {
 }, {
   painter: Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790",
   web: new Web(new Exa(new FakeExa().url), new FakeVault(), store),
+  // The real one, which every build leaves next to the page: it needs no Ollama, so dictating can be tried here.
+  ear: new Ear(page),
 });
 const app = createApp(astral, {
   port: PORT,

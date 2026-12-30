@@ -7,6 +7,7 @@
  * and a few programs of the system to run.
  */
 
+import { Ear } from "../src/voice/ear.ts";
 import { build } from "../ui/build.ts";
 import { makeDisk } from "./dmg.ts";
 
@@ -61,10 +62,22 @@ async function run(...args: string[]) {
   if (code) Deno.exit(code);
 }
 
-/** One file for the server and another for who reads documents, next to the page. */
+/** One file for the server, another for who reads documents and another for who listens, next to the page. */
 async function bundle() {
   await build();
-  const each = [["src/main.ts", "server"], ["src/files/reader.ts", "reader"]];
+  // The build goes on without what Astral hears with, which is right while working on it. What is packed here is for
+  // others, and they would get an Astral that cannot hear, with nothing to tell them but a line among hundreds.
+  if (!await new Ear(`${root}/dist`).there()) {
+    console.error(
+      "Astral is not packed without what it hears with. It is brought from the internet the first time.",
+    );
+    Deno.exit(1);
+  }
+  const each = [
+    ["src/main.ts", "server"],
+    ["src/files/reader.ts", "reader"],
+    ["src/voice/listener.ts", "listener"],
+  ];
   for (const [from, to] of each) await run("bundle", "--platform", "deno", "-o", `dist/${to}.js`, from);
 }
 /** Said here and not in `deno.json`: for another system, `deno desktop` 2.9 takes the icon of this one and fails. */
