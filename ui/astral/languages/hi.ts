@@ -343,6 +343,7 @@ export const hi: Strings = {
   voiceMissingText: "सुनने वाला या बोलने वाला मॉडल मौजूद नहीं है।",
   noMicrophone: "माइक्रोफ़ोन उपलब्ध नहीं",
   noMicrophoneText: "ब्राउज़र ने इसकी अनुमति नहीं दी।",
+  brokenMicrophoneText: "यह काम नहीं कर रहा। इसे बंद करके फिर कोशिश करें।",
   isAwake: "जागा हुआ",
   hideMenu: "चैट सूची छिपाएँ",
   autoShort: "आपके लिए चुनता है",

@@ -342,6 +342,7 @@ export const ar: Strings = {
   voiceMissingText: "ينقص النموذج الذي يستمع أو الذي يتحدّث.",
   noMicrophone: "لا ميكروفون",
   noMicrophoneText: "لم يسمح المتصفّح باستخدامه.",
+  brokenMicrophoneText: "إنه لا يعمل. أغلق هذه النافذة وحاول مرة أخرى.",
   isAwake: "مستيقظ",
   hideMenu: "إخفاء المحادثات",
   autoShort: "يختار عنك",

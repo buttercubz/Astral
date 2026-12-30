@@ -27,6 +27,7 @@ const ORB: Record<Name | "auto", readonly [string, string, string]> = {
 const DOING: Record<Exclude<Phase, "speaking" | "painting">, keyof Strings> = {
   opening: "openingMicrophone",
   denied: "noMicrophone",
+  failed: "noMicrophone",
   preparing: "voicePreparing",
   missing: "voiceMissing",
   listening: "listening",
@@ -76,7 +77,7 @@ export function Voice({ model, onClose, onNeed }: {
     };
   }, []);
 
-  const off = phase === "denied" || phase === "missing";
+  const off = phase === "denied" || phase === "failed" || phase === "missing";
   const foreign = !["en", "es"].includes(languageOf(desk.get().settings.language));
   const silent = muted && phase === "listening";
   const doing = phase === "speaking"
@@ -86,6 +87,8 @@ export function Voice({ model, onClose, onNeed }: {
     : say(silent ? "voiceMuted" : DOING[phase === "painting" ? "thinking" : phase]);
   const note = phase === "denied"
     ? say("noMicrophoneText")
+    : phase === "failed"
+    ? say("brokenMicrophoneText")
     : error || (painting
       ? say("voiceDeaf")
       : phase === "missing"

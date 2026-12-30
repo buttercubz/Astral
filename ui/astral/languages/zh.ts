@@ -340,6 +340,7 @@ export const zh: Strings = {
   voiceMissingText: "缺少负责听或负责说的模型。",
   noMicrophone: "无法使用麦克风",
   noMicrophoneText: "浏览器没有授予权限。",
+  brokenMicrophoneText: "麦克风没有正常工作。请关闭后重试。",
   isAwake: "醒着",
   hideMenu: "隐藏对话列表",
   autoShort: "为你选择",

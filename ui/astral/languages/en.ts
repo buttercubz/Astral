@@ -346,6 +346,7 @@ export const en = {
   voiceMissingText: "The model that listens or the one that speaks is missing.",
   noMicrophone: "No microphone",
   noMicrophoneText: "The browser did not allow it.",
+  brokenMicrophoneText: "It is not working. Close this and try again.",
   isAwake: "awake",
   hideMenu: "Hide conversations",
   autoShort: "chooses for you",

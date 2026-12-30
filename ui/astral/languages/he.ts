@@ -342,6 +342,7 @@ export const he: Strings = {
   voiceMissingText: "חסר המודל שמקשיב או המודל שמדבר.",
   noMicrophone: "אין מיקרופון",
   noMicrophoneText: "הדפדפן לא אישר את השימוש בו.",
+  brokenMicrophoneText: "הוא לא פועל. סגרו את החלון ונסו שוב.",
   isAwake: "ער",
   hideMenu: "הסתרת השיחות",
   autoShort: "בוחר בשבילכם",

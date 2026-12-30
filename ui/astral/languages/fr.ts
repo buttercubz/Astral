@@ -351,6 +351,7 @@ export const fr: Strings = {
   voiceMissingText: "Il manque le modèle qui écoute ou celui qui parle.",
   noMicrophone: "Pas de micro",
   noMicrophoneText: "Le navigateur ne l’a pas autorisé.",
+  brokenMicrophoneText: "Il ne fonctionne pas. Fermez ceci et réessayez.",
   isAwake: "réveillé",
   hideMenu: "Masquer les conversations",
   autoShort: "choisit pour vous",

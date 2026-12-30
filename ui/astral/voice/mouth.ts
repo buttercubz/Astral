@@ -62,8 +62,9 @@ export class Mouth {
     this.#rest();
   }
 
-  pause = () => this.#context.suspend();
-  resume = () => this.#context.resume();
+  // Once it is closed there is nothing to stop nor to go on with, and nobody waits to be told.
+  pause = () => void this.#context.suspend().catch(() => {});
+  resume = () => void this.#context.resume().catch(() => {});
 
   /** Goes quiet and forgets the rest. Gives how much of what was written has been heard. */
   hush(): number {
@@ -88,9 +89,11 @@ export class Mouth {
     this.resume();
     return heard;
   }
+  /** It may be closed twice: when the microphone goes away, and again when they leave. */
   close() {
+    if (this.#context.state === "closed") return;
     this.hush();
-    this.#context.close();
+    this.#context.close().catch(() => {});
   }
 
   async #speak() {

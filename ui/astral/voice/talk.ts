@@ -3,7 +3,7 @@
 import { api, Failure, isPicture, type Message, type Notice, type Spoken, type StoredFile } from "../api.ts";
 import { desk } from "../desk.ts";
 import { Ear, join, wav } from "./ear.ts";
-import { openMicrophone } from "./microphone.ts";
+import { openMicrophone, Refused } from "./microphone.ts";
 import { Mouth } from "./mouth.ts";
 import { speaker, type Strings } from "../strings.ts";
 import { echoes, patience, Sentences } from "./words.ts";
@@ -11,6 +11,7 @@ import { echoes, patience, Sentences } from "./words.ts";
 export type Phase =
   | "opening"
   | "denied"
+  | "failed"
   | "preparing"
   | "missing"
   | "listening"
@@ -119,8 +120,9 @@ export class Talk {
     models.catch(() => {});
     try {
       await this.#open(signal);
-    } catch {
-      return this.#set({ phase: "denied" });
+    } catch (error) {
+      // Not being allowed is one thing, and something that did not load is another: trying again mends only the second.
+      return this.#set({ phase: error instanceof Refused ? "denied" : "failed" });
     }
     if (signal.aborted) return;
     this.#set({ phase: "preparing" });
@@ -138,18 +140,20 @@ export class Talk {
   }
 
   async #open(signal: AbortSignal) {
-    const lost = () => {
-      this.#hearing?.abort();
-      this.#mouth.close();
-      this.#set({ phase: "denied" });
-    };
+    // Nobody can be heard any more, so it is over: otherwise it went on asking for a voice that nobody would hear.
+    const lost = () => this.#end("failed");
     this.#microphone = await openMicrophone((piece) => this.#piece(piece), signal, lost);
     this.#set({ analyser: this.#microphone });
   }
 
   close() {
+    this.#end();
+  }
+  /** Only once, whoever asks for it. If it ends by itself, `phase` says why and stays in sight. */
+  #end(phase?: Phase) {
     if (this.#over.signal.aborted) return;
     this.#hearing?.abort();
+    if (phase) this.#set({ phase, analyser: null });
     this.#over.abort();
     this.#mouth.close();
     // What it was writing stays in the conversation, whole.

@@ -347,6 +347,7 @@ export const ru: Strings = {
   voiceMissingText: "Не хватает модели, которая слушает, или той, что говорит.",
   noMicrophone: "Нет микрофона",
   noMicrophoneText: "Браузер не дал разрешения.",
+  brokenMicrophoneText: "Он не работает. Закройте это окно и попробуйте снова.",
   isAwake: "не спит",
   hideMenu: "Скрыть список чатов",
   autoShort: "выбирает за вас",

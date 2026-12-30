@@ -8,12 +8,29 @@
 // Every player connects to `audioOutput()` rather than the context's
 // destination, so the page-wide volume and mute from `SoundProvider`
 // (lib/sound.tsx) reach all of them in one place.
+//
+// A running context keeps the machine's audio awake even in silence, which on
+// macOS can keep an idle laptop from sleeping. Something is always mounted
+// that may play, so the context is never closed: it is suspended a moment
+// after the last sound instead, and the next one resumes it.
 
 type AudioContextCtor = typeof AudioContext;
 
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let users = 0;
+
+/** Longer than any sound with its room tail, which together stay under a second. */
+export const REST_MS = 2000;
+let rest: ReturnType<typeof setTimeout> | undefined;
+
+/** Suspends the context once nothing has asked for it for `REST_MS`. */
+function restLater(ctx: AudioContext) {
+  clearTimeout(rest);
+  rest = setTimeout(() => {
+    if (ctx === context && ctx.state === "running") void ctx.suspend().catch(() => undefined);
+  }, REST_MS);
+}
 
 /** Settings one mounted `SoundProvider` asks for. */
 export interface SoundSettingsEntry {
@@ -69,6 +86,7 @@ export function retainAudioContext() {
     released = true;
     users--;
     if (users === 0 && context) {
+      clearTimeout(rest);
       void context.close();
       context = null;
       master = null;
@@ -94,6 +112,7 @@ export function getAudioContext(): AudioContext | null {
   // Browsers may refuse outside a user gesture. Players call this from
   // pointer and key handlers first, so a later call finds it running.
   if (context.state === "suspended") void context.resume().catch(() => undefined);
+  restLater(context);
   return context;
 }
 

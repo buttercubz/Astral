@@ -354,6 +354,7 @@ export const de: Strings = {
   voiceMissingText: "Es fehlt das Modell zum Zuhören oder das zum Sprechen.",
   noMicrophone: "Kein Mikrofon",
   noMicrophoneText: "Der Browser hat es nicht erlaubt.",
+  brokenMicrophoneText: "Es funktioniert nicht. Schließe das hier und versuche es noch einmal.",
   isAwake: "wach",
   hideMenu: "Chatliste ausblenden",
   autoShort: "wählt für dich",

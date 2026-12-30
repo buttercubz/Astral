@@ -345,6 +345,7 @@ export const ja: Strings = {
   voiceMissingText: "聞き取るモデルか、話すモデルが足りません。",
   noMicrophone: "マイクを使えません",
   noMicrophoneText: "ブラウザで許可されていません。",
+  brokenMicrophoneText: "マイクが動作していません。閉じてから、もう一度お試しください。",
   isAwake: "起きています",
   hideMenu: "会話一覧を隠す",
   autoShort: "おまかせ",
