@@ -27,7 +27,7 @@ import {
 import { cn } from "@/lib/utils.ts";
 import type { Box, Written } from "../boxes.ts";
 import { composing, focus, IconButton, number, useSay } from "./ui.tsx";
-import { type Hit, hitsIn, plainOf } from "./find.ts";
+import { type Hit, hitsIn, plainOf, type Said, saidIn, turns } from "./find.ts";
 import { Pdf } from "./vault/parts.ts";
 
 /** Between pages, and around them. In pixels. */
@@ -238,6 +238,12 @@ export function PdfReader({ name, load, first: wanted = 1, mark, seen, onSave, o
     words.current.set(n, known);
     return known;
   }, [pdf]);
+  const said = useRef(new Map<number, Said>());
+  const saidOf = async (n: number) => {
+    const known = said.current.get(n) ?? saidIn(await wordsOf(n));
+    said.current.set(n, known);
+    return known;
+  };
   useEffect(() => {
     const wanted = plainOf(query);
     setAt(0);
@@ -251,10 +257,12 @@ export function PdfReader({ name, load, first: wanted = 1, mark, seen, onSave, o
       // From where they are on, and then from the beginning: what is near is usually what is looked for.
       const all: Hit[] = [], order = sizes.map((_, i) => (i + page - 1) % sizes.length + 1);
       let told = performance.now();
+      const turn = turns();
       for (const n of order) {
-        const written = await wordsOf(n);
+        const own = await saidOf(n);
+        await turn();
         if (late) return;
-        const found = hitsIn(n, written, wanted, wideOf);
+        const found = hitsIn(n, own, wanted, wideOf);
         if (found.length) all.push(...found);
         else if (seen && plainOf(seen.of(n)).includes(wanted)) all.push({ page: n, boxes: [] });
         if (performance.now() - told < 150) continue;
