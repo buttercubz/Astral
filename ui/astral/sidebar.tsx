@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  CircleArrowUp,
   Download,
   Ellipsis,
   PanelLeftClose,
@@ -233,6 +234,7 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onArtifacts, onR
             <Settings2 strokeWidth={1.75} className="size-[18px] shrink-0 text-muted-foreground" />
             {say("settings")}
           </button>
+          <Newer />
           <IconButton
             label={say(loud ? "mute" : "unmute")}
             onClick={() => desk.configure({ sound: !loud })}
@@ -242,6 +244,34 @@ export function Sidebar({ onClose, onHide, onSettings, onVault, onArtifacts, onR
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * There is a newer Astral, for whoever asked to be told: its number, which takes to its page in the browser. Nothing
+ * otherwise. Apart from the rest of the sidebar, which would be drawn again with everything that the status says.
+ */
+function Newer() {
+  const say = useSay();
+  // Only what the server says, which says nothing while it is off: it may have been turned on in another window.
+  const found = useDesk("status").status?.update;
+  if (!found) return null;
+  const label = say("updateThere", { version: found.version });
+  return (
+    <a
+      href={found.page}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground max-sm:h-11 max-sm:px-3",
+        focus,
+      )}
+    >
+      <CircleArrowUp aria-hidden strokeWidth={1.75} className="size-3.5" />
+      {found.version}
+    </a>
   );
 }
 

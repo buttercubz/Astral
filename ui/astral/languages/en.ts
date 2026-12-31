@@ -292,6 +292,13 @@ export const en = {
   shortcutLine: "New line",
   shortcutStop: "Stop the answer",
   licenses: "Licenses",
+  updates: "Tell me when there is a new version",
+  updatesNote:
+    "Once a day, Astral asks GitHub whether there is a new version. It sends nothing of yours and installs nothing.",
+  updateThere: "Astral {version} is out",
+  updateSee: "See it on GitHub",
+  localUpdates:
+    "The models run on this computer. Only internet searches go out, and one question a day to GitHub about new versions.",
   local: "The models run on this computer. Only internet searches go out.",
   commands: "Commands",
   navigate: "Navigate",

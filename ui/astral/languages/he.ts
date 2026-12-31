@@ -287,6 +287,12 @@ export const he: Strings = {
   shortcutLine: "שורה חדשה",
   shortcutStop: "עצירת התשובה",
   licenses: "רישיונות",
+  updates: "להודיע לי כשיש גרסה חדשה",
+  updatesNote: "פעם ביום Astral שואל את GitHub אם יש גרסה חדשה. שום דבר משלכם לא נשלח, ושום דבר לא מותקן.",
+  updateThere: "יצאה הגרסה {version} של Astral",
+  updateSee: "צפייה ב־GitHub",
+  localUpdates:
+    "המודלים פועלים על המחשב הזה. יוצאים ממנו רק חיפושים באינטרנט, ופעם ביום שאלה ל־GitHub על גרסאות חדשות.",
   local: "המודלים פועלים על המחשב הזה. רק חיפושים באינטרנט יוצאים ממנו.",
   commands: "פקודות",
   navigate: "ניווט",

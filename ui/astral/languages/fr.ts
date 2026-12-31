@@ -297,6 +297,13 @@ export const fr: Strings = {
   shortcutLine: "Nouvelle ligne",
   shortcutStop: "Arrêter la réponse",
   licenses: "Licences",
+  updates: "Me prévenir quand il y a une nouvelle version",
+  updatesNote:
+    "Une fois par jour, Astral demande à GitHub s’il existe une nouvelle version. Rien de ce qui vous appartient n’est envoyé, et rien n’est installé.",
+  updateThere: "Astral {version} est sorti",
+  updateSee: "Voir sur GitHub",
+  localUpdates:
+    "Les modèles tournent sur cet ordinateur. Seules en sortent les recherches sur internet, et une question par jour à GitHub sur les nouvelles versions.",
   local: "Les modèles tournent sur cet ordinateur. Seules les recherches sur internet en sortent.",
   commands: "Commandes",
   navigate: "Naviguer",

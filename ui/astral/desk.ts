@@ -426,6 +426,11 @@ class Desk {
     await this.configure({ painter });
     await this.refresh();
   }
+  /** Being told of a newer Astral, or not. Turned off, what was found is gone from the status at once. */
+  async tellOfNewer(updates: boolean) {
+    await this.configure({ updates });
+    await this.refresh();
+  }
 
   pick(picked: StoredFile | null) {
     this.#set({ picked });

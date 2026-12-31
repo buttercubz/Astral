@@ -285,6 +285,12 @@ export const zh: Strings = {
   shortcutLine: "换行",
   shortcutStop: "停止回答",
   licenses: "许可证",
+  updates: "有新版本时告诉我",
+  updatesNote: "Astral 每天向 GitHub 询问一次是否有新版本，不会发送你的任何信息，也不会安装任何东西。",
+  updateThere: "Astral {version} 已发布",
+  updateSee: "在 GitHub 查看",
+  localUpdates:
+    "模型在这台电脑上运行。发送出去的只有联网搜索的内容，以及每天向 GitHub 询问一次是否有新版本。",
   local: "模型在这台电脑上运行，只有联网搜索的内容会发送出去。",
   commands: "命令",
   navigate: "移动",

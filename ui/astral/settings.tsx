@@ -160,6 +160,53 @@ function Address() {
   );
 }
 
+/**
+ * Being told when there is a newer Astral. It is the one thing that goes out by itself, with nobody searching for
+ * anything or bringing anything, so it is off until it is turned on, and its note says what is asked and of whom. What
+ * is found is one line with a link: Astral does not bring it.
+ */
+function Updates() {
+  const say = useSay();
+  const { settings, status } = useDesk("settings", "status");
+  const id = useId();
+  const on = settings.updates === true;
+  // The server forgets it when this is turned off, and says so in its next answer: here it goes at once.
+  const found = on ? status?.update : undefined;
+  return (
+    <section className="mt-6 border-t border-border">
+      <div className="flex min-h-14 items-center justify-between gap-x-6 py-3">
+        <span className="min-w-0 text-[15px]">
+          <span id={id}>{say("updates")}</span>
+          <span id={`${id}-note`} className="block text-sm leading-snug text-muted-foreground">
+            {say("updatesNote")}
+          </span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-labelledby={id}
+          aria-describedby={`${id}-note`}
+          onClick={() => desk.tellOfNewer(!on)}
+          className={cn(
+            // The knob goes to the other end by itself, also from right to left.
+            "relative flex h-6 w-10 shrink-0 items-center rounded-full bg-foreground/20 p-0.5 transition-colors after:absolute after:-inset-2.5 aria-checked:justify-end aria-checked:bg-foreground",
+            focus,
+          )}
+        >
+          <span className="size-5 rounded-full bg-background shadow-[0_1px_2px_rgb(0_0_0/0.25)]" />
+        </button>
+      </div>
+      {found && (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 pb-3 text-sm text-muted-foreground">
+          {say("updateThere", { version: found.version })}
+          <Out href={found.page} className="text-sm">{say("updateSee")}</Out>
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** To another panel, from which one comes back here. */
 function Way({ name, children, onClick }: { name: string; children: ReactNode; onClick: () => void }) {
   return (
@@ -286,8 +333,10 @@ export function Settings({ onClose, onInternet, onPainter, onEar, onAdvanced, on
           </ul>
         </div>
       )}
-      <p className="mt-6 text-sm text-muted-foreground">
-        {say("local")}{" "}
+      <Updates />
+      <p className="mt-3 text-sm text-muted-foreground">
+        {/* What goes out is said as it is now: with that turned on, searches are not the only thing. */}
+        {say(settings.updates === true ? "localUpdates" : "local")}{" "}
         <a
           href="/licenses.txt"
           target="_blank"

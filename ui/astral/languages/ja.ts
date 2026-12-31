@@ -291,6 +291,13 @@ export const ja: Strings = {
   shortcutLine: "改行",
   shortcutStop: "回答を停止",
   licenses: "ライセンス",
+  updates: "新しいバージョンが出たら知らせる",
+  updatesNote:
+    "新しいバージョンがあるかどうかを、1日に1回GitHubに問い合わせます。あなたの情報は何も送らず、何もインストールしません。",
+  updateThere: "Astral {version} が出ました",
+  updateSee: "GitHubで見る",
+  localUpdates:
+    "モデルはこのコンピュータで動きます。外に送られるのは、ネット検索の内容と、新しいバージョンがあるかをGitHubに尋ねる1日1回の問い合わせだけです。",
   local: "モデルはこのコンピュータで動きます。外に送られるのはネット検索の内容だけです。",
   commands: "コマンド",
   navigate: "移動",

@@ -423,6 +423,8 @@ export interface Status {
   problems: string[];
   /** Searching is done by Exa, with a key of the user. It never comes back here, only how it ends. */
   web: { key: boolean; credit: boolean; hint?: string; usage?: Usage; kept?: number };
+  /** A newer Astral, and where its page is. Only if the user asked to be told and GitHub has said that there is one. */
+  update?: { version: string; page: string };
 }
 
 /** What something needs, and how bringing it goes. Sizes in bytes. */
@@ -500,6 +502,8 @@ export interface Settings {
   quality?: Quality;
   /** It is chosen in its own panel, which asks the server: a setting alone would not wake it up or let it go. */
   ear?: EarName;
+  /** Whether GitHub is asked, once a day, if there is a newer Astral. Off until the user turns it on. */
+  updates?: boolean;
 }
 
 export type Notice =

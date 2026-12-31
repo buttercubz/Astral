@@ -293,6 +293,13 @@ export const es: Strings = {
   shortcutLine: "Salto de línea",
   shortcutStop: "Parar la respuesta",
   licenses: "Licencias",
+  updates: "Avisarme cuando haya una versión nueva",
+  updatesNote:
+    "Una vez al día, Astral pregunta a GitHub si hay una versión nueva. No envía nada tuyo ni instala nada.",
+  updateThere: "Ha salido Astral {version}",
+  updateSee: "Verla en GitHub",
+  localUpdates:
+    "Los modelos corren en este equipo. Solo sale lo que se busca en internet, y una pregunta al día a GitHub por si hay una versión nueva.",
   local: "Los modelos corren en este equipo. Solo sale lo que se busca en internet.",
   commands: "Órdenes",
   navigate: "Moverse",
