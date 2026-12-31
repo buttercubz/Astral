@@ -210,6 +210,8 @@ On the M4 Pro with 24 GB, on December 23, 2026.
 
 **Knowing whether the question has to do with the vault.** With the threshold at 0.27 it looks in 54 of 56 questions about what is there, and unnecessarily in 3 of 58 about anything else. With 0.3 it was 48 and 2, and the M1 Max showed what that costs: Lupus did not search on its own and said that it did not know.
 
+**And when it only sounds like it.** Between 0.27 and 0.45 there are questions of both kinds: "when does my insurance expire?", with the insurance there, and "a train leaves at 9:40 and goes at 96 km/h: when does it arrive?", with a hundred manuals of motorcycles there. Cetus was given five pages of manuals to read before working that out: 8,614 tokens at 91 a second, a minute and a half. In between, Corvus is now asked whether it is about what they keep, with the names of the nearest documents. With 355 questions and two vaults (8 documents of a home, and those 109 manuals), 37 fell in between: it kept the 8 that were about what was there and sent away 18 of the 29 that were not, in 0.12 seconds each. Over all of them, looking unnecessarily went from 31 times to 13, and no question that had to be looked up was lost. What it still lets through are long puzzles with lists and tables of their own, and "explain how a four-stroke engine works". Asked about every question instead of only those, it does worse than the nearness: it looks unnecessarily in 40 of 215. Eight questions of theirs in between are few: it is worth measuring again with other vaults.
+
 **Preparing.** With Lupus on `gemma4-lite:e4b`:
 
 | | |

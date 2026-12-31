@@ -13,6 +13,7 @@
 | **`embeddinggemma` to search by meaning** | it found 32 of 36 questions asked in other words; `qwen3-embedding:0.6b` found 16, and words alone, 12 |
 | **Summaries in Markdown** | so that you can read them and correct them: what the file says is what counts |
 | **Lupus sorts, not Corvus** | Corvus got 33 of 50 new requests right; Lupus, 48 |
+| **In doubt whether it is about the vault, Corvus says** | how near a question is to a page tells the ones about what is there from the ones about anything else, and in between there are both: their insurance, and a train at 96 km/h with manuals of motorcycles there. Corvus is always in memory and says it in 0.12 s, with the names of the nearest documents in front. It kept 8 of 8 that were theirs and sent away 18 of 29 that were not. Asked about everything, it is worse than comparing |
 | **When in doubt, go up** | a wrong choice cannot give a bad answer, only a slower one |
 | **Each model announces its real window** | and, separately, how far this machine can go |
 | **Searching with Exa** | it searches and reads pages from a single place, so Astral does not have to go out to any other. Ollama's search is paid and requires a separate account. SearXNG was ruled out: to keep search engines from rejecting it, you have to pretend to be a browser |
@@ -190,6 +191,8 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 - **A known link with other capitals.** The check compared the address in lower case and then opened the model's own spelling, so a page that gave it orders could have had it say something in which letters were capitals.
 - **What was found in a recording came alone.** Its pieces are under half a minute, and the ones before and after were only looked for among the text of a document.
 - **An answer that ended with an error after `edit_file`.** A file read in part and then made longer was counted with the lines of the old one.
+
+- **A train at 96 km/h had the manuals of the motorcycles read first.** A question that only sounded like something in the vault was looked up before the model was asked, and the model got pages that had nothing to do with it: a minute and a half of reading for a sum, with one that reads slowly. Now the small model is asked whether it is about what they keep, when it is not clear.
 
 ## What is missing
 

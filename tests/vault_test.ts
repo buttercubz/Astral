@@ -624,6 +624,44 @@ test("the vault is to look things up, and what anybody knows is answered without
   assertEquals(await withFile("deductible insurance policy"), ["300 euros (car.md).", 1]);
 });
 
+test("what only sounds like what is kept is put to the small one before looking, and what is surely theirs is not", async ({ astral, clerk, fake, post }) => {
+  await astral.vault.add("car.md", bytes(CAR));
+  await clerk.work();
+  const ask = async (content: string) => {
+    const messages = [{ role: "user", content }];
+    const response = await post({ model: "astral-lupus", messages, astral: { tools: "all" } });
+    const { choices, astral: told } = await response.json();
+    return [choices[0].message.content, told?.tools?.length ?? 0];
+  };
+  const seen = () => JSON.stringify(fake.chats.at(-1).messages);
+
+  // In between, the small one says. It is told the names of what seems nearest, because it does not know what there is.
+  fake.theirs = false;
+  fake.script = [{ content: "It is a contract against risks." }];
+  assertEquals(await ask("what insurance means worldwide?"), ["It is a contract against risks.", 0]);
+  assertEquals(fake.doubts.length, 1);
+  assertStringIncludes(fake.doubts[0].messages[1].content, "car.md");
+  assertStringIncludes(fake.doubts[0].messages[1].content, "what insurance means worldwide?");
+  assert(!seen().includes("88-1234"), "nobody has looked");
+  // It says that it is theirs: it is looked up before answering, as always.
+  fake.theirs = true;
+  fake.script = [{ content: "The policy is 88-1234 (car.md)." }];
+  assertEquals(await ask("what insurance have they?"), ["The policy is 88-1234 (car.md).", 1]);
+  assertEquals(fake.doubts.length, 2);
+  // It does not say: looking costs less than not knowing.
+  fake.theirs = null;
+  fake.script = [{ content: "The policy is 88-1234 (car.md)." }];
+  assertEquals(await ask("what insurance have they?"), ["The policy is 88-1234 (car.md).", 1]);
+  assertEquals(fake.doubts.length, 3);
+  // Surely about what is there, or far from all of it: nobody is asked.
+  fake.theirs = false;
+  fake.script = [{ content: "300 euros (car.md)." }];
+  assertEquals(await ask("deductible insurance policy"), ["300 euros (car.md).", 1]);
+  fake.script = [{ content: "Paris." }];
+  assertEquals(await ask("what is the capital of France?"), ["Paris.", 0]);
+  assertEquals(fake.doubts.length, 3);
+});
+
 test("in auto, what is in the vault is not for the small one", async ({ astral, clerk, fake, post }) => {
   await astral.vault.add("car.md", bytes(CAR));
   await clerk.work();

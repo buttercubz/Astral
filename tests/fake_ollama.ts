@@ -128,6 +128,11 @@ export class FakeOllama {
   /** Which build of each one is on disk, for whoever wants to tell them apart. */
   prints = new Map<string, string>();
   sorted: unknown = null;
+  /** Each time the small one has been asked whether a question is about what they keep. */
+  // deno-lint-ignore no-explicit-any
+  doubts: any[] = [];
+  /** What the small one says when it is asked whether a question is about what they keep. Null: it does not say. */
+  theirs: boolean | null = true;
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
   parts = ["How much is the car insurance?", "What is new in Deno 3?"];
   searches: { part: number; ask: string; things?: string[]; search: string; changes: boolean }[] = [
@@ -315,7 +320,8 @@ export class FakeOllama {
   // deno-lint-ignore no-explicit-any
   async #chat(body: any): Promise<Response> {
     const reads = body.options?.num_predict === 1 && body.messages.at(-1).role === "assistant";
-    (reads ? this.reads : this.chats).push(body);
+    // Being asked whether a question is about what they keep is not a conversation either.
+    (reads ? this.reads : body.format?.properties?.vault ? this.doubts : this.chats).push(body);
     if (this.loadMs && !this.loaded.has(body.model)) await sleep(this.loadMs);
     this.#load(body.model);
     this.kept.set(body.model, body.keep_alive);
@@ -389,6 +395,8 @@ export class FakeOllama {
             ? [this.summary(body.messages.length)]
             : body.format?.properties?.main
             ? [JSON.stringify(this.sorted)]
+            : body.format?.properties?.vault
+            ? [this.theirs === null ? "I could not say" : JSON.stringify({ vault: this.theirs })]
             : body.format?.properties?.parts
             ? [JSON.stringify({ parts: this.parts })]
             : body.format?.properties?.searches

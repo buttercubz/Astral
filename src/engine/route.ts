@@ -32,6 +32,7 @@ import { guide, PAINTING, READING, TOOL_NAMES, VAULT, WEB } from "../tools/toolb
 import { GUIDE as FIGURES, SHOWS } from "../figures/figures.ts";
 import type { Make } from "../painter/studio.ts";
 import { asksForAll, asksForDrawings, asksHow, asksIn, inContext, isBare } from "../vault/asks.ts";
+import { isTheirs } from "../vault/doubt.ts";
 import { SURE } from "../vault/vault.ts";
 import { ask, completed, isAnyOfThem, isAsking, type Which, whichOf } from "../vault/which.ts";
 import { time } from "../device/device.ts";
@@ -214,10 +215,15 @@ export async function route(astral: Astral, request: ChatRequest, signal: AbortS
   if (asksVault) names.add("search_vault").add("open_vault");
   // "What does this document say?" is about the one that comes with it, and it was answered with a page of another one.
   const brings = attached.some((a) => a.asked) || !!messages.findLast((m) => m.role === "user")?.images;
-  const inVault = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none" &&
-    (asksVault ||
-      !searches && !isPolite(question) &&
-        !!(await vault.near(wants, libraries, brings ? SURE : undefined)).length);
+  const may = !vault.empty && !chosen && names.has("search_vault") && request.tool_choice !== "none";
+  const seems = may && !asksVault && !searches && !isPolite(question)
+    ? await vault.near(wants, libraries, brings ? SURE : undefined)
+    : [];
+  // Near enough to be about something that is there, and not enough to be sure: it may only sound like it. A train that
+  // goes at 96 km/h sounded like the manuals of the motorcycles, and they were read before saying when it arrives.
+  const doubtful = seems.length > 0 && !brings && !(await vault.near(wants, libraries, SURE)).length;
+  const inVault = may &&
+    (asksVault || seems.length > 0 && (!doubtful || await isTheirs(astral, wants, seems, signal) !== false));
   if (part && !inVault) VAULT.forEach((n) => names.delete(n));
   const mayAsk = !!request.astral?.which && inVault && !searches && !spoken && !part && !brings &&
     !request.tools?.length && !(replied && replied === doubt);
