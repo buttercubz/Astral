@@ -15,6 +15,10 @@ export const ja: Strings = {
   closeMenu: "会話一覧を閉じる",
   more: "「{name}」のその他のオプション",
   rename: "名前を変更",
+  exportTalk: "書き出す",
+  diagnostic: "診断情報をコピー",
+  diagnosticNote:
+    "バージョン、マシン、モデル、最近の不具合。問題を報告するときに貼り付けます。会話やファイル名は含みません。",
   pin: "ピン留め",
   unpin: "ピン留めを解除",
   remove: "削除",

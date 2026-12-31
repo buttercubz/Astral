@@ -1,6 +1,6 @@
 /** Everything that can be set in each model. Only what Ollama's engine for these models really uses. */
 
-import { ChevronDown, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Copy, RotateCcw } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 import {
@@ -122,6 +122,7 @@ export function Advanced({ onClose, onBack, onMeasure }: {
             {say("p_factoryAll", { name: info.name })}
           </Button>
         </div>
+        <Diagnostic />
       </div>
       {resetting && (
         <Remove
@@ -146,6 +147,40 @@ export const REFUSED: Record<string, keyof Strings> = {
 };
 
 /** Which of the installed ones is behind this constellation. */
+/**
+ * For whoever reports a problem. Nobody remembers which version they have, what was in memory or what the error said,
+ * and without that the first answer to every report was a question.
+ */
+function Diagnostic() {
+  const say = useSay();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const text = api.diagnostic();
+    try {
+      // The engine of Safari only lets something be copied in the same click, and the text is still on its way.
+      const blob = text.then((t) => new Blob([t], { type: "text/plain" }));
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+    } catch {
+      try {
+        await navigator.clipboard.writeText(await text);
+      } catch {
+        return; // nothing was copied, and the button goes on saying what it does
+      }
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2_000);
+  };
+  return (
+    <div className="mt-8 flex items-center gap-4 border-t border-border pt-5 max-sm:flex-col max-sm:items-stretch">
+      <p className="min-w-0 flex-1 text-sm text-muted-foreground">{say("diagnosticNote")}</p>
+      <Button onClick={copy} className="shrink-0">
+        {copied ? <Check className="me-2 inline size-4" /> : <Copy className="me-2 inline size-4" />}
+        {say(copied ? "copied" : "diagnostic")}
+      </Button>
+    </div>
+  );
+}
+
 function Engines({ info, onMeasure }: { info: ModelInfo; onMeasure: () => void }) {
   const say = useSay();
   const { models } = useDesk("models");

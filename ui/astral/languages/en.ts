@@ -15,6 +15,10 @@ export const en = {
   closeMenu: "Close conversations",
   more: "More options for “{name}”",
   rename: "Rename",
+  exportTalk: "Export",
+  diagnostic: "Copy diagnostic",
+  diagnosticNote:
+    "Version, machine, models and the latest failures, to paste when reporting a problem. No conversations and no file names.",
   pin: "Pin",
   unpin: "Unpin",
   remove: "Delete",

@@ -72,6 +72,7 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 - `window.close()` from code has been seen to fail ([#36119](https://github.com/denoland/deno/issues/36119)): it is not used.
 - **When compiling for another system, the icon of `deno.json` is that of the system where it runs**, and it fails. It has to be given with `--icon`.
 - **Permissions are respected**, and the app needs none that the executable did not have, except writing in Downloads.
+- **There is no way to show a notice of the system.** The engine of Safari has no `Notification` inside an app, and the only other way was running `osascript`, which can do anything and would have opened the list of what Astral may run. What `deno desktop` does have is the icon: `Deno.dock.setBadge` and `Deno.dock.bounce`, only on the Mac. That is what says that an answer ended while Astral was behind something else; on the other systems it goes in the title of the window, which is what the taskbar shows.
 - **A library can be opened from a worker**, with the permission naming only its file, also from inside a worker made by another: tried with Deno 2.9.10. The files that travel inside the program are not on the disk, and a library has to be: it is written out first. A worker made from the code needs to read the file of the one it starts, and once compiled it does not.
 - **A permission that is given up cannot be handed to a new worker**, and one that was handed before stays. It is how an installer, which cannot name a folder, ends up with one library and no more.
 
@@ -194,9 +195,13 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 
 - **A train at 96 km/h had the manuals of the motorcycles read first.** A question that only sounded like something in the vault was looked up before the model was asked, and the model got pages that had nothing to do with it: a minute and a half of reading for a sum, with one that reads slowly. Now the small model is asked whether it is about what they keep, when it is not clear.
 
+- **Nobody knew that a slow answer had ended.** Cetus takes minutes and whoever asks goes to another program: there was a sound, and with the sound off or the laptop muted, nothing. The page counts the conversations whose answer ended while it was not in front ([waiting.ts](../ui/astral/waiting.ts)), which is not the same as not being seen: next to another program it is seen and nobody looks at it. The window puts the number on the icon of the Dock and makes it jump once; a browser puts it in the title of the tab. Coming back takes it away. With the window closed there is no page to count, and nothing is said.
+- **A conversation could not be taken out of Astral.** It was in the list of what was missing. The menu of each conversation saves it as Markdown in Downloads ([export.ts](../ui/astral/export.ts)): the branch that is read, who said each thing, the files that went with it and the pages it was taken from. What the model thought stays out.
+- **Every report of a problem began with the same questions**: which version, which machine, which models, what the error said. Settings → Advanced copies it as one text ([diagnostic.ts](../src/app/diagnostic.ts)). It carries nothing of the user: an error loses what it has between quotes, which is where the name of a file or a part of a question ends up, and the folder of whoever uses the machine.
+
 ## What is missing
 
-**To do more:** creating audio from the chat; animating a photo; browsing pages that need clicks; creating Word, Excel and PDF files; connecting tools through MCP; exporting conversations; consulting the original text after summarizing.
+**To do more:** creating audio from the chat; animating a photo; browsing pages that need clicks; creating Word, Excel and PDF files; connecting tools through MCP; consulting the original text after summarizing.
 
 **To do it better:** more levels of effort in the models that only think or not. They depend on whether cutting the reasoning and asking for the conclusion gives good answers, and that is what `eval/cut_and_conclude.py` measures. It is written and has not been run.
 

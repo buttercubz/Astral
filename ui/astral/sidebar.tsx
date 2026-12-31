@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Download,
   Ellipsis,
   PanelLeftClose,
   Pencil,
@@ -43,6 +44,8 @@ import {
 import { cn } from "@/lib/utils.ts";
 import { api, figureOf, type Talk } from "./api.ts";
 import { desk } from "./desk.ts";
+import { asMarkdown } from "./export.ts";
+import { keepBytes, notKept } from "./window.tsx";
 import { Constellation } from "./figure.tsx";
 import { Memory } from "./memory.tsx";
 import type { Say } from "./strings.ts";
@@ -255,6 +258,20 @@ interface Row {
  * Only when what it shows changes. Each row listened to every answer, and all of them were drawn again with each step of
  * any of them, and every five seconds with the whole page. What its buttons do depends only on which conversation it is.
  */
+/** To the downloads, with the name of the conversation. It is read again from Astral: the page only has the ones opened. */
+async function exportTalk(id: string, you: string) {
+  try {
+    const { conversation, messages } = await api.open(id);
+    const name = conversation.title.replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    await keepBytes(
+      `${name || "Astral"}.md`,
+      new TextEncoder().encode(asMarkdown(conversation, messages, you)),
+    );
+  } catch {
+    notKept();
+  }
+}
+
 const Item = memo(function Item({ talk, current, busy, onOpen, onRename, onRemove }: Row) {
   const say = useSay();
   // A long press moves it there, and the same menu is behind the dots.
@@ -268,6 +285,7 @@ const Item = memo(function Item({ talk, current, busy, onOpen, onRename, onRemov
     },
     { icon: ArrowUp, name: say("up"), run: () => desk.move(talk.id, -1) },
     { icon: ArrowDown, name: say("down"), run: () => desk.move(talk.id, 1) },
+    { icon: Download, name: say("exportTalk"), run: () => exportTalk(talk.id, say("you")) },
     { icon: Trash2, name: say("remove"), run: onRemove, danger: true },
   ];
   return (

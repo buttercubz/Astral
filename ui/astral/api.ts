@@ -647,6 +647,8 @@ export const api = {
   memory: async (base: string, loaded: boolean): Promise<Status> =>
     await (await ask("PUT", `/app/memory/${encodeURIComponent(base)}`, { loaded })).json(),
   order: (ids: string[]) => ask("PUT", "/app/order", { ids }),
+  /** What a report of a problem needs, as a text. */
+  diagnostic: async (): Promise<string> => (await read<{ text: string }>("/app/diagnostic")).text,
   /** Gets ready to talk, and answers when whoever hears, thinks and speaks are all ready. Or lets them go. */
   voice: (on: boolean, what: { model?: string; language?: string } = {}, init?: RequestInit) =>
     ask("POST", "/app/voice", { on, ...what }, init),

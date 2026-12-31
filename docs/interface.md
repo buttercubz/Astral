@@ -65,6 +65,7 @@ On Windows and Linux, Ctrl instead of ⌘.
 | `voice.tsx`, `voice/` | [talking](images-and-voice.md#how-the-page-listens): listening, splitting, speaking and keeping track of turns |
 | `universe.tsx`, `universe/`, `stars.ts` | the sky |
 | `window.tsx` | what only happens in the window of the app: saving, moving it and the right click |
+| `waiting.ts`, `export.ts` | how many answers ended while nobody was looking, and a conversation as Markdown |
 | `inscription.tsx`, `sounds.tsx` | the script and the sounds |
 
 - **React 19, Tailwind 4 and `deno bundle`.** No Node and no Vite. The compiled page is one script, one style sheet and three fonts. What reads PDFs, what draws diagrams and what colours code are apart, and are only loaded when there is one. English is in the page; each other language is a file of its own, loaded when it is the one in use, and a text that has not arrived yet is said in English. Nothing is loaded from outside.

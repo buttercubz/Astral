@@ -15,6 +15,10 @@ export const fr: Strings = {
   closeMenu: "Fermer les conversations",
   more: "Plus d’options pour «\u00a0{name}\u00a0»",
   rename: "Renommer",
+  exportTalk: "Exporter",
+  diagnostic: "Copier le diagnostic",
+  diagnosticNote:
+    "Version, machine, modèles et dernières erreurs, à coller pour signaler un problème. Sans conversations ni noms de fichiers.",
   pin: "Épingler",
   unpin: "Désépingler",
   remove: "Supprimer",

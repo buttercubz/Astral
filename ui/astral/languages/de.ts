@@ -15,6 +15,10 @@ export const de: Strings = {
   closeMenu: "Chatliste schließen",
   more: "Weitere Optionen für „{name}“",
   rename: "Umbenennen",
+  exportTalk: "Exportieren",
+  diagnostic: "Diagnose kopieren",
+  diagnosticNote:
+    "Version, Gerät, Modelle und die letzten Fehler, zum Einfügen beim Melden eines Problems. Ohne Unterhaltungen und ohne Dateinamen.",
   pin: "Anheften",
   unpin: "Lösen",
   remove: "Löschen",

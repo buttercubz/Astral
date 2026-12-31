@@ -15,6 +15,10 @@ export const es: Strings = {
   closeMenu: "Cerrar conversaciones",
   more: "Más opciones de «{name}»",
   rename: "Cambiar nombre",
+  exportTalk: "Exportar",
+  diagnostic: "Copiar diagnóstico",
+  diagnosticNote:
+    "Versión, equipo, modelos y últimos fallos, para pegarlo al reportar un problema. Sin conversaciones ni nombres de archivos.",
   pin: "Fijar",
   unpin: "Dejar de fijar",
   remove: "Borrar",
