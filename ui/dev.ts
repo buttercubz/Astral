@@ -9,7 +9,11 @@ import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
+import { Cohere, holdEngine } from "../src/voice/cohere.ts";
 import { Ear } from "../src/voice/ear.ts";
+import { placesOf } from "../src/voice/ears.ts";
+import { INSIDE, Runtime } from "../src/voice/runtime.ts";
+import { Weights } from "../src/voice/weights.ts";
 import { Exa } from "../src/web/exa.ts";
 import { Web } from "../src/web/web.ts";
 import { FakeExa, FakeVault } from "../tests/fake_exa.ts";
@@ -22,6 +26,11 @@ const home = `${root}.dev`;
 /** Not in dist, which is where the real one is. */
 const page = `${home}/page`;
 await Deno.mkdir(`${home}/summaries`, { recursive: true });
+// The second ear is the real one too. Its weights are where the tests look for them, so that they are brought once.
+const runtime = new Runtime(`${page}/${INSIDE}/${Deno.build.target}`, placesOf(home).engine);
+const weights = new Weights(`${root}.ear/cohere`);
+const engine = holdEngine(runtime.binding, weights.folder);
+const ear = new Ear(page);
 
 const ollama = new Ollama(demoOllama());
 const store = new Store(`${home}/astral.sqlite`);
@@ -32,7 +41,8 @@ const astral = assemble(family, ollama, store, {
   painter: Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790",
   web: new Web(new Exa(new FakeExa().url), new FakeVault(), store),
   // The real one, which every build leaves next to the page: it needs no Ollama, so dictating can be tried here.
-  ear: new Ear(page),
+  ear,
+  second: { ear: new Cohere(weights, runtime, engine, ear), weights },
 });
 const app = createApp(astral, {
   port: PORT,
