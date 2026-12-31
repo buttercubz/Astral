@@ -428,6 +428,11 @@ export const ja: Strings = {
     "このコンピュータでは起動できなかったため、Astral に付属の耳で聞き取っています。もう一度選ぶと再試行します。",
   noEngine: "この Astral は、このシステムではそれを実行できません。",
   ownHears: "それまでは Astral に付属の耳が聞き取ります。",
+  ownWords: "あなたの言葉",
+  ownWordsText:
+    "ブランド、型式、人の名前など、Astral が聞き取るときに書き間違える名前です。正しい表記で追加しておくと、話した内容でもそのとおりに書きます。",
+  newWord: "名前を正しい表記で",
+  removeWord: "{word}を取り除く",
   ear: "耳",
   earTakes: "聞き取り担当。{size} GB、GPUは使いません",
   beforeDownload: "{name}をダウンロードする前に",

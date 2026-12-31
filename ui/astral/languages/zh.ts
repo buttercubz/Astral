@@ -418,6 +418,11 @@ export const zh: Strings = {
   earBroken: "它在这台电脑上未能启动，因此由 Astral 自带的耳朵来听。重新选择它即可再试一次。",
   noEngine: "这份 Astral 在此系统上无法运行它。",
   ownHears: "在此期间，将由 Astral 自带的耳朵来听。",
+  ownWords: "你自己的词",
+  ownWordsText:
+    "Astral 听到时会写错的名称，比如品牌、型号或人名。按正确的写法添加，它就会在你说的话里这样写。",
+  newWord: "一个名称，按它的写法",
+  removeWord: "移除 {word}",
   ear: "耳朵",
   earTakes: "负责听你说话。{size} GB，不占用显卡",
   beforeDownload: "下载 {name} 之前",

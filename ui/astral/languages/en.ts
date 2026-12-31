@@ -429,6 +429,11 @@ export const en = {
     "It did not start on this machine, so the ear that comes with Astral is listening. Choose it again to retry.",
   noEngine: "This copy of Astral cannot run it on this system.",
   ownHears: "Meanwhile, the ear that comes with Astral will listen.",
+  ownWords: "Your own words",
+  ownWordsText:
+    "Names that Astral writes wrong when it hears them, like a brand, a model or a person. Add them as they are spelled, and it will write them that way in what you say.",
+  newWord: "A name, as it is spelled",
+  removeWord: "Remove {word}",
   ear: "Ear",
   earTakes: "Listens to you. {size} GB, without the graphics card",
   beforeDownload: "Before downloading {name}",

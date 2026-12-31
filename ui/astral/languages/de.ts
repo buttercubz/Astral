@@ -437,6 +437,11 @@ export const de: Strings = {
     "Es ist auf diesem Gerät nicht gestartet, deshalb hört das Ohr zu, das mit Astral kommt. Wähle es noch einmal, um es erneut zu versuchen.",
   noEngine: "Diese Kopie von Astral kann es auf diesem System nicht ausführen.",
   ownHears: "Solange hört das Ohr zu, das mit Astral kommt.",
+  ownWords: "Deine eigenen Wörter",
+  ownWordsText:
+    "Namen, die Astral beim Zuhören falsch schreibt, etwa eine Marke, ein Modell oder eine Person. Füge sie so hinzu, wie man sie schreibt, dann schreibt Astral sie auch so, wenn du sprichst.",
+  newWord: "Ein Name, so wie man ihn schreibt",
+  removeWord: "{word} entfernen",
   ear: "Ohr",
   earTakes: "Hört dir zu. {size} GB, ohne Grafikkarte",
   beforeDownload: "Vor dem Download von {name}",

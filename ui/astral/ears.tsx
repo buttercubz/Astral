@@ -1,15 +1,19 @@
 /**
  * What Astral hears with: the ear that comes with it, and a second one that gets more words right and is downloaded
  * only by whoever wants it. Choosing between them, bringing the second and throwing it away. Astral itself does it.
+ * And the user's own words, which neither ear has ever seen written.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils.ts";
+import { LONGEST, MOST, tidy } from "../../src/voice/words.ts";
 import { api, type EarName, type Ears as All, type Failure } from "./api.ts";
 import { desk } from "./desk.ts";
 import { told } from "./failures.ts";
 import { Row } from "./painters.tsx";
 import { Remove } from "./settings.tsx";
-import { Dialog, number, useDesk, useSay } from "./ui.tsx";
+import { Button, Dialog, focus, number, useDesk, useSay } from "./ui.tsx";
 import { newest, watch } from "./watch.ts";
 
 /** By the names their makers gave them, which are the same in every language. */
@@ -94,6 +98,7 @@ export function Ears({ onClose, onBack }: { onClose: () => void; onBack?: () => 
           />
         </ul>
         {problem && <p role="alert" className="mt-3 text-sm text-destructive">{problem}</p>}
+        <Words />
       </Dialog>
       {removing && weights && (
         <Remove
@@ -107,5 +112,76 @@ export function Ears({ onClose, onBack }: { onClose: () => void; onBack?: () => 
         />
       )}
     </>
+  );
+}
+
+/**
+ * Their own words: names that an ear writes as whatever sounds nearest, because it has never seen them. They are a
+ * setting like any other, and whichever ear listens, what it hears is mended with them.
+ */
+function Words() {
+  const say = useSay();
+  const { settings: { words = [] } } = useDesk("settings");
+  const [word, setWord] = useState("");
+  const note = useId();
+  const full = words.length >= MOST;
+  const add = () => {
+    // The same one again, however its capitals are, is not another: the list comes back as it was.
+    const all = tidy([...words, word]);
+    setWord("");
+    if (all.length > words.length) desk.configure({ words: all });
+  };
+  return (
+    <section className="mt-6">
+      <h3 className="font-medium">{say("ownWords")}</h3>
+      <p id={note} className="mt-1 text-sm text-muted-foreground">{say("ownWordsText")}</p>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <input
+          value={word}
+          onChange={(e) => setWord(e.target.value)}
+          maxLength={LONGEST}
+          disabled={full}
+          // It is a name that no dictionary has: one that corrects it would undo what it is for.
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={say("newWord")}
+          aria-label={say("newWord")}
+          aria-describedby={note}
+          className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-foreground/[0.03] px-3 text-[15px] outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/40 disabled:opacity-40 max-sm:h-11"
+        />
+        <Button type="submit" disabled={!word.trim() || full} className="disabled:opacity-40">
+          {say("add")}
+        </Button>
+      </form>
+      {words.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {words.map((one) => (
+            <li key={one} className="min-w-0">
+              <button
+                type="button"
+                title={say("removeWord", { word: one })}
+                aria-label={say("removeWord", { word: one })}
+                onClick={() => desk.configure({ words: words.filter((w) => w !== one) })}
+                className={cn(
+                  "flex h-8 max-w-full items-center gap-1.5 rounded-full bg-foreground/[0.07] pe-2 ps-3 text-sm transition-colors hover:bg-foreground/[0.11] max-sm:h-10",
+                  focus,
+                )}
+              >
+                <span dir="auto" className="truncate">{one}</span>
+                <X aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

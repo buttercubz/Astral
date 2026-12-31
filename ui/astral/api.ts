@@ -504,6 +504,8 @@ export interface Settings {
   ear?: EarName;
   /** Whether GitHub is asked, once a day, if there is a newer Astral. Off until the user turns it on. */
   updates?: boolean;
+  /** Their own words, as they write them: what is heard is mended with them. */
+  words?: string[];
 }
 
 export type Notice =

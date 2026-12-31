@@ -432,6 +432,11 @@ export const pt: Strings = {
     "Ele não iniciou neste computador, então quem ouve é o ouvido que vem com o Astral. Escolha-o de novo para tentar outra vez.",
   noEngine: "Esta cópia do Astral não consegue usá-lo neste sistema.",
   ownHears: "Enquanto isso, o ouvido que vem com o Astral vai ouvir.",
+  ownWords: "Suas próprias palavras",
+  ownWordsText:
+    "Nomes que o Astral escreve errado quando ouve, como uma marca, um modelo ou uma pessoa. Adicione-os como se escrevem, e ele vai escrevê-los assim no que você disser.",
+  newWord: "Um nome, como se escreve",
+  removeWord: "Remover {word}",
   ear: "Ouvido",
   earTakes: "Ouve você. {size} GB, sem usar a placa de vídeo",
   beforeDownload: "Antes de baixar o {name}",

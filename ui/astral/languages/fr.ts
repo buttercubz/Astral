@@ -435,6 +435,11 @@ export const fr: Strings = {
     "Elle n’a pas démarré sur cet ordinateur\u00a0: c’est donc l’oreille fournie avec Astral qui écoute. Choisissez-la de nouveau pour réessayer.",
   noEngine: "Cette copie d’Astral ne peut pas l’utiliser sur ce système.",
   ownHears: "En attendant, c’est l’oreille fournie avec Astral qui écoutera.",
+  ownWords: "Vos propres mots",
+  ownWordsText:
+    "Des noms qu’Astral écrit mal quand il les entend, comme une marque, un modèle ou une personne. Ajoutez-les tels qu’ils s’écrivent, et il les écrira ainsi dans ce que vous dites.",
+  newWord: "Un nom, tel qu’il s’écrit",
+  removeWord: "Retirer {word}",
   ear: "Oreille",
   earTakes: "Vous écoute. {size}\u00a0GB, sans la carte graphique",
   beforeDownload: "Avant de télécharger {name}",
