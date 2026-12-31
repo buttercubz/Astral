@@ -225,8 +225,12 @@ test("dictating does not wait for an answer to end, and its questions wait for t
   await until(() => !astral.scheduler.status().busy);
   // Its questions take the turn: whoever comes meanwhile waits, and two things are never asked at once.
   fake.mostAtOnce = 0;
+  // Whoever dictates has to come first. Sent both at once, which of the two got to the queue before was luck: with the
+  // answer there first nobody is asked, as above, and this failed two times of three where the tests are run for all.
+  const dictated = hear(said);
+  await until(() => fake.heard.length > 0);
   const [text, reply] = await Promise.all([
-    hear(said),
+    dictated,
     post({ model: "astral-lupus", messages: [{ role: "user", content: "hello" }] }).then((r) => r.json()),
   ]);
   assertEquals(text, "Dile a Akrapovic que la Svartpilen lleva Ollama.");
