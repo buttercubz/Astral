@@ -53,8 +53,11 @@ export async function isTheirs(
   const who = family.models[family.scribe], base = who && family.bases[who.base];
   if (!base?.resident) return undefined;
   const think = leastOf(who);
-  const waits = AbortSignal.any([signal, AbortSignal.timeout(PATIENCE_MS)]);
+  // One answer after another, also this one: asked beside another conversation, two models wrote at once, which is
+  // what the queue is there to prevent. Whoever asks is going to wait for its turn to be answered anyway.
+  const end = await scheduler.turn(signal);
   try {
+    const waits = AbortSignal.any([signal, AbortSignal.timeout(PATIENCE_MS)]);
     const { limit } = await catalog.about(base);
     const chat = {
       model: base.ollama,
@@ -79,5 +82,7 @@ export async function isTheirs(
   } catch {
     signal.throwIfAborted();
     return undefined;
+  } finally {
+    end();
   }
 }
