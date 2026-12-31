@@ -53,7 +53,7 @@ ollama pull muse-glimmer-1.5
 
 For the [vault](tools.md#the-vault) to understand what is asked, you also need `embeddinggemma` (0.6 GB). For Astral to answer out loud, `phonon:es` or `phonon:en` (0.1 each). Astral does not download anything until you ask for it.
 
-What it listens with, for dictation, voice notes, talking and the recordings in the vault, comes inside it and needs nothing: see [the ear](images-and-voice.md#the-ear). If an earlier Astral had you install `lfm3-audio` for that, Astral does not use it any more, and `ollama rm lfm3-audio` gives back its 2.1 GB.
+What it listens with, for dictation, voice notes, talking and the recordings in the vault, comes inside it and needs nothing: see [the ear](images-and-voice.md#the-ear). There is [a second ear](images-and-voice.md#the-second-ear) that gets more words right and hears fourteen languages: a download of 546 MB from Hugging Face, in Settings → What Astral hears with, for whoever wants it. If an earlier Astral had you install `lfm3-audio` for that, Astral does not use it any more, and `ollama rm lfm3-audio` gives back its 2.1 GB.
 
 ### On a 24 GB Mac
 
@@ -72,9 +72,9 @@ Astral works out the memory they can use, 19.1 GB. The large one only fits alone
 ```bash
 deno task compile
 ```
-On a Mac this makes `Astral.app`, with the server, the page and what it listens with inside, and `./astral`, which is the same app from the terminal. It was about 74 MB before it carried the 37 of the ear, and has not been weighed since. On Windows and Linux it makes the folder `Astral`, with the program inside.
+On a Mac this makes `Astral.app`, with the server, the page and what it listens with inside, and `./astral`, which is the same app from the terminal. On a Mac with Apple silicon it is 136 MB, of which 37 are the ear and 13 the library that runs the second one. On Windows and Linux it makes the folder `Astral`, with the program inside.
 
-The first time, it brings those 37 MB from the internet and keeps them in `.ear` for the next ones. Without them it stops and says so: an app that cannot hear is not made. `deno task start` and `deno task build` go on without them, and then Astral says that it cannot listen.
+The first time, it brings those 37 MB from the internet, and the package of npm that has that library for every system, 115 MB of which it keeps the 55 that Astral uses. They stay in `.ear` for the next ones. Without them it stops and says so: an app that cannot hear is not made, nor one that would offer a second ear to nobody. `deno task start` and `deno task build` go on without them, and then Astral says that it cannot listen, or does not offer the second ear.
 
 | | |
 |---|---|
@@ -87,7 +87,7 @@ The first time, it brings those 37 MB from the internet and keeps them in `.ear`
 - **If Ollama is closed, the app opens it.** Not Pictor: it is started separately.
 - What you save from the window goes to Downloads, without overwriting anything.
 
-**What you compile for yourself can only read and write in your folders**, `~/Astral` and Downloads. To let it reach others, for example to take it to a Mac where the user has a different name, add them when compiling:
+**What you compile for yourself can only read and write in your folders**, `~/Astral` and Downloads, and can open one library, the one that runs the second ear, at the place in `~/Astral` where it leaves it: with `ASTRAL_HOME` set when compiling, there. To let it reach others, for example to take it to a Mac where the user has a different name, add them when compiling:
 
 ```bash
 ASTRAL_ALSO="/Users/other/Astral,/Users/other/Downloads" deno task compile
@@ -101,7 +101,7 @@ ASTRAL_ALSO="/Users/other/Astral,/Users/other/Downloads" deno task compile
 | `deno task windows` | anywhere | `Astral-windows-x64.msi` |
 | `deno task linux` | anywhere | the `.AppImage`, `.deb` and `.rpm` for x64 and ARM |
 
-They are for anybody, so they cannot know the folder of whoever opens them: these do have permission to read and write everywhere. Astral still only uses its own folder and Downloads. When a release is published on GitHub, [a workflow](../.github/workflows/release.yml) makes them all and attaches them.
+They are for anybody, so they cannot know the folder of whoever opens them: these do have permission to read and write everywhere, and to open a library, which Astral [gives up as soon as it starts](architecture.md#security). Astral still only uses its own folder and Downloads. Each installer carries the library of the second ear for its own system and no other; the one for Intel Macs carries none, because there is none, and offers only the ear that comes with Astral. When a release is published on GitHub, [a workflow](../.github/workflows/release.yml) makes them all and attaches them.
 
 **Two Astrals with the same Ollama do not see each other:** each one hands out the memory as if it were all its own. It is better not to use them at the same time.
 
@@ -169,7 +169,7 @@ What is not there on purpose: opening Ollama to the network, which would leave i
 | `ASTRAL_OLLAMA` | the address of Ollama |
 | `ASTRAL_PAINTER` | the address of Pictor |
 
-The executable only has permission for the usual ports (11434 and 8790) and for `api.exa.ai`. For another address, you have to compile it again, changing `NET` in [scripts/pack.ts](../scripts/pack.ts).
+The executable only has permission for the usual ports (11434 and 8790), for `api.exa.ai`, and for `huggingface.co` and `*.hf.co`, where the second ear is downloaded from. For another address, you have to compile it again, changing `NET` in [scripts/pack.ts](../scripts/pack.ts).
 
 ## The models on another machine
 
@@ -207,5 +207,6 @@ The interface does not ask for a password: it trusts that whoever opens it is on
 | The first message takes a while | the model is loading: 1 to 6 seconds |
 | Everything is suddenly slow | another program is using the GPU at the same time, or the memory is full |
 | The voice is not heard or does not listen | the microphone permission, and opening the page through `127.0.0.1` or `localhost` |
+| The second ear is chosen and the other one listens | Settings → What Astral hears with says why: it is not downloaded whole, or it did not start. `astral.log` has the reason, in a line with `"ear"`. Choosing it again tries once more |
 
 The log comes out in the terminal, one JSON line per response: model, level, duration, tokens and how it ended. Never what was said. Opened without a terminal, as from the Finder, the same lines are kept in `astral.log`, in the folder of Astral: when it passes 1 MB, only its last half stays.

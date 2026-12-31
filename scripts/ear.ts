@@ -73,7 +73,7 @@ export async function bringEar(to: string, kept = KEPT): Promise<boolean> {
 }
 
 /**
- * The package of npm that has it built for every system at once, 100 MB of which each Astral takes one part. Nothing in
+ * The package of npm that has it built for every system at once, 115 MB of which each Astral takes one part. Nothing in
  * it is run to get it: it is opened as the archive it is.
  */
 const PACKAGE = `https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-${VERSION}.tgz`;

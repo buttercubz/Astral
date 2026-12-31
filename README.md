@@ -60,7 +60,7 @@ The story it tells is that an advanced civilization from the stars left it as a 
 | **Illustrated answers** | Ask how something is done and the answer brings the photos, the drawings and the exploded views of your own manuals, each one in its step |
 | **Artifacts** | Guides, calculators, games, diagrams and tables open next to the conversation, with their versions. Point at a part to change only that. They keep what you write in them, and run locked in, without internet |
 | **Files** | Attach documents and ask about them, also long ones that do not fit whole. It writes and changes files of its own, keeping the previous versions |
-| **Voice** | Dictation, voice notes, and spoken conversations that you can interrupt |
+| **Voice** | Dictation, voice notes, and spoken conversations that you can interrupt. It hears with a small ear of its own, or with a better one in fourteen languages if you download it |
 | **Pictures** | Create pictures and change the ones you have, with FLUX 3 or FLUX.2, in three levels of quality |
 | **Internet** | Search the web and read pages, with links to the sources. Only with an [Exa](https://exa.ai) key of yours, and you decide whether it searches on its own or only when you ask |
 | **Long conversations** | When one is about to stop fitting, the old part is summed up in a Markdown file that you can read and correct |
@@ -167,6 +167,7 @@ Some things need more models. Whatever is missing is marked where it is used, an
 | chatting | any model that can hold a conversation. To begin with, `ollama pull gemma4:e4b`, which sees images and uses tools |
 | searching the vault by meaning | `ollama pull embeddinggemma` |
 | answering aloud | `ollama pull phonon:en` or `phonon:es`. Dictating, voice notes and the recordings in the vault need nothing: what Astral listens with comes inside it |
+| hearing more languages, or more words right | the [second ear](docs/images-and-voice.md#the-second-ear), a download of 546 MB in *Settings → What Astral hears with* |
 | pictures | [Pictor](docs/images-and-voice.md), a separate program for Macs with Apple silicon. Astral leaves it ready and says how to start it |
 
 ## Use it from your own apps
@@ -203,10 +204,10 @@ The translations are in [`ui/astral/languages`](ui/astral/languages), one file f
 ## Privacy and safety
 
 - **No account, no telemetry.** Astral only talks to Ollama and to Pictor, on your machine.
-- **What does go out:** what is searched for on the internet and the addresses that are read, to Exa, and only if you put a key; and the download of a picture model, when you ask for it.
+- **What does go out:** what is searched for on the internet and the addresses that are read, to Exa, and only if you put a key; and the download of a picture model or of the second ear, when you ask for it.
 - **Your things are ordinary files** in `~/Astral`: conversations, vault and summaries. You can open them without Astral, copy them or delete them.
 - **The key for Exa** is kept where your system keeps passwords, and is never shown again.
-- **The program has limited permissions.** It can only connect to its own ports and to Exa, and run a few programs of the system. When you compile it yourself, it can only read and write in its own folder, in Downloads and in the conversations that Ollama keeps on the disk.
+- **The program has limited permissions.** It can only connect to its own ports, to Exa and to Hugging Face, for that download, and run a few programs of the system. The only library it opens is the one that runs the second ear, from a worker that can do nothing else. When you compile it yourself, it can only read and write in its own folder, in Downloads and in the conversations that Ollama keeps on the disk.
 - **The interface has no password.** It trusts whoever is on the machine, so do not open its port to the internet. [How to reach it from outside](docs/installation.md#access-from-outside).
 
 ## How it works

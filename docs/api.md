@@ -107,7 +107,7 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | Route | What it does |
 |---|---|
 | `GET /app/state` | models, settings, conversations and status, to start up |
-| `GET /app/status` | memory, queue, internet, the `port`, what can be created (`makes`), which optional models are installed (`has`: `means`, `en` and `es`), whether what it listens with came with this Astral (`hears`), who paints and with which levels, and any problems |
+| `GET /app/status` | memory, queue, internet, the `port`, what can be created (`makes`), which optional models are installed (`has`: `means`, `en` and `es`), whether it can listen (`hears`), which ear was chosen and which one listens (`ear`), who paints and with which levels, and any problems |
 | `GET /app/supplies` | what each thing needs: `parts` says which model does what in `chat`, `vault` and `voice`, and `models` how each one is: `installed`, `downloading`, `size`, `got` and `problem` (`no_internet`, `no_space`, `old_ollama`, `not_found` or `failed`). Also `pictor`: whether it is `possible` on this machine, `running` and `ready`. Without Ollama, only `pictor` |
 | `POST`, `DELETE /app/supplies/<model>` | download one of those, or resume where it was, and stop. Any other model, 404 |
 | `POST /app/pictor` | leave the program that paints in the folder of Astral. It answers with its `path` |
@@ -116,6 +116,9 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | `GET /app/painter` | the models that paint. For each one: `installed`, `size`, `license`, `terms`, `accept`, `downloading`, `got` and `problem` (`no_internet`, `no_space` or `damaged`). `null` if Pictor does not answer |
 | `POST`, `DELETE /app/painter/<model>/download` | download `flux2` or `flux3`, or resume where it was, and cancel. If the list shows `accept`, you have to send `{"accept": true}`; otherwise, 400 `license`. If it does not fit, 507 `no_space`; if another one is already downloading, 409 `busy` |
 | `DELETE /app/painter/<model>` | delete it, or whatever has been downloaded so far. It waits for anything being painted |
+| `GET`, `PUT /app/ear` | [what Astral hears with](images-and-voice.md#the-second-ear): which ear is `chosen` (`tinyasr` or `cohere`) and which one is `listening`, whether this copy can run the second one (`possible`), why it did not start (`problem`), and its `weights`: `installed`, `downloading`, `size`, `got` and `problem` (`no_internet`, `no_space`, `damaged` or `failed`). Choosing: `{"chosen": "cohere"}` |
+| `POST`, `DELETE /app/ear/download` | download the second ear, or resume where it was, and stop. Where it cannot be run, 409 `no_engine` |
+| `DELETE /app/ear` | delete it, or whatever has been downloaded so far. The ear that comes with Astral is left chosen |
 | `GET /app/bases`, `PUT /app/models/<id>/base` | which models can be chosen, and choosing one: `{"ollama": "gemma4:e4b"}`, or `null` for the suggested one |
 | `GET`, `POST` and `DELETE /app/measures` | [measuring the models](models.md#measuring-them): how it goes and what was found, starting, with `{"models": ["gemma4:e4b"]}` or without it for all of those left, and stopping |
 | `POST /app/voice` | open (`{"on": true, "model", "language"}`), keep alive or close a spoken conversation |

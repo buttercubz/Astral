@@ -4,7 +4,7 @@
 |---|---|
 | `deno task dev` | the interface at `http://127.0.0.1:8788`, with a simulated Ollama. It reloads by itself. With `python3 painter/pictor.py --pretend` running next to it, it also pretends to paint and to download |
 | `deno task start` | the real Astral, without compiling |
-| `deno task build` | only the page, in `dist/`, which it empties first: the script of the page, the ones that are only asked for when they are needed (PDFs, diagrams and the colours of code) and a file with the words of each language. Next to it, [what Astral hears with](images-and-voice.md#the-ear): the first time it comes from the internet, and then from `.ear` |
+| `deno task build` | only the page, in `dist/`, which it empties first: the script of the page, the ones that are only asked for when they are needed (PDFs, diagrams and the colours of code) and a file with the words of each language. Next to it, [what Astral hears with](images-and-voice.md#the-ear) and the library that runs [its second ear](images-and-voice.md#the-second-ear) on this machine: the first time they come from the internet, and then from `.ear` |
 | `deno task compile` | the app for this machine and this user |
 | `deno task dmg` | the disks for Mac, in `releases/`. They start from `ui/dmg/base.dmg`, which already has the background and the place of each icon |
 | `deno task windows`, `deno task linux` | the installers for the other systems, from any of them |
@@ -32,6 +32,8 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `tools_test.ts` | the tools, the documents and the attempts to deceive |
 | `pictures_test.ts`, `voice_test.ts` | images and voice on the server |
 | `ear_test.ts` | what Astral hears with: what a sound has to be like, and what happens without it. With the real one, if a build has left it in `.ear`; everything else listens with one that pretends, `fake_ear.ts` |
+| `second_ear_test.ts` | the second ear without its weights: what it is given of a sound, against figures of the library it follows, what it is asked and how its answer is read, whose turn it is, which of the two ears listens and what the page is told. Who runs it pretends, in `fake_engine.ts`. With the real one too, if its weights are in `.ear/cohere` and the tests are given `--allow-ffi`: without it, that one is skipped |
+| `weights_test.ts` | bringing its weights from somebody who pretends to publish them: a wrong byte, a stop half way, a connection that is cut, a full disk. And leaving what runs them ready to be opened |
 | `reading_test.ts` | long documents: that it does not answer without reading, and that it says which part it read |
 | `device_test.ts` | what the models know about the machine, and what they are not told |
 | `web_test.ts` | searching, and that the key does not get out anywhere |
@@ -116,7 +118,13 @@ Do it when nobody is using Astral, because both share the same Ollama. A questio
 
 ## Compiling
 
-`deno task compile` bundles the server into one file before compiling it, so as not to carry `node_modules` inside: that makes it 73 MB and not 188. The document reader and whoever listens are separate files, because each runs in a worker of its own. The four files of what Astral hears with travel inside too, next to the page, and Astral is not packed without them. **The permissions are baked in:** if something new needs another port, program or folder, it has to be added in [scripts/pack.ts](../scripts/pack.ts), which is where they all are.
+`deno task compile` bundles the server into one file before compiling it, so as not to carry `node_modules` inside: that makes it 73 MB and not 188. The document reader and whoever listens are separate files, because each runs in a worker of its own: one for the ear that comes with Astral and two for the second. The four files of what Astral hears with travel inside too, next to the page, and Astral is not packed without them. So does the library that runs the second ear, compressed and in a folder for each system: each installer takes its own and leaves out the others. **The permissions are baked in:** if something new needs another port, program or folder, it has to be added in [scripts/pack.ts](../scripts/pack.ts), which is where they all are.
+
+**To bring the weights of the second ear for the tests and for `deno task dev`**, download it once from the page of `deno task dev`, in Settings: they are kept in `.ear/cohere`, which is where both look for them. Then:
+
+```bash
+deno test --no-prompt --allow-net=127.0.0.1 --allow-env --allow-read --allow-write --allow-ffi tests/second_ear_test.ts
+```
 
 Deno makes the Windows and Linux ones from any system, without their tools. Its `deno.json` only takes the icon of the system where it runs, so the icon of each one is said in that same script.
 
