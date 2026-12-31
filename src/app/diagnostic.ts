@@ -1,8 +1,8 @@
 /** /app/diagnostic: what somebody who reports a problem is asked for first, as one text to paste. */
 
 import { Hono } from "hono";
-import about from "../../deno.json" with { type: "json" };
 import type { Astral } from "../engine/astral.ts";
+import { VERSION } from "../newer.ts";
 import type { DatabaseSync } from "node:sqlite";
 
 const GB = 1024 ** 3;
@@ -58,7 +58,7 @@ export async function diagnostic(
   ]);
   const turns = scheduler.status();
   const lines = [
-    `Astral ${about.version} · Deno ${Deno.version.deno} · ${Deno.build.target}`,
+    `Astral ${VERSION} · Deno ${Deno.version.deno} · ${Deno.build.target}`,
     `Machine: ${
       [machine?.model, machine?.chip, machine?.system].filter(Boolean).join(", ") || Deno.build.os
     } · memory ${gb(machine?.memory)}, available ${gb(machine?.available)}, disk free ${gb(machine?.disk)}`,
