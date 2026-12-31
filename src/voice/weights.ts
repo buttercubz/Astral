@@ -102,8 +102,9 @@ export class Weights implements Brought {
     readonly folder: string,
     readonly from = FROM,
     readonly files = FILES,
-    readonly spare = SPARE,
     readonly againMs = AGAIN_MS,
+    /** What is free in the disk of a folder, in bytes. Whoever cannot know lets it begin. */
+    readonly free = (folder: string) => statfs(folder).then((s) => s.bavail * s.bsize, () => Infinity),
   ) {}
 
   /** Half a file is never under its name: it comes beside it, and takes its place once it is whole and checked. */
@@ -158,8 +159,7 @@ export class Weights implements Brought {
   async #fetch(signal: AbortSignal) {
     await Deno.mkdir(this.folder, { recursive: true });
     const { got, size } = await this.about();
-    const free = await statfs(this.folder).then((s) => s.bavail * s.bsize, () => Infinity);
-    if (free < size - got + this.spare) throw new Failed("no_space");
+    if (await this.free(this.folder) < size - got + SPARE) throw new Failed("no_space");
     for (const file of this.files) {
       if (await sizeOf(`${this.folder}/${file.name}`) === file.size) continue;
       const part = `${this.folder}/${file.name}.part`;
