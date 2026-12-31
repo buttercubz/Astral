@@ -21,6 +21,7 @@ flowchart LR
 | `config/family.ts` | the family: what each name is for, which model is suggested for it and what each level does |
 | `src/keys.ts` | the keys for other apps |
 | `src/system.ts` | what is different in macOS, Windows and Linux |
+| `src/newer.ts` | which version this is, and asking GitHub whether there is a newer one, for whoever has turned that on |
 | `src/api/` | the OpenAI routes: what is accepted (`schema.ts`), how it is answered (`answer.ts`) and the errors |
 | `src/app/` | the interface: its routes, what it stores (`library.ts`), the answers being written (`answers.ts`) and how it gets in without a key (`session.ts`) |
 | `src/main.ts`, `serve.ts`, `window.ts` | how it opens: the server, and its window or the browser |
@@ -102,9 +103,11 @@ Older chats may lack a message that never got saved: whatever came after it is l
 
 ## Security
 
-**The program can only do what was decided when it was compiled:** talk to Ollama and Pictor on this machine, go out to `api.exa.ai` and to Hugging Face, read and write in `~/Astral`, save in Downloads, open the browser and Ollama, use the passwords of the system, read how the machine is doing, and open one library. They are all in [scripts/pack.ts](../scripts/pack.ts). **The installers are the exception:** they are for anybody and cannot know their folder, so they can read and write everywhere. Even if someone tricks a model, Astral cannot connect to any other place on the internet or on the home network.
+**The program can only do what was decided when it was compiled:** talk to Ollama and Pictor on this machine, go out to `api.exa.ai`, to Hugging Face and to `api.github.com`, read and write in `~/Astral`, save in Downloads, open the browser and Ollama, use the passwords of the system, read how the machine is doing, and open one library. They are all in [scripts/pack.ts](../scripts/pack.ts). **The installers are the exception:** they are for anybody and cannot know their folder, so they can read and write everywhere. Even if someone tricks a model, Astral cannot connect to any other place on the internet or on the home network.
 
 **Hugging Face is there for one download**, the weights of [the second ear](images-and-voice.md#the-second-ear), and only when the user asks for it: `huggingface.co`, and `*.hf.co`, because the big files are handed out by a server of its own whose name depends on where you are (`us.aws.cdn.hf.co` from here). Each file has to be the one that was tried, byte for byte, or it is thrown away. Nothing that is run is ever downloaded.
+
+**GitHub is there for one question**, whether there is a newer Astral, and only for whoever turns it on in Settings: until then nobody is asked ([newer.ts](../src/newer.ts)). A moment after opening, and then once a day, Astral asks `api.github.com` for the last release of its repository. It is the same address for everybody, and with it goes that it is `Astral` who asks and nothing of the user: no identifier, not the version that is running, not their language, nothing of the machine. GitHub sees the address it comes from, as any site does. The answer and when it came are kept, so opening Astral ten times in a day asks once, and turning the switch off forgets them. What comes back is read as something from outside: only a version made of numbers counts, drafts and prereleases do not, and the link that the page shows is always one of Astral's own repository. Astral does not download the new version nor install it: the link opens in the browser. Whatever goes wrong there, no internet or an answer that is not understood, is no news and nothing else.
 
 **One library is opened, and it is the only code in Astral that no permission holds back:** ONNX Runtime, which runs the second ear. Deno cannot limit what a library does once it is open, so the permission is for as little as it can be.
 

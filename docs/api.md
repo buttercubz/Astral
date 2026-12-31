@@ -107,11 +107,11 @@ Under `/app`. They take no key: only the page served by this same Astral can use
 | Route | What it does |
 |---|---|
 | `GET /app/state` | models, settings, conversations and status, to start up |
-| `GET /app/status` | memory, queue, internet, the `port`, what can be created (`makes`), which optional models are installed (`has`: `means`, `en` and `es`), whether it can listen (`hears`), which ear was chosen and which one listens (`ear`), who paints and with which levels, and any problems |
+| `GET /app/status` | memory, queue, internet, the `port`, what can be created (`makes`), which optional models are installed (`has`: `means`, `en` and `es`), whether it can listen (`hears`), which ear was chosen and which one listens (`ear`), who paints and with which levels, any problems, and `update`, with the `version` and the `page` of a newer Astral, only if the user asked to be told and there is one |
 | `GET /app/supplies` | what each thing needs: `parts` says which model does what in `chat`, `vault` and `voice`, and `models` how each one is: `installed`, `downloading`, `size`, `got` and `problem` (`no_internet`, `no_space`, `old_ollama`, `not_found` or `failed`). Also `pictor`: whether it is `possible` on this machine, `running` and `ready`. Without Ollama, only `pictor` |
 | `POST`, `DELETE /app/supplies/<model>` | download one of those, or resume where it was, and stop. Any other model, 404 |
 | `POST /app/pictor` | leave the program that paints in the folder of Astral. It answers with its `path` |
-| `PUT /app/settings` | save settings |
+| `PUT /app/settings` | save settings. With `updates`, which is off until it is sent as `true`, GitHub is asked at once whether there is a newer Astral; with `false`, what it had said is forgotten |
 | `PUT /app/memory/<base>` | load or unload a model: `{"loaded": true}` |
 | `GET /app/painter` | the models that paint. For each one: `installed`, `size`, `license`, `terms`, `accept`, `downloading`, `got` and `problem` (`no_internet`, `no_space` or `damaged`). `null` if Pictor does not answer |
 | `POST`, `DELETE /app/painter/<model>/download` | download `flux2` or `flux3`, or resume where it was, and cancel. If the list shows `accept`, you have to send `{"accept": true}`; otherwise, 400 `license`. If it does not fit, 507 `no_space`; if another one is already downloading, 409 `busy` |

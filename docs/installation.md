@@ -20,6 +20,8 @@ Download it from [the latest release](https://github.com/buttercubz/Astral/relea
 
 `SHA256SUMS.txt` has what each file has to add up to. **They are not signed:** on a Mac, the first time you have to allow it in System Settings → Privacy & Security, and after each update macOS may ask again for permission to use the microphone; on Windows, it is in More info → Run anyway.
 
+**Astral does not update itself.** A newer one is downloaded from that same page, as this one was. In Settings you can ask to be told when there is one: it is off until you turn it on, and then Astral asks GitHub once a day, [with nothing of yours in the question](architecture.md#security).
+
 ### On Windows and Linux
 
 What is different there, and has not been tried on a real machine yet:

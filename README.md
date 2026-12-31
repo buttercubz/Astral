@@ -204,10 +204,10 @@ The translations are in [`ui/astral/languages`](ui/astral/languages), one file f
 ## Privacy and safety
 
 - **No account, no telemetry.** Astral only talks to Ollama and to Pictor, on your machine.
-- **What does go out:** what is searched for on the internet and the addresses that are read, to Exa, and only if you put a key; and the download of a picture model or of the second ear, when you ask for it.
+- **What does go out:** what is searched for on the internet and the addresses that are read, to Exa, and only if you put a key; the download of a picture model or of the second ear, when you ask for it; and, only if you turn it on in Settings, one question a day to GitHub about whether there is a new version, with nothing of yours in it.
 - **Your things are ordinary files** in `~/Astral`: conversations, vault and summaries. You can open them without Astral, copy them or delete them.
 - **The key for Exa** is kept where your system keeps passwords, and is never shown again.
-- **The program has limited permissions.** It can only connect to its own ports, to Exa and to Hugging Face, for that download, and run a few programs of the system. The only library it opens is the one that runs the second ear, from a worker that can do nothing else. When you compile it yourself, it can only read and write in its own folder, in Downloads and in the conversations that Ollama keeps on the disk.
+- **The program has limited permissions.** It can only connect to its own ports, to Exa, to Hugging Face, for that download, and to GitHub, for that question, and run a few programs of the system. The only library it opens is the one that runs the second ear, from a worker that can do nothing else. When you compile it yourself, it can only read and write in its own folder, in Downloads and in the conversations that Ollama keeps on the disk.
 - **The interface has no password.** It trusts whoever is on the machine, so do not open its port to the internet. [How to reach it from outside](docs/installation.md#access-from-outside).
 
 ## How it works

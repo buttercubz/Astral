@@ -2,7 +2,7 @@
 
 | Task | What it does |
 |---|---|
-| `deno task dev` | the interface at `http://127.0.0.1:8788`, with a simulated Ollama. It reloads by itself. With `python3 painter/pictor.py --pretend` running next to it, it also pretends to paint and to download |
+| `deno task dev` | the interface at `http://127.0.0.1:8788`, with a simulated Ollama. It reloads by itself. Its GitHub is simulated too, and always has a newer Astral, to see how it is told. With `python3 painter/pictor.py --pretend` running next to it, it also pretends to paint and to download |
 | `deno task start` | the real Astral, without compiling |
 | `deno task build` | only the page, in `dist/`, which it empties first: the script of the page, the ones that are only asked for when they are needed (PDFs, diagrams and the colours of code) and a file with the words of each language. Next to it, [what Astral hears with](images-and-voice.md#the-ear) and the library that runs [its second ear](images-and-voice.md#the-second-ear) on this machine: the first time they come from the internet, and then from `.ear` |
 | `deno task compile` | the app for this machine and this user |
@@ -57,6 +57,7 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `research_test.ts` | research: the sources and their numbers, what a model leaves half done, and notes that do not fit |
 | `measure_test.ts` | measuring a model: what is right and what is not, and what is kept |
 | `keeper_test.ts` | the settings of Ollama that Astral keeps: setting them, waiting and trying again |
+| `newer_test.ts` | being told of a newer Astral, with a GitHub that pretends (`fake_github.ts`): nobody is asked until it is turned on, once a day, with nothing of the user in the question, and whatever comes back |
 | `kept_test.ts` | the answers that the server keeps while they are written |
 | `adding_test.ts`, `told_test.ts` | in the page: what is dropped into the vault and what each device leaves for another, and what a page of an artifact says, told as its own words |
 | `watch_test.ts`, `sound_test.ts` | in the page: asking how something goes without piling up requests, and the microphone, the mouth and the sounds letting go of what they hold |
@@ -133,6 +134,8 @@ Deno makes the Windows and Linux ones from any system, without their tools. Its 
 1. Change `version` in [deno.json](../deno.json) and push it.
 2. On GitHub, create a release with that version and a `v` in front, such as `v0.1.0`.
 3. [release.yml](../.github/workflows/release.yml) makes the nine files for Mac, Windows and Linux, attaches them with their checksums, and tries to install and open the Windows and Linux ones. If the tag and `version` do not match, it stops.
+
+Whoever has asked to be told sees it within a day ([newer.ts](../src/newer.ts)). Astral reads the tag of the last release as numbers, so `v0.2.0` is news to 0.1.0 and `v0.2.0-beta` is not, and it does not count a draft or a prerelease.
 
 To try it without publishing anything, run that workflow by hand: the files stay with the run. [check.yml](../.github/workflows/check.yml) runs the checks and the tests on the three systems with each change.
 
