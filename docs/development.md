@@ -33,6 +33,7 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `pictures_test.ts`, `voice_test.ts` | images and voice on the server |
 | `ear_test.ts` | what Astral hears with: what a sound has to be like, and what happens without it. With the real one, if a build has left it in `.ear`; everything else listens with one that pretends, `fake_ear.ts` |
 | `second_ear_test.ts` | the second ear without its weights: what it is given of a sound, against figures of the library it follows, what it is asked and how its answer is read, whose turn it is, which of the two ears listens and what the page is told. Who runs it pretends, in `fake_engine.ts`. With the real one too, if its weights are in `.ear/cohere` and the tests are given `--allow-ffi`: without it, that one is skipped |
+| `own_words_test.ts` | the user's own words: how a name sounds and where what was heard may be one, what is mended without asking, what the small model is asked and in whose turn, and what stays as it was heard when it does not say |
 | `weights_test.ts` | bringing its weights from somebody who pretends to publish them: a wrong byte, a stop half way, a connection that is cut, a full disk. And leaving what runs them ready to be opened |
 | `reading_test.ts` | long documents: that it does not answer without reading, and that it says which part it read |
 | `device_test.ts` | what the models know about the machine, and what they are not told |
@@ -48,7 +49,7 @@ They need no models and no network. Instead of Ollama, Pictor and Exa there are 
 | `reader_test.ts` | in the page: looking for something in a PDF, and reading a CSV |
 | `supplies_test.ts` | what is missing, downloading it, and what goes wrong meanwhile |
 | `trouble_test.ts` | what happens when something around Astral fails: Ollama dying, hanging or arriving late, two files with the same name, a disk that is full, a document that cannot be read, closing in the middle of an answer |
-| `soak_test.ts` | everything at once for a moment: conversations that are read, left, stopped and deleted, an Ollama that dies, and documents that come and go. At the end nothing hangs nor is left behind |
+| `soak_test.ts` | everything at once for a moment: conversations that are read, left, stopped and deleted, an Ollama that dies, documents that come and go, and somebody who dictates with words of their own. At the end nothing hangs nor is left behind |
 | `desk_test.ts` | what the page keeps of the conversations: asking while they load, and a change that arrives while something is being edited |
 | `eval_test.ts` | how [the answers are graded](#whether-the-answers-are-right) |
 | `usage_test.ts` | the tokens and the speed |

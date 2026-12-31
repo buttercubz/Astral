@@ -374,6 +374,29 @@ Cohere Transcribe 2.0 Nano, with most of its numbers in 4 bits, against TinyASR:
 - **In the installed program** it was downloaded from Settings in 40 seconds and heard what Astral's own voice said, in Spanish and English.
 - **Only on that Mac.** Not tried: Windows, Linux, a real microphone, and a spoken conversation with it.
 
+### The user's own words
+
+What the ear wrote, mended with a list of the user's names ([mend.ts](../src/voice/mend.ts)). With `lfm3-lite` as Corvus on the M4 Pro, through Ollama, and sentences in Spanish and English. The first list is the one the question was tuned on: Svartpilen, Vitpilen, Husqvarna, Akrapovic, PASC, Ollama, Corvus, Cetus and Duke. The other three, of twelve names each, were written afterwards, with their sentences, and the last one after everything was decided.
+
+| | Mended | Changed, of what had to stay | Of those, with words that sound like a name |
+|---|--:|--:|--:|
+| The 8 sentences taken from the installed app | 7 | | |
+| The same list, 20 more to mend and 58 to leave | 17 | 0 | 33 |
+| A second list, 14 and 25 | 12 | 0 | 10 |
+| A third, 15 and 28 | 12 | 3 | 22 |
+| A fourth, 13 and 27 | 11 | 1 | 12 |
+| **In all** | **59 of 70** | **4 of 138** | 77 |
+| With nobody to ask | 15 of 70 | 1 of 138 | |
+
+- **The eighth of the app** had two names, and one was mended: "justna" is five letters of eight from Husqvarna, and nothing that far is compared. "Spot Pylon" is three of ten from Svartpilen, and it is mended because a long name can be further than a short one.
+- **What it changed and should not have:** "Fuimos a Prusia" and "Prisa no tengo ninguna" became a Prusa, and "un clíper era un velero", a Klipper. The model took those words for nothing it knew. And "Taylor Swift" became Zwift without anybody being asked, because the ear wrote a name and it sounds the same.
+- **What it left and should not have,** 11 of 70: real words in the place of a name, "Instala clipper en la impresora", "is the element bolt better", "una Cañón de carbono", and others that it took for real, like "Draku" and "tail scale".
+- **A sentence with something to decide** took 0.06 s, and 0.17 the slowest of 147. One with nothing that sounds like a name takes nothing: nobody is asked.
+- **How far is still near:** the app's eight sentences have ten names written as something else. With the bound at a fifth of the letters, 7 of them are found, and 20 of the 58 sentences to leave are asked about. Under a quarter, 8 and 32. From a quarter on, "ask" and "pasé" sound like PASC, and no other of the ten comes in until "Spot Pylon", at three tenths, so only names of eight letters or more go that far: 9 and 33. The tenth is "justna".
+- **Asking about all of them at once,** with the name in front, it changed 13 of the first 40 sentences that had to stay: all but two of those it was asked about. Asked whether what is written is real, one at a time, none.
+- **In other languages** it was only probed: told that the words would be "of Spanish or English", it took "lama" and "Korpus" for no word in 4 of 9 sentences in Portuguese, Italian, French and German. Told "of the language of the sentence", 1 of 9, so that is what it is told outside those two.
+- **Not tried:** with a real voice, since the sentences are what the ear wrote in the app and what it would write like them; with the full `lfm3`; and any language but those.
+
 ## On a 24 GB Mac
 
 On December 23, 2026, on an M4 Pro with other programs open and swap already in use. Each thing once, and the first two while another model was downloading:

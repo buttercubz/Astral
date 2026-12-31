@@ -38,7 +38,7 @@ flowchart LR
 | `src/compact/` | the summaries |
 | `src/measure/` | measuring the installed models: what they are asked (`exam.ts`), asking it (`examiner.ts`) and which one suits each place (`suggest.ts`) |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |
-| `src/voice/` | the spoken conversation (`voice.ts`), and what Astral hears with: asking it (`ear.ts`) and the worker that runs it (`listener.ts`). The second ear: which of the two listens (`ears.ts`), asking it (`cohere.ts`), its weights (`weights.ts`), what runs it (`runtime.ts`), what it is given of a sound and how its answer is read (`features.ts`, `transcript.ts`), and its two workers (`holder.ts`, `hearer.ts`) |
+| `src/voice/` | the spoken conversation (`voice.ts`), and what Astral hears with: asking it (`ear.ts`) and the worker that runs it (`listener.ts`). The second ear: which of the two listens (`ears.ts`), asking it (`cohere.ts`), its weights (`weights.ts`), what runs it (`runtime.ts`), what it is given of a sound and how its answer is read (`features.ts`, `transcript.ts`), and its two workers (`holder.ts`, `hearer.ts`). The user's own words: finding where what was heard sounds like one (`words.ts`), and deciding which are mended (`mend.ts`) |
 | `src/web/` | Exa, which searches and reads pages, its key, and what is kept of what has been read (`kept.ts`) |
 | `src/device/` | what the machine with the models is like and how it is doing |
 | `src/ollama/` | the only part that talks to Ollama (`client.ts`), and looking after it from the settings (`keeper.ts`): how it can be set (`service.ts`), and closing it and opening it again on a Mac (`host.ts`) |
