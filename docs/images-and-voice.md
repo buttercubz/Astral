@@ -1,11 +1,11 @@
 # Images and voice
 
-Images and speaking are optional. Astral checks on each request whether they are available, and does not offer them if they are not. Listening comes with Astral.
+Images and speaking are optional. Astral checks on each request whether they are available, and does not offer them if they are not. Listening comes with Astral, and there is a second ear for whoever downloads it.
 
 | | With what | Where it runs |
 |---|---|---|
 | Creating and changing images | FLUX 3 Image Klein or FLUX.2 klein 4B, with mflux | Pictor, `painter/pictor.py`, port 8790 |
-| Listening | TinyASR, inside the program | Astral itself, in a worker of its own |
+| Listening | TinyASR, inside the program, or Cohere Transcribe 2.0 Nano if you download it and choose it | Astral itself, in a worker of its own |
 | Speaking | `phonon:es`, `phonon:en` | Ollama |
 
 ## Images
@@ -100,7 +100,7 @@ It is a single Python file with no dependencies of its own: copy it to wherever 
 
 ## Voice
 
-Talking to Astral takes the ear, the model that answers and one that speaks (`phonon:es` or `phonon:en`). The last two run in Ollama, and the one that speaks is optional. The ear is not a model of Ollama: it comes with Astral, and it is the same one for dictation, voice notes, the spoken conversation, `/v1/audio/transcriptions` and the recordings in the vault.
+Talking to Astral takes the ear, the model that answers and one that speaks (`phonon:es` or `phonon:en`). The last two run in Ollama, and the one that speaks is optional. The ear is not a model of Ollama: it comes with Astral, and it is the same one for dictation, voice notes, the spoken conversation, `/v1/audio/transcriptions` and the recordings in the vault. If you download [the second ear](#the-second-ear) and choose it, it is that one for all of them.
 
 ```python
 astral.audio.transcriptions.create(model="astral-ear", language="es", file=open("sentence.wav", "rb")).text
@@ -109,7 +109,7 @@ astral.audio.speech.create(model="astral-voice", voice="", input="Hello.")    # 
 
 - **What goes in is WAV**, 16-bit and with one channel, at any rate. Silence returns an empty text, and nobody is asked.
 - **What comes out is WAV or PCM** at 24 kHz, as it is generated. There is no MP3. A request accepts 4,096 characters, and `language`, in `extra_body` with the library of OpenAI, is `en` unless you say `es`. `voice` is ignored: there is one for each language.
-- **It hears English, Spanish, Italian and Portuguese, one of them in each sound.** With `language` it is heard in that one. Without it, the ear tells whether it is Spanish or English, and only those two: among the four it took one recording in a hundred for another language, and between the two, none of 220. Italian and Portuguese have to be asked for. Any other language is rejected.
+- **It hears English, Spanish, Italian and Portuguese, one of them in each sound.** With `language` it is heard in that one. Without it, the ear tells whether it is Spanish or English, and only those two: among the four it took one recording in a hundred for another language, and between the two, none of 220. Italian and Portuguese have to be asked for. Any other language is rejected. **With the second ear listening there are fourteen.** A language that the ear listening at that moment does not hear is rejected, and the error says which ones it does.
 - **It is better not to give the language unless you are sure.** Told the wrong one, a sentence in English came back empty, and one in Spanish as broken Portuguese: one try of each, with a synthetic voice. The response carries `language`: the one that was given, or the one that was heard.
 - **Neither listening nor speaking waits for a turn.** Speaking, so that the first sentence can be heard while the model writes the rest. Listening, because it does not use the graphics card or the memory of the models: it can be dictated to while an answer is being written.
 - **What is said in a spoken conversation is not stored** and does not appear in the log. Voice notes are stored: they are one more file of the conversation and are deleted with it. The models do not see them, only their transcription.
@@ -131,6 +131,32 @@ It is [TinyASR](https://github.com/dkaraush/tinyasr), the recognizer of Telegram
 - **If it is not there**, as in a checkout that was built without a network, dictation, voice notes and talking say so, the recordings in the vault wait, and there is nothing to install.
 
 Against the model that listened before, `lfm3-audio`, and with the same recordings for both on the M4 Pro, it gets more words wrong when somebody reads aloud, 5.4% against 4.4% in Spanish and 6.1% against 3.2% in English, and the same on a bad phone line. It is as fast, 20 to 33 times faster than the recording, with a twentieth of the memory and a fiftieth of the disk: [the figures](measurements.md#the-ear). **It has not been tried yet with a real microphone and a real voice.**
+
+### The second ear
+
+[Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), for whoever wants more words right, or one of the ten languages that the ear above does not hear: Arabic, Chinese, Dutch, French, German, Greek, Japanese, Korean, Polish and Vietnamese. It is downloaded and chosen in Settings → What Astral hears with, where each ear says what it costs. Until you choose it, TinyASR listens.
+
+| | TinyASR | Cohere Transcribe 2.0 Nano |
+|---|---|---|
+| Where it comes from | inside the program, 37 MB | a download of 546 MB, when you ask for it |
+| Memory while it listens | about 150 MB | 0.4 GB when it starts, and up to 1.2 GB after a long recording |
+| Languages | 4 | 14 |
+| Words wrong reading aloud | 5.4% in Spanish and 6.1% in English | 3.3% and 2.1% |
+| Words wrong on a bad phone line | 22.4% and 27.5% | 24.2% and 27.5% |
+| Speed | 20 to 33 times faster than the recording | 30 to 33 times |
+
+The same recordings for both, on the M4 Pro: [the figures](measurements.md#the-second-ear). On a bad phone line it is no better than the small one.
+
+- **Only its weights are downloaded** ([weights.ts](../src/voice/weights.ts)): five files from Hugging Face, of the conversion that transformers.js uses, with most of their numbers in 4 bits. Always the version that was tried, and each file is checked against what it has to be before it gets its name: a half-downloaded ear never looks installed. The download goes on with the page closed. If you cancel it, or the connection is lost three times in a row with nothing new, it stops and goes on later from where it was. 5 GB of disk are always left free. They are kept in `~/Astral/ear/cohere`, and deleting them in Settings leaves TinyASR listening.
+- **What runs them comes inside the program** ([runtime.ts](../src/voice/runtime.ts)): [ONNX Runtime](https://onnxruntime.ai), a library of Microsoft that is built for each system, 10 to 18 MB more in the installer depending on which. Astral never downloads it: [scripts/ear.ts](../scripts/ear.ts) takes it from its package of npm when Astral is built, and checks each file. A library has to be a file on the disk to be opened, so Astral leaves it in `~/Astral/ear/engine`, and looks at it every time before opening it: if it is not byte for byte the one that came inside, it is written again. It uses the processor and not the graphics card.
+- **It is the only code of others that Astral opens as a library**, and only one worker can: [how](architecture.md#security).
+- **It starts with the first sound, in about 2 seconds, and leaves after 3 minutes with nothing to hear**, like the other one.
+- **A sound of more than 35 seconds is heard in pieces**, cut at the quietest tenth of a second of the last five, so that no word is split. One piece at a time, and of whoever has the least left: a sentence that is dictated goes in between two pieces of a long recording and does not wait for all of it. While 7.7 minutes of a recording were being heard, a sentence took 0.7 seconds.
+- **If it cannot listen, TinyASR does, and Settings says why**: its weights were deleted by hand, or it did not start on that machine. A sentence that it fails to hear is heard by the other one and not lost. One that did not start is not tried again with every word: choosing it again in Settings is asking it to.
+- **It does not say which language it has heard.** Told one of the fourteen, it listens in that one. Told none, which is how the page always asks, it writes what is said in whichever language it is, and the language that the answer carries is asked of TinyASR, which only tells Spanish from English. **So somebody who dictates in French gets a label that says Spanish or English.** Dictation, voice notes and the recordings in the vault do not use the label, only the text. The spoken conversation does, to choose the voice, and it has those two languages and no other. With no language given it has been measured in Spanish and English, where it got the same words wrong as with it; in French, its makers say that it writes it right, and that has not been tried here.
+- **It takes a noise for a voice more easily.** Half a second of a whistle came back as "Yeah,", and told that it was Spanish, as "Sí, sí, sí.". So when nobody says the language, TinyASR is also asked whether anybody is talking: of 220 recordings of people, it took none for a noise. A silence, a hiss and a knock came back empty, with the language and without it.
+- **Its memory is not the graphics card's**, so, like the Oracle, it appears in "In memory" while it is loaded and is not counted in the total, and no model leaves to make room for it. After it leaves, macOS goes on counting part of it as Astral's, 0.2 to 0.6 GB: it is free inside the program, and the next time it listens it is used again and does not grow.
+- **It has only been tried on a Mac with Apple silicon.** The installers for Windows and for Linux carry the library of their system, and nobody has opened it there yet: if it does not open, TinyASR goes on listening and Settings says that the second ear did not start. For an Intel Mac its makers build no library, and that Astral offers TinyASR only.
 
 ### How the page listens
 
