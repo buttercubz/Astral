@@ -9,7 +9,11 @@ import { Ollama } from "./ollama/client.ts";
 import { thisHost } from "./ollama/host.ts";
 import type { Store } from "./store/store.ts";
 import { conversationsOfOllama, onMac } from "./system.ts";
+import { Cohere, type Engine } from "./voice/cohere.ts";
 import { Ear } from "./voice/ear.ts";
+import { placesOf } from "./voice/ears.ts";
+import { INSIDE, Runtime } from "./voice/runtime.ts";
+import { Weights } from "./voice/weights.ts";
 import { Exa } from "./web/exa.ts";
 import { keychain } from "./web/keychain.ts";
 import { Kept } from "./web/kept.ts";
@@ -59,7 +63,8 @@ export interface Serving {
   close(): Promise<void>;
 }
 
-export async function serve(home: string, store: Store): Promise<Serving> {
+/** `engine` is who may run the second ear, if this Astral can: the program makes it before anything else. */
+export async function serve(home: string, store: Store, engine?: Engine): Promise<Serving> {
   renameFolders(home, store);
   const folders = {
     summaries: `${home}/summaries`,
@@ -87,9 +92,14 @@ export async function serve(home: string, store: Store): Promise<Serving> {
   family.marginGB = Number(Deno.env.get("ASTRAL_MARGIN_GB") ?? family.marginGB);
   // Once compiled the page is inside the program, in the same place. What it hears with comes next to it.
   const page = `${import.meta.dirname}/../dist`;
+  const ear = new Ear(page), places = placesOf(home);
+  // What runs the second ear comes next to the page too, and its weights are brought by whoever wants them.
+  const weights = new Weights(places.weights);
+  const runtime = new Runtime(`${page}/${INSIDE}/${Deno.build.target}`, places.engine);
   const around = {
     painter,
-    ear: new Ear(page),
+    ear,
+    second: { ear: new Cohere(weights, runtime, engine, ear), weights },
     web: new Web(new Exa(), keychain(home), store, new Kept(store.db)),
     machine,
     // Only the one of this machine can be looked after.

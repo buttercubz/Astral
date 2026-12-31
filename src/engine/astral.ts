@@ -17,6 +17,7 @@ import { Studio } from "../painter/studio.ts";
 import { Clerk } from "../vault/clerk.ts";
 import { kindOf as keptAs, Vault } from "../vault/vault.ts";
 import { type Hearing, noEar } from "../voice/ear.ts";
+import { Ears, type Second } from "../voice/ears.ts";
 import { Voice } from "../voice/voice.ts";
 import { Exa } from "../web/exa.ts";
 import { Web } from "../web/web.ts";
@@ -43,7 +44,8 @@ export interface Astral {
   painter: Painter;
   studio: Studio;
   tuning: Tuning;
-  ear: Hearing;
+  /** Whichever of the two is listening. Nobody who asks it knows which. */
+  ear: Ears;
   voice: Voice;
   lineup: Lineup;
   supplies: Supplies;
@@ -79,6 +81,8 @@ export interface Around {
   cache?: string;
   /** What it hears with. It comes next to the page, and only the program itself knows where that is. */
   ear?: Hearing;
+  /** The ear that the user may bring and choose instead. Only the program itself can run it. */
+  second?: Second;
 }
 
 /** Without saying which internet, none: only the program itself uses the real one. */
@@ -94,8 +98,9 @@ export function assemble(
   ollama: Ollama,
   store: Store,
   folders: Folders,
-  { painter: paints, web = nowhere(store), machine, host, cache, ear = noEar }: Around = {},
+  { painter: paints, web = nowhere(store), machine, host, cache, ear: own = noEar, second }: Around = {},
 ): Astral {
+  const ear = new Ears(own, store, second);
   family = structuredClone(family); // it changes when the user puts another model behind a name
   const shelf = new Shelf(folders.files, store.db);
   const tuning = new Tuning(family, store);

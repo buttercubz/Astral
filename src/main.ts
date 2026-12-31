@@ -11,6 +11,9 @@ import { Ollama } from "./ollama/client.ts";
 import { PAGE, PORT, running, serve } from "./serve.ts";
 import { Store } from "./store/store.ts";
 import { onMac, open, os, userHome } from "./system.ts";
+import { holdEngine } from "./voice/cohere.ts";
+import { placesOf } from "./voice/ears.ts";
+import { BINDING, ENGINES } from "./voice/runtime.ts";
 import { canBeWindow, holdFirst, openWindow, sayTaken } from "./window.ts";
 
 // Something nobody thought of, in a work that nobody waits for, is not a reason to leave everybody without Astral.
@@ -29,6 +32,14 @@ const windowed = canBeWindow() && !quiet && !Deno.args.includes("--browser");
 
 // Everything is in one folder and there is nothing to configure.
 const home = Deno.env.get("ASTRAL_HOME") ?? `${userHome()}/Astral`;
+// The second ear is run by a library of others, the only code here that no permission holds back once it is open.
+// Whoever may open it is made now, for that one file, and the program gives the permission up before it reads a
+// word from anybody: from here on nothing else in Astral can open a library, whatever it is made to do.
+const places = placesOf(home);
+const engine = ENGINES[Deno.build.target]
+  ? holdEngine(`${places.engine}/${BINDING}`, places.weights)
+  : undefined;
+await Deno.permissions.revoke({ name: "ffi" });
 await Deno.mkdir(home, { recursive: true }).catch(cannotStart);
 if (Deno.args[0] === "key") {
   Deno.exit(await keys(openStore(), Deno.args.slice(1)).catch(cannotStart));
@@ -50,7 +61,7 @@ if (await running()) {
   if (windowed) await wakeOllama();
   const store = openStore();
   store.tidy();
-  const { finished, close } = await serve(home, store).catch(cannotOpen);
+  const { finished, close } = await serve(home, store, engine).catch(cannotOpen);
   for (const signal of os === "windows" ? ["SIGINT"] as const : ["SIGINT", "SIGTERM"] as const) {
     Deno.addSignalListener(signal, close);
   }

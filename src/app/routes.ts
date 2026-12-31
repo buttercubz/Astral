@@ -13,6 +13,7 @@ import { levelIn, thinkAt } from "../engine/effort.ts";
 import { route } from "../engine/route.ts";
 import { type Piece, run } from "../engine/run.ts";
 import { TOOL_NAMES, WEB } from "../tools/toolbox.ts";
+import { EARS } from "../voice/ears.ts";
 import { SPOKEN, type Spoken } from "../voice/voice.ts";
 import { type Language, LANGUAGES } from "../engine/language.ts";
 import { sounds } from "../voice/wav.ts";
@@ -148,6 +149,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     painter,
     studio,
     tuning,
+    ear,
     voice,
     lineup,
     supplies,
@@ -162,6 +164,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   astral.closing.signal.addEventListener("abort", () => {
     astral.leaving.push(answers.close());
     supplies.close();
+    ear.close();
   });
   const app = new Hono();
 
@@ -185,6 +188,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   const status = async () => {
     const turns = scheduler.status(); // as it is when somebody asks, and not after looking at everything else
     const about = await studio.about();
+    const hears = await ear.about();
     const loaded = await ollama.loaded().catch(() => null);
     if (loaded) await lineup.look();
     const all = Object.entries(family.bases).map(([key, base]) => {
@@ -209,7 +213,9 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
       paints: canPaint,
       has: loaded ? supplies.has() : undefined,
       /** It is not a model of Ollama: it is known whether or not Ollama answers. */
-      hears: await astral.ear.there(),
+      hears: !!hears.listening,
+      /** Which of the two ears was chosen, which one listens, and what the second takes while it is in memory. */
+      ear: { chosen: hears.chosen, listening: hears.listening, loadedGB: hears.loadedGB },
       empty: !!loaded && lineup.empty,
       gpuGB: family.gpuGB,
       marginGB: family.marginGB,
@@ -325,6 +331,30 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   });
   app.delete("/app/painter/:model/download", async (c) => c.json(await painter.manage("cancel", brush(c))));
   app.delete("/app/painter/:model", async (c) => c.json(await painter.manage("delete", brush(c))));
+
+  /**
+   * What Astral hears with: which of its two ears, and bringing or throwing away the weights of the second. They come
+   * from Hugging Face, always the version that was tried, and it goes on with the page closed. Only for the interface.
+   */
+  app.get("/app/ear", async (c) => c.json(await ear.about()));
+  app.put("/app/ear", async (c) => {
+    ear.choose((await read(c, z.strictObject({ chosen: z.enum(EARS) }))).chosen);
+    return c.json(await ear.about());
+  });
+  app.post("/app/ear/download", async (c) => {
+    if (!await ear.bring()) {
+      throw new ApiError(409, "no_engine", "This copy of Astral cannot run the second ear on this system.");
+    }
+    return c.json(await ear.about());
+  });
+  app.delete("/app/ear/download", async (c) => {
+    ear.pause();
+    return c.json(await ear.about());
+  });
+  app.delete("/app/ear", async (c) => {
+    await ear.remove();
+    return c.json(await ear.about());
+  });
 
   /**
    * What each thing needs, and bringing it. The models come from Ollama's library, and it goes on with the page closed.

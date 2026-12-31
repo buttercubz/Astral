@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Astral } from "../engine/astral.ts";
-import { UNDERSTOOD } from "../voice/ear.ts";
+import { TAUGHT } from "../voice/transcript.ts";
 import { SPOKEN } from "../voice/voice.ts";
 import { header, sounds } from "../voice/wav.ts";
 import { ApiError, unsupported } from "./errors.ts";
@@ -19,7 +19,8 @@ const tooBig = () => {
 
 const heard = z.strictObject({
   model: z.string().default(HEARS),
-  language: z.enum(UNDERSTOOD).optional(),
+  // Every language that either ear hears. Which of them the one listening now does is looked at below.
+  language: z.enum(TAUGHT).optional(),
   response_format: z.literal("json").optional(),
   temperature: z.coerce.number().optional(), // it always hears the same
 });
@@ -50,7 +51,7 @@ function known(model: string, own: string) {
   throw new ApiError(404, "model_not_found", `There is no model '${model}' for this. Use ${own}.`, "model");
 }
 
-export function audioApi({ voice }: Astral) {
+export function audioApi({ voice, ear }: Astral) {
   const app = new Hono();
   app.use(bodyLimit({ maxSize: MOST, onError: tooBig }));
 
@@ -65,6 +66,17 @@ export function audioApi({ voice }: Astral) {
       anything = sounds(wav);
     } catch (error) {
       throw new ApiError(400, "invalid_audio_format", `${(error as Error).message}.`, "file");
+    }
+    // Heard in a language that the ear does not know, a sentence comes back as nonsense in one that it does.
+    const hears = anything && language ? await ear.languages() : [];
+    if (anything && language && !hears.includes(language)) {
+      const all = hears.join(", ");
+      throw new ApiError(
+        400,
+        "invalid_value",
+        `Invalid 'language': the ear that listens now hears ${all}.`,
+        "language",
+      );
     }
     const { text, language: inIt } = anything
       ? await voice.hear(wav, language, c.req.raw.signal)
