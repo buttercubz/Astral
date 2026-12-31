@@ -194,7 +194,8 @@ function waiting(window: Deno.BrowserWindow, count: number) {
   if (!Number.isInteger(count) || count < 0 || count > 999) return;
   try {
     if (onMac) {
-      Deno.dock.setBadge(count ? String(count) : null);
+      // With `null`, which is what its description says takes it away, Deno 2.9.10 writes "null" on the icon.
+      Deno.dock.setBadge(count ? String(count) : "");
       if (count > told) Deno.dock.bounce();
     } else window.setTitle(count ? `(${count}) Astral` : "Astral");
   } catch { /* a number on the icon is not a reason to end */ }
