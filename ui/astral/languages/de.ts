@@ -414,6 +414,20 @@ export const de: Strings = {
   givesBack: "Das gibt {size} GB frei. Du kannst es jederzeit wieder herunterladen.",
   otherPaints: "In der Zwischenzeit malt {name}.",
   nobodyPaints: "Bis dahin lassen sich keine Bilder erstellen.",
+  whoHears: "Womit Astral zuhört",
+  whoHearsText:
+    "Astral bringt ein eigenes Ohr mit. Ein zweites versteht mehr Wörter richtig und mehr Sprachen: Es wird nur heruntergeladen, wenn du es willst, und du wählst, welches zuhört. Zum Zuhören braucht keines das Internet.",
+  tinyAbout:
+    "Kommt mit Astral. Etwa {size} MB Speicher, während es zuhört. Englisch, Spanisch, Italienisch und Portugiesisch.",
+  cohereAbout:
+    "Versteht mehr Wörter richtig. Etwa {size} GB Speicher, während es zuhört. Arabisch, Chinesisch, Deutsch, Englisch, Französisch, Griechisch, Italienisch, Japanisch, Koreanisch, Niederländisch, Polnisch, Portugiesisch, Spanisch und Vietnamesisch.",
+  earFallback: "Es ist nicht heruntergeladen, deshalb hört das Ohr zu, das mit Astral kommt.",
+  earBroken:
+    "Es ist auf diesem Gerät nicht gestartet, deshalb hört das Ohr zu, das mit Astral kommt. Wähle es noch einmal, um es erneut zu versuchen.",
+  noEngine: "Diese Kopie von Astral kann es auf diesem System nicht ausführen.",
+  ownHears: "Solange hört das Ohr zu, das mit Astral kommt.",
+  ear: "Ohr",
+  earTakes: "Hört dir zu. {size} GB, ohne Grafikkarte",
   beforeDownload: "Vor dem Download von {name}",
   licenseText:
     "Die Lizenz, {license}, ist kostenlos, solange du damit kein Geld verdienst. Kommerziell darfst du es nur nutzen, wenn du weniger als 5 Millionen Dollar im Jahr einnimmst.",

@@ -1,6 +1,6 @@
 /** Who is awake, how much of the machine they take, and putting them in or taking them out. */
 
-import { ChevronUp, Eye, ImagePlus } from "lucide-react";
+import { ChevronUp, Ear, Eye, ImagePlus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatedNumber } from "@/components/motion/animated-number.tsx";
@@ -46,6 +46,8 @@ export function Memory() {
   const paints = painter ? painter.sizeGB : 0;
   /** Its memory is another one, so it is told apart and does not count. */
   const { oracle } = status;
+  /** Nor does the second ear, which listens without the graphics card. The one that comes with Astral is too small to tell. */
+  const hears = status.ear?.loadedGB ?? 0;
   const used = awake.reduce((sum, l) => sum + l.sizeGB, status.othersGB + paints);
 
   const keep = (bases: Base[], loaded: boolean) => {
@@ -123,6 +125,17 @@ export function Memory() {
                   </span>
                 </li>
               )}
+              {hears > 0 && (
+                <li className="flex min-h-12 items-center gap-2.5 py-1">
+                  <Ear strokeWidth={1.5} className="size-[22px] shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] leading-tight">{say("ear")}</span>
+                    <span className="block text-[13px] text-muted-foreground tabular-nums">
+                      {say("earTakes", { size: number(hears, 1) })}
+                    </span>
+                  </span>
+                </li>
+              )}
             </ul>
             {problem && <p role="alert" className="mt-1 text-[13px] text-destructive">{problem}</p>}
             <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{say("memoryNote")}</p>
@@ -162,7 +175,7 @@ export function Memory() {
           </span>
         </span>
         <span className="mt-1.5 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
-          {!status.running ? say("ollamaDown") : awake.length || paints || oracle
+          {!status.running ? say("ollamaDown") : awake.length || paints || oracle || hears
             ? (
               <>
                 {awake.map((l) => (
@@ -181,6 +194,12 @@ export function Memory() {
                   <span className="flex items-center gap-1.5">
                     <Eye strokeWidth={1.75} className="size-[18px]" />
                     {say("oracle")}
+                  </span>
+                )}
+                {hears > 0 && (
+                  <span className="flex items-center gap-1.5">
+                    <Ear strokeWidth={1.75} className="size-[18px]" />
+                    {say("ear")}
                   </span>
                 )}
               </>

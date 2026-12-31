@@ -45,6 +45,7 @@ import { Files } from "./files.tsx";
 import { Needs, type Part } from "./needs.tsx";
 import { Measuring } from "./measures.tsx";
 import { OllamaItself } from "./ollama.tsx";
+import { Ears } from "./ears.tsx";
 import { Painters } from "./painters.tsx";
 import { Internet, Remove, Settings, SummaryOf } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
@@ -202,6 +203,7 @@ function Page() {
   const [palette, setPalette] = useState(false);
   const [internet, setInternet] = useState(false);
   const [painters, setPainters] = useState(false);
+  const [ears, setEars] = useState(false);
   const [files, setFiles] = useState(false);
   const [vault, setVault] = useState(false);
   const [artifacts, setArtifacts] = useState(false);
@@ -549,6 +551,7 @@ function Page() {
           onClose={() => setSettings(false)}
           onInternet={into(() => setInternet(true))}
           onPainter={into(() => setPainters(true))}
+          onEar={into(() => setEars(true))}
           onAdvanced={into(() => setAdvanced(true))}
           onNeeds={into(() => need())}
           onOllama={into(() => setOllama(true))}
@@ -575,6 +578,7 @@ function Page() {
       {ollama && <OllamaItself {...out(() => setOllama(false))} />}
       {internet && <Internet {...out(() => setInternet(false))} />}
       {painters && <Painters {...out(() => setPainters(false))} />}
+      {ears && <Ears {...out(() => setEars(false))} />}
       {open && <Files talk={open} open={files} onOpenChange={setFiles} />}
       {summary && <SummaryOf file={summary} onClose={() => setSummary(null)} />}
       {removing && (

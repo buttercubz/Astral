@@ -399,6 +399,18 @@ export const zh: Strings = {
   givesBack: "将释放 {size} GB 空间。之后可以随时重新下载。",
   otherPaints: "在此期间由 {name} 绘制。",
   nobodyPaints: "在此之前无法创建图片。",
+  whoHears: "Astral 用什么听",
+  whoHearsText:
+    "Astral 自带一只耳朵。还有第二只，识别更准，支持的语言也更多：只有你需要时才会下载，由你选择用哪一只来听。两只在听的时候都不需要联网。",
+  tinyAbout: "Astral 自带。聆听时约占 {size} MB 内存。支持英语、西班牙语、意大利语和葡萄牙语。",
+  cohereAbout:
+    "识别更准。聆听时约占 {size} GB 内存。支持阿拉伯语、德语、希腊语、英语、西班牙语、法语、意大利语、日语、韩语、荷兰语、波兰语、葡萄牙语、越南语和中文。",
+  earFallback: "它尚未下载，因此由 Astral 自带的耳朵来听。",
+  earBroken: "它在这台电脑上未能启动，因此由 Astral 自带的耳朵来听。重新选择它即可再试一次。",
+  noEngine: "这份 Astral 在此系统上无法运行它。",
+  ownHears: "在此期间，将由 Astral 自带的耳朵来听。",
+  ear: "耳朵",
+  earTakes: "负责听你说话。{size} GB，不占用显卡",
   beforeDownload: "下载 {name} 之前",
   licenseText: "它采用 {license} 许可证，不用于盈利时可免费使用。用于商业用途时，年收入须低于 500 万美元。",
   readLicense: "阅读许可证",

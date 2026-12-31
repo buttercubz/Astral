@@ -61,6 +61,28 @@ export interface Weights {
 }
 export type Painters = Record<PainterName, Weights>;
 
+/** The ear that comes with Astral, and the one that can be downloaded and chosen instead. */
+export type EarName = "tinyasr" | "cohere";
+/** How a download goes, whoever brings it. In bytes. */
+export interface Coming {
+  installed: boolean;
+  downloading: boolean;
+  size: number;
+  got: number;
+  problem: "no_internet" | "no_space" | "damaged" | "failed" | null;
+}
+export interface Ears {
+  chosen: EarName;
+  /** The one that would hear a word said now: the other one, if the chosen one is not there or does not start. */
+  listening: EarName | null;
+  /** Whether this copy of Astral can run the second one at all. */
+  possible: boolean;
+  /** Why it did not start, in the words of the program. */
+  problem: string | null;
+  /** Nothing if this Astral was handed no second ear. */
+  weights: Coming | null;
+}
+
 export interface ModelInfo {
   id: string;
   name: string;
@@ -377,6 +399,8 @@ export interface Status {
   has?: Record<"means" | "en" | "es", boolean>;
   /** Whether what it listens with came with this Astral. It is not a model of Ollama, and nobody can install it. */
   hears: boolean;
+  /** Which ear was chosen, which one listens, and what the second one takes while it is in memory. */
+  ear?: { chosen: EarName; listening: EarName | null; loadedGB: number };
   /** Images can be made in this machine. */
   paints?: boolean;
   /** What can be made right now. */
@@ -474,6 +498,8 @@ export interface Settings {
   hidden?: string[];
   painter?: PainterName;
   quality?: Quality;
+  /** It is chosen in its own panel, which asks the server: a setting alone would not wake it up or let it go. */
+  ear?: EarName;
 }
 
 export type Notice =
@@ -582,6 +608,13 @@ export const api = {
     await (await ask("DELETE", `/app/painter/${name}/download`)).json(),
   removePainter: async (name: PainterName): Promise<Painters> =>
     await (await ask("DELETE", `/app/painter/${name}`)).json(),
+  ears: () => read<Ears>("/app/ear"),
+  hearWith: async (chosen: EarName): Promise<Ears> => await (await ask("PUT", "/app/ear", { chosen })).json(),
+  /** It goes on by itself, also with the page closed. */
+  bringEar: async (): Promise<Ears> => await (await ask("POST", "/app/ear/download")).json(),
+  /** What there is stays, to go on from there. */
+  pauseEar: async (): Promise<Ears> => await (await ask("DELETE", "/app/ear/download")).json(),
+  removeEar: async (): Promise<Ears> => await (await ask("DELETE", "/app/ear")).json(),
   supplies: () => read<Supplies>("/app/supplies"),
   /** It goes on by itself, also with the page closed. */
   bring: async (model: string): Promise<Supplies> =>

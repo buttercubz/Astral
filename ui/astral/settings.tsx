@@ -10,6 +10,7 @@ import { told } from "./failures.ts";
 import { sizeOf } from "./files.tsx";
 import { Markdown } from "./markdown.tsx";
 import { Command, Out, partsIn, useMissing } from "./needs.tsx";
+import { EARS } from "./ears.tsx";
 import { PAINTERS } from "./painters.tsx";
 import { languageOf, LANGUAGES, learn } from "./strings.ts";
 import { inWindow } from "./window.tsx";
@@ -179,12 +180,13 @@ function Way({ name, children, onClick }: { name: string; children: ReactNode; o
   );
 }
 
-export function Settings({ onClose, onInternet, onPainter, onAdvanced, onNeeds, onOllama }: {
+export function Settings({ onClose, onInternet, onPainter, onEar, onAdvanced, onNeeds, onOllama }: {
   onClose: () => void;
   /** What is installed and what is missing. */
   onNeeds: () => void;
   onInternet: () => void;
   onPainter: () => void;
+  onEar: () => void;
   onAdvanced: () => void;
   onOllama: () => void;
 }) {
@@ -245,6 +247,11 @@ export function Settings({ onClose, onInternet, onPainter, onAdvanced, onNeeds, 
         {status?.painter && (
           <Way name={say("whoPaints")} onClick={onPainter}>
             {status.painter.model ? PAINTERS[status.painter.model].name : say("notDownloaded")}
+          </Way>
+        )}
+        {status?.ear && (
+          <Way name={say("whoHears")} onClick={onEar}>
+            {status.ear.listening ? EARS[status.ear.listening] : say("noEar")}
           </Way>
         )}
       </div>

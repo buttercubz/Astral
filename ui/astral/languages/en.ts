@@ -406,6 +406,20 @@ export const en = {
   givesBack: "This frees {size} GB. You can download it again whenever you want.",
   otherPaints: "Meanwhile, {name} will paint.",
   nobodyPaints: "Until then, no images can be created.",
+  whoHears: "What Astral hears with",
+  whoHearsText:
+    "Astral comes with an ear of its own. A second one gets more words right and hears more languages: it is downloaded only if you want it, and you choose which one listens. Neither needs the internet to listen.",
+  tinyAbout:
+    "Comes with Astral. About {size} MB of memory while it listens. English, Spanish, Italian and Portuguese.",
+  cohereAbout:
+    "Gets more words right. About {size} GB of memory while it listens. Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.",
+  earFallback: "It is not downloaded, so the ear that comes with Astral is listening.",
+  earBroken:
+    "It did not start on this machine, so the ear that comes with Astral is listening. Choose it again to retry.",
+  noEngine: "This copy of Astral cannot run it on this system.",
+  ownHears: "Meanwhile, the ear that comes with Astral will listen.",
+  ear: "Ear",
+  earTakes: "Listens to you. {size} GB, without the graphics card",
   beforeDownload: "Before downloading {name}",
   licenseText:
     "Its license, the {license}, is free if you do not use it to make money. For commercial uses, only if you earn less than 5 million dollars a year.",

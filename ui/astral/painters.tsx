@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils.ts";
-import { api, type Failure, type PainterName, type Painters as All, type Weights } from "./api.ts";
+import {
+  api,
+  type Coming,
+  type Failure,
+  type PainterName,
+  type Painters as All,
+  type Weights,
+} from "./api.ts";
 import { desk } from "./desk.ts";
 import { told } from "./failures.ts";
 import { Remove } from "./settings.tsx";
@@ -84,7 +91,9 @@ export function Painters({ onClose, onBack }: { onClose: () => void; onBack?: ()
           {NAMES.map((name) => (
             <Row
               key={name}
-              name={name}
+              group="painter"
+              called={PAINTERS[name].name}
+              about={say(PAINTERS[name].about)}
               weights={all?.[name]}
               chosen={name === chosen}
               waits={!!coming && coming !== name || !!busy}
@@ -125,22 +134,30 @@ export function Painters({ onClose, onBack }: { onClose: () => void; onBack?: ()
   );
 }
 
-function Row({ name, weights, chosen, waits, deleting, onChoose, onStart, onCancel, onDelete }: {
-  name: PainterName;
-  /** Nothing while it is being asked: its place is kept. */
-  weights?: Weights;
-  chosen: boolean;
-  /** Something else has to finish first. */
-  waits: boolean;
-  deleting: boolean;
-  onChoose: () => void;
-  onStart: () => void;
-  onCancel: () => void;
-  onDelete: () => void;
-}) {
+/** One that can be chosen among several, with its download. Also for what Astral hears with. */
+export function Row(
+  { group, called, about, note, weights, chosen, waits, deleting, onChoose, onStart, onCancel, onDelete }: {
+    /** What it is one of: only one of each can be chosen. */
+    group: string;
+    called: string;
+    about: string;
+    /** Why it cannot be had, or why it is not the one in use though it was chosen. */
+    note?: string;
+    /** Nothing while it is being asked: its place is kept. */
+    weights?: Pick<Coming, "installed" | "downloading" | "got" | "size"> & { problem: string | null };
+    chosen: boolean;
+    /** Something else has to finish first. */
+    waits: boolean;
+    deleting: boolean;
+    onChoose: () => void;
+    /** Without them it is there to stay: it is neither brought nor thrown away. */
+    onStart?: () => void;
+    onCancel?: () => void;
+    onDelete?: () => void;
+  },
+) {
   const say = useSay();
   const { installed = false, downloading = false, got = 0, size = 0, problem } = weights ?? {};
-  const { name: called, about } = PAINTERS[name];
   const half = !installed && (downloading || got > 0 || !!problem);
   const part = size ? Math.min(1, got / size) : 0;
   const small = "h-9 shrink-0 px-3 text-sm disabled:opacity-40 max-sm:h-11";
@@ -150,7 +167,7 @@ function Row({ name, weights, chosen, waits, deleting, onChoose, onStart, onCanc
         <label className={cn("flex min-w-0 flex-1 items-center gap-3", installed && "cursor-pointer")}>
           <input
             type="radio"
-            name="painter"
+            name={group}
             checked={installed && chosen}
             disabled={!installed}
             onChange={onChoose}
@@ -167,15 +184,16 @@ function Row({ name, weights, chosen, waits, deleting, onChoose, onStart, onCanc
           </span>
           <span className="min-w-0">
             <span className="block text-[15px] font-medium">{called}</span>
-            <span className="block text-sm leading-snug text-muted-foreground">{say(about)}</span>
+            <span className="block text-sm leading-snug text-muted-foreground">{about}</span>
+            {note && <span className="mt-1 block text-sm leading-snug text-destructive">{note}</span>}
           </span>
         </label>
-        {installed && (
+        {installed && onDelete && (
           <Button onClick={onDelete} disabled={waits} className={small}>
             {say(deleting ? "deleting" : "remove")}
           </Button>
         )}
-        {weights && !installed && !half && (
+        {weights && !installed && !half && onStart && (
           <Button onClick={onStart} disabled={waits} className={cn(small, "tabular-nums")}>
             {say("bring", { size: gb(size) })}
           </Button>

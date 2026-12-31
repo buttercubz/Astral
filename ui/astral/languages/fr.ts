@@ -412,6 +412,20 @@ export const fr: Strings = {
   givesBack: "Cela libère {size}\u00a0GB. Vous pourrez le télécharger à nouveau quand vous voudrez.",
   otherPaints: "En attendant, c’est {name} qui peindra.",
   nobodyPaints: "D’ici là, il ne sera pas possible de créer des images.",
+  whoHears: "Avec quoi Astral écoute",
+  whoHearsText:
+    "Astral a sa propre oreille. Une seconde reconnaît mieux les mots et comprend plus de langues\u00a0: elle n’est téléchargée que si vous le voulez, et vous choisissez laquelle écoute. Aucune n’a besoin d’internet pour écouter.",
+  tinyAbout:
+    "Fournie avec Astral. Environ {size}\u00a0MB de mémoire pendant l’écoute. Anglais, espagnol, italien et portugais.",
+  cohereAbout:
+    "Reconnaît mieux les mots. Environ {size}\u00a0GB de mémoire pendant l’écoute. Allemand, anglais, arabe, chinois, coréen, espagnol, français, grec, italien, japonais, néerlandais, polonais, portugais et vietnamien.",
+  earFallback: "Elle n’est pas téléchargée\u00a0: c’est donc l’oreille fournie avec Astral qui écoute.",
+  earBroken:
+    "Elle n’a pas démarré sur cet ordinateur\u00a0: c’est donc l’oreille fournie avec Astral qui écoute. Choisissez-la de nouveau pour réessayer.",
+  noEngine: "Cette copie d’Astral ne peut pas l’utiliser sur ce système.",
+  ownHears: "En attendant, c’est l’oreille fournie avec Astral qui écoutera.",
+  ear: "Oreille",
+  earTakes: "Vous écoute. {size}\u00a0GB, sans la carte graphique",
   beforeDownload: "Avant de télécharger {name}",
   licenseText:
     "Sa licence, la {license}, est gratuite si vous ne l’utilisez pas pour gagner de l’argent. Pour un usage commercial, seulement si vous gagnez moins de 5\u00a0millions de dollars par an.",
