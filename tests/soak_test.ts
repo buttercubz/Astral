@@ -5,6 +5,7 @@
 
 import { assertEquals } from "@std/assert";
 import { createApp } from "../src/api/app.ts";
+import { header } from "../src/voice/wav.ts";
 import { start, until } from "./helpers.ts";
 import { manual } from "./manual.ts";
 
@@ -90,7 +91,41 @@ Deno.test("with everything happening at once nothing hangs, fails nor is left be
       if (Math.random() < .8) await go("DELETE", `/app/vault/${item}`);
     }
   };
-  await Promise.all([talks(), talks(), talks(), talks(), talks(), talks(), documents(), documents()]);
+  // Somebody dictates meanwhile, with words of their own: what is heard is put to the small model, in its turn.
+  astral.store.saveSetting("words", ["Svartpilen", "Ollama"]);
+  Object.assign(all.ear, { heard: "Instala o llama en la Sbar Palen.", language: "es" });
+  fake.real = () => false;
+  const sound = new Uint8Array(44 + 16_000).fill(9);
+  sound.set(header(16_000, 16_000));
+  const dictates = async () => {
+    while (Date.now() < end) {
+      const body = new FormData();
+      body.set("file", new File([sound], "a.wav"));
+      const headers = { ...host, cookie, origin, "sec-fetch-site": "same-origin" };
+      const response = await app.request(`${origin}/v1/audio/transcriptions`, {
+        method: "POST",
+        headers,
+        body,
+      });
+      const { text } = await response.json();
+      // Mended or not, by whether an answer was being written. Never half of it, nor anything else.
+      if (!/^Instala (o llama|Ollama) en la (Sbar Palen|Svartpilen)\.$/.test(text)) {
+        wrong.push(`heard ${text}`);
+      }
+      await wait(Math.random() * 30);
+    }
+  };
+  await Promise.all([
+    talks(),
+    talks(),
+    talks(),
+    talks(),
+    talks(),
+    talks(),
+    documents(),
+    documents(),
+    dictates(),
+  ]);
 
   await until(() => !astral.scheduler.status().busy, 5_000);
   await astral.clerk.work();

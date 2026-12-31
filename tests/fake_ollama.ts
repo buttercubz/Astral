@@ -133,6 +133,15 @@ export class FakeOllama {
   doubts: any[] = [];
   /** What the small one says when it is asked whether a question is about what they keep. Null: it does not say. */
   theirs: boolean | null = true;
+  /** Each time the small one has been asked about what was heard, to mend it with the user's own words. */
+  // deno-lint-ignore no-explicit-any
+  heard: any[] = [];
+  /**
+   * What it says then, to what it is asked: whether some words of a sentence are real, and whether a sentence is right
+   * with a name in it. Null: it does not say.
+   */
+  real: (asked: string) => boolean | null = () => true;
+  correct: (asked: string) => boolean | null = () => true;
   /** Of a research: its plan, what it looks for, and what it takes from each group of texts. */
   parts = ["How much is the car insurance?", "What is new in Deno 3?"];
   searches: { part: number; ask: string; things?: string[]; search: string; changes: boolean }[] = [
@@ -320,8 +329,9 @@ export class FakeOllama {
   // deno-lint-ignore no-explicit-any
   async #chat(body: any): Promise<Response> {
     const reads = body.options?.num_predict === 1 && body.messages.at(-1).role === "assistant";
-    // Being asked whether a question is about what they keep is not a conversation either.
-    (reads ? this.reads : body.format?.properties?.vault ? this.doubts : this.chats).push(body);
+    // Being asked whether a question is about what they keep is not a conversation either, nor about what was heard.
+    const asks = body.format?.properties ?? {}, mends = asks.real ?? asks.correct;
+    (reads ? this.reads : asks.vault ? this.doubts : mends ? this.heard : this.chats).push(body);
     if (this.loadMs && !this.loaded.has(body.model)) await sleep(this.loadMs);
     this.#load(body.model);
     this.kept.set(body.model, body.keep_alive);
@@ -397,6 +407,10 @@ export class FakeOllama {
             ? [JSON.stringify(this.sorted)]
             : body.format?.properties?.vault
             ? [this.theirs === null ? "I could not say" : JSON.stringify({ vault: this.theirs })]
+            : body.format?.properties?.real
+            ? [JSON.stringify({ real: this.real(order) ?? "I could not say" })]
+            : body.format?.properties?.correct
+            ? [JSON.stringify({ correct: this.correct(order) ?? "I could not say" })]
             : body.format?.properties?.parts
             ? [JSON.stringify({ parts: this.parts })]
             : body.format?.properties?.searches

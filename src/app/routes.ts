@@ -14,6 +14,7 @@ import { route } from "../engine/route.ts";
 import { type Piece, run } from "../engine/run.ts";
 import { TOOL_NAMES, WEB } from "../tools/toolbox.ts";
 import { EARS } from "../voice/ears.ts";
+import { LONGEST, MOST, tidy } from "../voice/words.ts";
 import { SPOKEN, type Spoken } from "../voice/voice.ts";
 import { type Language, LANGUAGES } from "../engine/language.ts";
 import { sounds } from "../voice/wav.ts";
@@ -112,6 +113,11 @@ const settings = z.strictObject({
   quality: z.enum(QUALITIES).optional(),
   /** Whether GitHub is asked, once a day, if there is a newer Astral. Nothing is asked until the user says so. */
   updates: z.boolean().optional(),
+  /**
+   * The user's own words: names that the ear has never seen, as they write them. What is heard is mended with them.
+   * Which ear listens is kept beside it, as `ear`, but that one is chosen in `/app/ear`, which wakes it up.
+   */
+  words: z.array(z.string().trim().min(1).max(LONGEST)).max(MOST).transform(tidy).optional(),
 });
 
 /** Ollama's own values, from `DefaultOptions` in its code (0.40.25). */

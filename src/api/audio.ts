@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Astral } from "../engine/astral.ts";
+import { mended } from "../voice/mend.ts";
 import { TAUGHT } from "../voice/transcript.ts";
 import { SPOKEN } from "../voice/voice.ts";
 import { header, sounds } from "../voice/wav.ts";
@@ -51,7 +52,8 @@ function known(model: string, own: string) {
   throw new ApiError(404, "model_not_found", `There is no model '${model}' for this. Use ${own}.`, "model");
 }
 
-export function audioApi({ voice, ear }: Astral) {
+export function audioApi(astral: Astral) {
+  const { voice, ear } = astral;
   const app = new Hono();
   app.use(bodyLimit({ maxSize: MOST, onError: tooBig }));
 
@@ -78,9 +80,12 @@ export function audioApi({ voice, ear }: Astral) {
         "language",
       );
     }
-    const { text, language: inIt } = anything
+    const { text: written, language: inIt } = anything
       ? await voice.hear(wav, language, c.req.raw.signal)
       : { text: "", language: "" };
+    // A name that the ear has never seen comes written as whatever sounds nearest. With the user's own words where
+    // they were said, if they keep any.
+    const text = await mended(astral, written, inIt, c.req.raw.signal);
     // OpenAI says the language too, when it is asked for more detail. Here always, unless nobody talks.
     return c.json({ text, language: inIt || undefined });
   });
