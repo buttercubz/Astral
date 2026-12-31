@@ -1,10 +1,11 @@
 /**
  * Builds the page into dist/: its script, three more for what is only needed now and then (drawing PDFs, diagrams and the
  * colours of code), the words of each language, one stylesheet and three fonts. Nothing is ever loaded from outside.
- * Next to it goes what Astral hears with, which the server reads from there: it is not part of the page.
+ * Next to it goes what Astral hears with and what runs its second ear, which the server reads from there: they are not
+ * part of the page.
  */
 
-import { bringEar } from "../scripts/ear.ts";
+import { bringEar, bringEngine } from "../scripts/ear.ts";
 import { LANGUAGES } from "./astral/strings.ts";
 
 const root = `${import.meta.dirname}/../`;
@@ -42,6 +43,8 @@ export async function build({ minify = true, dist = `${root}dist` } = {}) {
     run(["bundle", "--platform", "browser", ...small, "-o", `${dist}/highlighter.js`, "highlighter.ts"]),
     languages(dist),
     bringEar(dist),
+    // What runs the second ear, for this machine. Whoever packs for others brings theirs.
+    bringEngine(dist, [Deno.build.target]),
     run(["run", "-A", "npm:@tailwindcss/cli@^4", "-i", "app.css", "-o", `${dist}/app.css`, ...small]),
     ...["index.html", "theme.js", "voice-worklet.js", "icon.svg"].map((f) =>
       Deno.copyFile(`${root}ui/public/${f}`, `${dist}/${f}`)
