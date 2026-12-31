@@ -196,6 +196,43 @@ test("stopped half way, it goes on from where it was", async ({ weights, folder,
   assertEquals(await Deno.readFile(`${folder}/model.onnx_data`), PUBLISHED["onnx/model.onnx_data"]);
 });
 
+test("stopped and gone on with at once, the one before writes nothing more", async ({ weights, folder }) => {
+  // What had already arrived keeps coming for a moment after the stop: from Hugging Face, 9 MB in half a second.
+  const real = globalThis.fetch, big = PUBLISHED["onnx/model.onnx_data"], asked: (string | null)[] = [];
+  globalThis.fetch = (input, init) => {
+    if (!String(input).endsWith("model.onnx_data")) return real(input, init);
+    const range = new Headers(init?.headers).get("range");
+    asked.push(range);
+    let at = range ? Number(/bytes=(\d+)-/.exec(range)![1]) : 0;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        await new Promise((next) => setTimeout(next, 1));
+        if (at >= big.length) return controller.close();
+        controller.enqueue(big.subarray(at, at += 5_000));
+      },
+    });
+    return Promise.resolve(new Response(body, { status: range ? 206 : 200 }));
+  };
+  try {
+    weights.bring();
+    await reached(weights, 2_300 + 20_000);
+    weights.pause();
+    weights.bring();
+    assertEquals((await ended(weights)).installed, true);
+    assertEquals(await Deno.readFile(`${folder}/model.onnx_data`), big);
+    assertEquals(asked.length, 2);
+    // And thrown away in the middle, nothing of it comes back a moment later.
+    await weights.remove();
+    weights.bring();
+    await reached(weights, 2_300 + 20_000);
+    await weights.remove();
+    await new Promise((next) => setTimeout(next, 30));
+    assertEquals(await names(folder), []);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test("from who does not go on from the middle, it takes everything again", async ({ weights, folder, how }) => {
   await Deno.mkdir(folder, { recursive: true });
   await Deno.writeFile(

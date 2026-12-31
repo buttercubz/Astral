@@ -94,6 +94,8 @@ const sizeOf = (path: string) => Deno.stat(path).then((f) => f.size, () => 0);
 
 export class Weights implements Brought {
   #stop: AbortController | undefined;
+  /** The one that is coming, or the last one that was, until it has let go of the files. */
+  #going: Promise<void> = Promise.resolve();
   #problem: Problem | null = null;
   /** They have all come. Whoever listens with them is told. */
   onCome = () => {};
@@ -129,7 +131,9 @@ export class Weights implements Brought {
     if (this.#stop) return;
     const stop = this.#stop = new AbortController();
     this.#problem = null;
-    this.#fetch(stop.signal).then(() => this.onCome(), (error) => {
+    // After the one before, if there was one: stopped, it went on writing for half a second what it had already been
+    // sent, 9 MB of it, and the two together left a file longer than the whole one.
+    this.#going = this.#going.then(() => this.#fetch(stop.signal)).then(() => this.onCome(), (error) => {
       if (!stop.signal.aborted) this.#problem = error instanceof Failed ? error.problem : "failed";
     }).finally(() => {
       if (this.#stop === stop) this.#stop = undefined;
@@ -146,6 +150,8 @@ export class Weights implements Brought {
   /** Everything, also what was half way. It does not go through the trash. */
   async remove(): Promise<void> {
     this.pause();
+    // Once whoever was writing has let go: a file that is open is not deleted in Windows, and comes back in the others.
+    await this.#going;
     this.#problem = null;
     for (const { name } of this.files) {
       for (const path of [`${this.folder}/${name}`, `${this.folder}/${name}.part`]) {
@@ -203,6 +209,8 @@ export class Weights implements Brought {
     }
     using to = await Deno.open(part, { write: true, create: true, append: have > 0, truncate: have === 0 });
     for await (const piece of response.body!) {
+      // Told to stop, what had already arrived is not written: it would be asked for again from before it.
+      signal.throwIfAborted();
       try {
         for (let at = 0; at < piece.length;) at += await to.write(piece.subarray(at));
       } catch (error) {
