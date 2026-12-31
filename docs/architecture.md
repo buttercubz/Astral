@@ -37,7 +37,7 @@ flowchart LR
 | `src/compact/` | the summaries |
 | `src/measure/` | measuring the installed models: what they are asked (`exam.ts`), asking it (`examiner.ts`) and which one suits each place (`suggest.ts`) |
 | `src/painter/` | talking to Pictor, and deciding what has to be painted, with which model and level |
-| `src/voice/` | the spoken conversation (`voice.ts`), and what Astral hears with: asking it (`ear.ts`) and the worker that runs it (`listener.ts`) |
+| `src/voice/` | the spoken conversation (`voice.ts`), and what Astral hears with: asking it (`ear.ts`) and the worker that runs it (`listener.ts`). The second ear: which of the two listens (`ears.ts`), asking it (`cohere.ts`), its weights (`weights.ts`), what runs it (`runtime.ts`), what it is given of a sound and how its answer is read (`features.ts`, `transcript.ts`), and its two workers (`holder.ts`, `hearer.ts`) |
 | `src/web/` | Exa, which searches and reads pages, its key, and what is kept of what has been read (`kept.ts`) |
 | `src/device/` | what the machine with the models is like and how it is doing |
 | `src/ollama/` | the only part that talks to Ollama (`client.ts`), and looking after it from the settings (`keeper.ts`): how it can be set (`service.ts`), and closing it and opening it again on a Mac (`host.ts`) |
@@ -62,7 +62,7 @@ If only an image is requested, steps 5 and 6 change: a model writes the order fo
 
 ## The queue and the memory
 
-**There is one user, so there is one queue** ([scheduler.ts](../src/scheduler/scheduler.ts)): one request after another. Work that nobody is waiting for (summarizing, leaving a conversation read, preparing the vault, putting a model back in its place) runs in the background, only if the queue is empty, and is interrupted if someone arrives. Speaking out loud runs outside the queue, because it has to be heard while the model writes. So does listening: [the ear](images-and-voice.md#the-ear) is not a model of Ollama, and takes nothing from the ones that are.
+**There is one user, so there is one queue** ([scheduler.ts](../src/scheduler/scheduler.ts)): one request after another. Work that nobody is waiting for (summarizing, leaving a conversation read, preparing the vault, putting a model back in its place) runs in the background, only if the queue is empty, and is interrupted if someone arrives. Speaking out loud runs outside the queue, because it has to be heard while the model writes. So does listening: [the ear](images-and-voice.md#the-ear) is not a model of Ollama, and takes nothing from the ones that are. [The second ear](images-and-voice.md#the-second-ear) has a queue of its own, one piece of sound at a time and of whoever has the least left to hear.
 
 **Astral decides what is in memory, not Ollama.** Before each request it looks at what each model really takes, which is more than when it was loaded: Ollama keeps earlier conversations and does not let go of them. If the next thing does not fit:
 
@@ -70,7 +70,7 @@ If only an image is requested, steps 5 and 6 change: a model writes the order fo
 2. if that is not enough, the one that has grown is reloaded;
 3. in a spoken conversation, the two models that it needs are the last to leave. Of them, the one that answers goes first, because it is the only one that Astral puts back in its place afterwards.
 
-Pictor is not in Ollama, but it uses the same memory: it counts and leaves like any other. Models that do not belong to Astral count and are not touched. Also, **Ollama does not keep more than three models at once**; Astral knows this (`mostLoaded`) and takes one out before Ollama chooses on its own.
+Pictor is not in Ollama, but it uses the same memory: it counts and leaves like any other. Models that do not belong to Astral count and are not touched. The second ear takes up to 1.2 GB while it is loaded, of the memory of the machine and not of the graphics card: like the Oracle, it is shown apart and is not counted, and nobody leaves to make room for it. On a Mac, where both are the same memory, it fits in what Astral never hands out to the models: over a fifth of it. Also, **Ollama does not keep more than three models at once**; Astral knows this (`mostLoaded`) and takes one out before Ollama chooses on its own.
 
 The arithmetic is in [memory.ts](../src/scheduler/memory.ts), always in GB and not in GiB: `gpuGB` (26.3 on an M1 Max with 32, 19.1 on an M4 Pro with 24) minus `marginGB` (2 and 1). At startup, `roomIn`, in [machine.ts](../src/device/machine.ts), works them out from the memory of the Mac. On Windows and Linux, from the NVIDIA card if there is one.
 
@@ -91,6 +91,8 @@ Everything is in `~/Astral/`, or wherever `ASTRAL_HOME` says:
 | `astral.log` | what the terminal would show, when there is none: one line per response, never what was said. 1 MB at most |
 | `vault/<id>/` | the files of the vault. Their chunks, their meanings and their libraries are in `astral.sqlite` |
 | `summaries/*.md` | the summaries, to read and correct |
+| `ear/cohere/` | the weights of [the second ear](images-and-voice.md#the-second-ear), if it has been downloaded |
+| `ear/engine/` | the library that runs them, which comes inside the program and is left here to be opened |
 
 **The API does not store conversations; the interface does.** For each request, the model, level, duration and tokens are noted, never what was said. The log on screen does not have it either. Each message knows which one it follows, so editing one or repeating an answer opens a branch and deletes nothing.
 
@@ -100,7 +102,17 @@ Older chats may lack a message that never got saved: whatever came after it is l
 
 ## Security
 
-**The program can only do what was decided when it was compiled:** talk to Ollama and Pictor on this machine, go out to `api.exa.ai`, read and write in `~/Astral`, save in Downloads, open the browser and Ollama, use the passwords of the system, and read how the machine is doing. They are all in [scripts/pack.ts](../scripts/pack.ts). **The installers are the exception:** they are for anybody and cannot know their folder, so they can read and write everywhere. Even if someone tricks a model, Astral cannot connect to any other place on the internet or on the home network.
+**The program can only do what was decided when it was compiled:** talk to Ollama and Pictor on this machine, go out to `api.exa.ai` and to Hugging Face, read and write in `~/Astral`, save in Downloads, open the browser and Ollama, use the passwords of the system, read how the machine is doing, and open one library. They are all in [scripts/pack.ts](../scripts/pack.ts). **The installers are the exception:** they are for anybody and cannot know their folder, so they can read and write everywhere. Even if someone tricks a model, Astral cannot connect to any other place on the internet or on the home network.
+
+**Hugging Face is there for one download**, the weights of [the second ear](images-and-voice.md#the-second-ear), and only when the user asks for it: `huggingface.co`, and `*.hf.co`, because the big files are handed out by a server of its own whose name depends on where you are (`us.aws.cdn.hf.co` from here). Each file has to be the one that was tried, byte for byte, or it is thrown away. Nothing that is run is ever downloaded.
+
+**One library is opened, and it is the only code in Astral that no permission holds back:** ONNX Runtime, which runs the second ear. Deno cannot limit what a library does once it is open, so the permission is for as little as it can be.
+
+- **It names one file**, `~/Astral/ear/engine/onnxruntime_binding.node`, when Astral is compiled for this machine. An installer cannot know that folder, so its permission is for any library, and what follows is what holds it.
+- **Astral gives the permission up in its first lines** ([main.ts](../src/main.ts)), before it touches the folder of the user or listens on a port. Before that it makes one worker, [holder.ts](../src/voice/holder.ts), which keeps it for that file alone, can read the folder of the library and the folder of the weights, and nothing else: no network, no writing, no programs. From then on nothing in Astral can open a library, whatever it is made to do, and that worker cannot be made again.
+- **The library comes inside the program**, is left in that folder to be opened, and is checked against what it has to be every time before it is opened. Whoever can write in `~/Astral` could change it between the check and the opening, but whoever can do that is already the user.
+- **A system without that library gets no such permission**: an Intel Mac, for now.
+- **It is in the same process as everything else.** A fault inside the library would close Astral, and not only the ear.
 
 **The Exa key is where the system keeps passwords and nowhere else**: the Keychain on a Mac, the keyring on Linux, and on Windows a file encrypted for the user ([keychain.ts](../src/web/keychain.ts)): not in the database, not in files, not in the log, not in errors. It is passed to `/usr/bin/security` through standard input, because any other program can see the arguments of a program. The page can change it or remove it, but never read it: it only receives its last four characters. Another program of the same user could ask the Keychain for it.
 

@@ -34,6 +34,12 @@
 | **When speaking, nobody else in Ollama** | it keeps three. The one that answers, the voice and the model that listened filled them, and with a fourth they pushed each other out and every sentence paid for a reload. The ear is not in Ollama, and the place it left has not been given to anybody yet |
 | **The ear comes with Astral, and is not a model of Ollama** | TinyASR takes 37 MB and about 150 MB of memory, where `lfm3-audio` took 2.1 GB and 2.8. It needs no turn and takes the place of no model, so nothing has to be installed to dictate. It gets more words wrong when somebody reads aloud, 5.4% against 4.4% in Spanish and 6.1% against 3.2% in English, and the same on a bad phone line. [The figures](measurements.md#the-ear) |
 | **Without the language, it is Spanish or English** | the ear also knows Italian and Portuguese, but with the four to choose from it took one recording in a hundred for another language, and between two, none of 220. The other two have to be asked for |
+| **A second ear for whoever asks for it, and not a bigger one for everybody** | Cohere Transcribe 2.0 Nano gets 3.3% of the words wrong in Spanish and 2.1% in English reading aloud, where TinyASR gets 5.4% and 6.1%, and hears fourteen languages. It is also 546 MB and up to 1.2 GB of memory, against 37 and 150, and on a bad phone line it is no better. So it is downloaded and chosen in Settings, and the small one stays the one that comes. [The figures](measurements.md#the-second-ear) |
+| **Astral runs it itself, with ONNX Runtime** | Ollama 0.40.26 loads its GGUF and does not decode with it. The library that usually runs it, transformers.js, made a program of 527 MB that did not start: it carries the engine of every system and another library for images. Its steps are written in Astral instead, and give the same text in 97 of 100 recordings, and a word or a comma apart in the other three |
+| **Its engine comes inside, and only its weights are downloaded** | a library is code that no permission holds back, so it is not something to bring from the internet on a click: it travels in the installer, 10 to 18 MB, pinned and checked. The weights are numbers, and half a GB that most people will not want |
+| **The permission to open a library is given up at start** | an installer cannot name the folder of whoever opens it, so its permission is for any library. Astral makes the one worker that needs it, for that one file, and drops it before doing anything else: afterwards nothing in it can open one, whatever a model is tricked into. [Security](architecture.md#security) |
+| **The second ear is not counted in the memory of the models** | it uses the processor, like the Oracle, and on a Mac it fits in the part that Astral does not hand out. It is shown apart while it is loaded |
+| **Who tells the language also says whether anybody talks** | Cohere Transcribe does not say which language it heard, and wrote down a whistle as "Yeah,". TinyASR's detector is always there, tells Spanish from English and a voice from a noise, and is asked both things when nobody says the language |
 | **The suggestions are not touched** | choosing another model is stored separately, and you can always go back |
 
 ## What to know about Ollama
@@ -65,6 +71,8 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 - `window.close()` from code has been seen to fail ([#36119](https://github.com/denoland/deno/issues/36119)): it is not used.
 - **When compiling for another system, the icon of `deno.json` is that of the system where it runs**, and it fails. It has to be given with `--icon`.
 - **Permissions are respected**, and the app needs none that the executable did not have, except writing in Downloads.
+- **A library can be opened from a worker**, with the permission naming only its file, also from inside a worker made by another: tried with Deno 2.9.10. The files that travel inside the program are not on the disk, and a library has to be: it is written out first. A worker made from the code needs to read the file of the one it starts, and once compiled it does not.
+- **A permission that is given up cannot be handed to a new worker**, and one that was handed before stays. It is how an installer, which cannot name a folder, ends up with one library and no more.
 
 ## What used to fail and no longer does
 
@@ -191,7 +199,7 @@ The app is made with [deno desktop](https://docs.deno.com/runtime/desktop/), tes
 
 **To reach more people:**
 
-- trying it on Windows and Linux, where so far it has only been compiled;
+- trying it on Windows and Linux, where so far it has only been compiled, and with it the second ear, whose library for those systems nobody has opened;
 - signing the installers, so that macOS and Windows do not warn about them;
 - repeating the measurements in English, and with the instructions as they are now;
 - painting on machines that are not a Mac.
@@ -200,7 +208,7 @@ Astral has no relation to Astral, the company behind `uv` and `ruff`.
 
 ## Model licenses
 
-Astral's license is MIT and covers only its code. The models are not included: each person downloads them and accepts their license. The exception is what Astral hears with, which comes inside the program: its notices are in [THIRD_PARTY.md](../THIRD_PARTY.md).
+Astral's license is MIT and covers only its code. The models are not included: each person downloads them and accepts their license. The exception is what Astral hears with and the library that runs its second ear, which come inside the program: their notices are in [THIRD_PARTY.md](../THIRD_PARTY.md).
 
 | | |
 |---|---|
@@ -211,4 +219,6 @@ Astral's license is MIT and covers only its code. The models are not included: e
 | LFM3 | LFM Open License: commercial use only below 10 million dollars a year |
 | TinyASR, with its speech pack and tinylid | Apache 2.0. Inside the program |
 | Silero VAD, which comes with TinyASR | MIT. Inside the program |
+| Cohere Transcribe 2.0 Nano, and its conversion to ONNX | Apache 2.0. Downloaded when you ask for the second ear |
+| ONNX Runtime, which runs it | MIT. Inside the program |
 | **Phonon in Spanish** | CC BY-NC 4.0: **no commercial use** |
