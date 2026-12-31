@@ -124,7 +124,6 @@ export class Cohere implements Hearing {
       this.#rest();
       return [...TAUGHT];
     }, (error) => {
-      this.problem = (error as Error).message;
       this.close();
       throw error;
     });
@@ -142,9 +141,9 @@ export class Cohere implements Hearing {
     // One that it was not taught is as if nobody had said which.
     const told = (TAUGHT as readonly string[]).includes(language ?? "") ? language : undefined;
     // It writes in the right language without being told, but does not say which. Without who tells, nobody knows.
-    const which = told
+    const which: Promise<string | undefined> = told
       ? Promise.resolve(told)
-      : this.tongues.tongue(sound.slice(0, TELLING), among, signal).catch(() => "");
+      : this.tongues.tongue(sound.slice(0, TELLING), among, signal).catch(() => undefined);
     const left = pieces(sound);
     // Too short to be a sound at all.
     if (!left.length) return { text: "", language: "" };
@@ -157,7 +156,11 @@ export class Cohere implements Hearing {
         this.#waiting.push({ id, left, texts: [], language: told, resolve, reject });
         this.#next();
       });
-      return { text, language: text ? await which : "" };
+      const tongue = await which;
+      // Who tells the language also tells a voice from a noise, and this ear does not: half a second of a whistle it
+      // wrote down as "Yeah,". Of 220 recordings of people talking, it took none for a noise.
+      if (!told && tongue === "") return { text: "", language: "" };
+      return { text, language: text ? tongue ?? "" : "" };
     } finally {
       signal.removeEventListener("abort", leave);
       this.#waiting = this.#waiting.filter((w) => w.id !== id);
@@ -175,16 +178,24 @@ export class Cohere implements Hearing {
 
   async #start(): Promise<void> {
     const { engine } = this;
+    // Not being there is not a problem to remember: it is what the settings already say.
     if (!engine || !await this.brought.there()) throw new Deaf(MISSING);
-    if (!await this.runtime.ready()) throw new Deaf("What runs the second ear did not come with this Astral");
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
-    this.#started = (error) => error ? reject(error) : resolve();
-    engine.listen((said) => this.#said(said));
-    engine.tell({ open: true });
-    engine.tell({ start: { binding: this.runtime.binding, weights: this.brought.folder } });
-    this.#late = setTimeout(() => this.#started?.(new Deaf("The second ear does not start")), STARTS_MS);
     try {
+      if (!await this.runtime.ready()) {
+        throw new Deaf("What runs the second ear did not come with this Astral");
+      }
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      this.#started = (error) => error ? reject(error) : resolve();
+      engine.listen((said) => this.#said(said));
+      engine.tell({ open: true });
+      engine.tell({ start: { binding: this.runtime.binding, weights: this.brought.folder } });
+      this.#late = setTimeout(() => this.#started?.(new Deaf("The second ear does not start")), STARTS_MS);
       await promise;
+    } catch (error) {
+      this.problem = (error as Error).message;
+      // It is about a library or a file, never about what was said.
+      console.warn(JSON.stringify({ level: "warning", ear: this.problem }));
+      throw error;
     } finally {
       clearTimeout(this.#late);
       this.#started = undefined;
