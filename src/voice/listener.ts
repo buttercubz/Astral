@@ -22,6 +22,8 @@ export type Order = { parts: Parts } | {
   language?: string;
   /** If it is not, the ones it may be. The fewer, the less it takes Spanish for Italian. */
   among?: string[];
+  /** Only in which language they speak: somebody else writes what is said. */
+  only?: "language";
 };
 export type Answer =
   | { ready: string[] }
@@ -136,6 +138,18 @@ function guess({ x, tongues, languages }: Ear, sound: number, samples: number, a
   }
 }
 
+/** For an ear that writes in the right language and does not say which. */
+function tell(ear: Ear, sound: Float32Array, among?: string[]): { text: string; language: string } {
+  const { x } = ear,
+    bytes = new Uint8Array(sound.buffer, sound.byteOffset, sound.byteLength),
+    at = put(x, bytes);
+  try {
+    return { text: "", language: guess(ear, at, sound.length, among) };
+  } finally {
+    x.tinyasr_dealloc(at, bytes.length);
+  }
+}
+
 function hear(
   ear: Ear,
   sound: Float32Array,
@@ -179,6 +193,7 @@ own.onmessage = async ({ data }) => {
       ear = await make(data.parts);
       own.postMessage({ ready: ear.languages });
     } else if (!ear) throw new Error("It has not been told what it is made of");
+    else if (data.only) own.postMessage({ id: data.id, ...tell(ear, data.sound, data.among) });
     else own.postMessage({ id: data.id, ...hear(ear, data.sound, data.language, data.among) });
   } catch (error) {
     own.postMessage({ id, error: (error as Error).message });

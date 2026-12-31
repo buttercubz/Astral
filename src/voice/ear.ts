@@ -24,7 +24,7 @@ export const GUESSED = ["es", "en"] as const;
 /** The only rate it hears at. */
 const RATE = 16_000;
 /** With nothing to hear for this long it leaves, and gives back its 150 MB. */
-const IDLE_MS = 3 * 60_000;
+export const IDLE_MS = 3 * 60_000;
 /** It hears twenty times faster than anybody talks. Slower than talking, something is wrong with it. */
 const patienceFor = (seconds: number) => 20_000 + seconds * 1_000;
 const MISSING = "What Astral hears with did not come with it";
@@ -101,7 +101,27 @@ export class Ear implements Hearing {
     among?: readonly string[],
   ): Promise<Heard> {
     signal.throwIfAborted();
-    const sound = pcmOf(wav);
+    return await this.#ask(pcmOf(wav), { language, among: among && [...among] }, signal);
+  }
+
+  /**
+   * Only in which language they speak, among the ones it may be, for an ear that writes what is said and does not tell
+   * it. Nothing if nobody talks. The sound is given away: whoever wants to keep it hands over a copy.
+   */
+  async tongue(
+    sound: Float32Array<ArrayBuffer>,
+    among: readonly string[] | undefined,
+    signal: AbortSignal,
+  ): Promise<string> {
+    signal.throwIfAborted();
+    return (await this.#ask(sound, { among: among && [...among], only: "language" }, signal)).language;
+  }
+
+  async #ask(
+    sound: Float32Array<ArrayBuffer>,
+    how: { language?: string; among?: string[]; only?: "language" },
+    signal: AbortSignal,
+  ): Promise<Heard> {
     await this.languages();
     signal.throwIfAborted();
     const id = ++this.#last, worker = this.#worker!, seconds = sound.length / RATE;
@@ -118,9 +138,7 @@ export class Ear implements Hearing {
     try {
       return await new Promise<Heard>((resolve, reject) => {
         this.#waiting.set(id, { resolve, reject, seconds });
-        worker.postMessage({ id, sound, language, among: among && [...among] } satisfies Order, [
-          sound.buffer,
-        ]);
+        worker.postMessage({ id, sound, ...how } satisfies Order, [sound.buffer]);
       });
     } finally {
       clearTimeout(late);
