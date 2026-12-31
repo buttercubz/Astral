@@ -1367,6 +1367,47 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Cohere Transcribe 2.0 Nano
+
+https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano, by Cohere Labs, and its conversion to ONNX with most of its numbers in 4 bits, https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX. The second ear, for whoever chooses it. It is not inside the program: Astral downloads its files from the second address when the user asks, unchanged, and keeps them in its folder. Both under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0. Which files and which version are in `src/voice/weights.ts`.
+
+### transformers.js
+
+https://github.com/huggingface/transformers.js, by Hugging Face. Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0. It is not inside the program, but what Astral does with a sound before and after that model follows what version 4.4.0 of it does, written again for Astral in `src/voice/features.ts`, `src/voice/transcript.ts` and `src/voice/hearer.ts`:
+
+- what the model is given of a sound, from its `ParakeetFeatureExtractor` and `CohereAsrFeatureExtractor`: the noise that is added, seeded as Python's `random` does it, the pitches of each moment and how they are evened out;
+- where a long sound is cut, from `split_audio`;
+- what the model is asked before the first word and how the texts of the pieces are joined, from `CohereAsrV2Processor`;
+- writing piece by piece while keeping what the model made of the ones before, from its `generate`.
+
+### ONNX Runtime
+
+https://github.com/microsoft/onnxruntime. It runs that model. Inside the program, unchanged: `onnxruntime_binding.node` and the library next to it, for the system of each installer, from the package `onnxruntime-node` 1.31.1 of npm. Which files they are is in `src/voice/runtime.ts`. It has code of others inside, which it lists with their licenses in https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt.
+
+```
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## The stars
 
 Positions, distances, magnitudes and colors in `ui/astral/universe/catalogue.ts` and `site/stars.bin` come from the Hipparcos catalogue of the
