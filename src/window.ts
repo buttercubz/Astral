@@ -161,6 +161,7 @@ function create(home: string, closed: () => void): Deno.BrowserWindow {
   window.bind("drag", async (x: number, y: number) => {
     if (Number.isFinite(x) && Number.isFinite(y)) await window.setPosition(from[0] + x, from[1] + y);
   });
+  window.bind("waiting", (count: number) => Promise.resolve(waiting(window, count)));
   window.navigate(PAGE);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -175,9 +176,29 @@ function create(home: string, closed: () => void): Deno.BrowserWindow {
   });
   window.addEventListener("close", () => {
     clearTimeout(timer);
+    // Whoever counted them has gone with the window, and nobody would take the number away.
+    if (onMac) waiting(window, 0);
     closed();
   });
   return window;
+}
+
+let told = 0;
+/**
+ * Cetus takes minutes, and whoever asks goes to do something else: there was only a sound to say that it had ended, and
+ * with the sound off, nothing. On the Mac the icon in the Dock says how many are waiting, and jumps once with each new
+ * one. Elsewhere there is no such number, and the taskbar shows the title of the window. The number comes from the
+ * page, so it is looked at before it is believed.
+ */
+function waiting(window: Deno.BrowserWindow, count: number) {
+  if (!Number.isInteger(count) || count < 0 || count > 999) return;
+  try {
+    if (onMac) {
+      Deno.dock.setBadge(count ? String(count) : null);
+      if (count > told) Deno.dock.bounce();
+    } else window.setTitle(count ? `(${count}) Astral` : "Astral");
+  } catch { /* a number on the icon is not a reason to end */ }
+  told = count;
 }
 
 function menu(): Deno.MenuItem[] {

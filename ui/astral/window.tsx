@@ -9,6 +9,8 @@ interface Bindings {
   /** Takes the window, to drag it afterwards that much from where it was. */
   grab(): Promise<void>;
   drag(x: number, y: number): Promise<void>;
+  /** How many answers ended with Astral behind something else, for the icon to say it. */
+  waiting(count: number): Promise<void>;
 }
 declare global {
   var bindings: Bindings | undefined;
@@ -30,6 +32,9 @@ export async function keep(name: string, url: string) {
     tell({ failed: true });
   }
 }
+
+/** When what was going to be kept could not even be made. */
+export const notKept = () => tell({ failed: true });
 
 /** Something that has been made here. */
 export async function keepBytes(name: string, bytes: Uint8Array) {

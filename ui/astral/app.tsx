@@ -53,6 +53,7 @@ import { Sounds } from "./sounds.tsx";
 import { Place, UniverseView } from "./universe.tsx";
 import { NAMES } from "./universe/scene.ts";
 import { Kept } from "./window.tsx";
+import { useWaiting } from "./waiting.ts";
 import { keeper } from "./vault/keeper.ts";
 import { Vault, Viewer } from "./vault/vault.tsx";
 import { Voice } from "./voice.tsx";
@@ -244,7 +245,11 @@ function Page() {
 
   // Something may have been left half way.
   useEffect(() => void keeper.refresh(), []);
-  useEffect(() => void (document.title = talk ? `${talk.title} · Astral` : "Astral"), [talk?.title]);
+  const waiting = useWaiting();
+  useEffect(() => {
+    // In a browser the tab is what is seen of Astral while something else is in front.
+    document.title = `${waiting ? `(${waiting}) ` : ""}${talk ? `${talk.title} · Astral` : "Astral"}`;
+  }, [talk?.title, waiting]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
