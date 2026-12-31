@@ -59,6 +59,9 @@ Deno.test("what is copied to report a problem says how Astral is, and nothing of
       at: 2,
     });
 
+    // The effort is the one that is used, and what they wrote for the model to follow is not told.
+    store.saveSetting("params", { "astral-lupus": { effort: "low", instructions: "Call me Ana" } });
+
     // Without the cookie of the page it is not for anybody.
     assert((await call("/app/diagnostic")).status >= 400);
     const { text } = await (await call("/app/diagnostic", {}, { cookie, "sec-fetch-site": "same-origin" }))
@@ -66,9 +69,10 @@ Deno.test("what is copied to report a problem says how Astral is, and nothing of
     assertEquals(text, await diagnostic(astral));
     assertStringIncludes(text, "Astral 0.");
     assertStringIncludes(text, `astral-lupus → ${family.bases[family.models["astral-lupus"].base].ollama}`);
+    assertStringIncludes(text, ", effort low\n  astral-draco");
     assertStringIncludes(text, "Latest failures:");
     assertStringIncludes(text, "astral-lupus unreadable_file Could not read '…' in /Users/…/Astral/files");
-    for (const theirs of ["payslip", "Payslip", "March", "somebody", folder]) {
+    for (const theirs of ["payslip", "Payslip", "March", "somebody", "Ana", folder]) {
       assert(!text.includes(theirs), `it says "${theirs}"`);
     }
   } finally {

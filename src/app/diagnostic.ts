@@ -45,7 +45,7 @@ function failures(db: DatabaseSync): Failure[] {
  * of libraries, no folders, no keys. Each thing is asked apart, and what does not answer is said and does not stop the rest.
  */
 export async function diagnostic(
-  { family, ollama, catalog, device, ear, lineup, studio, store, scheduler }: Astral,
+  { family, ollama, catalog, device, ear, lineup, studio, store, scheduler, tuning }: Astral,
 ): Promise<string> {
   const quiet = <T>(ask: () => T | Promise<T>) => Promise.resolve().then(ask).catch(() => undefined);
   const [machine, version, loaded, problems, hears, painter] = await Promise.all([
@@ -71,9 +71,9 @@ export async function diagnostic(
     "Models:",
     ...Object.entries(family.models).map(([id, model]) => {
       const base = family.bases[model.base];
-      return `  ${id} → ${base?.ollama ?? "nothing"}${
-        base?.resident ? " (resident)" : ""
-      }, effort ${model.defaultEffort}`;
+      // The effort that is used, which is the one they chose if they chose one. Not their instructions: those are theirs.
+      const effort = tuning.of(id).effort ?? model.defaultEffort;
+      return `  ${id} → ${base?.ollama ?? "nothing"}${base?.resident ? " (resident)" : ""}, effort ${effort}`;
     }),
     `No model to talk to: ${lineup.empty ? "yes" : "no"}`,
     `Ear: chosen ${hears?.chosen ?? "?"}, listening ${hears?.listening ?? "none"}`,
