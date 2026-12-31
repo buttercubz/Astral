@@ -118,9 +118,12 @@ export class Ears implements Hearing {
     this.second?.weights.pause();
   }
 
-  /** Throws its weights away. It stops listening first, and the other one goes on. */
+  /**
+   * Throws its weights away. It stops listening first, and the other one goes on: whoever throws it away does not
+   * want it chosen for the day it is brought again.
+   */
   async remove(): Promise<void> {
-    this.second?.ear.close();
+    this.choose("tinyasr");
     await this.second?.weights.remove();
   }
 

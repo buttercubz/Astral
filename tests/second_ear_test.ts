@@ -434,12 +434,13 @@ Deno.test("the page is told which ear listens, and chooses, brings and throws aw
     assertEquals((await call("PUT", "/app/ear", { chosen: "another" })).status, 400);
     assertEquals((await call("POST", "/app/ear/download")).status, 200);
     assertEquals((await call("DELETE", "/app/ear/download")).status, 200);
-    // Thrown away, the one that comes with Astral listens, and the page is told so.
+    // Its weights are deleted by hand: it is still the one chosen, the other one listens, and the page is told so.
     state.there = false;
-    const gone = await call("DELETE", "/app/ear");
-    assertEquals([gone.chosen, gone.listening], ["cohere", "tinyasr"]);
     const status = await call("GET", "/app/status");
-    assertEquals([status.hears, status.ear.listening], [true, "tinyasr"]);
+    assertEquals([status.hears, status.ear.chosen, status.ear.listening], [true, "cohere", "tinyasr"]);
+    // Thrown away from the page, it is not the one chosen any more.
+    const gone = await call("DELETE", "/app/ear");
+    assertEquals([gone.chosen, gone.listening], ["tinyasr", "tinyasr"]);
     // An Astral whose system has nothing to run it with says so, instead of bringing half a GB for nothing.
     const none = new Ears(new FakeEar(), store, {
       ear: new Cohere(brought(state), runtime({ came: false, ready: false }), undefined, new FakeTongues()),
