@@ -110,6 +110,8 @@ const settings = z.strictObject({
   /** Who paints, and how carefully. */
   painter: z.enum(PAINTERS).optional(),
   quality: z.enum(QUALITIES).optional(),
+  /** Whether GitHub is asked, once a day, if there is a newer Astral. Nothing is asked until the user says so. */
+  updates: z.boolean().optional(),
 });
 
 /** Ollama's own values, from `DefaultOptions` in its code (0.40.25). */
@@ -155,6 +157,7 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
     lineup,
     supplies,
     web,
+    newer,
   } = astral;
   const session = new Session(options.port);
   const library = new Library(store.db);
@@ -226,6 +229,8 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
       oracle: oracle && { name: oracle.name, sizeGB: oracle.apartGB ?? 0 },
       turns,
       web: await web.status(),
+      /** A newer Astral and the address of its page, if the user asked to be told and GitHub has said that there is one. */
+      update: newer.found(),
       painter: about.painter,
       makes: { ...about.makes, voice: await voice.ready() },
       problems: loaded ? await catalog.problems() : ["Ollama is not running"],
@@ -448,7 +453,10 @@ export function createInterface(astral: Astral, options: InterfaceOptions, { max
   });
 
   app.put("/app/settings", async (c) => {
-    library.saveSettings(await read(c, settings));
+    const changed = await read(c, settings);
+    library.saveSettings(changed);
+    // Whoever turns it on wants to know now and not tomorrow, and turning it off is also forgetting what was found.
+    if (changed.updates !== undefined) newer.changed();
     return c.body(null, 204);
   });
 

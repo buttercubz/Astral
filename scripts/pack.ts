@@ -3,8 +3,9 @@
  *
  *     deno task start | key | compile | dmg | windows | linux
  *
- * Whatever it is, Astral only gets the permissions below: two ports of this machine, the search engine and where the
- * second ear is brought from to talk to, a few programs of the system to run, and one library to open.
+ * Whatever it is, Astral only gets the permissions below: two ports of this machine, the search engine, where the
+ * second ear is brought from and where a newer Astral is asked about to talk to, a few programs of the system to run,
+ * and one library to open.
  */
 
 import { Ear } from "../src/voice/ear.ts";
@@ -29,6 +30,8 @@ const NET = [
   // ones from wherever it sends for them: `us.aws.cdn.hf.co` from here, and another of its own from elsewhere.
   "huggingface.co:443",
   "*.hf.co:443",
+  // Whether there is a newer Astral: one question a day, and only once the user has turned it on in the settings.
+  "api.github.com:443",
 ];
 /** Opening the browser and Ollama, keeping the key for the internet and knowing what the machine is like. */
 const RUN: Record<System, string[]> = {

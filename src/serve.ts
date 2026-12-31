@@ -5,6 +5,7 @@ import { createApp } from "./api/app.ts";
 import { ApiError } from "./api/errors.ts";
 import { askMachine, cardMemory, limitByHand, roomIn, thisMachine } from "./device/machine.ts";
 import { assemble } from "./engine/astral.ts";
+import { ASKED, Newer } from "./newer.ts";
 import { Ollama } from "./ollama/client.ts";
 import { thisHost } from "./ollama/host.ts";
 import type { Store } from "./store/store.ts";
@@ -101,6 +102,7 @@ export async function serve(home: string, store: Store, engine?: Engine): Promis
     ear,
     second: { ear: new Cohere(weights, runtime, engine, ear), weights },
     web: new Web(new Exa(), keychain(home), store, new Kept(store.db)),
+    newer: new Newer(store, ASKED),
     machine,
     // Only the one of this machine can be looked after.
     ...(!elsewhere && { host: thisHost(), cache: conversationsOfOllama() }),
@@ -126,6 +128,7 @@ export async function serve(home: string, store: Store, engine?: Engine): Promis
   }
 
   astral.clerk.start();
+  astral.newer.begin(astral.closing.signal);
   astral.shelf.tidy(Date.now() - SENT_MS).catch(() => {});
 
   const server = Deno.serve({

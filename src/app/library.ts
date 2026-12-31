@@ -264,11 +264,9 @@ export class Library {
   }
 
   settings(): Record<string, unknown> {
-    const rows = this.db.prepare("select name, value from settings where name not in ('lineup', 'version')")
-      .all() as {
-        name: string;
-        value: string;
-      }[];
+    const rows = this.db.prepare(
+      "select name, value from settings where name not in ('lineup', 'version', 'newer')",
+    ).all() as { name: string; value: string }[];
     return Object.fromEntries(rows.map(({ name, value }) => [name, JSON.parse(value)]));
   }
 

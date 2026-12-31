@@ -183,6 +183,10 @@ export class Store {
     );
   }
 
+  forgetSetting(name: string) {
+    this.db.prepare("delete from settings where name = ?").run(name);
+  }
+
   /** What the internet costs, by day. Only how much: neither what was searched for nor what was read. */
   spend(what: "searches" | "pages", dollars: number, at = Date.now()) {
     const [searches, pages] = what === "searches" ? [1, 0] : [0, 1];

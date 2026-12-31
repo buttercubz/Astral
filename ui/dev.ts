@@ -1,12 +1,14 @@
 /**
  * Astral with a pretended Ollama, and a pretended Exa, at http://127.0.0.1:8788. The page builds and reloads itself on
  * saving. Here a good key for the internet is `good-key-1234`, and it is only kept while this runs. For the images, start
- * `python3 painter/pictor.py --pretend` next to it.
+ * `python3 painter/pictor.py --pretend` next to it. There is a pretended GitHub too, which always has a newer Astral:
+ * turning that on in the settings is how its notice is seen.
  */
 
 import { family } from "../config/family.ts";
 import { createApp } from "../src/api/app.ts";
 import { assemble } from "../src/engine/astral.ts";
+import { Newer } from "../src/newer.ts";
 import { Ollama } from "../src/ollama/client.ts";
 import { Store } from "../src/store/store.ts";
 import { Cohere, holdEngine } from "../src/voice/cohere.ts";
@@ -17,6 +19,7 @@ import { Weights } from "../src/voice/weights.ts";
 import { Exa } from "../src/web/exa.ts";
 import { Web } from "../src/web/web.ts";
 import { FakeExa, FakeVault } from "../tests/fake_exa.ts";
+import { FakeGitHub, release } from "../tests/fake_github.ts";
 import { build } from "./build.ts";
 import { demoOllama } from "./demo_ollama.ts";
 
@@ -40,6 +43,7 @@ const astral = assemble(family, ollama, store, {
 }, {
   painter: Deno.env.get("ASTRAL_PAINTER") ?? "http://127.0.0.1:8790",
   web: new Web(new Exa(new FakeExa().url), new FakeVault(), store),
+  newer: new Newer(store, new FakeGitHub(release("v99.0.0")).url),
   // The real one, which every build leaves next to the page: it needs no Ollama, so dictating can be tried here.
   ear,
   second: { ear: new Cohere(weights, runtime, engine, ear), weights },

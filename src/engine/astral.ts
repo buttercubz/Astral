@@ -28,6 +28,7 @@ import { Supplies } from "./supplies.ts";
 import type { Host } from "../ollama/host.ts";
 import { Keeper } from "../ollama/keeper.ts";
 import { Examiner } from "../measure/examiner.ts";
+import { Newer } from "../newer.ts";
 import { Tuning } from "./tuning.ts";
 
 export interface Astral {
@@ -52,6 +53,8 @@ export interface Astral {
   keeper: Keeper;
   examiner: Examiner;
   web: Web;
+  /** Whether there is a newer Astral, for whoever has asked to be told. */
+  newer: Newer;
   device: Device;
   vault: Vault;
   clerk: Clerk;
@@ -83,6 +86,8 @@ export interface Around {
   ear?: Hearing;
   /** The ear that the user may bring and choose instead. Only the program itself can run it. */
   second?: Second;
+  /** Who asks whether there is a newer Astral. Without saying where, nobody is asked: only the program itself asks GitHub. */
+  newer?: Newer;
 }
 
 /** Without saying which internet, none: only the program itself uses the real one. */
@@ -98,8 +103,9 @@ export function assemble(
   ollama: Ollama,
   store: Store,
   folders: Folders,
-  { painter: paints, web = nowhere(store), machine, host, cache, ear: own = noEar, second }: Around = {},
+  around: Around = {},
 ): Astral {
+  const { painter: paints, web = nowhere(store), machine, host, cache, ear: own = noEar, second } = around;
   const ear = new Ears(own, store, second);
   family = structuredClone(family); // it changes when the user puts another model behind a name
   const shelf = new Shelf(folders.files, store.db);
@@ -141,6 +147,7 @@ export function assemble(
     keeper: new Keeper(family, ollama, store, scheduler, catalog, lineup, supplies, host, cache),
     examiner: new Examiner(family, ollama, scheduler, lineup, store, closing.signal),
     web,
+    newer: around.newer ?? new Newer(store),
     device,
     vault,
     clerk: new Clerk(vault, figures, family, ollama, scheduler, catalog, ear, undefined, () => {
