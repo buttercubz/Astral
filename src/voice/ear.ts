@@ -37,8 +37,13 @@ export interface Heard {
   /** The one it was told, or the one it has heard. Nothing if nobody talks. */
   language: string;
 }
+/** In which language a sound is, and how sure of it who tells is, from 0 to 1. */
+export interface Tongue {
+  language: string;
+  sure: number;
+}
 interface Waiting {
-  resolve: (heard: Heard) => void;
+  resolve: (heard: Heard & { sure?: number }) => void;
   reject: (error: Error) => void;
   /** How long its sound is. */
   seconds: number;
@@ -101,7 +106,12 @@ export class Ear implements Hearing {
     among?: readonly string[],
   ): Promise<Heard> {
     signal.throwIfAborted();
-    return await this.#ask(pcmOf(wav), { language, among: among && [...among] }, signal);
+    const { text, language: inIt } = await this.#ask(
+      pcmOf(wav),
+      { language, among: among && [...among] },
+      signal,
+    );
+    return { text, language: inIt };
   }
 
   /**
@@ -112,16 +122,21 @@ export class Ear implements Hearing {
     sound: Float32Array<ArrayBuffer>,
     among: readonly string[] | undefined,
     signal: AbortSignal,
-  ): Promise<string> {
+  ): Promise<Tongue> {
     signal.throwIfAborted();
-    return (await this.#ask(sound, { among: among && [...among], only: "language" }, signal)).language;
+    const { language, sure } = await this.#ask(
+      sound,
+      { among: among && [...among], only: "language" },
+      signal,
+    );
+    return { language, sure: sure ?? 0 };
   }
 
   async #ask(
     sound: Float32Array<ArrayBuffer>,
     how: { language?: string; among?: string[]; only?: "language" },
     signal: AbortSignal,
-  ): Promise<Heard> {
+  ): Promise<Heard & { sure?: number }> {
     await this.languages();
     signal.throwIfAborted();
     const id = ++this.#last, worker = this.#worker!, seconds = sound.length / RATE;
@@ -136,7 +151,7 @@ export class Ear implements Hearing {
     const leave = () => this.#waiting.get(id)?.reject(signal.reason);
     signal.addEventListener("abort", leave, { once: true });
     try {
-      return await new Promise<Heard>((resolve, reject) => {
+      return await new Promise<Heard & { sure?: number }>((resolve, reject) => {
         this.#waiting.set(id, { resolve, reject, seconds });
         worker.postMessage({ id, sound, ...how } satisfies Order, [sound.buffer]);
       });
@@ -182,7 +197,7 @@ export class Ear implements Hearing {
           // Before it is ready, what fails is all of it.
           if (waiting) waiting.reject(new Deaf(data.error));
           else reject(new Deaf(data.error));
-        } else waiting?.resolve({ text: data.text, language: data.language });
+        } else waiting?.resolve({ text: data.text, language: data.language, sure: data.sure });
       };
       worker.onerror = (e) => {
         e.preventDefault();

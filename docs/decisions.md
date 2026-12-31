@@ -39,7 +39,7 @@
 | **Its engine comes inside, and only its weights are downloaded** | a library is code that no permission holds back, so it is not something to bring from the internet on a click: it travels in the installer, 10 to 18 MB, pinned and checked. The weights are numbers, and half a GB that most people will not want |
 | **The permission to open a library is given up at start** | an installer cannot name the folder of whoever opens it, so its permission is for any library. Astral makes the one worker that needs it, for that one file, and drops it before doing anything else: afterwards nothing in it can open one, whatever a model is tricked into. [Security](architecture.md#security) |
 | **The second ear is not counted in the memory of the models** | it uses the processor, like the Oracle, and on a Mac it fits in the part that Astral does not hand out. It is shown apart while it is loaded |
-| **Who tells the language also says whether anybody talks** | Cohere Transcribe does not say which language it heard, and wrote down a whistle as "Yeah,". TinyASR's detector is always there, tells Spanish from English and a voice from a noise, and is asked both things when nobody says the language |
+| **Who tells the language also says whether anybody talks** | Cohere Transcribe does not say which language it heard, and wrote down a whistle as "Yeah,". TinyASR's detector is always there and tells 78 languages apart and a voice from a noise. It is asked both things when nobody says the language, before anything is written: left to write in what it heard, the second ear put Portuguese words in a Spanish sentence |
 | **The suggestions are not touched** | choosing another model is stored separately, and you can always go back |
 
 ## What to know about Ollama

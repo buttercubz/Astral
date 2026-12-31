@@ -4,6 +4,7 @@
  */
 
 import type { Brought, Engine, Tongues } from "../src/voice/cohere.ts";
+import type { Tongue } from "../src/voice/ear.ts";
 import type { Said, Told } from "../src/voice/holder.ts";
 import type { Runtime } from "../src/voice/runtime.ts";
 
@@ -50,11 +51,15 @@ export class FakeEngine implements Engine {
 /** Who tells the language says always the same one, and notes what it was asked. */
 export class FakeTongues implements Tongues {
   language = "es";
+  /** How sure it says it is. */
+  sure = 1;
   missing = false;
   asked: { samples: number; among?: readonly string[] }[] = [];
-  tongue(sound: Float32Array, among: readonly string[] | undefined): Promise<string> {
+  tongue(sound: Float32Array, among: readonly string[] | undefined): Promise<Tongue> {
     this.asked.push({ samples: sound.length, among });
-    return this.missing ? Promise.reject(new Error("It did not come")) : Promise.resolve(this.language);
+    return this.missing
+      ? Promise.reject(new Error("It did not come"))
+      : Promise.resolve({ language: this.language, sure: this.sure });
   }
 }
 

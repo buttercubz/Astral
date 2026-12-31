@@ -189,13 +189,27 @@ Deno.test("told the language it listens in it, and told none the other ear says 
     assertEquals(await ear.there(), true);
     assertEquals(await ear.hear(wav(1), "fr", never), { text: "16000 in fr", language: "fr" });
     assertEquals(tongues.asked, [], "nobody has to tell what is already known");
+    // Told none, who tells the language is asked first among all it was taught, and it is told what that one hears:
+    // left to itself, a sentence in Spanish came out with "Não" and "um" in it.
     assertEquals(await ear.hear(wav(1), undefined, never, ["es", "en"]), {
-      text: "16000 in none",
+      text: "16000 in es",
       language: "es",
     });
-    assertEquals(tongues.asked, [{ samples: SECOND, among: ["es", "en"] }]);
+    assertEquals(tongues.asked, [{ samples: SECOND, among: [...TAUGHT] }]);
     // One that it was not taught is as if nobody had said which.
-    assertEquals((await ear.hear(wav(1), "xx", never)).text, "16000 in none");
+    assertEquals((await ear.hear(wav(1), "xx", never)).text, "16000 in es");
+    // Who tells is believed only when it is sure. If it is not, this ear writes in what it hears itself, and the
+    // conversation is still told which of its own languages it was: among so many, Spanish was once taken for Italian.
+    [tongues.language, tongues.sure] = ["it", 0.6];
+    const before = tongues.asked.length;
+    assertEquals(await ear.hear(wav(1), undefined, never, ["es", "en"]), {
+      text: "16000 in none",
+      language: "it",
+    });
+    assertEquals(tongues.asked.slice(before).map((a) => a.among), [[...TAUGHT], ["es", "en"]]);
+    // With nobody to choose among, what it heard is said as it is.
+    assertEquals(await ear.hear(wav(1), undefined, never), { text: "16000 in none", language: "it" });
+    [tongues.language, tongues.sure] = ["es", 1];
     // Of a recording of minutes, only the beginning is looked at to tell the language.
     await ear.hear(wav(40), undefined, never);
     assertEquals(tongues.asked.at(-1)!.samples, 30 * SECOND);

@@ -27,7 +27,7 @@ export type Order = { parts: Parts } | {
 };
 export type Answer =
   | { ready: string[] }
-  | { id: number; text: string; language: string }
+  | { id: number; text: string; language: string; sure?: number }
   | { id?: number; error: string };
 
 /** How many ways of writing it are followed at once. Its makers measure it with four. */
@@ -125,26 +125,43 @@ async function make({ program, speech, pauses, tongues }: Parts): Promise<Ear> {
   return { x, speech: models, tongues: who, languages };
 }
 
-/** In which of those languages they speak. Nothing if nobody does. */
-function guess({ x, tongues, languages }: Ear, sound: number, samples: number, among: string[] = []): string {
-  const known = among.filter((l) => languages.includes(l));
+/**
+ * In which of those languages they speak, and how sure it is of it, from 0 to 1. Nothing if nobody does. For itself it
+ * only looks among the ones it writes. For another ear it looks among the ones it is given: it tells 78 apart.
+ */
+function guess(
+  { x, tongues, languages }: Ear,
+  sound: number,
+  samples: number,
+  among: string[] = [],
+  forAnother = false,
+): { language: string; sure: number } {
+  const known = forAnother ? among : among.filter((l) => languages.includes(l));
   const list = (known.length ? known : languages).join(","),
-    [names, out] = [word(x, list), x.tinyasr_alloc(NOTE)];
+    [names, out, howSure] = [word(x, list), x.tinyasr_alloc(NOTE), x.tinyasr_alloc(4)];
   try {
-    return x.tinylid_detect(tongues, sound, samples, names, out, NOTE, 0) === 1 ? read(x, out) : "";
+    if (x.tinylid_detect(tongues, sound, samples, names, out, NOTE, howSure) !== 1) {
+      return { language: "", sure: 0 };
+    }
+    return { language: read(x, out), sure: new DataView(x.memory.buffer).getFloat32(howSure, true) };
   } finally {
     x.tinyasr_dealloc(names, list.length + 1);
     x.tinyasr_dealloc(out, NOTE);
+    x.tinyasr_dealloc(howSure, 4);
   }
 }
 
 /** For an ear that writes in the right language and does not say which. */
-function tell(ear: Ear, sound: Float32Array, among?: string[]): { text: string; language: string } {
+function tell(
+  ear: Ear,
+  sound: Float32Array,
+  among?: string[],
+): { text: string; language: string; sure: number } {
   const { x } = ear,
     bytes = new Uint8Array(sound.buffer, sound.byteOffset, sound.byteLength),
     at = put(x, bytes);
   try {
-    return { text: "", language: guess(ear, at, sound.length, among) };
+    return { text: "", ...guess(ear, at, sound.length, among, true) };
   } finally {
     x.tinyasr_dealloc(at, bytes.length);
   }
@@ -162,7 +179,7 @@ function hear(
   let file = 0, name = 0, language = "";
   try {
     // One that it does not know is as if nobody had said which.
-    language = wanted && languages.includes(wanted) ? wanted : guess(ear, at, sound.length, among);
+    language = wanted && languages.includes(wanted) ? wanted : guess(ear, at, sound.length, among).language;
     if (!language) return { text: "", language };
     name = word(x, language);
     file = x.tinyasr_file_new(speech, name, BEAM, note, NOTE);

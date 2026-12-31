@@ -355,12 +355,12 @@ Cohere Transcribe 2.0 Nano, with most of its numbers in 4 bits, against TinyASR:
 | The same, in English | 2.1% | 6.1% |
 | Words wrong in phone calls to a bank, in Spanish | 24.2% | 22.4% |
 | The same, in English | 27.5% | 27.5% |
-| Speed | 30 to 33 times faster than the recording | 20 to 33 times |
+| Speed | 30 to 33 times faster than the recording told the language, 22 to 26 told none | 20 to 33 times |
 | Memory | 0.4 GB when it starts, 0.9 to 1.2 after many recordings | about 150 MB |
 | On the disk | 546 MB, downloaded | 37 MB, inside |
 | In the installer | 10 to 18 MB, the library that runs it | those 37 MB |
 
-- **Without saying the language** it got the same words wrong reading aloud, 3.3% and 2.1%, and 24.3% and 27.5% in the calls. The language that Astral answers with, which TinyASR tells, was right in the 220.
+- **Without saying the language,** with TinyASR's detector asked first among the fourteen: 3.3% and 2.1% reading aloud, and 24.2% and 27.5% in the calls, the same as told. The language that Astral answers with was right in the 220. The detector named 219 of them among the fourteen, and was not sure of the one it took for Italian, so that one was written as heard.
 - **Against the library it is taken from,** transformers.js with the same files: the same text in 97 of the 100 read sentences, and a word or a punctuation mark apart in the other three. That library got 3.5% and 2.1%.
 - **Starting** takes 1.8 to 2.5 seconds, and then a sentence of 3.5 seconds, 0.15. A recording of 7.7 minutes took 13.6 seconds, and a sentence asked for in the middle of it, 0.7.
 - **Memory** is what macOS charges to the whole program, which has 25 to 55 MB before: 0.4 GB with the model loaded and nothing heard, 0.5 after a sentence, 0.9 after the hundred read sentences and 1.1 after 7.7 minutes in one go. With TinyASR awake too, to tell the language, 1.2. Counting what it shares with other programs, 1.3 to 1.65 GB.
@@ -368,7 +368,9 @@ Cohere Transcribe 2.0 Nano, with most of its numbers in 4 bits, against TinyASR:
 - **The waiting worker that keeps the permission** takes 8 MB.
 - **Noises,** with half a second or more of each: a silence, a hiss and a knock came back empty. A whistle came back as "Yeah,", or as "Sí, sí, sí." told that it was Spanish, and empty when TinyASR is asked whether anybody talks, which is how Astral asks when nobody says the language.
 - **Downloading it** through Astral, 546 MB, took 43 seconds here with a stop in the middle, and it went on from where it was.
-- **Only on that Mac.** Not tried: Windows, Linux, any language but Spanish and English, a real microphone, and a spoken conversation with it.
+- **In the other twelve languages,** 27 recordings that its makers publish, two of each, told no language: all were written in their own language. The detector named 26, and was not sure of the German one that it took for Polish.
+- **In the installed program** it was downloaded from Settings in 40 seconds and heard what Astral's own voice said, in Spanish and English.
+- **Only on that Mac.** Not tried: Windows, Linux, a real microphone, and a spoken conversation with it.
 
 ## On a 24 GB Mac
 
@@ -395,5 +397,5 @@ On December 23, 2026, on an M4 Pro with other programs open and swap already in 
 - Auto and voice with a model other than the one Lupus comes with.
 - The vault with long recordings and with `gemma4:26b` looking at the pages.
 - The spoken conversation since it listens with the ear: how long it takes to answer, and how often the model that answers has to be loaded again now that it has 2.2 GB more. Nor with the second ear, which takes two seconds to start.
-- The second ear in any of its twelve other languages, and outside a Mac with Apple silicon.
+- The second ear outside a Mac with Apple silicon, and how many words it gets wrong in its twelve other languages.
 - Any machine other than those two.

@@ -8,7 +8,7 @@
  * that comes with Astral, which tells Spanish from English and nothing else.
  */
 
-import { Deaf, type Heard, type Hearing, IDLE_MS, pcmOf } from "./ear.ts";
+import { Deaf, type Heard, type Hearing, IDLE_MS, pcmOf, type Tongue } from "./ear.ts";
 import { pieces, RATE } from "./features.ts";
 import type { Said, Told } from "./holder.ts";
 import type { Runtime } from "./runtime.ts";
@@ -22,6 +22,11 @@ const patienceFor = (seconds: number) => 20_000 + seconds * 1_000;
 const STARTS_MS = 60_000;
 /** What is looked at to tell the language. The first sentences say it, and a recording may last a quarter of an hour. */
 const TELLING = 30 * RATE;
+/**
+ * How sure who tells the language has to be for this ear to be told it. Below that it is left to write in what it
+ * hears, which is what it did always before.
+ */
+const SURE = 0.7;
 const MISSING = "The second ear is not installed";
 
 /** Who runs it: a worker that the program makes when it starts, the only one that can open its library. */
@@ -30,13 +35,13 @@ export interface Engine {
   /** One at a time: whoever listens last is the one that is told. */
   listen(to: (said: Said) => void): void;
 }
-/** Who tells in which language a sound is, among the ones it may be. Nothing if nobody talks. */
+/** Who tells in which language a sound is, among the ones it may be, and how sure it is. Nothing if nobody talks. */
 export interface Tongues {
   tongue(
     sound: Float32Array<ArrayBuffer>,
     among: readonly string[] | undefined,
     signal: AbortSignal,
-  ): Promise<string>;
+  ): Promise<Tongue>;
 }
 /** Where its weights are, and whether all of them have come. */
 export interface Brought {
@@ -138,29 +143,39 @@ export class Cohere implements Hearing {
     const sound = pcmOf(wav);
     await this.languages();
     signal.throwIfAborted();
-    // One that it was not taught is as if nobody had said which.
-    const told = (TAUGHT as readonly string[]).includes(language ?? "") ? language : undefined;
-    // It writes in the right language without being told, but does not say which. Without who tells, nobody knows.
-    const which: Promise<string | undefined> = told
-      ? Promise.resolve(told)
-      : this.tongues.tongue(sound.slice(0, TELLING), among, signal).catch(() => undefined);
     const left = pieces(sound);
     // Too short to be a sound at all.
     if (!left.length) return { text: "", language: "" };
+    // One that it was not taught is as if nobody had said which.
+    const told = (TAUGHT as readonly string[]).includes(language ?? "") ? language : undefined;
+    const beginning = () => sound.slice(0, TELLING);
+    // Told no language it writes in the one it hears, almost always: "No estoy seguro de eso... dame un momento" came
+    // out as "Não estou seguro de eso... dame um momento". Told which, it does not wander. So who tells the language
+    // is asked first, among all the ones this ear was taught, and believed only when it is sure.
+    const heard = told
+      ? undefined
+      : await this.tongues.tongue(beginning(), TAUGHT, signal).catch(() => undefined);
+    // Who tells the language also tells a voice from a noise, and this ear does not: half a second of a whistle it
+    // wrote down as "Yeah,". Of 220 recordings of people talking, it took none for a noise.
+    if (heard?.language === "") return { text: "", language: "" };
+    const given = told ?? (heard && heard.sure >= SURE ? heard.language : undefined);
+    // Not sure among so many, the conversation still wants to know which of its own it is: that is asked among those,
+    // as the other ear does, while this one writes.
+    const which: Promise<string | undefined> = given || !heard
+      ? Promise.resolve(given)
+      : among?.length
+      ? this.tongues.tongue(beginning(), among, signal).then((t) => t.language, () => undefined)
+      : Promise.resolve(heard.language);
     const id = ++this.#last;
     clearTimeout(this.#timer);
     const leave = () => this.#waiting.find((w) => w.id === id)?.reject(signal.reason);
     signal.addEventListener("abort", leave, { once: true });
     try {
       const text = await new Promise<string>((resolve, reject) => {
-        this.#waiting.push({ id, left, texts: [], language: told, resolve, reject });
+        this.#waiting.push({ id, left, texts: [], language: given, resolve, reject });
         this.#next();
       });
-      const tongue = await which;
-      // Who tells the language also tells a voice from a noise, and this ear does not: half a second of a whistle it
-      // wrote down as "Yeah,". Of 220 recordings of people talking, it took none for a noise.
-      if (!told && tongue === "") return { text: "", language: "" };
-      return { text, language: text ? tongue ?? "" : "" };
+      return { text, language: text ? await which ?? "" : "" };
     } finally {
       signal.removeEventListener("abort", leave);
       this.#waiting = this.#waiting.filter((w) => w.id !== id);
