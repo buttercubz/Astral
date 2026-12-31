@@ -413,9 +413,9 @@ export const pt: Strings = {
   whoHearsText:
     "O Astral vem com um ouvido próprio. Há um segundo que acerta mais palavras e entende mais idiomas: ele só é baixado se você quiser, e você escolhe qual dos dois ouve. Nenhum precisa de internet para ouvir.",
   tinyAbout:
-    "Vem com o Astral. Cerca de {size} MB de memória enquanto ouve. Inglês, espanhol, italiano e português.",
+    "Vem com o Astral, em {disk} MB. Cerca de {size} MB de memória enquanto ouve. Inglês, espanhol, italiano e português.",
   cohereAbout:
-    "Acerta mais palavras. Cerca de {size} GB de memória enquanto ouve. Alemão, árabe, chinês, coreano, espanhol, francês, grego, holandês, inglês, italiano, japonês, polonês, português e vietnamita.",
+    "Acerta mais palavras. Um download de {disk} MB, e cerca de {size} GB de memória enquanto ouve. Alemão, árabe, chinês, coreano, espanhol, francês, grego, holandês, inglês, italiano, japonês, polonês, português e vietnamita.",
   earFallback: "Ele não foi baixado, então quem ouve é o ouvido que vem com o Astral.",
   earBroken:
     "Ele não iniciou neste computador, então quem ouve é o ouvido que vem com o Astral. Escolha-o de novo para tentar outra vez.",

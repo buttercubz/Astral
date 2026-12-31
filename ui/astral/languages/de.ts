@@ -418,9 +418,9 @@ export const de: Strings = {
   whoHearsText:
     "Astral bringt ein eigenes Ohr mit. Ein zweites versteht mehr Wörter richtig und mehr Sprachen: Es wird nur heruntergeladen, wenn du es willst, und du wählst, welches zuhört. Zum Zuhören braucht keines das Internet.",
   tinyAbout:
-    "Kommt mit Astral. Etwa {size} MB Speicher, während es zuhört. Englisch, Spanisch, Italienisch und Portugiesisch.",
+    "Kommt mit Astral, in {disk} MB. Etwa {size} MB Speicher, während es zuhört. Englisch, Spanisch, Italienisch und Portugiesisch.",
   cohereAbout:
-    "Versteht mehr Wörter richtig. Etwa {size} GB Speicher, während es zuhört. Arabisch, Chinesisch, Deutsch, Englisch, Französisch, Griechisch, Italienisch, Japanisch, Koreanisch, Niederländisch, Polnisch, Portugiesisch, Spanisch und Vietnamesisch.",
+    "Versteht mehr Wörter richtig. Ein Download von {disk} MB und etwa {size} GB Speicher, während es zuhört. Arabisch, Chinesisch, Deutsch, Englisch, Französisch, Griechisch, Italienisch, Japanisch, Koreanisch, Niederländisch, Polnisch, Portugiesisch, Spanisch und Vietnamesisch.",
   earFallback: "Es ist nicht heruntergeladen, deshalb hört das Ohr zu, das mit Astral kommt.",
   earBroken:
     "Es ist auf diesem Gerät nicht gestartet, deshalb hört das Ohr zu, das mit Astral kommt. Wähle es noch einmal, um es erneut zu versuchen.",

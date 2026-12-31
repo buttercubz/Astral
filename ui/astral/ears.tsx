@@ -16,6 +16,8 @@ import { newest, watch } from "./watch.ts";
 export const EARS: Record<EarName, string> = { tinyasr: "TinyASR", cohere: "Cohere Transcribe Nano" };
 /** What each one takes of the machine while it listens: MB the first and GB the second, as they were measured. */
 const TAKES = { tinyasr: 150, cohere: 1.2 };
+/** And of the disk, in MB: the first inside the program, the second to be downloaded. */
+const WEIGHS = { tinyasr: 37, cohere: 546 };
 
 export function Ears({ onClose, onBack }: { onClose: () => void; onBack?: () => void }) {
   const say = useSay();
@@ -64,7 +66,7 @@ export function Ears({ onClose, onBack }: { onClose: () => void; onBack?: () => 
           <Row
             group="ear"
             called={EARS.tinyasr}
-            about={say("tinyAbout", { size: number(TAKES.tinyasr) })}
+            about={say("tinyAbout", { size: number(TAKES.tinyasr), disk: number(WEIGHS.tinyasr) })}
             note={status && !status.hears ? say("noEar") : undefined}
             weights={all &&
               { installed: !!status?.hears, downloading: false, got: 0, size: 0, problem: null }}
@@ -76,7 +78,10 @@ export function Ears({ onClose, onBack }: { onClose: () => void; onBack?: () => 
           <Row
             group="ear"
             called={EARS.cohere}
-            about={say("cohereAbout", { size: number(TAKES.cohere, 1) })}
+            about={say("cohereAbout", {
+              size: number(TAKES.cohere, 1),
+              disk: number(weights ? weights.size / 1e6 : WEIGHS.cohere),
+            })}
             note={all && !possible ? say("noEngine") : instead}
             weights={possible ? weights ?? undefined : undefined}
             chosen={all?.chosen === "cohere"}

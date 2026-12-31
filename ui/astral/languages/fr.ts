@@ -416,9 +416,9 @@ export const fr: Strings = {
   whoHearsText:
     "Astral a sa propre oreille. Une seconde reconnaît mieux les mots et comprend plus de langues\u00a0: elle n’est téléchargée que si vous le voulez, et vous choisissez laquelle écoute. Aucune n’a besoin d’internet pour écouter.",
   tinyAbout:
-    "Fournie avec Astral. Environ {size}\u00a0MB de mémoire pendant l’écoute. Anglais, espagnol, italien et portugais.",
+    "Fournie avec Astral, en {disk}\u00a0MB. Environ {size}\u00a0MB de mémoire pendant l’écoute. Anglais, espagnol, italien et portugais.",
   cohereAbout:
-    "Reconnaît mieux les mots. Environ {size}\u00a0GB de mémoire pendant l’écoute. Allemand, anglais, arabe, chinois, coréen, espagnol, français, grec, italien, japonais, néerlandais, polonais, portugais et vietnamien.",
+    "Reconnaît mieux les mots. Un téléchargement de {disk}\u00a0MB, et environ {size}\u00a0GB de mémoire pendant l’écoute. Allemand, anglais, arabe, chinois, coréen, espagnol, français, grec, italien, japonais, néerlandais, polonais, portugais et vietnamien.",
   earFallback: "Elle n’est pas téléchargée\u00a0: c’est donc l’oreille fournie avec Astral qui écoute.",
   earBroken:
     "Elle n’a pas démarré sur cet ordinateur\u00a0: c’est donc l’oreille fournie avec Astral qui écoute. Choisissez-la de nouveau pour réessayer.",

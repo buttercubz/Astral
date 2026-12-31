@@ -410,9 +410,9 @@ export const en = {
   whoHearsText:
     "Astral comes with an ear of its own. A second one gets more words right and hears more languages: it is downloaded only if you want it, and you choose which one listens. Neither needs the internet to listen.",
   tinyAbout:
-    "Comes with Astral. About {size} MB of memory while it listens. English, Spanish, Italian and Portuguese.",
+    "Comes with Astral, in {disk} MB. About {size} MB of memory while it listens. English, Spanish, Italian and Portuguese.",
   cohereAbout:
-    "Gets more words right. About {size} GB of memory while it listens. Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.",
+    "Gets more words right. A download of {disk} MB, and about {size} GB of memory while it listens. Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.",
   earFallback: "It is not downloaded, so the ear that comes with Astral is listening.",
   earBroken:
     "It did not start on this machine, so the ear that comes with Astral is listening. Choose it again to retry.",
